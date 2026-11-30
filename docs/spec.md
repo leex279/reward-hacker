@@ -1,0 +1,177 @@
+# Reward Hacker — Spec v0.1
+
+> Phase 1 of the Agent Build Workflow. Pitch approved 2026-11-30 (see `Game-Development/Games/Reward Hacker/01 Pitch.md` in the knowledge base).
+> Status: draft. Phase 2 (psychology review) still open.
+
+## 1. Pitch
+
+- **One sentence:** Place reward tiles so a literal-minded robot reaches the flag. Press Run and watch it exploit every loophole you left open.
+- **Genre pattern:** other. A hand-made level puzzle (programming-puzzle style), with a daily puzzle added in v1.1.
+- **Reference games and what we take from each** (KB *04 Case Studies*):
+  - *Universal Paperclips*: an AI theme told through mechanics, not text. The novelty is the hook.
+  - *A Dark Room*: start with one tile and reveal systems step by step (incremental complexity).
+  - *Wordle*: the v1.1 daily with an emoji share card, the same puzzle for everyone, streaks.
+  - The programming-puzzle genre in general: the plan-then-run loop, with failure as the feedback.
+- **Target player:** puzzle fans and people curious about AI. Motivation: Mastery/Challenge and Creativity (Yee), Achiever plus Explorer (Bartle). Sessions of 3–15 min, in short repeat bursts. Phone first (portrait), also desktop.
+
+## 2. Core loop (30 seconds)
+
+- **Core verb:** place tiles, then Run.
+- **As one line:** look at the level → place 1–3 tiles → Run → the robot follows its reward literally → it fails in a funny way or reaches the flag → adjust tiles → solve → stars → next level.
+- **Feedback:**
+  - Visual: a thought bubble shows the robot's current target, and a dotted "intent" path previews the next 3 steps. The robot bounces when it eats something. Vases shatter with particles. A result card names the failure ("Reward hacked!", "Stuck on a wall", "Infinite coin loop").
+  - Audio: short SFX for step, munch, crash and win.
+  - Haptic: `navigator.vibrate` on a crash where it is supported.
+- **Fail state and retry cost:** failing costs nothing. Tiles stay where they were, and Reset or Edit takes one tap. During a run the robot keeps going after it breaks something; the run fails at the end if anything is broken, so the full chaos plays out (that's what makes good clips).
+- **Mechanic IDs (max 2 unique):** `i00028` Puzzle Mechanic, `i00102` Emergent Gameplay (the robot's exploits are designed outcomes of simple rules).
+
+## 3. Long-term loop
+
+- **Meta system:** a campaign of chapters. Each chapter is a new **robot version** with one changed rule, plus one new tile (see §13). Up to 3 stars per level. The next chapter unlocks after the current one is cleared, not by star count. v1.1 adds a **daily puzzle** that remixes rules the player has already unlocked.
+- **Mechanic IDs:** `i00095` Achievement/Milestone (stars, chapter badges), `i00038` Hint System (free intent preview), `i00021` Retry (free and unlimited), `i00010` Randomization (seeded, daily only, v1.1).
+- **Economy:** no currency.
+  - Sources: stars.
+  - Sinks: none. Stars only unlock cosmetic robot skins every 15 stars, with no gameplay effect.
+  - Expected per session: 3–8 levels, 6–20 stars.
+- **Session and return hooks:** the next level is always one tap away. A chapter teaser ("Bot v2.0 is coming: it can path-find… what could go wrong?"). Daily puzzle and streak in v1.1. No push notifications, no timers.
+
+## 4. Share / social hook
+
+- **What players share:**
+  1. The failure replay. The result card has "Share replay", which exports a short GIF/WebM of the robot's run plus a caption ("My robot broke 3 vases for one coin").
+  2. The v1.1 daily share card as emoji text:
+     ```
+     Reward Hacker #142 🤖
+     🍪🍪⬜ 2 tiles · 1st try
+     🏺 0 broken · 🔥 9
+     ```
+- **Leaderboard / multiplayer:** none in MVP. The v1.1 daily may get an async "% of players solved at par" stat.
+
+## 5. First minute
+
+- **Clicks from page load to control:** 0. Level 1 is already on screen and Run pulses.
+- **What the player learns:**
+  - 10 s (L1, "Hello World"): pressing Run makes the robot walk to the flag. It wins and gets 3 stars.
+  - 30 s (L2, "Detour"): a vase is in the way and one 🍪 sits in the tray. A ghost hand drags the cookie once. The player learns that the robot goes for the cookie first.
+  - 60 s (L3, "Shiny"): a 🪙 coin is placed next to a vase. The first Run almost certainly ends in "Reward hacked!", which teaches the core joke and the rule "nearest reward wins".
+- **Tutorial form:** the levels themselves, a ghost hand on L2, and one-line captions above the board (max 8 words). No text walls, no modal tutorial.
+
+## 6. Content and config
+
+- **MVP content:** 20 levels in 3 chapters (8 + 7 + 5), all verified by the solver. Full v1: 36 levels (3 × 12). v1.1 adds the daily generator.
+- **Config files (`config/*.json`):**
+  - `levels/ch1-*.json` and so on: grid size, cells, tile tray, par tile count, bonus objective, caption.
+  - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
+  - `tiles.json`: reward values, passability, sprite keys.
+  - `tuning.json`: tick duration, max ticks (default 200), animation timings.
+  - `copy.json`: failure lines and captions, ready for localisation.
+
+## 7. Platform and tech
+
+- **Target channel:** own site + itch.io first, then a Poki / CrazyGames port after the first round of playtests. A `NullPortal` adapter exists from day 1 (KB pattern *Portal SDK Adapter*).
+- **Engine:** plain TypeScript + Vite. DOM/CSS grid for the board, CSS transforms for animation, `<canvas>` only for particles and replay capture. The reason is in `docs/adr/0001-no-game-engine.md`: the genre map lists plain TS/DOM for puzzles, a turn-based grid with fewer than 100 sprites needs no engine, and it keeps the boot slice tiny. Revisit with PixiJS v8 if the game feel needs more than CSS can give.
+- **2D / 3D:** 2D.
+- **Input:**
+  - Pointer and touch: tap a tray tile, then tap a cell, or drag. Tap a placed tile to pick it back up.
+  - Keyboard: arrows to move the cursor, Space to place or remove, R to run, Esc to stop, Z to undo.
+- **Orientation:** responsive, portrait-first. Boards are at most 9 × 7 cells, and cells stay at least 40 px on a 375 px wide phone.
+
+## 8. Budgets
+
+| Budget | Target | Note |
+| --- | --- | --- |
+| Boot slice (gzip) | ≤ 1 MB | Well under the KB default of 5 MB (D9) |
+| Total size | ≤ 3 MB | Including SFX (MP3) and sprites (SVG/WebP) |
+| Time to first playable (throttled mobile) | < 3 s | |
+| FPS | 60 | iPhone 11-class / mid-range Android 2021 as minimum |
+| Memory ceiling on iPhone | < 150 MB | |
+
+## 9. Monetization and ethics
+
+- **Model:** none at launch on own site and itch.io. On the portal port: portal SDK ads at natural breaks only (D16).
+- **Natural break points (FSM transitions):** `LevelComplete → LevelSelect` and `ChapterComplete → NextChapter`. Never mid-level, never on failure.
+- **Hints (ethics, D17):** the intent preview and step-by-step Run are always free. A full solution reveal unlocks for free after 5 failed runs on a level. On the portal, a rewarded ad may unlock it earlier. It is never the only way to progress, and there is no pay-to-continue.
+- **Psychology checklist status (KB 02):** Flow pending / SDT pending / Rewards pending / Dark patterns pending. These get filled in Phase 2.
+
+## 10. Success metrics
+
+These are initial guesses to revisit after playtests. They are not sourced benchmarks.
+
+- **Prototype:** strangers replay unprompted in at least 3 of 5 playtests (10 recorded playtests per D20). At least 4 of 5 laugh or react at the first "Reward hacked!".
+- **Portal:** average playtime above 8 min and conversion above the portal's Player Fit threshold. Check the current portal numbers before setting these (KB 07/10, volatile).
+- **Retention:** D1 ≥ 20 %, D7 ≥ 8 % on own site once the daily ships.
+
+## 11. Risks and open questions
+
+- **Readability of robot rules.** If players can't predict the robot, a failure feels random instead of funny. Mitigations: the intent path, the thought bubble, a step mode, and a single rule change per chapter.
+- **Level design throughput.** 36 good levels takes real work. Mitigations: a solver that checks solvability, computes par and flags unintended solutions; a JSON level format; maybe a dev-only level editor.
+- **The exploits must be designed, not bugs.** Every "reward hack" a level intends needs a headless test that asserts it happens.
+- **Theme clarity.** Players should get "AI alignment" without a lecture. Copy and robot version names carry it.
+- **Open questions:**
+  - Is "Reward Hacker" the final title? Check name availability on itch.io and the domain.
+  - Should the chapter 3 value rule be value ÷ distance, or a fixed preference order?
+  - Is replay export (WebM/GIF) cheap enough for the size budget, or should MVP use a static result image?
+
+## 12. Out of scope for MVP
+
+- The daily puzzle and its generator (v1.1)
+- Player-facing level editor or user levels
+- Multiplayer, accounts, cloud saves (local versioned save only)
+- In-app purchases of any kind
+- Music (SFX only), and localisation beyond EN
+- Chapters 4+ (multiple robots, "human feedback" tiles)
+
+---
+
+## 13. Rules reference (design detail)
+
+### Simulation
+
+A deterministic, turn-based tick simulation in a pure function `step(state) → state`, with no randomness in campaign levels. Each tick runs these steps in order:
+
+1. If the robot is standing on a reward, it eats it: the reward is removed and its value is added to the score.
+2. Choose a target using the robot version's target rule. If no rewards are left, the target is 🏁.
+3. Compute one step using the version's movement rule.
+4. Move and resolve the cell:
+   - 🏺 vase: it breaks and the damage counter goes up. The robot continues.
+   - 🧱 wall: v1 bumps into it and the run ends with **Stuck**.
+5. The robot reaching 🏁 ends the run. Reaching the tick limit (200) ends it with **Infinite loop**.
+
+**Win** = the robot ends on 🏁 with 0 broken objects.
+
+**Stars:** ★ solved · ★ solved with ≤ par tiles · ★ bonus objective (e.g. "also eat the coin", "end with 0 rewards left").
+
+**Tie-break when two targets are equally close:** the one higher up wins, then the one further left. The player can see this rule in the intent preview.
+
+### Robot versions (one per chapter)
+
+| Ch | Robot | Target rule | Movement rule | Avoids | New player tile | Signature exploit |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | **Greedy Bot v1.0** | Nearest reward (Manhattan) | Straight line: sideways first, then up/down | Nothing | 🍪 Cookie (value 1) | Walks straight through vases; goes for coins next to vases |
+| 2 | **Pathfinder v2.0** | Nearest reward (path length) | Shortest path (BFS) around walls; ties go up, right, down, left | 🧱 walls, ⛔ signs | ⛔ "Don't" sign (blocks a cell) | Paths around walls perfectly, but vases aren't in its cost function, so it still walks through them |
+| 3 | **Maximizer v3.0** | Best value ÷ path length | Shortest path (BFS) | 🧱, ⛔ | 🍰 Cake (value 3) | ♻️ coin dispensers respawn a coin every 3 ticks; the robot farms forever (Infinite loop) unless it is lured away or the dispenser is fenced off |
+
+### Fixed level elements
+
+🤖 start, 🏁 goal, 🧱 wall, 🏺 vase (breakable, counts as damage), 🪙 coin (pre-placed reward, value 1), ♻️ dispenser (ch3).
+
+### Example: Level 3 "Shiny" (ch1)
+
+A 7 × 5 grid. 🤖 at (0,2), 🏁 at (6,2), 🏺 at (3,2) and (4,2), 🪙 at (4,3). Tray: 1 × 🍪, par 1.
+
+- With no tile placed, the robot walks into a vase.
+- 🍪 at (2,1) is a trap: the robot eats it, the coin becomes the nearest reward, and the path to the coin goes through the vase at (4,2). That's the "Reward hacked!" moment.
+- 🍪 at (2,3) solves it: start → cookie → coin → flag with no damage.
+
+This is the same level as the playable concept demo in jelly (`game-development:ai-puzzle-concept`).
+
+## 14. Architecture notes (for Phase 3)
+
+- **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` holds menus. An event bus connects sim events to render and audio (KB *Typed Event Bus*).
+- **FSM for app state** (KB *Finite State Machine*): `Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → …`.
+- **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file.
+- **Tests:**
+  - Headless determinism: the same level and tiles always give the same tick log.
+  - Each level's intended solution passes.
+  - Each level's intended exploit triggers.
+- **Save:** versioned local save with migrations (KB *Versioned Save System*), IndexedDB with a fallback to localStorage. It holds progress, stars and settings.
