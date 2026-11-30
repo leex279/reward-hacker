@@ -144,7 +144,7 @@ Follow-ups (mid-turn):
 - **Decision (user):** add `AGENTS.md` only. No factory settings file, so every setting stays at the pack default: `land_gate: shadow` (asks before every merge), no `validate_command`, no `in_work_label`, no `rulings.md` yet.
 - Created `AGENTS.md` (pnpm only, no PR without an issue, ADR 0001 stack, spec as the source of truth, audit log) and `CLAUDE.md` (`@AGENTS.md`).
 - Executed: `gh issue create` → **issue #1** "chore: commit Archon Software Factory setup (AGENTS.md, skills, audit log)"
-- Branch `chore/1-factory-setup`, PR linked with `Closes #1` (see below).
+- Executed: `git checkout -b chore/1-factory-setup`, commit `5064648`, `git push`, `gh pr create` → **PR #2** (`Closes #1`): https://github.com/leex279/reward-hacker/pull/2. Waiting for the user to review and merge.
 
 **Process rule adopted:** all work is tracked through GitHub issues, and there is no PR without an issue. This includes committing this audit log and the factory settings file.
 
