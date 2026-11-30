@@ -10,13 +10,14 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | | |
 |---|---|
 | **Phase** | Phase 3 · Scaffold. The board preview and project checks are implemented. |
-| **Repo** | `leex279/reward-hacker` on GitHub (default branch `main`) |
+| **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
 | **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, pnpm manifest and lockfile, sim and board preview, Vitest tests, and `.github/workflows/ci.yml`. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Next** | Review the spec and track the first simulation rules issue from §13. |
+| **Follow-ups** | #5 strict-family TS guards, #6 renderer grid-size test (decide on a DOM test env). |
+| **Next** | Review the spec (Phase 2) and track the first simulation rules issue from §13. |
 
 ---
 
@@ -245,3 +246,77 @@ Follow-ups (mid-turn):
 - Extended `src/strict.typecheck.ts` with an untyped parameter. Removing its directive in scratch produced TS7006. Disabling `strict` while keeping `strictNullChecks` enabled produced TS2578 at the new directive.
 - Extended the creation test in `src/sim/state.test.ts` to assert the requested 9 × 7 grid. A scratch cap at 7 × 5 failed only that test.
 - From a clean staged snapshot, `pnpm install --frozen-lockfile` passed. After restoring the scratch edits, `pnpm typecheck`, `pnpm test src/sim/state.test.ts` and `pnpm build` passed.
+
+---
+
+## Entry 7 — 2026-11-30 — Operator log for issue #3: merge setup PR, factory run, land
+
+**Prompt**
+> done
+
+**Executed**
+- `gh pr view 2`: **MERGED** 2026-11-30T20:06:19Z, squash commit `af905db`. Issue #1 closed automatically.
+- `git checkout main && git pull`, `git branch -d chore/1-factory-setup`
+- Ordered issue #3 in the factory:
+  ```
+  archon trigger fire --config ~/.archon/bindings/leex279/reward-hacker/dynamous-community.archon-software-factory-leex279-reward-hacker-order-fde1077aec12.json \
+    --input key=issue-3 --input source=https://github.com/leex279/reward-hacker/issues/3
+  ```
+  Result: `admitted`, run `e9ad01cf-23d4-4962-b07b-efb56f2d16b3` (stage `order`), with `configSource` = `~/.archon/bindings/reward-hacker/models.yaml`.
+- `archon workflow runs --item issue-3`: order run pending, starting.
+
+**Progress of item issue-3**
+- 20:07Z order admitted
+- 20:08Z order completed; triage started (run 54a3c529)
+- 20:12Z triage completed; complexity (56420d39) and link (6b6e4433) started
+- 20:14Z complexity completed; link running
+- 20:16Z link completed (no blockers); plan started (f2a89ded, claude opus)
+- 20:20Z plan completed; build started (c77db667, codex gpt-6.2-sol)
+- 20:5xZ build completed → **PR #4** "feat: scaffold Vite + TypeScript with pnpm, Vitest and CI" (draft, 15 files, `Closes #3`). Verified locally by the builder: fresh-clone install/typecheck/test/build, a sim DOM guard (TS2304), headless Chromium at 375×667.
+- CI run 46506511519 **failed before checkout**: "The job was not started because recent account payments have failed or your spending limit needs to be increased." The repo is **private**, so Actions minutes are billed.
+- **Ask `ask:76bc5ac2e4752ee9d90e4d8b9fe5ca1b`** (from stage-build): wait for Actions, or advance on local verification? Stage recommends `send-back` / restore-actions. The `attend` advisor run afb40b64 started. Waiting for the user's decision.
+- **Decision (user):** make the repo public so Actions is free.
+  - Executed: a secret scan of all 6 commits on all branches (tokens, keys, `.env`, email): no hits.
+  - Executed: `gh repo edit leex279/reward-hacker --visibility public --accept-visibility-change-consequences` → **PUBLIC**
+  - Executed: `gh run rerun 46506511519` → **success** (install, typecheck, test, build all green)
+- Executed: `archon workflow answer --ref ask:76bc… --choose take-as-is` → refused: *"already answered differently"*.
+- Found: the ask had already been answered **`send-back` at 20:34Z "via api"**. That was not this session or the user here. The attend run (afb40b64) only *advised* (`would: escalate`, recommending restore-actions), so the source is still unknown. Possibly another client: Console, Slack/Telegram bot, or another agent session.
+- Consequences: stage-build 5ff652f5 → outcome `replan` (start limit for replan-after-build reached, 1 of 1) → plan bd8533a7 → outcome **`stop`** (reason: the GitHub billing block; the owner must fix billing). The item now shows as **stopped**, with no open ask. PR #4 is still open, and its CI is now green.
+- **Decision (user):** re-run plan. Executed: `archon workflow run --supersedes bd8533a7-c8e0-41c7-8d9d-674ba996d2fc` → new plan run **699cd83b** running (20:55Z). The monitor is re-armed, and it now also reports new answers so another unexpected answer gets caught.
+- 20:58Z plan 699cd83b completed (outcome `planned`, cost $0.22, 160k in / 3.5k out tokens); build **70d9ec34** started on PR #4
+- 21:05Z build 70d9ec34 completed; checks **ecaa40e4** started (review + test check + product review)
+- 21:34Z checks ecaa40e4 completed → **return** (round 1, 6 findings): the board is not empty (robot glyph), no `src/ui/` page entry, 9×7 cells are 38 px (< 40 px spec at 375 px), the Vitest `include` override skips `.spec.ts`, plus 2 sim guards (tick advancement, strict mode). The product review approved. The factory report is posted on PR #4. It flags an "operator check": the `src/ui/` entry finding contradicts the plan's own layout call.
+- 21:34Z build round 2 **37b7f604** started (builder addressing the findings)
+- 21:45Z build round 2 37b7f604 completed; checks round 2 **3535418a** started
+- 22:13Z checks round 2 3535418a → **return** with 2 findings. All 6 round-1 findings are fixed. Review and product review **approve** at 6ea6152, CI green. Still open (test check): the strict-mode guard only covers null checks (it needs an untyped-param `@ts-expect-error` case), and no test asserts that `createState(9,7)` returns 9×7.
+- 22:13Z build round 3 **d5b6743b** started (small test additions)
+
+**Prompt**
+> you handle the merge question for me. your decision.
+
+- **Delegation (user):** Claude decides the land gate for item issue-3 / PR #4. Claude reviews the final diff, CI and check verdicts before answering, and logs the reasoning here.
+- 22:18Z build round 3 d5b6743b completed (built); checks round 3 **c1693541** started
+- 23:00Z checks round 3 still running (42 min). Nodes: product ✓ 15m, tests ✓ 8m36s, review (gpt-6.2-sol) still running. `archon workflow attention`: nothing stalled. The monitor is re-armed and now also watches attention.
+- 23:19Z checks round 3 c1693541 completed → **ask `aca4f383…`** (rounds without an operator used up): take-as-is or send back again? Review + product review approve `4b309c3`, CI green, all acceptance met. The test check still wants 2 more guards (strict-family flags; renderer grid-size test, which may need jsdom, ruled out by the plan). Factory recommends take-as-is.
+- Claude verified: PR #4 head `4b309c3`, mergeable, `check: SUCCESS`, +1170/−7 across 15 files, no Phaser/Pixi. The PR also edits `AGENTS.md` (the CI line updated, OK) and `docs/audit-log.md` (the builder added its own entries 3–6, following the AGENTS.md audit rule). **Note:** this local orchestration log must be merged with those entries after landing.
+- Filed follow-ups (issue-first rule): **#5** "test: guard all strict-family TypeScript options…", **#6** "test: verify the board renderer honours the sim grid size (decide on a DOM test env)".
+- **Decision (Claude, delegated):** `take-as-is`. Reasons: acceptance met, CI green, both reviews approve, and the remaining items harden the change's own test guards rather than fix defects. Each round found one more such gap, and the jsdom question deserves its own issue.
+  - Executed: `archon workflow answer --ref ask:aca4f383b9d0d5498a3db329c741c4f8 --choose take-as-is --text "…filed as #5 and #6…"` → settled. Host round **f96abfa8** started (23:22Z).
+- 23:25Z attend advisor a12f1ace completed (advisory only); host round f96abfa8 running
+- 23:35Z host round f96abfa8 completed (ready); **land gate 6211d00a** started
+- 23:4xZ land gate 6211d00a → **ask `31239a9c…`**: "Merge PR #4 into main now?" No land policy is set (shadow: it would ask). Recommended: land.
+- Claude verified: head `4b309c3`, `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, `check: SUCCESS`, `origin/main` still `af905db`, no other open PRs. Skimmed `package.json`, `src/sim/state.ts`, `src/render/board.ts`, `src/ui/main.ts`, `.github/workflows/ci.yml`: no engine, pnpm 10.29.2 pinned, pure immutable sim, renderer driven by sim dimensions, CI `contents: read` with a frozen lockfile.
+- **Decision (Claude, delegated):** **land**. Executed: `archon workflow answer --ref ask:31239a9c59ef4cd4e962594bba26f6b5 --choose land --text "…"`
+- 23:42Z land 1254b3a3 completed → **PR #4 MERGED** (merge commit `a661500`); issue #3 closed. The landed check fab42575 and the discoveries drain fb4b75e1 started.
+- 23:51Z landed check fab42575 completed (outcome: outcome: none)
+- 23:50Z discoveries drain fb4b75e1 completed: one entry (portrait checks such as no horizontal scroll and ≥ 40 px cells are only verified by hand; automating them needs a real browser in tests). No new issue was filed, because #6 already covers it.
+- Item issue-3 is **done**. Total: 3 build rounds, 3 check rounds, 1 replan (caused by the billing block), 2 operator decisions.
+- Executed: `gh issue create` → **issue #7** "docs: add operator audit log for the issue #3 factory run". This entry went in on branch `docs/7-operator-audit-log`.
+
+**Notes**
+- Entries 3–6 were written by the factory's builder (following the audit rule in `AGENTS.md`). This entry 7 is the operator's view of the same run.
+- Open question: the `send-back` answer at 20:34Z "via api" came from an unknown client.
+
+**Files changed**
+- `docs/audit-log.md` (this entry and the state table)
+- Outside the repo: repo visibility → public. Issues #5, #6 and #7 filed. Memory notes added (issue-first, audit-log practice, merge delegation for #3).
