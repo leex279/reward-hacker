@@ -190,3 +190,20 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `vite.config.ts`, `index.html`, `src/`, `.github/workflows/ci.yml`, `README.md`, `AGENTS.md` and this audit log.
+
+---
+
+## Entry 4 — 2026-11-30 — Scaffold CI recovery and review handoff
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- After GitHub Actions access was restored, `gh pr checks 4 --repo leex279/reward-hacker` confirmed that run `46506511519`, attempt 4, passed `check` on `ebc4c53`. The job passed frozen install, typecheck, tests and build. [GitHub Actions check](https://github.com/leex279/reward-hacker/actions/runs/46506511519/job/142172047987)
+- The review handoff uses `gh pr ready 4 --repo leex279/reward-hacker` once `check` passes on the audit commit. [PR #4](https://github.com/leex279/reward-hacker/pull/4)
+
+**Files changed**
+
+- `docs/audit-log.md`
