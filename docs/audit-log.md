@@ -15,7 +15,8 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
 | **Open** | Phase 2 psychology review of the spec. No `package.json`, no tests, no CI (`.github/workflows/` does not exist). |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
-| **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models. Steps 8–11 still open (see entry 2). |
+| **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
+| **Next** | Merge PR #2 (issue #1), then order issue #3 (scaffold + CI) in the factory. |
 
 ---
 
@@ -146,8 +147,21 @@ Follow-ups (mid-turn):
 - Executed: `gh issue create` → **issue #1** "chore: commit Archon Software Factory setup (AGENTS.md, skills, audit log)"
 - Executed: `git checkout -b chore/1-factory-setup`, commit `5064648`, `git push`, `gh pr create` → **PR #2** (`Closes #1`): https://github.com/leex279/reward-hacker/pull/2. Waiting for the user to review and merge.
 
+**Step 10 — optional extras**
+- **Decision (user):** label intake *not now*. Orders are placed with `archon trigger fire`, still on GitHub issues. The wake timer was not set up.
+
+**Step 11 — first order**
+- Executed: `gh issue create --label enhancement` → **issue #3** "feat: scaffold Vite + TypeScript project with pnpm, Vitest and GitHub Actions CI". It states the problem, desired outcome, acceptance checklist and what's out of scope.
+- **Decision (user):** order it *after PR #2 merges*, so factory runs read `AGENTS.md` from `main`.
+- Planned command (not run yet):
+  ```
+  archon trigger fire --config ~/.archon/bindings/leex279/reward-hacker/dynamous-community.archon-software-factory-leex279-reward-hacker-order-fde1077aec12.json \
+    --input key=issue-3 --input source=https://github.com/leex279/reward-hacker/issues/3
+  ```
+- Watch with `archon workflow runs --item issue-3`.
+
 **Process rule adopted:** all work is tracked through GitHub issues, and there is no PR without an issue. This includes committing this audit log and the factory settings file.
 
 **Files changed**
-- Repo: `docs/audit-log.md` (not committed yet; it goes in through an issue + PR)
+- Repo (PR #2, issue #1): `AGENTS.md`, `CLAUDE.md`, `.claude/skills/**`, `.agents/skills/**`, `docs/audit-log.md`
 - Outside the repo: `~/.archon/bindings/reward-hacker/models.yaml`, `~/.archon/bindings/leex279/reward-hacker/*.json` (102), the triggers directory (98 registered), the pack updated in `~/.archon/plugins`
