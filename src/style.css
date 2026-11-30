@@ -1,0 +1,40 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding-inline: 8px;
+  font-family: system-ui, sans-serif;
+}
+
+#app {
+  width: min(100%, 480px);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: 2px;
+  aspect-ratio: var(--cols) / var(--rows);
+}
+
+.cell {
+  background: #e2e8f0;
+  border-radius: 4px;
+}
+
+.cell--robot {
+  display: grid;
+  place-items: center;
+}

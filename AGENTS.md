@@ -22,7 +22,7 @@ A browser puzzle game about AI alignment. Players place reward tiles so a litera
   - The board is a DOM/CSS grid, animated with CSS transforms.
   - `<canvas>` is used only for particles and replay capture.
   - The simulation is pure TS with no DOM access, kept separate from rendering, so it can be unit-tested headless.
-- Tests: Vitest. CI: GitHub Actions running typecheck, test and build on every PR (arrives with the scaffold issue).
+- Vitest runs the tests. GitHub Actions runs typecheck, tests and build on pull requests and pushes to `main`.
 
 ## Quality bar
 

@@ -9,14 +9,14 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 | | |
 |---|---|
-| **Phase** | Phase 1 · Spec. No game code yet. |
-| **Repo** | `leex279/reward-hacker` (GitHub, branch `main`, one commit `96bd007`) |
-| **Contents** | `README.md`, `.gitignore`, `docs/spec.md` (spec v0.1, draft), `docs/adr/0001-no-game-engine.md` (accepted) |
+| **Phase** | Phase 3 · Scaffold. The board preview and project checks are implemented. |
+| **Repo** | `leex279/reward-hacker` on GitHub (default branch `main`) |
+| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, pnpm manifest and lockfile, sim and board preview, Vitest tests, and `.github/workflows/ci.yml`. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
-| **Open** | Phase 2 psychology review of the spec. No `package.json`, no tests, no CI (`.github/workflows/` does not exist). |
+| **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Next** | Merge PR #2 (issue #1), then order issue #3 (scaffold + CI) in the factory. |
+| **Next** | Review the spec and track the first simulation rules issue from §13. |
 
 ---
 
@@ -165,3 +165,28 @@ Follow-ups (mid-turn):
 **Files changed**
 - Repo (PR #2, issue #1): `AGENTS.md`, `CLAUDE.md`, `.claude/skills/**`, `.agents/skills/**`, `docs/audit-log.md`
 - Outside the repo: `~/.archon/bindings/reward-hacker/models.yaml`, `~/.archon/bindings/leex279/reward-hacker/*.json` (102), the triggers directory (98 registered), the pack updated in `~/.archon/plugins`
+
+---
+
+## Entry 3 — 2026-11-30 — Scaffold and CI ([issue #3](https://github.com/leex279/reward-hacker/issues/3))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- The board renderer lives in `src/render/` as assigned by spec §14. Simulation source typechecks separately with only the ES2022 standard library.
+- The action releases use GitHub's Node 24 runtime. The workflow runs project commands on Node 22 with pnpm caching. [GitHub Actions runtime change](https://github.blog/changelog/2026-09-23-node-20-is-no-longer-available-in-github-actions/)
+
+**Executed and verified**
+
+- `pnpm init` and `pnpm add -D vite typescript vitest` generated the manifest and lockfile with pnpm 10.29.2. The toolchain requires Node 22.12 or later.
+- From a clean staged snapshot on Node 22.17.0, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test` and `pnpm build` passed. Vitest passed all three simulation tests.
+- Added `window.innerWidth` to the sim in the scratch snapshot. The root `tsc --noEmit` accepted it and `pnpm typecheck` failed with `TS2304: Cannot find name 'window'`. Restored the snapshot and confirmed typecheck passed again.
+- Headless Chromium at 375 × 667 showed the same 35-cell board with the robot at (0, 2) on `pnpm dev` and `pnpm preview`. The document scroll width equaled the 375 px viewport width, both horizontal overflow styles computed to `visible`, and both cell dimensions exceeded 49 px.
+- `rg` found zero DOM references in `src/sim/` and zero Phaser or Pixi dependencies in the manifest and lockfile.
+
+**Files changed**
+
+- `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `vite.config.ts`, `index.html`, `src/`, `.github/workflows/ci.yml`, `README.md`, `AGENTS.md` and this audit log.
