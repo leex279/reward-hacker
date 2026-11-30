@@ -7,6 +7,8 @@ it('creates a grid and robot at tick zero', () => {
     robot: { pos: { x: 0, y: 2 } },
     tick: 0,
   })
+
+  expect(createState(9, 7, { x: 0, y: 2 }).grid).toEqual({ width: 9, height: 7 })
 })
 
 it('advances one tick without mutating the input state', () => {

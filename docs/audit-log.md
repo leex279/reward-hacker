@@ -231,3 +231,17 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `README.md`, `index.html`, `src/render/board.ts`, `src/sim/state.test.ts`, `src/sim/tsconfig.json`, `src/strict.typecheck.ts`, the page entry and stylesheet moved to `src/ui/`, `tsconfig.json`, `vite.config.ts` (removed), and this audit log.
+
+---
+
+## Entry 6 — 2026-11-30 — Verify strict parameters and requested grid size
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Extended `src/strict.typecheck.ts` with an untyped parameter. Removing its directive in scratch produced TS7006. Disabling `strict` while keeping `strictNullChecks` enabled produced TS2578 at the new directive.
+- Extended the creation test in `src/sim/state.test.ts` to assert the requested 9 × 7 grid. A scratch cap at 7 × 5 failed only that test.
+- From a clean staged snapshot, `pnpm install --frozen-lockfile` passed. After restoring the scratch edits, `pnpm typecheck`, `pnpm test src/sim/state.test.ts` and `pnpm build` passed.
