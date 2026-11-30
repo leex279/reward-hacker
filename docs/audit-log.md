@@ -1,0 +1,167 @@
+# Audit Log — Reward Hacker
+
+A running record of what we prompt, what the agent runs, and what changes, so every step can be reviewed later.
+Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was run, the result, and files changed.
+
+---
+
+## Project state (updated 2026-11-30)
+
+| | |
+|---|---|
+| **Phase** | Phase 1 · Spec. No game code yet. |
+| **Repo** | `leex279/reward-hacker` (GitHub, branch `main`, one commit `96bd007`) |
+| **Contents** | `README.md`, `.gitignore`, `docs/spec.md` (spec v0.1, draft), `docs/adr/0001-no-game-engine.md` (accepted) |
+| **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
+| **Open** | Phase 2 psychology review of the spec. No `package.json`, no tests, no CI (`.github/workflows/` does not exist). |
+| **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
+| **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
+| **Next** | Merge PR #2 (issue #1), then order issue #3 (scaffold + CI) in the factory. |
+
+---
+
+## Entry 1 — 2026-11-30 — Start audit log + environment check
+
+**Prompt**
+> start a audit/report md where you persist what we prompt, execute etc. to be able to review the steps later. also do a quick check what the system eniroment is, what is installed etc. (gh, git, archon, .... ) and write this as first entry
+
+Follow-up (mid-turn):
+> write also what the state of the project is on top
+
+**Executed**
+- `ls -la`, `ls docs`, read `README.md`, `docs/spec.md`, `docs/adr/0001-no-game-engine.md`
+- `<tool> --version` for each tool below, `gh auth status`, `git remote -v`
+- `archon doctor`, `archon plugin list`, `wsl -l -v`
+
+**System environment**
+
+- **OS:** Windows 11 Pro 10.0.26300. Shells: PowerShell 7 and Git Bash.
+- **WSL2:** distros `Ubuntu` (running), `Ubuntu-24.04`, `docker-desktop`.
+
+| Tool | Version | Notes |
+|---|---|---|
+| git | 2.53.0.windows.1 | user `Leex` |
+| gh | 2.67.0 | logged in as `leex279` (keyring), scopes `gist, read:org, repo, workflow` |
+| archon | CLI v0.17.1 | `~/.archon/bin/archon`; `archon doctor` passes all checks |
+| claude (Claude Code) | 2.1.332 | |
+| node | v22.17.0 | via nvm4w |
+| pnpm | 10.29.2 | the package manager to use for this project |
+| npm | 10.9.2 | present, not used |
+| bun | 1.3.9 | |
+| deno | 2.9.1 | |
+| python / python3 | 3.13.13 / 3.14.3 | |
+| uv | 0.11.19 | |
+| rustc / cargo | 1.88.0 | |
+| docker | 29.7.2 | Docker Desktop |
+| VS Code | installed | `code` on PATH |
+| go, dotnet, java, godot | not installed | not needed |
+
+**Archon state** (from `archon doctor`)
+- Default assistant: `claude`. Providers installed: `claude`, `codex`, `pi` (dev mode). Claude login usable.
+- Database: sqlite, reachable. 50 workflows load; 22 bundled workflows, 26 commands.
+- Pack `dynamous-community/archon-software-factory` is **already installed** (`ed78498cf027`).
+- Factory bindings already exist for another repo (`coleam00-Archon`), none for `reward-hacker` yet.
+- `archon-cli` skill: not installed. Slack and Telegram integrations OK. GitHub App mode not configured.
+
+**Files changed**
+- Added `docs/audit-log.md` (this file).
+
+---
+
+## Entry 2 — 2026-11-30 — Set up Archon Software Factory
+
+**Prompt**
+> Set up https://github.com/dynamous-community/archon-software-factory for this project.
+
+Follow-ups (mid-turn):
+> we waant to track the whole process through github issues. so use that for everything. no pr without an issue
+
+> ensure keep audit/report everything in our log!
+
+**Step 0 — prerequisites**
+- Executed: `gh auth status`, `git remote -v`, `ls .github/workflows`
+- GitHub CLI signed in: ✓ (`leex279`)
+- GitHub remote: ✓ (`https://github.com/leex279/reward-hacker.git`)
+- CI on pull requests: ✗ none.
+- **Decision (user):** *CI with first item*. The first factory work order scaffolds Vite + TS (pnpm), Vitest, and a GitHub Actions workflow (typecheck, test, build) on PRs. No CI stub now and no `validate_command`.
+
+**Steps 1–2 — Archon and providers:** ✓ already done, no changes. Archon CLI 0.17.1, a source/dev install. Providers `claude`, `codex`, `pi`; default `claude`; `archon doctor` passes.
+
+**Step 3 — models**
+- Executed: `gh api …/contents/.pack/models/{recommended,claude-only}.yaml` (the installed pack had no `models/` folder yet)
+- **Decision (user):** custom. *"Claude Opus plans, gpt-6.2 sol does building and review."* Jobs the user didn't name keep the `recommended.yaml` values.
+- Wrote `~/.archon/bindings/reward-hacker/models.yaml` (outside the repo):
+
+  | Role | Provider / model |
+  |---|---|
+  | @planner | claude / opus |
+  | @builder | codex / gpt-6.2-sol |
+  | @reviewer | codex / gpt-6.2-sol |
+  | @manager | claude / opus |
+  | @test-checker | codex / gpt-6.2-sol |
+  | @product-reviewer | codex / gpt-6.1-sol |
+  | @host | codex / gpt-6.1-sol |
+  | @judge, @link, @verdict | claude / sonnet |
+
+- Known trade-off: builder and reviewer use the same model, so the review has less independent judgment.
+
+**Step 4 — Archon settings**
+- Current `~/.archon/config.yaml`: default `claude`. Tiers: small = sonnet/low, medium = opus/medium, large = opus/high. Only `pi` is capped (3), with no machine-wide run limit.
+- **Decision (user):** *Keep defaults*. No change.
+
+**Step 5 — forge access**
+- Executed: `archon forge check --data-file forge-check.json --json` (19 operations; the file is in the scratchpad)
+- Result: `ok: true`, plugin `github` v1 (built into the source install), `credentialSource: gh auth token`. The factory acts on GitHub as **leex279**.
+
+**Step 6 — pack**
+- Executed: `archon plugin add …` (refused: already installed), then `archon plugin update dynamous-community/archon-software-factory`
+- **Decision (user):** *Update now*. `ed78498cf027` → `6d02525b26f7`. This also applies to the `coleam00-Archon` factory.
+
+**Step 7 — bindings**
+- Executed: `archon trigger whoami` (runAsUserId `c2456914b0408692fb86322f5c8040ce`, identity `Leex279`), `hostname` (`Leex`), `git ls-remote origin HEAD` (reachable, `96bd007`)
+- **Decision (user):** host name `Leex`, the same as the existing `coleam00-Archon` bindings.
+- Executed:
+  ```
+  archon pack bindings dynamous-community.archon-software-factory \
+    --repo github.com/leex279/reward-hacker --host Leex \
+    --run-as c2456914b0408692fb86322f5c8040ce \
+    --out ~/.archon/bindings/leex279/reward-hacker \
+    --cwd C:\Users\Leex279\Documents\GitHub\reward-hacker \
+    --config ~/.archon/bindings/reward-hacker/models.yaml
+  ```
+  The command wrote 102 binding files.
+- Registered 98 with `archon trigger add` (run-ended + asks-settled). Not registered, as the README says:
+  - fire-only `…-order-fde1077aec12.json` (used to place an order by hand)
+  - event bindings `…-order-on-label-69ba002f3dd6.json`, `…-inspect-on-label-cfc5bbc7e24d.json`, `…-survey-on-opened-e4e73aafc110.json` (only for label intake)
+- `archon trigger check`: exit 0, 196 bindings in total (98 coleam00-Archon + 98 reward-hacker), no problems.
+
+**Step 8 — skills**
+- **Decision (user):** *This repo only*.
+- Executed: `archon skill add`, `archon skill add --pack dynamous-community/archon-software-factory` (in the repo)
+- Result: `archon-cli` and `archon-software-factory` installed into `.claude/skills/` and `.agents/skills/`. Committed through issue #1.
+
+**Step 9 — policies and settings**
+- The repo had no `AGENTS.md` or `CLAUDE.md`.
+- **Decision (user):** add `AGENTS.md` only. No factory settings file, so every setting stays at the pack default: `land_gate: shadow` (asks before every merge), no `validate_command`, no `in_work_label`, no `rulings.md` yet.
+- Created `AGENTS.md` (pnpm only, no PR without an issue, ADR 0001 stack, spec as the source of truth, audit log) and `CLAUDE.md` (`@AGENTS.md`).
+- Executed: `gh issue create` → **issue #1** "chore: commit Archon Software Factory setup (AGENTS.md, skills, audit log)"
+- Executed: `git checkout -b chore/1-factory-setup`, commit `5064648`, `git push`, `gh pr create` → **PR #2** (`Closes #1`): https://github.com/leex279/reward-hacker/pull/2. Waiting for the user to review and merge.
+
+**Step 10 — optional extras**
+- **Decision (user):** label intake *not now*. Orders are placed with `archon trigger fire`, still on GitHub issues. The wake timer was not set up.
+
+**Step 11 — first order**
+- Executed: `gh issue create --label enhancement` → **issue #3** "feat: scaffold Vite + TypeScript project with pnpm, Vitest and GitHub Actions CI". It states the problem, desired outcome, acceptance checklist and what's out of scope.
+- **Decision (user):** order it *after PR #2 merges*, so factory runs read `AGENTS.md` from `main`.
+- Planned command (not run yet):
+  ```
+  archon trigger fire --config ~/.archon/bindings/leex279/reward-hacker/dynamous-community.archon-software-factory-leex279-reward-hacker-order-fde1077aec12.json \
+    --input key=issue-3 --input source=https://github.com/leex279/reward-hacker/issues/3
+  ```
+- Watch with `archon workflow runs --item issue-3`.
+
+**Process rule adopted:** all work is tracked through GitHub issues, and there is no PR without an issue. This includes committing this audit log and the factory settings file.
+
+**Files changed**
+- Repo (PR #2, issue #1): `AGENTS.md`, `CLAUDE.md`, `.claude/skills/**`, `.agents/skills/**`, `docs/audit-log.md`
+- Outside the repo: `~/.archon/bindings/reward-hacker/models.yaml`, `~/.archon/bindings/leex279/reward-hacker/*.json` (102), the triggers directory (98 registered), the pack updated in `~/.archon/plugins`
