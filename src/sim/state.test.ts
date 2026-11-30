@@ -18,7 +18,15 @@ it('advances one tick without mutating the input state', () => {
 })
 
 it('produces the same result from the same starting state', () => {
-  const state = createState(5, 4, { x: 1, y: 2 })
+  function advanceTwice() {
+    const first = step(createState(5, 4, { x: 1, y: 2 }))
+    return [first, step(first)]
+  }
 
-  expect(step(step(state))).toEqual(step(step(state)))
+  const firstRun = advanceTwice()
+  const secondRun = advanceTwice()
+
+  expect(firstRun.map(({ tick }) => tick)).toEqual([1, 2])
+  expect(secondRun.map(({ tick }) => tick)).toEqual([1, 2])
+  expect(firstRun).toEqual(secondRun)
 })

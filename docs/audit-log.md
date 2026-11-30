@@ -207,3 +207,27 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `docs/audit-log.md`
+
+---
+
+## Entry 5 — 2026-11-30 — Correct scaffold review findings
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Changes**
+
+- The page starts in `src/ui/`. The renderer in `src/render/` draws blank cells from the simulation dimensions. The page uses 3 px side padding and 1 px grid gaps to meet the cell size in spec §7.
+- Vitest uses its default test discovery. The app typechecks both simulation test naming conventions, and the pure simulation pass checks the source. The root typecheck guards strict null checking.
+
+**Executed and verified**
+
+- A clean staged snapshot passed `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/sim/state.test.ts` and `pnpm build`.
+- Headless Chromium showed 35 blank cells without horizontal scrolling on `pnpm dev` at 375 × 667 and 320 × 568, and on `pnpm preview` at 375 × 667. A 9 × 7 state rendered 63 blank cells at 375 × 667 with a minimum cell size of 40.109 × 40.141 px and a document scroll width of 375 px.
+- `pnpm exec vitest list --filesOnly` found the existing sim test, a scratch `.spec.ts` in `src/sim/` and a scratch `.test.ts` in `tools/`. Typecheck passed with both scratch tests present.
+- In scratch, returning a constant tick of 1 failed the repeatability test with `[1, 1]` instead of `[1, 2]`. Disabling `strict` failed typecheck with TS2578 in `src/strict.typecheck.ts`. Adding `window.innerWidth` to the simulation failed the separate sim pass with TS2304. After restoring the files, typecheck and all three simulation tests passed.
+
+**Files changed**
+
+- `README.md`, `index.html`, `src/render/board.ts`, `src/sim/state.test.ts`, `src/sim/tsconfig.json`, `src/strict.typecheck.ts`, the page entry and stylesheet moved to `src/ui/`, `tsconfig.json`, `vite.config.ts` (removed), and this audit log.
