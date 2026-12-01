@@ -11,12 +11,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, level and tuning JSON, shared result copy, headless Vitest tests and CI. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, headless Vitest tests and CI. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Tests that exercise the DOM use the existing Vitest fake DOM (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Next** | Build the level solver (#11), then continue with first-minute polish and intent preview. |
+| **Follow-ups** | #16 Shiny's additional shortest wins and #17 coverage for unregistered level files. |
+| **Next** | Continue with first-minute polish and intent preview. |
 
 ---
 
@@ -534,7 +535,114 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 17 — 2026-12-01 — Board dimensions regression test ([issue #6](https://github.com/leex279/reward-hacker/issues/6))
+## Entry 17 — 2026-12-01 — Level solver and CI check (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Run the existing simulation for each distinct tray placement on floor cells. Enumerate identical tiles as combinations and retain wins at every tile count.
+- All three shipped levels match their declared pars. Detour has four one-tile wins and Shiny has six, including the route at (2,3) in spec §13. The extra shortest wins trigger warnings. Filed [#16](https://github.com/leex279/reward-hacker/issues/16) for Shiny and [#17](https://github.com/leex279/reward-hacker/issues/17) for future unregistered level files.
+
+**Executed and verified**
+
+- `pnpm add -D tsx @types/node@22` added the CLI runner and types for the CI Node version. `pnpm install --frozen-lockfile` succeeded in a scratch copy.
+- `pnpm typecheck`, `pnpm build`, and `pnpm test tools/solve.test.ts src/sim/levels.test.ts src/sim/level.test.ts` passed. The focused run passed 66 tests and enumerated 37,882 placements in the 125 ms three-tile test on a 9 × 7 board.
+- `pnpm solve` passed with two warnings. `pnpm solve ch1-03` reported six wins and one warning, and `pnpm solve nope` exited 1.
+- Scratch runs of `pnpm solve` exited 1 for an unsolvable level, a wrong par, and a losing declared solution. The restored catalog exited 0.
+
+**Files changed**
+
+- `tools/`, `src/sim/levels.ts`, `package.json`, and `pnpm-lock.yaml` for the solver and CLI.
+- `.github/workflows/ci.yml`, `README.md`, and this audit log for the CI step and its usage.
+
+---
+
+## Entry 18 — 2026-12-01 — Address the solver review (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- `--all-solutions` prints each winning placement. The default lists shortest wins and counts the rest by tile count.
+- The declared solution is the warning baseline at every tile count. Drafts without one still get solvability and par checks. PR #18 reports all six Shiny wins at par 1 and warns about five alternatives.
+
+**Executed and verified**
+
+- Merged `main` at `5f631fc` into draft PR #18's branch and preserved both audit entries.
+- In a scratch checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`, and the 67 affected tests passed. The board test verifies 37,882 runs for a three-tile tray on a 9 × 7 grid.
+- The process tests run `pnpm solve` with isolated level fixtures. Removing the failure exit code broke both negative cases. Ignoring IDs, suppressing warnings, and omitting above-par wins from either the warning or the full report each broke the corresponding test.
+- All 12 solver tests passed after rewording diagnostics and adding a valid wall to Detour in the scratch copy. `pnpm solve ch1-02` still passed with par 1.
+- `pnpm solve` and `pnpm solve --all-solutions ch1-03` passed with the expected warnings. `pnpm solve nope` exited 1.
+
+**Files changed**
+
+- `tools/solve.ts`, `tools/solve-cli.ts` and their tests, plus `README.md` and this audit log.
+
+---
+
+## Entry 19 — 2026-12-01 — Attribute solver diagnostics to levels (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Added level IDs to CLI warning and failure lines so they can be read independently in CI logs.
+- In a scratch checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`, and all 68 affected tests passed. `pnpm solve` and `pnpm solve --all-solutions` checked all three levels and named Detour and Shiny in their warnings. `pnpm solve nope` exited 1.
+- The process tests caught missing diagnostic IDs, zero par reported as unsolvable, declared par printed as computed, truncated shortest wins, an empty report for `--all-solutions` alone, and suppressed failure exits.
+- All six process tests passed with exit code 2 for failures, reordered reports and placements, decorated diagnostics, and revised report punctuation and coordinate spacing.
+
+**Files changed**
+
+- `tools/solve-cli.ts`, `tools/solve-cli.test.ts` and this audit log.
+
+---
+
+## Entry 20 — 2026-12-01 — Verify solver report values and placement sets (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- The CLI tests check reported par and totals, tile identity and empty placements, both documented forms of `--all-solutions`, warning severity, and unknown IDs. The Longer fixture declares a valid two-tile win and expects three alternatives at computed par 1.
+- The Shiny test checks the six wins as an unordered set. The 9×7 test checks 37,882 simulations and all 35,990 three-tile wins.
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`, and all 15 focused tests passed in a scratch checkout. `pnpm solve --all-solutions ch1-03` printed all six cookie wins and one warning.
+- Nine scratch regressions triggered the expected failures. All 15 focused tests passed with `Level` before IDs, reordered wins, revised wording and spacing, and separate 5.5-second delays in the compact and expanded subprocesses.
+
+**Files changed**
+
+- `tools/solve-cli.test.ts`, `tools/solve.test.ts` and this audit log.
+
+---
+
+## Entry 21 — 2026-12-01 — Repair Windows solver test tooling (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Reproduced both Windows failures on Node 22.17.0. The official standalone pnpm 10.29.2 ran `solve` successfully, and the old test launcher failed by passing `pnpm.exe` to Node. The launcher now invokes standalone pnpm directly and uses Node for JavaScript entry points.
+- At the same 170-character checkout depth, `.npmrc` shortened Vitest's manifest path from 283 to 256 characters and restored `import('vitest/node')`. A clean frozen install and a frozen reinstall both worked. The lockfile hash matched after the clean install.
+- All 15 focused solver tests passed in the deep checkout with Corepack and standalone pnpm. `pnpm typecheck`, `pnpm build`, `pnpm solve`, and the standalone Shiny report passed.
+- The tests use a fixed synthetic catalog and check shipped Shiny's six wins through the CLI. The two test files shrank by 11 lines. All 15 tests accepted an extra registered level and changed diagnostic labels, placement wording, and total wording in scratch. Truncating Shiny, changing the tile to a coin, or decrementing the solution total failed the relevant test.
+
+**Files changed**
+
+- `.npmrc`, `tools/solve-cli.test.ts`, `tools/solve.test.ts` and this audit log.
+
+---
+
+## Entry 22 — 2026-12-01 — Board dimensions regression test ([issue #6](https://github.com/leex279/reward-hacker/issues/6))
 
 **Prompt**
 
@@ -556,7 +664,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 18 — 2026-12-01 — Check final board track counts (#6)
+## Entry 23 — 2026-12-01 — Check final board track counts (#6)
 
 **Prompt**
 
