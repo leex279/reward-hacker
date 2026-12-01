@@ -28,11 +28,13 @@ describe('Chapter 1', () => {
 
   it('finds all six one-tile wins for Shiny, including the declared one at (2,3)', () => {
     const result = solve(shiny)
+    const wins = [
+      [cookie(0, 3)], [cookie(1, 3)], [cookie(2, 3)], [cookie(0, 4)], [cookie(1, 4)], [cookie(2, 4)],
+    ]
 
     expect(result.par).toBe(1)
-    expect(result.solutions).toEqual([
-      [cookie(0, 3)], [cookie(1, 3)], [cookie(2, 3)], [cookie(0, 4)], [cookie(1, 4)], [cookie(2, 4)],
-    ])
+    expect(result.solutions).toHaveLength(wins.length)
+    expect(result.solutions).toEqual(expect.arrayContaining(wins))
     const { errors, warnings } = checkLevel(result)
     expect(errors).toEqual([])
     expect(warnings).toHaveLength(1)
@@ -72,12 +74,16 @@ it('tries only the empty placement when a tray kind has zero tiles', () => {
   expect(solve(level)).toMatchObject({ par: undefined, solutions: [], runs: 1 })
 })
 
-it('simulates each combination once for a three-tile tray on a 9 × 7 board', () => {
+it('simulates each combination once and retains three-tile wins on a 9 × 7 board', () => {
   const floor = '.........'
   const level = parseLevel({
     id: 'wide', name: 'Wide', caption: 'Find the flag.',
     rows: [floor, floor, floor, 'R.......F', floor, floor, floor], tray: { cookie: 3 }, par: 0,
   })
 
-  expect(solve(level).runs).toBe(1 + 61 + 1830 + 35990)
+  const result = solve(level)
+  const threeTileWins = result.solutions.filter((solution) => solution.length === 3)
+
+  expect(result.runs).toBe(1 + 61 + 1_830 + 35_990)
+  expect(threeTileWins).toHaveLength(35_990)
 })

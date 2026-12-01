@@ -525,3 +525,22 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `tools/solve-cli.ts`, `tools/solve-cli.test.ts` and this audit log.
+
+---
+
+## Entry 17 — 2026-12-01 — Verify solver report values and placement sets (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- The CLI tests check reported par and totals, tile identity and empty placements, both documented forms of `--all-solutions`, warning severity, and unknown IDs. The Longer fixture declares a valid two-tile win and expects three alternatives at computed par 1.
+- The Shiny test checks the six wins as an unordered set. The 9×7 test checks 37,882 simulations and all 35,990 three-tile wins.
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`, and all 15 focused tests passed in a scratch checkout. `pnpm solve --all-solutions ch1-03` printed all six cookie wins and one warning.
+- Nine scratch regressions triggered the expected failures. All 15 focused tests passed with `Level` before IDs, reordered wins, revised wording and spacing, and separate 5.5-second delays in the compact and expanded subprocesses.
+
+**Files changed**
+
+- `tools/solve-cli.test.ts`, `tools/solve.test.ts` and this audit log.
