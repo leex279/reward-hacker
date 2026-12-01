@@ -751,3 +751,23 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts`, `.github/workflows/ci.yml`, ADR 0002 and this audit log.
+
+---
+
+## Entry 27 — 2026-12-01 — Count empty grid tracks in Chromium (#6)
+
+**Prompt**
+
+> Make the shared fixture check the effective grid track counts after paint, including empty tracks. Ignore grid line names. Keep the cell size, containment and 40 px rectangle checks.
+
+**Executed and verified**
+
+- On `af6ab40`, forcing `--rows` to 7 and setting a six-row minimum in CSS each passed both browser cases.
+- Count the resolved track sizes that Chromium reports after paint, skipping bracketed line names. Use cell rectangles for the 40 px minimum and horizontal containment. [CSS Grid resolved track lists](https://www.w3.org/TR/css-grid-1/#resolved-track-list)
+- The revised 7 × 5 case rejected seven rows from the renderer and six rows from the stylesheet. The 9 × 7 case passed both probes. Both fixtures passed with named lines, including a name with an escaped bracket.
+- The earlier renderer, stylesheet, cell size, and overflow probes still failed on their intended checks. After restoring the source, both Chromium cases and all three Node app cases passed.
+- The frozen install, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch.
+
+**Files changed**
+
+- `src/render/board.browser.test.ts` and this audit log.

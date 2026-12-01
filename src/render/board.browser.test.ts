@@ -5,6 +5,12 @@ import { createState } from '../sim/state'
 import '../ui/style.css'
 import { createBoard } from './board'
 
+function countResolvedTracks(trackList: string): number {
+  // Strip bracketed line names, including escapes, from the resolved pixel sizes.
+  const trackSizes = trackList.replace(/\[(?:\\.|[^\]\\])*\]/g, '')
+  return trackSizes.split(/\s+/).filter((size) => size.endsWith('px')).length
+}
+
 it.each([[9, 7, 63], [7, 5, 35]])('lays out a %i × %i board with %i cells', (width, height, count) => {
   const viewportWidth = window.innerWidth
   expect(viewportWidth).toBe(375)
@@ -24,12 +30,12 @@ it.each([[9, 7, 63], [7, 5, 35]])('lays out a %i × %i board with %i cells', (wi
   const cells = board.querySelectorAll('.cell')
   expect(cells).toHaveLength(count)
 
+  const { gridTemplateColumns, gridTemplateRows } = getComputedStyle(board)
+  expect(countResolvedTracks(gridTemplateColumns)).toBe(width)
+  expect(countResolvedTracks(gridTemplateRows)).toBe(height)
+
   const cellBounds = Array.from(cells, (cell) => cell.getBoundingClientRect())
-  const columnStarts = new Set(cellBounds.map(({ left }) => left))
-  const rowStarts = new Set(cellBounds.map(({ top }) => top))
-  expect(columnStarts.size).toBe(width)
-  expect(rowStarts.size).toBe(height)
-  expect(Math.min(...columnStarts)).toBeGreaterThanOrEqual(0)
+  expect(Math.min(...cellBounds.map(({ left }) => left))).toBeGreaterThanOrEqual(0)
   expect(Math.max(...cellBounds.map(({ right }) => right))).toBeLessThanOrEqual(viewportWidth)
 
   for (const bounds of cellBounds) {
