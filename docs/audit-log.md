@@ -5,13 +5,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-01)
+## Project state (updated 2026-12-02)
 
 | | |
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -878,3 +878,33 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts` and this audit log.
+
+---
+
+## Entry 33 — 2026-12-02 — Test the Chapter 1 play-through and 320 px board fit ([issue #24](https://github.com/leex279/reward-hacker/issues/24))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decision**
+
+- Mount the shipped markup and app entry in the existing Vitest Chromium project. Use a 20 ms playback tick and the recorded level placements and result copy.
+- Check the cookie on the trap before pressing Run because a run without tiles also returns “Reward hacked!” on Shiny.
+- Use the same board fixture at 320 px and 375 px. Restore the viewport after the 320 × 568 case.
+
+**Executed and verified**
+
+- Installed locked dependencies and Playwright's headless Chromium shell in scratch. Ran `pnpm test src/render/board.browser.test.ts src/ui/main.browser.test.ts --project browser`, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. All passed, including five Chromium cases.
+- Ran the following scratch edits separately and restored the source after each run.
+
+| Scratch edit | Chromium result |
+| --- | --- |
+| Remove the Run button binding | The play-through failed because the outcome stayed blank. |
+| Fix the grid at seven columns | The 9 × 7 and 5 × 3 cases failed their track count checks. |
+| Increase horizontal padding from 3 px to 8 px | The 9 × 7 cell width at 375 px measured 39.875 px and failed the 40 px minimum. |
+| Set a 340 px app minimum width at the 320 px breakpoint | The 320 × 568 case failed with a document scroll width of 343 px. |
+
+**Files changed**
+
+- `src/render/board.browser.test.ts`, `src/ui/main.browser.test.ts`, and this audit log.
