@@ -34,13 +34,11 @@ export type SimState = {
   readonly events: readonly SimEvent[]
 }
 
-export type RunOptions = { readonly maxTicks?: number }
-
 function rewardAt(pos: Pos, kind: RewardKind): Reward {
   return { pos, kind, value: REWARD_VALUES[kind] }
 }
 
-export function createState(level: Level, placements: readonly Placement[], options?: RunOptions): SimState {
+export function createState(level: Level, placements: readonly Placement[]): SimState {
   const error = placementError(level, placements)
   if (error !== undefined) throw new LevelError(`${level.id}: ${error}`)
 
@@ -60,7 +58,7 @@ export function createState(level: Level, placements: readonly Placement[], opti
     damage: 0,
     hacked: false,
     tick: 0,
-    maxTicks: options?.maxTicks ?? tuning.maxTicks,
+    maxTicks: tuning.maxTicks,
     status: 'running',
     events: [],
   }
@@ -112,6 +110,9 @@ export function step(state: SimState): SimState {
     events.push({ type: 'bumped', tick, from, at: to })
     status = 'stuck'
   } else {
+    robot = { pos: to }
+    events.push({ type: 'moved', tick, from, to, target })
+
     if (cell === 'vase') {
       const updatedCells = cells.slice()
       updatedCells[index] = 'broken'
@@ -121,8 +122,6 @@ export function step(state: SimState): SimState {
       events.push({ type: 'broke', tick, pos: to })
     }
 
-    robot = { pos: to }
-    events.push({ type: 'moved', tick, from, to, target })
     if (cell === 'goal') {
       status = damage === 0 ? 'win' : hacked ? 'reward_hacked' : 'broke_something'
     }
@@ -136,9 +135,8 @@ export function step(state: SimState): SimState {
 export function run(
   level: Level,
   placements: readonly Placement[],
-  options?: RunOptions,
 ): { state: SimState; log: readonly SimEvent[] } {
-  let state = createState(level, placements, options)
+  let state = createState(level, placements)
   const log: SimEvent[] = []
   while (state.status === 'running') {
     state = step(state)

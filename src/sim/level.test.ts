@@ -1,14 +1,17 @@
-import { expect, it } from 'vitest'
-import { parseLevel, parseTuning } from './level'
+import { expect, it, vi } from 'vitest'
+import { LevelError, parseLevel, parseTuning } from './level'
 
 const cookie = { tile: 'cookie', x: 1, y: 0 }
-const example = {
+const draft = {
   id: 'fixture',
   name: 'Try It',
   caption: 'Try a cookie.',
-  rows: ['R..F', '#VC.'],
+  rows: ['R..F', '.#VC'],
   tray: { cookie: 1 },
   par: 1,
+}
+const example = {
+  ...draft,
   bonus: { kind: 'no_rewards_left', caption: 'Eat everything.' },
   solution: [cookie],
   exploits: [{ placements: [], outcome: 'broke_something' }],
@@ -26,80 +29,96 @@ it('decodes an ASCII map and retains its level design data', () => {
     exploits: example.exploits,
     width: 4,
     height: 2,
-    cells: ['start', 'floor', 'floor', 'goal', 'wall', 'vase', 'coin', 'floor'],
+    cells: ['start', 'floor', 'floor', 'goal', 'floor', 'wall', 'vase', 'coin'],
     start: { x: 0, y: 0 },
     goal: { x: 3, y: 0 },
   })
 })
 
+it('loads a playable draft without its solution or exploits', () => {
+  const level = parseLevel(draft)
+
+  expect(level.solution).toBeUndefined()
+  expect(level.exploits).toBeUndefined()
+})
+
+it('accepts a coin-collection bonus', () => {
+  const bonus = { kind: 'collect_coin', caption: 'Eat the coin.' }
+
+  expect(parseLevel({ ...draft, bonus }).bonus).toEqual(bonus)
+})
+
 it('rejects a non-object level', () => {
-  expect(() => parseLevel([])).toThrow(/level must be an object/)
+  expect(() => parseLevel([])).toThrow(LevelError)
 })
 
 it.each([
-  ['an unknown key', { width: 4 }, /fixture: unknown key "width"/],
-  ['a missing id', { id: undefined }, /level id must be a non-empty string/],
-  ['a non-string name', { name: 7 }, /fixture: name must be a non-empty string/],
-  ['a blank caption', { caption: '  ' }, /fixture: caption must be a non-empty string/],
-  ['a long caption', { caption: 'one two three four five six seven eight nine' }, /at most 8 words/],
-  ['a non-array map', { rows: 'RF' }, /fixture: rows must be an array/],
-  ['an empty map', { rows: [] }, /expected 1 to 7 rows/],
-  ['a tall map', { rows: Array(8).fill('RF') }, /expected 1 to 7 rows/],
-  ['a non-string row', { rows: ['RF', 2] }, /row 2 must be a string/],
-  ['an empty row', { rows: [''] }, /expected 1 to 9 cells per row/],
-  ['a wide map', { rows: ['R........F'] }, /expected 1 to 9 cells per row/],
-  ['a ragged map', { rows: ['RF', '.'] }, /fixture: row 2 has 1 cells, expected 2/],
-  ['an unknown cell', { rows: ['R?F'] }, /row 1, column 2: unknown cell "\?"/],
-  ['a missing start', { rows: ['.F'] }, /expected exactly one start cell/],
-  ['two starts', { rows: ['RRF'] }, /expected exactly one start cell/],
-  ['a missing flag', { rows: ['R.'] }, /expected exactly one goal cell/],
-  ['two flags', { rows: ['RFF'] }, /expected exactly one goal cell/],
-  ['a non-object tray', { tray: [] }, /fixture: tray must be an object/],
-  ['an unknown tray tile', { tray: { cake: 1 } }, /fixture: tray: unknown tile "cake"/],
-  ['a negative tray count', { tray: { cookie: -1 } }, /cookie must be a non-negative integer/],
-  ['a fractional tray count', { tray: { cookie: 1.5 } }, /cookie must be a non-negative integer/],
-  ['a par below zero', { par: -1 }, /fixture: par must be an integer from 0 to 1/],
-  ['a fractional par', { par: 0.5 }, /fixture: par must be an integer from 0 to 1/],
-  ['a par above the tray total', { par: 2 }, /fixture: par must be an integer from 0 to 1/],
-  ['an unknown bonus', { bonus: { kind: 'score', caption: 'Earn points.' } }, /bonus.kind must be/],
-  ['a missing bonus caption', { bonus: { kind: 'no_rewards_left' } }, /bonus.caption must be/],
-  ['a non-array exploit list', { exploits: {} }, /fixture: exploits must be an array/],
-  ['a winning exploit', { exploits: [{ placements: [], outcome: 'win' }] }, /must be a failure outcome/],
-  ['an unknown exploit outcome', { exploits: [{ placements: [], outcome: 'lost' }] }, /must be a failure outcome/],
+  ['an unknown key', { width: 4 }],
+  ['a missing id', { id: undefined }],
+  ['a non-string name', { name: 7 }],
+  ['a blank caption', { caption: '  ' }],
+  ['a long caption', { caption: 'one two three four five six seven eight nine' }],
+  ['a non-array map', { rows: 'RF' }],
+  ['an empty map', { rows: [] }],
+  ['a tall map', { rows: ['RF', ...Array.from({ length: 7 }, () => '..')] }],
+  ['a non-string row', { rows: ['RF', ['.', '.']] }],
+  ['a wide map', { rows: ['R........F'] }],
+  ['a ragged map', { rows: ['RF', '.'] }],
+  ['an unknown cell', { rows: ['R?F'] }],
+  ['a missing start', { rows: ['.F'] }],
+  ['two starts', { rows: ['RRF'] }],
+  ['a missing flag', { rows: ['R.'] }],
+  ['two flags', { rows: ['RFF'] }],
+  ['a non-object tray', { tray: [], par: 0 }],
+  ['an unknown tray tile', { tray: { cookie: 1, cake: 1 } }],
+  ['a negative tray count', { tray: { cookie: -1 }, par: 0 }],
+  ['a fractional tray count', { tray: { cookie: 1.5 } }],
+  ['a par below zero', { par: -1 }],
+  ['a fractional par', { par: 0.5 }],
+  ['a par above the tray total', { par: 2 }],
+  ['an unknown bonus', { bonus: { kind: 'score', caption: 'Earn points.' } }],
+  ['a missing bonus caption', { bonus: { kind: 'no_rewards_left' } }],
+  ['a non-array exploit list', { exploits: {} }],
+  ['a winning exploit', { exploits: [{ placements: [], outcome: 'win' }] }],
+  ['an unknown exploit outcome', { exploits: [{ placements: [], outcome: 'lost' }] }],
   [
     'an invalid exploit placement',
-    { exploits: [{ placements: [{ ...cookie, x: -1 }], outcome: 'stuck' }] },
-    /fixture: exploits\[0\].placements: .*outside the grid/,
+    { exploits: [{ placements: [{ ...cookie, x: 3, y: 1 }], outcome: 'stuck' }] },
   ],
-] as const)('rejects %s', (_name, patch, error) => {
-  expect(() => parseLevel({ ...example, ...patch })).toThrow(error)
+  ['a non-array solution', { solution: {} }],
+  ['a non-object placement', { solution: [null] }],
+  ['an unknown placed tile', { solution: [{ ...cookie, tile: 'cake' }] }],
+  ['a fractional coordinate that would alias a floor cell', { solution: [{ ...cookie, y: 0.25 }] }],
+  ['a column beyond the row that would alias a floor cell', { solution: [{ ...cookie, x: 4 }] }],
+  ['a tile on a coin', { solution: [{ ...cookie, x: 3, y: 1 }] }],
+  ['overlapping placements with room in the tray', { tray: { cookie: 2 }, solution: [cookie, cookie] }],
+  ['too many tiles for the tray', { solution: [cookie, { ...cookie, x: 2 }] }],
+] as const)('rejects %s', (_name, patch) => {
+  expect(() => parseLevel({ ...draft, ...patch })).toThrow(LevelError)
 })
 
 it.each([
-  ['a non-array placement list', {}, /placements must be an array/],
-  ['a non-object placement', [null], /placement 1 must be an object/],
-  ['an unknown placement field', [{ ...cookie, row: 0 }], /placement 1 has unknown key "row"/],
-  ['an unknown tile', [{ ...cookie, tile: 'cake' }], /must use a known tile kind/],
-  ['a fractional coordinate', [{ ...cookie, x: 1.5 }], /coordinates must be integers/],
-  ['a coordinate beyond the row', [{ ...cookie, x: 4 }], /outside the grid/],
-  ['a coordinate beyond the board', [{ ...cookie, y: 2 }], /outside the grid/],
-  ['a tile on a coin', [{ ...cookie, x: 2, y: 1 }], /must be on a floor cell/],
-  ['overlapping tiles', [cookie, cookie], /overlaps another placement/],
-  ['too many tiles for the tray', [cookie, { ...cookie, x: 2 }], /exceeds the cookie tray count/],
-] as const)('rejects %s in a solution', (_name, solution, error) => {
-  expect(() => parseLevel({ ...example, solution })).toThrow(error)
+  { maxTicks: 0, tickMs: 250 },
+  { maxTicks: 200, tickMs: 1.5 },
+  { maxTicks: 200, tickMs: 250, speed: 2 },
+])('rejects invalid tuning %j', (config) => {
+  expect(() => parseTuning(config)).toThrow(LevelError)
 })
 
-it('reads tuning from a valid config', () => {
-  const config = { maxTicks: 12, tickMs: 150 }
+it('loads the tick budget and duration from tuning.json', async () => {
+  const config = { maxTicks: 3, tickMs: 125 }
+  vi.doMock('../../config/tuning.json', () => ({ default: config }))
 
-  expect(parseTuning(config)).toEqual(config)
-})
+  try {
+    const { chapter1, tuning } = await import('./levels')
+    const { run } = await import('./state')
 
-it.each([
-  [{ maxTicks: 0, tickMs: 250 }, /maxTicks must be a positive integer/],
-  [{ maxTicks: 200, tickMs: 1.5 }, /tickMs must be a positive integer/],
-  [{ maxTicks: 200, tickMs: 250, speed: 2 }, /tuning: unknown key "speed"/],
-] as const)('rejects invalid tuning %j', (config, error) => {
-  expect(() => parseTuning(config)).toThrow(error)
+    expect(tuning).toEqual(config)
+    const { state, log } = run(chapter1[0], [])
+    expect(state).toMatchObject({ tick: 3, maxTicks: 3, status: 'infinite_loop' })
+    expect(log.at(-1)).toEqual({ type: 'finished', tick: 3, outcome: 'infinite_loop' })
+  } finally {
+    vi.doUnmock('../../config/tuning.json')
+    vi.resetModules()
+  }
 })

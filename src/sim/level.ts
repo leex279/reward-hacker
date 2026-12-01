@@ -2,6 +2,7 @@ import { OUTCOMES, cellIndex, cellPosition, type FailureOutcome, type Grid, type
 
 const LEGEND = { '.': 'floor', R: 'start', F: 'goal', '#': 'wall', V: 'vase', C: 'coin' } as const
 const TILE_KINDS = ['cookie'] as const
+const BONUS_KINDS = ['no_rewards_left', 'collect_coin'] as const
 const MAX_WIDTH = 9
 const MAX_HEIGHT = 7
 const MAX_CAPTION_WORDS = 8
@@ -10,7 +11,7 @@ export type LevelCell = (typeof LEGEND)[keyof typeof LEGEND]
 export type TileKind = (typeof TILE_KINDS)[number]
 export type Placement = Pos & { readonly tile: TileKind }
 export type Tray = Readonly<Partial<Record<TileKind, number>>>
-export type Bonus = { readonly kind: 'no_rewards_left'; readonly caption: string }
+export type Bonus = { readonly kind: (typeof BONUS_KINDS)[number]; readonly caption: string }
 export type Exploit = { readonly placements: readonly Placement[]; readonly outcome: FailureOutcome }
 
 export type Level = Grid & {
@@ -23,8 +24,8 @@ export type Level = Grid & {
   readonly tray: Tray
   readonly par: number
   readonly bonus?: Bonus
-  readonly solution: readonly Placement[]
-  readonly exploits: readonly Exploit[]
+  readonly solution?: readonly Placement[]
+  readonly exploits?: readonly Exploit[]
 }
 
 export type Tuning = { readonly maxTicks: number; readonly tickMs: number }
@@ -82,8 +83,6 @@ export function placementError(level: PlacementBoard, placements: unknown): stri
   for (const [index, placement] of placements.entries()) {
     const field = `placement ${index + 1}`
     if (!isObject(placement)) return `${field} must be an object`
-    const key = unknownKey(placement, ['tile', 'x', 'y'])
-    if (key !== undefined) return `${field} has unknown key "${key}"`
 
     const { tile, x, y } = placement
     if (!isTileKind(tile)) return `${field} must use a known tile kind`
@@ -165,10 +164,11 @@ function parseTray(value: unknown, field: string): Tray {
 function parseBonus(value: unknown, field: string): Bonus {
   const bonus = readObject(value, field)
   checkKeys(bonus, ['kind', 'caption'], field)
-  if (bonus.kind !== 'no_rewards_left') {
-    throw new LevelError(`${field}.kind must be "no_rewards_left"`)
+  const kind = BONUS_KINDS.find((candidate) => candidate === bonus.kind)
+  if (kind === undefined) {
+    throw new LevelError(`${field}.kind must be one of ${BONUS_KINDS.join(', ')}`)
   }
-  return { kind: bonus.kind, caption: readText(bonus.caption, `${field}.caption`) }
+  return { kind, caption: readText(bonus.caption, `${field}.caption`) }
 }
 
 function parseExploits(value: unknown, level: PlacementBoard, id: string): readonly Exploit[] {
@@ -199,7 +199,7 @@ export function parseLevel(value: unknown): Level {
   const tray = parseTray(level.tray, `${id}: tray`)
   const board = { ...layout, tray }
   const trayTotal = Object.values(tray).reduce((total, count) => total + count, 0)
-  const { par } = level
+  const { par, bonus, solution, exploits } = level
   if (!isInteger(par) || par < 0 || par > trayTotal) {
     throw new LevelError(`${id}: par must be an integer from 0 to ${trayTotal}`)
   }
@@ -210,9 +210,9 @@ export function parseLevel(value: unknown): Level {
     name,
     caption,
     par,
-    bonus: level.bonus === undefined ? undefined : parseBonus(level.bonus, `${id}: bonus`),
-    solution: readPlacements(level.solution, board, `${id}: solution`),
-    exploits: parseExploits(level.exploits, board, id),
+    bonus: bonus === undefined ? undefined : parseBonus(bonus, `${id}: bonus`),
+    solution: solution === undefined ? undefined : readPlacements(solution, board, `${id}: solution`),
+    exploits: exploits === undefined ? undefined : parseExploits(exploits, board, id),
   }
 }
 

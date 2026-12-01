@@ -349,3 +349,29 @@ Follow-ups (mid-turn):
 - `config/` for Chapter 1 levels and tuning.
 - `src/ui/main.ts` and `tsconfig.json` for loading the first level in the preview.
 - `README.md` and this audit log for the project status.
+
+---
+
+## Entry 9 — 2026-12-01 — Address the review of #9
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Emit `ate` first and `moved` before `broke` on a vase tick so replay consumers can follow the event log in order.
+- Make `solution` and `exploits` optional for level drafts. Keep the shipped records and verify them against fixed Detour and Shiny scenarios.
+- Accept caller metadata on placements and recognize `collect_coin` bonus metadata. Use the validated tuning file as the sole source of new runs' tick budgets.
+
+**Executed and verified**
+
+- The focused state tests reproduced the reversed events and the rejection of a valid placement carrying caller metadata before the fixes.
+- `pnpm install --frozen-lockfile`, `pnpm typecheck` and `pnpm build` passed using a scratch profile.
+- `pnpm test src/sim/state.test.ts src/sim/level.test.ts src/sim/levels.test.ts` passed 67 tests.
+- In a scratch copy, the targeted tests caught 17 independent regressions in targeting, movement, damage, terminal events, level records, Shiny's layout and par, tuning and validation. Changing the error wording kept all 41 rejection tests green.
+
+**Files changed**
+
+- `src/sim/state.ts`, `src/sim/level.ts` and the three simulation test files.
+- `README.md` and this audit log.
