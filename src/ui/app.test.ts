@@ -36,7 +36,10 @@ class TestElement extends EventTarget {
   private readonly styleProperties = new Map<string, string>()
   readonly style = {
     transform: '',
-    setProperty: (name: string, value: string): void => { this.styleProperties.set(name, value) },
+    setProperty: (name: string, value: string, priority = ''): void => {
+      if (priority !== '' && priority.toLowerCase() !== 'important') return
+      this.styleProperties.set(name, value)
+    },
     getPropertyValue: (name: string): string => this.styleProperties.get(name) ?? '',
   }
   readonly getAnimations = vi.fn<() => object[]>(() => [])

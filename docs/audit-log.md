@@ -680,3 +680,21 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.test.ts`, ADR 0002 and this audit log.
+
+---
+
+## Entry 24 — 2026-12-01 — Honor CSS write priorities in the app tests (#6)
+
+**Prompt**
+
+> Make the fake style setter behave like CSSOM `setProperty`. It should accept an omitted or empty priority and a case-insensitive `important`. It should ignore any write with another non-empty priority. Keep the final-value assertions.
+
+**Executed and verified**
+
+- Merged `main` at `4d16608` into draft PR #21's branch and preserved the solver and renderer audit entries.
+- The previous setter passed all five app tests with `!important` on either `--cols` or `--tick`. The revised setter applies the CSSOM priority rule for these writes. The invalid column priority now fails all three board fixtures and the invalid tick priority fails only the playback test. Omitted, empty, and mixed-case `important` priorities each pass all five tests. [CSSOM `setProperty()`](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty)
+- `pnpm install --frozen-lockfile`, `pnpm test src/ui/app.test.ts`, `pnpm typecheck`, `pnpm solve` and `pnpm build` passed in a scratch copy. The solver verified all three levels and printed the two expected alternative-placement warnings.
+
+**Files changed**
+
+- `src/ui/app.test.ts` and this audit log.
