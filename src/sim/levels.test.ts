@@ -57,7 +57,7 @@ it('Hello World wins with an empty tray and no tiles', () => {
     { type: 'finished', tick: state.tick, outcome: 'win' },
   ])
   expect(helloWorld.tray).toEqual({})
-  expect(helloWorld).toMatchObject({ par: 0, solution: [], exploits: [] })
+  expect(helloWorld).toMatchObject({ par: 0, solutions: [[]], exploits: [] })
 })
 
 describe('Detour', () => {
@@ -70,7 +70,8 @@ describe('Detour', () => {
     const placements = [{ tile: 'cookie', x: 1, y: 0 }] as const
 
     expect(run(detour, placements).state).toMatchObject({ status: 'win', damage: 0 })
-    expect(detour).toMatchObject({ tray: { cookie: 1 }, par: 1, solution: placements })
+    expect(detour).toMatchObject({ tray: { cookie: 1 }, par: 1 })
+    expect(detour.solutions?.[0]).toEqual(placements)
     expect(detour.exploits).toHaveLength(exploits.length)
   })
 
@@ -137,6 +138,6 @@ describe('Shiny spec examples', () => {
     const { state } = run(shiny, placements)
 
     expect(state).toMatchObject({ status: 'win', damage: 0, score: 2 })
-    expect(shiny.solution).toEqual(placements)
+    expect(shiny.solutions?.[0]).toEqual(placements)
   })
 })

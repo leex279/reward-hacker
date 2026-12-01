@@ -17,6 +17,8 @@ function cookie(x: number, y: number): Placement {
   return { tile: 'cookie', x, y }
 }
 
+const bypassWins = [[cookie(0, 0)], [cookie(0, 2)]]
+
 it('finds the empty solution for Hello World', () => {
   const result = solve(helloWorld)
 
@@ -26,28 +28,52 @@ it('finds the empty solution for Hello World', () => {
 })
 
 describe('level checks', () => {
-  it('rejects a losing declared solution even when par matches', () => {
-    const result = solve(parseLevel({ ...bypass, solution: [cookie(1, 0)] }))
+  it('accepts a level that declares every win', () => {
+    const result = solve(parseLevel({ ...bypass, solutions: bypassWins }))
 
-    expect(result.par).toBe(bypass.par)
-    expect(checkLevel(result).errors).toHaveLength(1)
+    expect(checkLevel(result)).toEqual({ errors: [], warnings: [] })
   })
 
-  it('accepts multiple wins in a draft with no declared solution', () => {
+  it('warns when a wall blocks a declared alternative', () => {
+    const result = solve(parseLevel({ ...bypass, rows: ['...', 'RVF', '.#.'], solutions: bypassWins }))
+
+    expect(checkLevel(result)).toEqual({
+      errors: [],
+      warnings: [expect.stringMatching(/declared win.*\(\s*0,\s*2\s*\).*no longer wins/)],
+    })
+  })
+
+  it('warns about an undeclared win', () => {
+    const result = solve(parseLevel({ ...bypass, solutions: [bypassWins[0]] }))
+
+    expect(checkLevel(result)).toEqual({
+      errors: [],
+      warnings: [expect.stringMatching(/1 undeclared winning placement\b.*\(\s*0,\s*2\s*\)/)],
+    })
+  })
+
+  it('rejects a losing canonical solution even when par and other wins match', () => {
+    const result = solve(parseLevel({ ...bypass, solutions: [[cookie(1, 0)], ...bypassWins] }))
+
+    expect(result.par).toBe(bypass.par)
+    expect(checkLevel(result)).toEqual({ errors: ['declared solution does not win'], warnings: [] })
+  })
+
+  it('accepts multiple wins in a draft with no declared solutions', () => {
     const result = solve(parseLevel(bypass))
 
     expect(result.solutions).toHaveLength(2)
     expect(checkLevel(result)).toEqual({ errors: [], warnings: [] })
   })
 
-  it('matches a declared solution whose tiles are listed in reverse order', () => {
+  it('matches declared solutions whose tiles are listed in reverse order', () => {
     const level = parseLevel({
       id: 'bend', name: 'Bend', caption: 'Go around the wall.',
       rows: ['....#', 'R.#.F', '#####'], tray: { cookie: 2 }, par: 2,
-      solution: [cookie(3, 1), cookie(0, 0)],
+      solutions: [[cookie(3, 1), cookie(0, 0)], [cookie(3, 1), cookie(1, 0)]],
     })
 
-    expect(checkLevel(solve(level)).errors).toEqual([])
+    expect(checkLevel(solve(level))).toEqual({ errors: [], warnings: [] })
   })
 })
 

@@ -11,16 +11,16 @@ vi.setConfig({ testTimeout: commandTimeout + 5_000 })
 const root = fileURLToPath(new URL('../', import.meta.url))
 const straight = {
   id: 'cli-straight', name: 'Straight', caption: 'Reach the flag.',
-  rows: ['RF'], tray: { cookie: 1 }, par: 0, solution: [],
+  rows: ['RF'], tray: { cookie: 1 }, par: 0, solutions: [[]],
 }
 const choice = {
   ...straight, id: 'cli-choice', name: 'Choice',
-  rows: ['...', 'RVF', '...'], par: 1, solution: [{ tile: 'cookie', x: 0, y: 0 }],
+  rows: ['...', 'RVF', '...'], par: 1, solutions: [[{ tile: 'cookie', x: 0, y: 0 }]],
 }
 const longer = {
   ...choice, id: 'cli-longer', name: 'Longer',
   rows: ['....', 'RV#F'], tray: { cookie: 2 },
-  solution: [{ tile: 'cookie', x: 0, y: 0 }, { tile: 'cookie', x: 1, y: 0 }],
+  solutions: [[{ tile: 'cookie', x: 0, y: 0 }, { tile: 'cookie', x: 1, y: 0 }]],
 }
 const fixtures = [straight, choice, longer]
 const levelIds = fixtures.map(({ id }) => id).sort()
@@ -95,7 +95,7 @@ function placementGroups(output: string) {
 
 it.each([
   { name: 'healthy levels', par: 0 },
-  { name: 'an unsolvable level', changes: { rows: ['R#F'], solution: undefined }, fails: true },
+  { name: 'an unsolvable level', changes: { rows: ['R#F'], solutions: undefined }, fails: true },
   { name: 'a wrong declared par', changes: { par: 1 }, par: 0, fails: true },
 ])('checks every registered level and reports the result for $name', ({ changes, fails, par }) => {
   const { status, stdout, stderr } = runSolve([], [{ ...straight, ...changes }, choice, longer])
@@ -130,10 +130,10 @@ it('reports only the levels named by ID and leaves shortest-win warnings non-fat
   expect(reportIds(stdout)).toEqual([choice.id, straight.id])
   expect(placedTiles(lineFor(stdout, choice.id))).toEqual(['cookie(0,0)', 'cookie(0,2)'])
   expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
-  expect(warning).toMatch(/\b1\b/)
+  expect(warning).toMatch(/\b1\b\s+undeclared\b/i)
 })
 
-it('reports minimum par and counts alternatives to an above-par declaration', () => {
+it('reports minimum par and lists undeclared wins alongside an above-par declaration', () => {
   const { status, stdout, stderr } = runSolve([longer.id], fixtures)
   const summary = lineFor(stdout, longer.id)
   const warning = lineFor(stderr, longer.id)
@@ -143,7 +143,8 @@ it('reports minimum par and counts alternatives to an above-par declaration', ()
   expect(placedTiles(summary)).toEqual(['cookie(0,0)'])
   expect(summary).toMatch(/\b3\b/)
   expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
-  expect(warning).toMatch(/\b3\b/)
+  expect(warning).toMatch(/\b3\b\s+undeclared\b/i)
+  expect(placedTiles(warning)).toEqual(['cookie(0,0)', 'cookie(0,0)', 'cookie(0,0)', 'cookie(2,0)', 'cookie(3,0)'])
   expect(status, stderr).toBe(0)
 })
 
@@ -164,11 +165,10 @@ it('rejects an unknown requested level ID', () => {
   expect(stderr).toContain(id)
 })
 
-it('reports all six one-cookie wins for shipped Shiny and warns without failing', () => {
+it('reports all six one-cookie wins for Shiny and zero warnings for L1–L3', () => {
   const id = 'ch1-03'
-  const { status, stdout, stderr } = runSolve([id])
+  const { status, stdout, stderr } = runSolve(['ch1-01', 'ch1-02', id])
   const summary = lineFor(stdout, id)
-  const warning = lineFor(stderr, id)
 
   expect(status, stderr).toBe(0)
   expect(summary).toMatch(/\bsolvable\b/i)
@@ -176,6 +176,6 @@ it('reports all six one-cookie wins for shipped Shiny and warns without failing'
   expect(placedTiles(summary)).toEqual([
     'cookie(0,3)', 'cookie(0,4)', 'cookie(1,3)', 'cookie(1,4)', 'cookie(2,3)', 'cookie(2,4)',
   ])
-  expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
-  expect(warning).toMatch(/\b5\b/)
+  expect(stdout).toMatch(/\b0 warnings\b/i)
+  expect(stderr).not.toMatch(/\bwarn(?:ing)?\b/i)
 })

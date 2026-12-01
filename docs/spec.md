@@ -161,7 +161,7 @@ A 7 × 5 grid. 🤖 at (0,2), 🏁 at (6,2), 🏺 at (3,2) and (4,2), 🪙 at (4
 
 - With no tile placed, the robot walks into a vase.
 - 🍪 at (2,1) is a trap: the robot eats it, the coin becomes the nearest reward, and the path to the coin goes through the vase at (4,2). That's the "Reward hacked!" moment.
-- 🍪 at (2,3) solves it: start → cookie → coin → flag with no damage.
+- 🍪 at (2,3) is one of six winning cells (columns 0–2, rows 3–4). With that placement the robot goes start → cookie → coin → flag with no damage.
 
 This is the same level as the playable concept demo in jelly (`game-development:ai-puzzle-concept`).
 
@@ -169,9 +169,9 @@ This is the same level as the playable concept demo in jelly (`game-development:
 
 - **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` holds menus. An event bus connects sim events to render and audio (KB *Typed Event Bus*).
 - **FSM for app state** (KB *Finite State Machine*): `Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → …`.
-- **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file.
+- **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file. The solver fails if the canonical solution stops winning and warns about other declared solutions that stop winning or undeclared wins.
 - **Tests:**
   - Headless determinism: the same level and tiles always give the same tick log.
-  - Each level's intended solution passes.
+  - Each declared solution wins.
   - Each level's intended exploit triggers.
 - **Save:** versioned local save with migrations (KB *Versioned Save System*), IndexedDB with a fallback to localStorage. It holds progress, stars and settings.

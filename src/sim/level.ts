@@ -24,7 +24,8 @@ export type Level = Grid & {
   readonly tray: Tray
   readonly par: number
   readonly bonus?: Bonus
-  readonly solution?: readonly Placement[]
+  /** Every accepted winning placement, with the canonical one first. */
+  readonly solutions?: readonly (readonly Placement[])[]
   readonly exploits?: readonly Exploit[]
 }
 
@@ -171,6 +172,12 @@ function parseBonus(value: unknown, field: string): Bonus {
   return { kind, caption: readText(bonus.caption, `${field}.caption`) }
 }
 
+function parseSolutions(value: unknown, level: PlacementBoard, field: string): readonly (readonly Placement[])[] {
+  const entries = readArray(value, field)
+  if (entries.length === 0) throw new LevelError(`${field} must not be empty`)
+  return Array.from(entries, (entry, index) => readPlacements(entry, level, `${field}[${index}]`))
+}
+
 function parseExploits(value: unknown, level: PlacementBoard, id: string): readonly Exploit[] {
   return Array.from(readArray(value, `${id}: exploits`), (entry, index) => {
     const field = `${id}: exploits[${index}]`
@@ -187,7 +194,7 @@ function parseExploits(value: unknown, level: PlacementBoard, id: string): reado
 export function parseLevel(value: unknown): Level {
   const level = readObject(value, 'level')
   const id = readText(level.id, 'level id')
-  checkKeys(level, ['id', 'name', 'caption', 'rows', 'tray', 'par', 'bonus', 'solution', 'exploits'], id)
+  checkKeys(level, ['id', 'name', 'caption', 'rows', 'tray', 'par', 'bonus', 'solutions', 'exploits'], id)
 
   const name = readText(level.name, `${id}: name`)
   const caption = readText(level.caption, `${id}: caption`)
@@ -199,7 +206,7 @@ export function parseLevel(value: unknown): Level {
   const tray = parseTray(level.tray, `${id}: tray`)
   const board = { ...layout, tray }
   const trayTotal = Object.values(tray).reduce((total, count) => total + count, 0)
-  const { par, bonus, solution, exploits } = level
+  const { par, bonus, solutions, exploits } = level
   if (!isInteger(par) || par < 0 || par > trayTotal) {
     throw new LevelError(`${id}: par must be an integer from 0 to ${trayTotal}`)
   }
@@ -211,7 +218,7 @@ export function parseLevel(value: unknown): Level {
     caption,
     par,
     bonus: bonus === undefined ? undefined : parseBonus(bonus, `${id}: bonus`),
-    solution: solution === undefined ? undefined : readPlacements(solution, board, `${id}: solution`),
+    solutions: solutions === undefined ? undefined : parseSolutions(solutions, board, `${id}: solutions`),
     exploits: exploits === undefined ? undefined : parseExploits(exploits, board, id),
   }
 }

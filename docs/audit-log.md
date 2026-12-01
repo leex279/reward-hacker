@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #16 Shiny's additional shortest wins and #25 browser startup and Stop visibility tests. |
+| **Follow-ups** | #25 browser startup and Stop visibility tests. |
 | **Next** | Continue with first-minute polish and intent preview. |
 
 ---
@@ -878,3 +878,24 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts` and this audit log.
+
+---
+
+## Entry 33 — 2026-12-01 — Declare Chapter 1 wins (#16)
+
+**Prompt**
+
+> - The level format can declare accepted alternative solutions (or "any shortest win is fine"). The solver then stops warning when the found wins match what the level declares, and still warns about **unexpected** wins.
+> - `ch1-03` declares its six wins and `ch1-02` declares its four, so `pnpm solve` reports no warnings for the shipped levels.
+> - Update the spec §13 Shiny example to say (2,3) is one of six winning cells.
+
+**Executed and verified**
+
+- On `ede1f54`, `pnpm solve --all-solutions` confirmed Detour's four winning cells at (0,0), (1,0), (0,2), and (1,2), and Shiny's six winning cells. The baseline reported two warnings.
+- Recorded the complete accepted placements for L1–L3 in `solutions`, with each canonical win first. A losing canonical entry fails the solver check. A missing declared alternative or a newly found undeclared win produces a warning.
+- In a scratch checkout and profile, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/sim/level.test.ts src/sim/levels.test.ts tools/solve.test.ts tools/solve-cli.test.ts`, `pnpm solve`, and `pnpm build` passed. The focused run passed 76 tests. The solver reported three levels, zero failures, and zero warnings.
+- Suppressing either warning in isolation in scratch failed its corresponding test. Restored the solver after both probes.
+
+**Files changed**
+
+- `config/levels/ch1-01.json` through `ch1-03.json`, level parser and solver, their tests, README, spec, and this audit log.

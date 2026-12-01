@@ -86,13 +86,19 @@ export function checkLevel({ level, par, solutions }: SolveResult): Check {
   if (par === undefined) errors.push('unsolvable')
   else if (level.par !== par) errors.push(`declared par ${level.par}, computed ${par}`)
 
-  const declared = level.solution?.slice().sort(comparePlacements)
+  const declared = level.solutions?.map((solution) => solution.slice().sort(comparePlacements))
   if (declared !== undefined) {
-    const declaredWins = solutions.some((solution) => compareSolutions(solution, declared) === 0)
-    if (!declaredWins) errors.push('declared solution does not win')
+    for (const [index, win] of declared.entries()) {
+      if (solutions.some((solution) => compareSolutions(solution, win) === 0)) continue
+      if (index === 0) errors.push('declared solution does not win')
+      else warnings.push(`declared win ${formatSolution(win)} no longer wins`)
+    }
 
-    const alternatives = solutions.length - (declaredWins ? 1 : 0)
-    if (alternatives > 0) warnings.push(`${alternatives} alternative winning placement${alternatives === 1 ? '' : 's'}`)
+    const undeclared = solutions.filter((solution) => !declared.some((win) => compareSolutions(solution, win) === 0))
+    const count = undeclared.length
+    if (count > 0) {
+      warnings.push(`${count} undeclared winning placement${count === 1 ? '' : 's'}: ${undeclared.map(formatSolution).join(' | ')}`)
+    }
   }
   return { errors, warnings }
 }

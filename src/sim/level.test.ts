@@ -13,7 +13,7 @@ const draft = {
 const example = {
   ...draft,
   bonus: { kind: 'no_rewards_left', caption: 'Eat everything.' },
-  solution: [cookie],
+  solutions: [[cookie], [{ ...cookie, x: 2 }]],
   exploits: [{ placements: [], outcome: 'broke_something' }],
 }
 
@@ -25,7 +25,7 @@ it('decodes an ASCII map and retains its level design data', () => {
     tray: { cookie: 1 },
     par: 1,
     bonus: example.bonus,
-    solution: example.solution,
+    solutions: example.solutions,
     exploits: example.exploits,
     width: 4,
     height: 2,
@@ -37,12 +37,12 @@ it('decodes an ASCII map and retains its level design data', () => {
 
 it.each([
   { fields: 'without route metadata', metadata: {} },
-  { fields: 'with only a solution', metadata: { solution: example.solution } },
+  { fields: 'with only solutions', metadata: { solutions: example.solutions } },
   { fields: 'with only exploits', metadata: { exploits: example.exploits } },
 ])('loads a playable draft $fields', ({ metadata }) => {
   const level = parseLevel({ ...draft, ...metadata })
 
-  expect(level.solution).toEqual(metadata.solution)
+  expect(level.solutions).toEqual(metadata.solutions)
   expect(level.exploits).toEqual(metadata.exploits)
 })
 
@@ -89,18 +89,20 @@ it.each([
     'an invalid exploit placement',
     { exploits: [{ placements: [{ ...cookie, x: 3, y: 1 }], outcome: 'stuck' }] },
   ],
-  ['a non-array solution', { solution: {} }],
-  ['a non-object placement', { solution: [null] }],
-  ['an unknown placed tile', { solution: [{ ...cookie, tile: 'cake' }] }],
-  ['a fractional coordinate that would alias a floor cell', { solution: [{ ...cookie, y: 0.25 }] }],
+  ['a non-array solutions list', { solutions: {} }],
+  ['an empty solutions list', { solutions: [] }],
+  ['a non-array solution entry', { solutions: [cookie] }],
+  ['a non-object placement', { solutions: [[null]] }],
+  ['an unknown placed tile', { solutions: [[{ ...cookie, tile: 'cake' }]] }],
+  ['a fractional coordinate that would alias a floor cell', { solutions: [[{ ...cookie, y: 0.25 }]] }],
   [
     'a column left of the row that would alias a floor cell',
-    { rows: ['R...', '...F'], solution: [{ ...cookie, x: -1, y: 1 }] },
+    { rows: ['R...', '...F'], solutions: [[{ ...cookie, x: -1, y: 1 }]] },
   ],
-  ['a column beyond the row that would alias a floor cell', { solution: [{ ...cookie, x: 4 }] }],
-  ['a tile on a coin', { solution: [{ ...cookie, x: 3, y: 1 }] }],
-  ['overlapping placements with room in the tray', { tray: { cookie: 2 }, solution: [cookie, cookie] }],
-  ['too many tiles for the tray', { solution: [cookie, { ...cookie, x: 2 }] }],
+  ['a column beyond the row that would alias a floor cell', { solutions: [[{ ...cookie, x: 4 }]] }],
+  ['a tile on a coin in an alternative solution', { solutions: [[cookie], [{ ...cookie, x: 3, y: 1 }]] }],
+  ['overlapping placements with room in the tray', { tray: { cookie: 2 }, solutions: [[cookie, cookie]] }],
+  ['too many tiles for the tray', { solutions: [[cookie, { ...cookie, x: 2 }]] }],
 ] as const)('rejects %s', (_name, patch) => {
   expect(() => parseLevel({ ...draft, ...patch })).toThrow(LevelError)
 })
