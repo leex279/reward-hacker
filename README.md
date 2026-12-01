@@ -26,7 +26,7 @@ pnpm build
 
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 
-Use the arrow keys to move the cursor, Space to place or remove, R to run, Esc to stop and Z to undo. Choose **Edit** to retry with your tiles in place. A win unlocks **Next level** when another level is available.
+Use the arrow keys to move the cursor, Space on the board to place or remove, R to run, Esc to stop and Z to undo. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. A win unlocks **Next level** when another level is available.
 
 ## Code and config
 

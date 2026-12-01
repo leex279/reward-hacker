@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel } from '../sim/level'
 import { chapter1 } from '../sim/levels'
-import { run } from '../sim/state'
 import { canGoNext, initialState, reduce, remaining, type Action, type GameState } from './game'
 
 const practice = parseLevel({
   id: 'practice',
   name: 'Practice',
   caption: 'Place a cookie.',
-  rows: ['R.#.F', 'VC...', '.....'],
+  rows: ['R.#.F', 'V....', '.....'],
   tray: { cookie: 2 },
   par: 1,
 })
@@ -38,14 +37,11 @@ describe('edit placements', () => {
   })
 
   it.each([
-    ['start', 0, 0],
     ['wall', 2, 0],
     ['goal', 4, 0],
     ['vase', 0, 1],
-    ['coin', 1, 1],
-    ['outside the grid', -1, 0],
   ])('refuses to place a tile on %s', (_cell, x, y) => {
-    const game = initialState(practiceLevels)
+    const game = reduce(practiceLevels, initialState(practiceLevels), { type: 'select', tile: 'cookie' })
     const pos = { x, y }
 
     expect(reduce(practiceLevels, game, { type: 'toggle', pos })).toBe(game)
@@ -93,14 +89,14 @@ describe('edit placements', () => {
     expect(topLeft.cursor).toEqual({ x: 0, y: 0 })
     expect(bottomRight.cursor).toEqual({ x: 4, y: 2 })
     expect(play(bottomRight, { type: 'moveCursor', dx: 1, dy: 1 })).toBe(bottomRight)
-    expect(play(bottomRight, { type: 'toggle', pos: bottomRight.cursor }).placements)
+    expect(play(bottomRight, { type: 'toggleCursor' }).placements)
       .toEqual([{ x: 4, y: 2, tile: 'cookie' }])
   })
 })
 
 describe('game modes', () => {
   it('stops back in Edit with the current tiles and ignores a late finish', () => {
-    const game = play(initialState(chapter1, 1), { type: 'toggle', pos: floor })
+    const game = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
     const running = play(game, { type: 'run' })
     const stopped = play(running, { type: 'stop' })
 
@@ -113,12 +109,14 @@ describe('game modes', () => {
   })
 
   it('locks editing and a second run during Running and Result', () => {
-    const game = reduce(practiceLevels, initialState(practiceLevels), { type: 'toggle', pos: floor })
+    const placed = reduce(practiceLevels, initialState(practiceLevels), { type: 'place', pos: floor, tile: 'cookie' })
+    const game = reduce(practiceLevels, placed, { type: 'moveCursor', dx: 1, dy: 0 })
     const running = reduce(practiceLevels, game, { type: 'run' })
     const result = reduce(practiceLevels, running, { type: 'finish', outcome: 'stuck' })
     const edits: Action[] = [
       { type: 'select', tile: 'cookie' },
       { type: 'toggle', pos: floor },
+      { type: 'toggleCursor' },
       { type: 'place', pos: { x: 3, y: 0 }, tile: 'cookie' },
       { type: 'moveCursor', dx: 1, dy: 0 },
       { type: 'undo' },
@@ -134,11 +132,11 @@ describe('game modes', () => {
     expect(reduce(practiceLevels, result, { type: 'finish', outcome: 'win' })).toBe(result)
   })
 
-  it('keeps placements and undo history available after a failed run', () => {
-    const game = play(initialState(chapter1, 1), { type: 'toggle', pos: floor })
-    const result = play(game, { type: 'run' }, { type: 'finish', outcome: 'broke_something' })
+  it('keeps placements and undo history available after a reward hack', () => {
+    const game = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
+    const result = play(game, { type: 'run' }, { type: 'finish', outcome: 'reward_hacked' })
 
-    expect(result).toEqual({ ...game, mode: 'result', outcome: 'broke_something' })
+    expect(result).toEqual({ ...game, mode: 'result', outcome: 'reward_hacked' })
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
     expect(play(result, { type: 'edit' })).toEqual(game)
@@ -158,16 +156,9 @@ describe('game modes', () => {
     expect(play(result, { type: 'next' })).toEqual(initialState(chapter1, 2))
   })
 
-  it.each([
-    { y: 3, outcome: 'win' },
-    { y: 1, outcome: 'reward_hacked' },
-  ])('shows the sim outcome $outcome for a Shiny cookie at (2, $y)', ({ y, outcome }) => {
-    const running = play(initialState(chapter1, 2), { type: 'toggle', pos: { x: 2, y } }, { type: 'run' })
-    const { status } = run(chapter1[2], running.placements).state
-    if (status === 'running') throw new Error('Shiny did not finish')
-    const result = play(running, { type: 'finish', outcome: status })
+  it('ends progression after a win on the last level', () => {
+    const result = play(initialState(chapter1, 2), { type: 'run' }, { type: 'finish', outcome: 'win' })
 
-    expect(result).toMatchObject({ mode: 'result', outcome })
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
   })

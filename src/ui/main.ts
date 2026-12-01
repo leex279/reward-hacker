@@ -1,4 +1,5 @@
 import { createBoard, rewardGlyph } from '../render/board'
+import { bindButton } from '../render/button'
 import type { Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { createState, step } from '../sim/state'
@@ -32,22 +33,9 @@ function mountLevel(level: Level) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'action tray-tile'
-    button.addEventListener('pointerdown', (event) => {
-      if (event.isPrimary && event.button === 0) button.setPointerCapture(event.pointerId)
-    })
-    button.addEventListener('pointerup', (event) => {
-      if (!button.hasPointerCapture(event.pointerId)) return
-      const { clientX, clientY } = event
-      const pos = board.cellAt(clientX, clientY)
-      if (pos !== undefined) {
-        dispatch({ type: 'place', tile, pos })
-      } else if (button.contains(document.elementFromPoint(clientX, clientY))) {
-        dispatch({ type: 'select', tile })
-      }
-    })
-    button.addEventListener('click', (event) => {
-      // Pointer gestures are resolved at pointerup. Keyboard activation also selects.
-      if (event.detail === 0) dispatch({ type: 'select', tile })
+    bindButton(button, () => dispatch({ type: 'select', tile }), (x, y) => {
+      const pos = board.cellAt(x, y)
+      if (pos !== undefined) dispatch({ type: 'place', tile, pos })
     })
     return { tile, button }
   })
@@ -122,8 +110,11 @@ const shortcuts = new Map<string, Action>([
 document.addEventListener('keydown', (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === ' ' && game.mode === 'edit') {
-    event.preventDefault()
-    if (!event.repeat) dispatch({ type: 'toggle', pos: game.cursor })
+    const focus = document.activeElement
+    if (focus === document.body || playfield.contains(focus)) {
+      event.preventDefault()
+      if (!event.repeat) dispatch({ type: 'toggleCursor' })
+    }
     return
   }
   const action = shortcuts.get(event.key.toLowerCase())
@@ -133,7 +124,7 @@ document.addEventListener('keydown', (event) => {
   }
 })
 
-runButton.addEventListener('click', () => dispatch({ type: game.mode === 'running' ? 'stop' : 'run' }))
+bindButton(runButton, () => dispatch({ type: game.mode === 'running' ? 'stop' : 'run' }))
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
 renderApp()

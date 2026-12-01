@@ -1,5 +1,6 @@
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
 import type { RewardKind, SimState, Terrain } from '../sim/state'
+import { bindButton } from './button'
 
 const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
 export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<RewardKind, string>
@@ -23,7 +24,7 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
     cell.tabIndex = -1
     cell.dataset.x = String(pos.x)
     cell.dataset.y = String(pos.y)
-    cell.addEventListener('click', () => onCell(pos))
+    bindButton(cell, () => onCell(pos))
     return { cell, pos }
   })
 

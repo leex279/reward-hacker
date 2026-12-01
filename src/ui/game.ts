@@ -14,6 +14,7 @@ export type GameState = {
 export type Action =
   | { type: 'select'; tile: TileKind }
   | { type: 'toggle'; pos: Pos }
+  | { type: 'toggleCursor' }
   | { type: 'place'; pos: Pos; tile: TileKind }
   | { type: 'moveCursor'; dx: number; dy: number }
   | { type: 'undo' }
@@ -65,6 +66,14 @@ function place(level: Level, state: GameState, pos: Pos, tile: TileKind): GameSt
     : state
 }
 
+function toggle(level: Level, state: GameState, pos: Pos, tile: TileKind | undefined): GameState {
+  const placed = state.placements.find(({ x, y }) => x === pos.x && y === pos.y)
+  if (placed !== undefined) {
+    return changePlacements(state, state.placements.filter((placement) => placement !== placed))
+  }
+  return tile === undefined ? state : place(level, state, pos, tile)
+}
+
 export function reduce(levels: readonly Level[], state: GameState, action: Action): GameState {
   if (state.mode === 'running') {
     if (action.type === 'stop') return { ...state, mode: 'edit' }
@@ -88,15 +97,10 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
       return state.selected === action.tile || remaining(level, state.placements, action.tile) === 0
         ? state
         : { ...state, selected: action.tile }
-    case 'toggle': {
-      const { x, y } = action.pos
-      const placed = state.placements.find((placement) => placement.x === x && placement.y === y)
-      if (placed !== undefined) {
-        return changePlacements(state, state.placements.filter((placement) => placement !== placed))
-      }
-      const tile = tileToPlace(level, state)
-      return tile === undefined ? state : place(level, state, action.pos, tile)
-    }
+    case 'toggle':
+      return toggle(level, state, action.pos, state.selected)
+    case 'toggleCursor':
+      return toggle(level, state, state.cursor, tileToPlace(level, state))
     case 'place':
       return place(level, state, action.pos, action.tile)
     case 'moveCursor': {

@@ -481,3 +481,29 @@ Follow-ups (mid-turn):
 
 - `src/ui/`, `src/render/board.ts` and `index.html` for the controller, renderer, controls and focused tests.
 - `config/copy.json`, `README.md`, `docs/spec.md` and this audit log.
+
+---
+
+## Entry 15 — 2026-12-01 — Address the Chapter 1 play loop review (#10)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Merged `main` at `5f631fc` into the branch for draft PR #19 and preserved both audit entries.
+- Limit the board Space shortcut to board focus and initial page focus. A cell tap places the selected tile, while board Space can choose an available tile.
+- Share the tray's pointer capture and release handling with cells and Run. Native keyboard and assistive activation use the button's click event.
+- Move Shiny outcome verification to the shipped controller flow and keep the last-level progression rule in the reducer tests.
+
+**Executed and verified**
+
+- Reproduced all three input findings on the previous build in Chromium and Edge. At 375 × 667 on the fixed build, each browser passed keyboard-only L1–L3 and the first pickup after three consecutive touch drops. The first Run tap after a drop worked on L2 and L3. Both Shiny outcomes appeared, the smallest L3 cell measured 52.70 px, and the scroll width was 375 px.
+- Desktop Chromium verified mouse selection, drag, single activation, Stop and reduced motion.
+- With a scratch profile and store, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/game.test.ts src/ui/app.test.ts` and `pnpm build` passed. The focused run passed 16 tests.
+- In a scratch copy, the app flows failed on 16 independent regressions covering startup, caption, tray selection, button activation, keyboard shortcuts, timing, Stop, board painting and result dispatch. Restored the source after each probe.
+
+**Files changed**
+
+- `src/render/`, `src/ui/`, `README.md` and this audit log.
