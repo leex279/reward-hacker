@@ -7,7 +7,7 @@ const practice = parseLevel({
   id: 'practice',
   name: 'Practice',
   caption: 'Place a cookie.',
-  rows: ['R.#.F', 'V....', '.....'],
+  rows: ['R.#.F', 'V..C.', '.....'],
   tray: { cookie: 2 },
   par: 1,
 })
@@ -37,9 +37,11 @@ describe('edit placements', () => {
   })
 
   it.each([
+    ['robot start', 0, 0],
     ['wall', 2, 0],
     ['goal', 4, 0],
     ['vase', 0, 1],
+    ['coin', 3, 1],
   ])('refuses to place a tile on %s', (_cell, x, y) => {
     const game = reduce(practiceLevels, initialState(practiceLevels), { type: 'select', tile: 'cookie' })
     const pos = { x, y }

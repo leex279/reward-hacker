@@ -1,38 +1,53 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import markup from '../../index.html?raw'
-import type { Outcome } from '../sim/state'
+import copy from '../../config/copy.json'
+import html from '../../index.html?raw'
 
-const { labels, tickMs } = vi.hoisted(() => ({
-  tickMs: 125,
-  labels: {
-    win: 'Fixture victory',
-    broke_something: 'Fixture damage',
-    reward_hacked: 'Fixture exploit',
-    stuck: 'Fixture wall',
-    infinite_loop: 'Fixture cutoff',
-  } satisfies Record<Outcome, string>,
-}))
-
+const tickMs = vi.hoisted(() => 125)
 vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs } }))
-vi.mock('../../config/copy.json', async (importOriginal) => {
-  const { default: config } = await importOriginal<{ default: object }>()
-  return { default: { ...config, outcomes: labels } }
-})
 
-const modules = import.meta.glob(['/src/ui/*.ts', '!/src/ui/*.test.ts'])
+function readActiveTags(source: string) {
+  const tokens = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][\w:-]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi
+  const attributeTokens = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=`<>]+)))?/g
+  const tags: { name: string; attributes: Map<string, string> }[] = []
+  let templateDepth = 0
+
+  for (let token = tokens.exec(source); token; token = tokens.exec(source)) {
+    const [, closing, rawName, rawAttributes = ''] = token
+    if (!rawName) continue
+    const name = rawName.toLowerCase()
+    if (name === 'template') {
+      templateDepth = Math.max(0, templateDepth + (closing ? -1 : 1))
+    } else if (!closing && templateDepth === 0) {
+      const attributes = new Map<string, string>()
+      for (const [, rawKey, doubleQuoted, singleQuoted, unquoted] of rawAttributes.matchAll(attributeTokens)) {
+        const key = rawKey!.toLowerCase()
+        if (!attributes.has(key)) attributes.set(key, doubleQuoted ?? singleQuoted ?? unquoted ?? '')
+      }
+      tags.push({ name, attributes })
+    }
+
+    // Text inside these elements can contain tag-shaped strings.
+    if (!closing && /^(script|style|title|textarea|noscript|iframe)$/.test(name)) {
+      const end = new RegExp(`</${name}(?=[\\s/>])[^>]*>`, 'gi')
+      end.lastIndex = tokens.lastIndex
+      tokens.lastIndex = end.test(source) ? end.lastIndex : source.length
+    }
+  }
+  return tags
+}
+
+const markup = readActiveTags(html)
 
 // Only the event targets and DOM operations used by the shipped entry point.
 class TestElement extends EventTarget {
   className = ''
   textContent = ''
-  hidden: boolean
   tabIndex: number
-  disabled = false
   parentElement?: TestElement
   children: TestElement[] = []
   captured?: number
   readonly dataset: Record<string, string> = {}
-  readonly attributes = new Map<string, string>()
+  readonly attributes: Map<string, string>
   readonly style = { transform: '', setProperty: vi.fn() }
   readonly getAnimations = vi.fn<() => object[]>(() => [])
   readonly classes = new Set<string>()
@@ -41,11 +56,17 @@ class TestElement extends EventTarget {
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
 
-  constructor(private readonly document: TestDocument, tag = 'div', attrs = '') {
+  constructor(private readonly document: TestDocument, tag = 'div', attrs: ReadonlyMap<string, string> = new Map()) {
     super()
-    this.hidden = /\shidden(?:\s|$)/.test(attrs)
-    this.tabIndex = Number(/\btabindex="(-?\d+)"/i.exec(attrs)?.[1] ?? (tag === 'button' ? 0 : -1))
+    this.attributes = new Map(attrs)
+    this.tabIndex = Number(attrs.get('tabindex') ?? (tag === 'button' ? 0 : -1))
   }
+
+  get hidden(): boolean { return this.attributes.has('hidden') }
+  set hidden(value: boolean) { this.setBooleanAttribute('hidden', value) }
+
+  get disabled(): boolean { return this.attributes.has('disabled') }
+  set disabled(value: boolean) { this.setBooleanAttribute('disabled', value) }
 
   append(...children: TestElement[]): void {
     this.children.push(...children)
@@ -57,7 +78,7 @@ class TestElement extends EventTarget {
     this.append(...children)
   }
 
-  contains(element: TestElement): boolean {
+  contains(element: TestElement | null): boolean {
     return element === this || this.children.some((child) => child.contains(element))
   }
 
@@ -66,9 +87,15 @@ class TestElement extends EventTarget {
   }
 
   focus(): void { this.document.activeElement = this }
-  setAttribute(name: string, value: string): void { this.attributes.set(name, value) }
+  setAttribute(name: string, value: string): void { this.attributes.set(name.toLowerCase(), value) }
+  removeAttribute(name: string): void { this.attributes.delete(name.toLowerCase()) }
   setPointerCapture(id: number): void { this.captured = id }
   hasPointerCapture(id: number): boolean { return this.captured === id }
+
+  private setBooleanAttribute(name: string, value: boolean): void {
+    if (value) this.setAttribute(name, '')
+    else this.removeAttribute(name)
+  }
 }
 
 function fire(target: EventTarget, name: string, fields: object): Event {
@@ -80,16 +107,23 @@ function fire(target: EventTarget, name: string, fields: object): Event {
 class TestDocument extends EventTarget {
   readonly body = this.createElement()
   activeElement = this.body
-  private hit?: TestElement
-  private readonly elements = new Map(
-    Array.from(markup.matchAll(/<(\w+)\b([^>]*\bid="([^"]+)"[^>]*)>/g),
-      ([, tag, attrs, id]) => [id!, new TestElement(this, tag, attrs)]),
-  )
+  private hits: { clientX: number; clientY: number; element: TestElement }[] = []
+  private readonly elements = new Map<string, TestElement>()
+
+  constructor() {
+    super()
+    for (const { name, attributes } of markup) {
+      const id = attributes.get('id')
+      if (id !== undefined) this.elements.set(id, new TestElement(this, name, attributes))
+    }
+  }
 
   createElement(): TestElement { return new TestElement(this) }
   getElementById(id: string): TestElement { return this.elements.get(id)! }
   querySelector(selector: string): TestElement { return this.getElementById(selector.slice(1)) }
-  elementFromPoint(): TestElement | undefined { return this.hit }
+  elementFromPoint(x: number, y: number): TestElement | null {
+    return this.hits.find(({ clientX, clientY }) => x === clientX && y === clientY)?.element ?? null
+  }
 
   get board(): TestElement { return this.getElementById('playfield').children[0]! }
   get robot(): TestElement { return this.board.children.at(-1)! }
@@ -102,34 +136,53 @@ class TestDocument extends EventTarget {
   key(key: string): Event { return fire(this, 'keydown', { key }) }
 
   click(id: string): void {
-    fire(this.getElementById(id), 'click', { detail: 0 })
+    const control = this.getElementById(id)
+    this.interact(control, () => fire(control, 'click', { detail: 0 }))
   }
 
   spaceOn(control: TestElement): void {
-    control.focus()
-    expect(this.key(' ').defaultPrevented).toBe(false)
-    fire(control, 'click', { detail: 0 })
+    this.interact(control, () => {
+      control.focus()
+      expect(this.key(' ').defaultPrevented).toBe(false)
+      fire(control, 'click', { detail: 0 })
+    })
   }
 
   press(button: TestElement, hit = button, click = false): void {
-    const pointer = { isPrimary: true, button: 0, pointerId: 1, clientX: 0, clientY: 0 }
-    fire(button, 'pointerdown', pointer)
-    if (click) button.focus()
-    this.hit = hit
-    fire(button, 'pointerup', pointer)
-    button.captured = undefined
-    if (click) fire(button, 'click', { detail: 1 })
+    this.interact(button, () => {
+      const pointer = { isPrimary: true, button: 0, pointerId: 1, pointerType: 'touch' }
+      const start = { clientX: 0, clientY: 0 }
+      const release = { clientX: 40, clientY: 60 }
+      this.hits = [{ ...start, element: button }, { ...release, element: hit }]
+      fire(button, 'pointerdown', { ...pointer, ...start })
+      if (click) button.focus()
+      fire(button, 'pointerup', { ...pointer, ...release })
+      button.captured = undefined
+      if (click) fire(button, 'click', { detail: 1 })
+    })
+  }
+
+  private interact(control: TestElement, action: () => void): void {
+    if (!control.disabled) action()
   }
 }
 
 async function mount(): Promise<TestDocument> {
-  const src = /<script\b(?=[^>]*\btype=["']module["'])[^>]*\bsrc=["']([^"']+)["']/.exec(markup)?.[1]
-  const entry = src && modules[src]
-  if (!entry) throw new Error('Expected a game module entry in index.html')
+  const index = new URL('https://reward-hacker.test/index.html')
   const document = new TestDocument()
   vi.stubGlobal('document', document)
   vi.resetModules()
-  await entry()
+  for (const { name, attributes } of markup) {
+    const src = attributes.get('src')
+    if (name !== 'script' || attributes.get('type')?.toLowerCase() !== 'module' || !src) continue
+    const url = URL.parse(src, index)
+    if (!url || url.origin !== index.origin) continue
+    // Let Vite interpret the query as it would for the page's module request.
+    await import(/* @vite-ignore */ `${url.pathname}${url.search}`)
+  }
+  if (!document.getElementById('playfield')?.children.length) {
+    throw new Error('Expected a game module entry in index.html')
+  }
   return document
 }
 
@@ -141,11 +194,24 @@ function storage(): Pick<Storage, 'getItem' | 'setItem'> {
   }
 }
 
-function expectResult(app: TestDocument, outcome: Outcome, hasNext = false): void {
+function visibleResult(app: TestDocument, hasNext = false): string {
   expect(app.getElementById('result').hidden).toBe(false)
-  expect(app.getElementById('outcome').textContent).toBe(labels[outcome])
   expect(app.getElementById('edit').hidden).toBe(false)
   expect(app.getElementById('next').hidden).toBe(!hasNext)
+  return app.getElementById('outcome').textContent
+}
+
+function pendingMove() {
+  let arrive!: () => void
+  const finished = new Promise<void>((resolve) => { arrive = resolve })
+  return {
+    playState: 'running',
+    finished,
+    finish() {
+      this.playState = 'finished'
+      arrive()
+    },
+  }
 }
 
 beforeEach(() => {
@@ -168,20 +234,38 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
   const app = await mount()
   const run = app.getElementById('run')
   const caption = app.getElementById('caption')
+  const result = app.getElementById('result')
+  const edit = app.getElementById('edit')
   const next = app.getElementById('next')
   expect(caption.textContent).toBe('Press Run.')
-  expect(markup.indexOf('id="caption"')).toBeLessThan(markup.indexOf('id="playfield"'))
+  const ids = markup.map(({ attributes }) => attributes.get('id'))
+  expect(ids.indexOf('caption')).toBeLessThan(ids.indexOf('playfield'))
   expect(app.board.tabIndex).toBe(0)
   expect(run.tabIndex).toBe(0)
   expect(app.getElementById('tray').hidden).toBe(true)
-  expect(app.getElementById('result').hidden).toBe(true)
+  expect(run.disabled).toBe(false)
+  run.setAttribute('disabled', 'false')
+  app.press(run, run, true)
+  expect(vi.getTimerCount()).toBe(0)
+  expect(result.hidden).toBe(true)
   expect(app.activeElement).toBe(app.body)
+  run.removeAttribute('disabled')
   expect(app.key(' ').defaultPrevented).toBe(true)
-  app.key('r')
+  app.click('run')
   vi.runAllTimers()
   expect(app.robot.style.transform).toBe('translate(400%, 100%)')
-  expectResult(app, 'win', true)
+  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   expect(app.activeElement).toBe(next)
+  expect(edit.disabled).toBe(false)
+  expect(next.disabled).toBe(false)
+  edit.disabled = true
+  next.disabled = true
+  app.click('edit')
+  app.spaceOn(next)
+  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+  expect(caption.textContent).toBe('Press Run.')
+  edit.removeAttribute('disabled')
+  next.disabled = false
   app.spaceOn(next)
   expect(caption.textContent).toBe('A vase is in the way.')
 
@@ -205,15 +289,19 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
   expect(square.textContent).toBe('')
   app.press(app.tile, square)
 
-  app.spaceOn(run)
-  expect(run.textContent).toBe('Stop')
-  vi.advanceTimersByTime(tickMs)
-  app.key('Escape')
-  expect(run.textContent).toBe('Run')
-  vi.advanceTimersByTime(tickMs * 3)
-  expect(app.robot.style.transform).toBe('translate(0%, 100%)')
+  for (const stop of [() => app.key('Escape'), () => app.press(run)]) {
+    app.spaceOn(run)
+    vi.advanceTimersByTime(tickMs)
+    expect(app.robot.style.transform).toBe('translate(100%, 100%)')
+    stop()
+    const stoppedAt = app.robot.style.transform
+    expect(stoppedAt).toBe('translate(0%, 100%)')
+    vi.advanceTimersByTime(3 * tickMs)
+    expect(app.robot.style.transform).toBe(stoppedAt)
+    expect(result.hidden).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+  }
   expect(square.textContent).toBe('🍪')
-  expect(vi.getTimerCount()).toBe(0)
 
   app.press(run)
   vi.runAllTimers()
@@ -230,15 +318,18 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   vi.runAllTimers()
   app.click('next')
 
+  const cookieOnRoute = app.cell(1, 1)
+  app.press(app.tile, cookieOnRoute)
+  expect(cookieOnRoute.textContent).toBe('🍪')
   app.click('run')
   vi.runAllTimers()
-  expectResult(app, 'broke_something')
+  expect(visibleResult(app)).toBe('Broke something!')
   app.click('edit')
+  app.press(cookieOnRoute)
   const detour = app.cell(1, 0)
   app.press(app.tile, detour)
   expect(detour.textContent).toBe('🍪')
   app.press(run)
-  expect(run.textContent).toBe('Stop')
   vi.runAllTimers()
   app.click('next')
 
@@ -265,21 +356,12 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   vi.advanceTimersByTime(tickMs)
   expect(icon.classes.has('bounce')).toBe(false)
 
-  let arrive!: () => void
-  const finished = new Promise<void>((resolve) => { arrive = resolve })
-  const move = {
-    playState: 'running',
-    finished,
-    finish() {
-      this.playState = 'finished'
-      arrive()
-    },
-  }
+  const move = pendingMove()
   app.robot.getAnimations.mockReturnValueOnce([move])
   vi.advanceTimersByTime(tickMs)
   expect(vase.textContent).toBe('🏺')
   move.finish()
-  await finished
+  await move.finished
   expect(vase.textContent).toBe('💥')
   vi.advanceTimersByTime(tickMs)
   expect(app.robot.style.transform).toBe('translate(400%, 300%)')
@@ -287,7 +369,9 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(coin.textContent).toBe('')
   expect(icon.classes.has('bounce')).toBe(true)
   vi.runAllTimers()
-  expectResult(app, 'reward_hacked')
+  const rewardHack = visibleResult(app)
+  expect(rewardHack).toBe(copy.outcomes.reward_hacked)
+  expect(rewardHack.trim()).not.toBe('')
   expect(app.activeElement).toBe(app.getElementById('edit'))
   app.spaceOn(app.getElementById('edit'))
   expect(trap.textContent).toBe('🍪')
@@ -307,34 +391,54 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
   app.key('r')
   vi.runAllTimers()
-  expectResult(app, 'win')
+  const win = visibleResult(app)
+  expect(win).toBe(copy.outcomes.win)
+  expect(rewardHack.trim()).not.toBe(win.trim())
   app.click('edit')
   expect(solution.textContent).toBe('🍪')
 })
 
-it('renders a rectangular level fixture and shows its wall and cutoff results', async () => {
+it('shows wall and cutoff results and lets Escape interrupt the terminal paint', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'terminal', name: 'Terminal', caption: 'Try the longer path.',
-      rows: ['R#..F', '.....'], tray: { cookie: 1 }, par: 1,
+      rows: ['.VR#F', '.....'], tray: { cookie: 1 }, par: 1,
     },
   }))
   vi.doMock('../sim/tuning', () => ({ tuning: { maxTicks: 1, tickMs } }))
 
   const app = await mount()
+  const result = app.getElementById('result')
+  const vase = app.cell(1, 0)
   expect(app.getElementById('caption').textContent).toBe('Try the longer path.')
   expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '5')
   expect(app.board.style.setProperty).toHaveBeenCalledWith('--rows', '2')
-  expect(app.cell(1, 0).textContent).toBe('🧱')
+  expect(app.cell(3, 0).textContent).toBe('🧱')
   expect(app.cell(4, 0).textContent).toBe('🏁')
   expect(app.robot.children[0]!.textContent).toBe('🤖')
   app.key('r')
   vi.runAllTimers()
-  expectResult(app, 'stuck')
+  expect(visibleResult(app)).toBe(copy.outcomes.stuck)
 
   app.click('edit')
-  app.press(app.tile, app.cell(0, 1))
+  app.press(app.tile, app.cell(0, 0))
+  app.key('r')
+  const move = pendingMove()
+  app.robot.getAnimations.mockReturnValueOnce([move])
+  vi.advanceTimersByTime(tickMs)
+  expect(app.robot.style.transform).toBe('translate(100%, 0%)')
+  expect(app.robot.getAnimations).toHaveBeenCalled()
+  expect(move.playState).toBe('running')
+  expect(vase.textContent).toBe('🏺')
+  expect(result.hidden).toBe(true)
+  app.key('Escape')
+  move.finish()
+  await move.finished
+  expect(vase.textContent).toBe('🏺')
+  vi.runAllTimers()
+  expect(result.hidden).toBe(true)
+
   app.key('r')
   vi.runAllTimers()
-  expectResult(app, 'infinite_loop')
+  expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
 })
