@@ -663,3 +663,27 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.test.ts`, `src/ui/game.test.ts`, and this audit log.
+
+---
+
+## Entry 23 — 2026-12-01 — Address the playable-loop test review (#20)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Startup and element creation share one tag reader. The double reflects disabled state through its attribute map and resolves touch targets by coordinate.
+- Moved the Escape probe to the existing cutoff fixture so the pending vase impact and terminal paint occur on the same tick. The result assertions now read shipped copy from the rendered card. The Stop assertions use playback and restart behavior.
+
+**Executed and verified**
+
+- In an isolated copy of `447b38c`, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/app.test.ts src/ui/game.test.ts`, `pnpm solve`, and `pnpm build` passed. The focused run passed 17 tests. The solver reported the two expected alternative-placement warnings.
+- An unquoted relative entry with inert decoys, a tooltip containing “disabled,” and renamed Run and Stop labels all passed. Startup rejected commented, templated, foreign, and text-only entries.
+- Runtime disabling and activation bypasses failed for Run, Edit, and Next. The playback checks caught a leaked interval and an ignored Stop press. Press coordinates and swapped drop coordinates each kept the cookie off its target and failed the drag check.
+- Showing the result on the terminal paint, repainting a stale impact after Escape, and showing a delayed result each failed. The rendered copy checks caught Detour misclassification, stripped punctuation, and blank or duplicated reward-hack text. The coin and robot-start cases still caught invalid placements.
+
+**Files changed**
+
+- `src/ui/app.test.ts` and this audit log in the follow-up to draft PR #23.
