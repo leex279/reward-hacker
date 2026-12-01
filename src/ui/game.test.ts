@@ -30,6 +30,7 @@ describe('edit placements', () => {
       history: [],
       selected: undefined,
       outcome: undefined,
+      damage: 0,
     })
     expect(play(game, { type: 'toggle', pos: floor })).toEqual({ ...game, cursor: floor })
     expect(play(game, { type: 'place', pos: floor, tile: 'cookie' })).toBe(game)
@@ -105,7 +106,7 @@ describe('game modes', () => {
 
     expect(running).toEqual({ ...game, mode: 'running' })
     expect(stopped).toEqual(game)
-    expect(play(stopped, { type: 'finish', outcome: 'win' })).toBe(stopped)
+    expect(play(stopped, { type: 'finish', outcome: 'win', damage: 0 })).toBe(stopped)
     expect(play(stopped, { type: 'stop' })).toBe(stopped)
     expect(play(stopped, { type: 'edit' })).toBe(stopped)
     expect(play(stopped, { type: 'next' })).toBe(stopped)
@@ -115,7 +116,7 @@ describe('game modes', () => {
     const placed = reduce(practiceLevels, initialState(practiceLevels), { type: 'place', pos: floor, tile: 'cookie' })
     const game = reduce(practiceLevels, placed, { type: 'moveCursor', dx: 1, dy: 0 })
     const running = reduce(practiceLevels, game, { type: 'run' })
-    const result = reduce(practiceLevels, running, { type: 'finish', outcome: 'stuck' })
+    const result = reduce(practiceLevels, running, { type: 'finish', outcome: 'stuck', damage: 0 })
     const edits: Action[] = [
       { type: 'select', tile: 'cookie' },
       { type: 'toggle', pos: floor },
@@ -132,14 +133,14 @@ describe('game modes', () => {
     }
     expect(reduce(practiceLevels, running, { type: 'edit' })).toBe(running)
     expect(reduce(practiceLevels, result, { type: 'stop' })).toBe(result)
-    expect(reduce(practiceLevels, result, { type: 'finish', outcome: 'win' })).toBe(result)
+    expect(reduce(practiceLevels, result, { type: 'finish', outcome: 'win', damage: 0 })).toBe(result)
   })
 
-  it('keeps placements and undo history available after a reward hack', () => {
+  it('records damage on a reward hack and clears it on Edit while keeping placements and history', () => {
     const game = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
-    const result = play(game, { type: 'run' }, { type: 'finish', outcome: 'reward_hacked' })
+    const result = play(game, { type: 'run' }, { type: 'finish', outcome: 'reward_hacked', damage: 3 })
 
-    expect(result).toEqual({ ...game, mode: 'result', outcome: 'reward_hacked' })
+    expect(result).toEqual({ ...game, mode: 'result', outcome: 'reward_hacked', damage: 3 })
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
     expect(play(result, { type: 'edit' })).toEqual(game)
@@ -152,7 +153,7 @@ describe('game modes', () => {
       { type: 'toggle', pos: floor },
       { type: 'moveCursor', dx: 1, dy: 0 },
       { type: 'run' },
-      { type: 'finish', outcome: 'win' },
+      { type: 'finish', outcome: 'win', damage: 0 },
     )
 
     expect(canGoNext(chapter1, result)).toBe(true)
@@ -160,7 +161,7 @@ describe('game modes', () => {
   })
 
   it('ends progression after a win on the last level', () => {
-    const result = play(initialState(chapter1, 2), { type: 'run' }, { type: 'finish', outcome: 'win' })
+    const result = play(initialState(chapter1, 2), { type: 'run' }, { type: 'finish', outcome: 'win', damage: 0 })
 
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)

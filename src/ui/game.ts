@@ -9,6 +9,7 @@ export type GameState = {
   readonly cursor: Pos
   readonly selected: TileKind | undefined
   readonly outcome: Outcome | undefined
+  readonly damage: number
 }
 
 export type Action =
@@ -20,7 +21,7 @@ export type Action =
   | { type: 'undo' }
   | { type: 'run' }
   | { type: 'stop' }
-  | { type: 'finish'; outcome: Outcome }
+  | { type: 'finish'; outcome: Outcome; damage: number }
   | { type: 'edit' }
   | { type: 'next' }
 
@@ -33,6 +34,7 @@ export function initialState(levels: readonly Level[], levelIndex = 0): GameStat
     cursor: levels[levelIndex]!.start,
     selected: undefined,
     outcome: undefined,
+    damage: 0,
   }
 }
 
@@ -83,12 +85,12 @@ function moveCursor(level: Level, state: GameState, pos: Pos): GameState {
 export function reduce(levels: readonly Level[], state: GameState, action: Action): GameState {
   if (state.mode === 'running') {
     if (action.type === 'stop') return { ...state, mode: 'edit' }
-    if (action.type === 'finish') return { ...state, mode: 'result', outcome: action.outcome }
+    if (action.type === 'finish') return { ...state, mode: 'result', outcome: action.outcome, damage: action.damage }
     return state
   }
 
   if (state.mode === 'result') {
-    if (action.type === 'edit') return { ...state, mode: 'edit', outcome: undefined }
+    if (action.type === 'edit') return { ...state, mode: 'edit', outcome: undefined, damage: 0 }
     if (action.type === 'next' && canGoNext(levels, state)) {
       return initialState(levels, state.levelIndex + 1)
     }

@@ -5,13 +5,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-01)
+## Project state (updated 2026-12-02)
 
 | | |
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -878,3 +878,25 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts` and this audit log.
+
+---
+
+## Entry 33 — 2026-12-02 — Show broken vase counts on result cards (#29)
+
+**Prompt**
+
+> When vases broke, it says how many, e.g. "Broke 3 vases for one coin".
+
+**Decision**
+
+- Carry the simulation's final damage through the existing finish action. Use "Broke 1 vase" or "Broke {n} vases" from `config/copy.json` so the line applies to every failure with damage.
+
+**Executed and verified**
+
+- Ran a frozen pnpm install in scratch. `pnpm test src/ui/game.test.ts src/ui/app.test.ts src/ui/copy.test.ts` passed all 20 tests. The Shiny test rejected a scratch change that sent one vase for every run with damage.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver verified all three levels and printed the two expected alternative-placement warnings. The production JavaScript was 5.70 kB gzip.
+- Chromium touch emulation at 375 × 667 confirmed the one-vase and two-vase lines, continued playback after the first vase broke, one-tap Edit, and clean wins. The two-vase caption fit on one line beneath the outcome.
+
+**Files changed**
+
+- `config/copy.json`, `index.html`, `src/ui/{app.test,copy,copy.test,game,game.test,main}.ts`, and this audit log.

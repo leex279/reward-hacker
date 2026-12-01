@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import html from '../../index.html?raw'
+import { chapter1 } from '../sim/levels'
+import { run as simulate } from '../sim/state'
+import { damageLine } from './copy'
 
 const tickMs = vi.hoisted(() => 125)
 vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs } }))
@@ -255,6 +258,7 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
   vi.runAllTimers()
   expect(app.robot.style.transform).toBe('translate(400%, 100%)')
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+  expect(app.getElementById('damage').hidden).toBe(true)
   expect(app.activeElement).toBe(next)
   expect(edit.disabled).toBe(false)
   expect(next.disabled).toBe(false)
@@ -323,7 +327,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(cookieOnRoute.textContent).toBe('🍪')
   app.click('run')
   vi.runAllTimers()
-  expect(visibleResult(app)).toBe('Broke something!')
+  expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
   app.click('edit')
   app.press(cookieOnRoute)
   const detour = app.cell(1, 0)
@@ -332,6 +336,17 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.press(run)
   vi.runAllTimers()
   app.click('next')
+
+  const { state: final } = simulate(chapter1[2], [])
+  expect(final.damage).toBeGreaterThan(1)
+  app.press(run)
+  vi.advanceTimersByTime(3 * tickMs)
+  expect(app.getElementById('result').hidden).toBe(true)
+  vi.runAllTimers()
+  const damage = app.getElementById('damage')
+  expect(damage.hidden).toBe(false)
+  expect(damage.textContent).toBe(damageLine(final.damage))
+  app.click('edit')
 
   const coin = app.cell(4, 3)
   const trap = app.cell(2, 1)

@@ -4,7 +4,7 @@ import type { Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { createState, step } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { copy } from './copy'
+import { copy, damageLine } from './copy'
 import { canGoNext, initialState, reduce, remaining, trayKinds, type Action } from './game'
 import './style.css'
 
@@ -13,6 +13,7 @@ const playfield = document.getElementById('playfield')!
 const tray = document.getElementById('tray')!
 const result = document.getElementById('result')!
 const outcome = document.getElementById('outcome')!
+const damage = document.getElementById('damage')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
@@ -62,6 +63,8 @@ function renderApp(): void {
   runButton.hidden = mode === 'result'
   result.hidden = mode !== 'result'
   outcome.textContent = game.outcome === undefined ? '' : copy.outcomes[game.outcome]
+  damage.textContent = damageLine(game.damage)
+  damage.hidden = game.damage === 0
   nextButton.hidden = !canGoNext(chapter1, game)
 }
 
@@ -74,7 +77,7 @@ function playRun(): void {
       view.board.paint(sim)
     } else {
       // Give the final snapshot one tick for its motion before showing the result.
-      dispatch({ type: 'finish', outcome: sim.status })
+      dispatch({ type: 'finish', outcome: sim.status, damage: sim.damage })
     }
   }, tuning.tickMs)
 }
