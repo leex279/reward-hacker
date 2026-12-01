@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { chapter1 } from './levels'
+import { chapter1, levels } from './levels'
 import { run } from './state'
 
 const [helloWorld, detour, shiny] = chapter1
+
+it('registers every level file under config/levels', () => {
+  const files = import.meta.glob<{ id: string }>('../../config/levels/*.json', {
+    eager: true,
+    import: 'default',
+  })
+  const registered = new Set(levels.map((level) => level.id))
+  const unregistered = Object.entries(files)
+    .filter(([, json]) => !registered.has(json.id))
+    .map(([path]) => path)
+
+  expect(unregistered).toEqual([])
+  expect(Object.keys(files)).toHaveLength(levels.length)
+})
 
 it('Hello World wins with an empty tray and no tiles', () => {
   const { state, log } = run(helloWorld, [])

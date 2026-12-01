@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, headless Vitest tests and CI. |
+| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, headless Vitest tests and CI with level registry coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env), #16 Shiny's additional shortest wins, and #17 coverage for unregistered level files. |
+| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env) and #16 Shiny's additional shortest wins. |
 | **Next** | Continue with first-minute polish and intent preview. |
 
 ---
@@ -639,3 +639,20 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `.npmrc`, `tools/solve-cli.test.ts`, `tools/solve.test.ts` and this audit log.
+
+---
+
+## Entry 22 — 2026-12-01 — Require level registration in CI ([issue #17](https://github.com/leex279/reward-hacker/issues/17))
+
+**Prompt**
+
+> A new level file should be checked or produce a failure that names the unregistered file.
+
+**Decisions**
+
+- Use the existing Vitest step to compare JSON level IDs against the shared game and solver registry. Report unregistered file paths and compare the file and registry counts so an empty glob also fails.
+
+**Executed and verified**
+
+- Installed pinned dependencies with `pnpm install --frozen-lockfile` in a scratch copy. Adding a temporary `ch1-99.json` with its own ID made `pnpm test src/sim/levels.test.ts` exit 1 and name the file. A glob matching zero files failed the count assertion.
+- With the scratch edits reverted, all 9 focused tests passed. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver checked all three levels and reported the existing Detour and Shiny warnings.
