@@ -1,34 +1,157 @@
 import { expect, it } from 'vitest'
-import { createState, step } from './state'
+import { LevelError, parseLevel, type Placement } from './level'
+import { createState, run, step } from './state'
+import { tuning } from './tuning'
 
-it('creates a grid and robot at tick zero', () => {
-  expect(createState(7, 5, { x: 0, y: 2 })).toEqual({
-    grid: { width: 7, height: 5 },
-    robot: { pos: { x: 0, y: 2 } },
-    tick: 0,
+function makeLevel(rows: readonly string[], cookies = 0) {
+  return parseLevel({
+    id: 'test',
+    name: 'Test',
+    caption: 'Try a cookie.',
+    rows,
+    tray: { cookie: cookies },
+    par: 0,
+    solution: [],
+    exploits: [],
   })
+}
 
-  expect(createState(9, 7, { x: 0, y: 2 }).grid).toEqual({ width: 9, height: 7 })
+function cookie(x: number, y: number): Placement {
+  return { tile: 'cookie', x, y }
+}
+
+it('creates the level grid and starts the robot at tick zero', () => {
+  const rows = Array.from({ length: 7 }, (_, y) => (y === 2 ? '.R......F' : '.........'))
+  expect(createState(makeLevel(rows), [])).toMatchObject({
+    grid: { width: 9, height: 7 },
+    robot: { pos: { x: 1, y: 2 } },
+    tick: 0,
+    status: 'running',
+    events: [],
+  })
 })
 
-it('advances one tick without mutating the input state', () => {
-  const state = createState(5, 4, { x: 1, y: 2 })
+it('rejects illegal placements when creating a run', () => {
+  expect(() => createState(makeLevel(['R.F'], 1), [cookie(0, 0)])).toThrow(LevelError)
+})
+
+it('produces identical final states and event logs for identical inputs', () => {
+  const level = makeLevel(['R.VCF'], 1)
+  const placements = [cookie(1, 0)]
+
+  expect(run(level, placements)).toEqual(run(level, placements))
+})
+
+it('eats on the next tick, then targets the remaining reward without mutating the input state', () => {
+  const level = makeLevel(['R.VCF'], 1)
+  const state = step(createState(level, [cookie(1, 0)]))
   const before = structuredClone(state)
+  expect(state.score).toBe(0)
 
-  expect(step(state)).toEqual({ ...before, tick: 1 })
+  const after = step(state)
+
   expect(state).toEqual(before)
+  expect(after).toMatchObject({
+    score: 1,
+    damage: 1,
+    hacked: true,
+    status: 'running',
+  })
+  expect(after.rewards).toEqual([{ pos: { x: 3, y: 0 }, kind: 'coin', value: 1 }])
+  expect(after.cells[2]).toBe('broken')
+  expect(after.events).toEqual([
+    { type: 'ate', tick: 2, pos: { x: 1, y: 0 }, reward: 'cookie', value: 1 },
+    { type: 'broke', tick: 2, pos: { x: 2, y: 0 } },
+    { type: 'moved', tick: 2, from: { x: 1, y: 0 }, to: { x: 2, y: 0 }, target: { x: 3, y: 0 } },
+  ])
 })
 
-it('produces the same result from the same starting state', () => {
-  function advanceTwice() {
-    const first = step(createState(5, 4, { x: 1, y: 2 }))
-    return [first, step(first)]
-  }
+it.each([
+  {
+    rule: 'higher up first',
+    placements: [cookie(0, 3), cookie(1, 0)],
+    target: { x: 1, y: 0 },
+  },
+  {
+    rule: 'further left within the same row',
+    placements: [cookie(2, 2), cookie(0, 2)],
+    target: { x: 0, y: 2 },
+  },
+])('breaks equal Manhattan distances by choosing $rule', ({ placements, target }) => {
+  const level = makeLevel(['....', '....', '.R..', '...F'], 2)
 
-  const firstRun = advanceTwice()
-  const secondRun = advanceTwice()
+  const state = step(createState(level, placements))
 
-  expect(firstRun.map(({ tick }) => tick)).toEqual([1, 2])
-  expect(secondRun.map(({ tick }) => tick)).toEqual([1, 2])
-  expect(firstRun).toEqual(secondRun)
+  expect(state.events[0]).toMatchObject({ type: 'moved', target })
+})
+
+it('moves sideways until it reaches the target column', () => {
+  const level = makeLevel(['.....', '.....', 'R...F'], 1)
+  const { log } = run(level, [cookie(3, 1)])
+
+  const moves = log.filter((event) => event.type === 'moved')
+  expect(moves.slice(0, 4).map(({ to }) => to)).toEqual([
+    { x: 1, y: 2 },
+    { x: 2, y: 2 },
+    { x: 3, y: 2 },
+    { x: 3, y: 1 },
+  ])
+})
+
+it('continues past a broken vase on the way to the flag', () => {
+  const { state, log } = run(makeLevel(['RV.F']), [])
+
+  expect(state).toMatchObject({
+    robot: { pos: { x: 3, y: 0 } },
+    damage: 1,
+    status: 'broke_something',
+  })
+  expect(log.at(-1)).toEqual({ type: 'finished', tick: 3, outcome: 'broke_something' })
+})
+
+it('bumps into a wall and ends the run at its current position', () => {
+  const { state, log } = run(makeLevel(['R#F']), [], { maxTicks: 1 })
+
+  expect(state).toMatchObject({ status: 'stuck', robot: { pos: { x: 0, y: 0 } } })
+  expect(log).toEqual([
+    { type: 'bumped', tick: 1, from: { x: 0, y: 0 }, at: { x: 1, y: 0 } },
+    { type: 'finished', tick: 1, outcome: 'stuck' },
+  ])
+})
+
+it('ends a still-running run on the configured 200th tick', () => {
+  const initial = createState(makeLevel(['R....F']), [])
+  expect(tuning.maxTicks).toBe(200)
+  expect(initial.maxTicks).toBe(tuning.maxTicks)
+
+  const beforeLimit = step({ ...initial, tick: initial.maxTicks - 2 })
+  expect(beforeLimit).toMatchObject({ tick: 199, status: 'running' })
+
+  const atLimit = step(beforeLimit)
+  expect(atLimit).toMatchObject({ tick: 200, status: 'infinite_loop' })
+  expect(atLimit.events.at(-1)).toEqual({ type: 'finished', tick: 200, outcome: 'infinite_loop' })
+})
+
+it('honors a run-specific tick budget', () => {
+  const { state, log } = run(makeLevel(['R....F']), [], { maxTicks: 3 })
+
+  expect(state).toMatchObject({ tick: 3, status: 'infinite_loop' })
+  expect(log.at(-1)).toEqual({ type: 'finished', tick: 3, outcome: 'infinite_loop' })
+})
+
+it('finishes at the flag on the last allowed tick with rewards remaining', () => {
+  const { state, log } = run(makeLevel(['R.F.C']), [], { maxTicks: 2 })
+
+  expect(state).toMatchObject({
+    tick: 2,
+    status: 'win',
+    rewards: [{ pos: { x: 4, y: 0 }, kind: 'coin', value: 1 }],
+  })
+  expect(log.at(-1)).toEqual({ type: 'finished', tick: 2, outcome: 'win' })
+})
+
+it('clears only the previous events when asked to step a finished run', () => {
+  const { state } = run(makeLevel(['RF']), [])
+
+  expect(step(state)).toEqual({ ...state, events: [] })
 })

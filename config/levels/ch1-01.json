@@ -1,0 +1,14 @@
+{
+  "id": "ch1-01",
+  "name": "Hello World",
+  "caption": "Press Run.",
+  "rows": [
+    ".....",
+    "R...F",
+    "....."
+  ],
+  "tray": {},
+  "par": 0,
+  "solution": [],
+  "exploits": []
+}

@@ -5,19 +5,19 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-11-30)
+## Project state (updated 2026-12-01)
 
 | | |
 |---|---|
-| **Phase** | Phase 3 · Scaffold. The board preview and project checks are implemented. |
+| **Phase** | Phase 3 · Chapter 1 simulation and first three levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, pnpm manifest and lockfile, sim and board preview, Vitest tests, and `.github/workflows/ci.yml`. |
+| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, validated level and tuning JSON, L1–L3, board preview, headless Vitest tests and CI. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
 | **Follow-ups** | #5 strict-family TS guards, #6 renderer grid-size test (decide on a DOM test env). |
-| **Next** | Review the spec (Phase 2) and track the first simulation rules issue from §13. |
+| **Next** | Build the Chapter 1 play loop (#10) and level solver (#11). |
 
 ---
 
@@ -320,3 +320,32 @@ Follow-ups (mid-turn):
 **Files changed**
 - `docs/audit-log.md` (this entry and the state table)
 - Outside the repo: repo visibility → public. Issues #5, #6 and #7 filed. Memory notes added (issue-first, audit-log practice, merge delegation for #3).
+
+---
+
+## Entry 8 — 2026-12-01 — Greedy Bot v1.0 and levels L1–L3 (#9)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Level JSON records each intended solution and exploit. The level loader and simulator use the same placement rules.
+- At the flag, damage incurred while chasing a reward yields `reward_hacked`. Damage incurred solely while heading to the flag yields `broke_something`.
+- Each event carries its tick. A run ends on the flag even if rewards remain.
+
+**Executed and verified**
+
+- Checked the worktree against `origin/main` and confirmed issue #9 was open.
+- `pnpm install --frozen-lockfile` succeeded using a scratch profile and store.
+- `pnpm typecheck` passed both the app and DOM-free simulation checks.
+- `pnpm test src/sim/state.test.ts src/sim/level.test.ts src/sim/levels.test.ts` passed 71 tests, including the 200th-tick cutoff and the recorded L1–L3 routes.
+- `pnpm build` passed. The preview loads the 5 × 3 Hello World grid through the validated level catalog, and the JavaScript bundle is 2.61 kB gzip.
+
+**Files changed**
+
+- `src/sim/` for the simulation, config parsing and headless tests.
+- `config/` for Chapter 1 levels and tuning.
+- `src/ui/main.ts` and `tsconfig.json` for loading the first level in the preview.
+- `README.md` and this audit log for the project status.
