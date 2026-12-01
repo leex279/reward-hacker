@@ -22,11 +22,14 @@ pnpm typecheck
 pnpm test
 pnpm solve
 pnpm build
+pnpm size
 ```
 
 `pnpm solve [level-id…]` computes par, lists the shortest wins, and counts larger wins by tile count. `pnpm solve --all-solutions [level-id…]` lists each winning placement on its own line. With no IDs, either command checks every registered level, as CI does.
 
 Unsolvable levels, par mismatches, and losing declared solutions fail the check. For a level with a declared solution, the solver warns about every other win, including wins above par. Drafts with no declared solution are checked for solvability and par.
+
+`pnpm size` reports the gzip size of the built `index.html` and its local script and link assets, plus the total on-disk size of `dist/`. CI runs it after the build and fails above 1 MB gzip for boot or 3 MB total.
 
 ## Play
 
