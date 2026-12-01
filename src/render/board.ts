@@ -1,13 +1,21 @@
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
-import type { RewardKind, SimState, Terrain } from '../sim/state'
+import type { RewardKind, SimEvent, SimState, Terrain } from '../sim/state'
 import { bindButton } from './button'
+import { createParticles } from './particles'
 
 const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
 export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<RewardKind, string>
+const robotEffects: Partial<Record<SimEvent['type'], string>> = { moved: 'walk', ate: 'bounce', bumped: 'shake' }
+const effectClasses = Object.values(robotEffects)
 
 type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
 
-export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: (pos: Pos) => void) {
+export function createBoard(
+  root: HTMLElement,
+  { width, height }: Grid,
+  onCell: (pos: Pos) => void,
+  makeParticles = createParticles,
+) {
   const board = document.createElement('div')
   board.className = 'board'
   board.tabIndex = 0
@@ -35,14 +43,24 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
   icon.className = 'robot-icon'
   icon.textContent = '🤖'
   robot.append(icon)
-  board.append(...cells.map(({ cell }) => cell), robot)
+  const canvas = document.createElement('canvas')
+  canvas.className = 'particles'
+  canvas.setAttribute('aria-hidden', 'true')
+  board.append(...cells.map(({ cell }) => cell), robot, canvas)
   root.replaceChildren(board)
+  const particles = makeParticles(canvas)
 
-  let breakingMove: Animation | undefined
+  let breakingMove: { animation: Animation; reveal: () => void } | undefined
 
   function paint(state: SimState, overlay?: EditOverlay): void {
     // Settle the prior impact before assigning the robot its next destination.
-    if (breakingMove?.playState === 'running') breakingMove.finish()
+    if (breakingMove?.animation.playState === 'running') breakingMove.animation.finish()
+    if (overlay === undefined) {
+      breakingMove?.reveal()
+    } else {
+      breakingMove = undefined
+      particles.clear()
+    }
     board.classList.toggle('editing', overlay !== undefined)
     const { x, y } = state.robot.pos
     robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
@@ -50,7 +68,6 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
     const broke = state.events.find((event) => event.type === 'broke')
     const breaking = broke && cellIndex(broke.pos, width)
     const move = broke && robot.getAnimations()[0]
-    breakingMove = move
 
     const rewards = new Map(state.rewards.map(({ pos, kind }) => [cellIndex(pos, width), kind]))
     const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
@@ -67,11 +84,25 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
         cell.classList.toggle('broken', terrain === 'broken')
       }
 
-      if (move && index === breaking) {
-        const reveal = () => {
-          if (breakingMove === move) paintCell()
+      if (index === breaking) {
+        const shatter = () => {
+          paintCell()
+          particles.burst((pos.x + 0.5) / width, (pos.y + 0.5) / height)
         }
-        void move.finished.then(reveal, reveal)
+        if (move === undefined) {
+          shatter()
+        } else {
+          const impact = {
+            animation: move,
+            reveal() {
+              if (breakingMove !== impact) return
+              breakingMove = undefined
+              shatter()
+            },
+          }
+          breakingMove = impact
+          void move.finished.then(impact.reveal, impact.reveal)
+        }
       } else {
         paintCell()
       }
@@ -79,13 +110,11 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
       cell.classList.toggle('cursor', index === cursor)
     }
 
-    icon.classList.remove('bounce', 'shake')
-    const ate = state.events.some(({ type }) => type === 'ate')
-    const bumped = state.events.some(({ type }) => type === 'bumped')
-    if (ate || bumped) {
+    icon.classList.remove(...effectClasses)
+    const effects = state.events.flatMap(({ type }) => robotEffects[type] ?? [])
+    if (effects.length > 0) {
       void icon.offsetWidth // Restart an effect on consecutive ticks.
-      icon.classList.toggle('bounce', ate)
-      icon.classList.toggle('shake', bumped)
+      icon.classList.add(...effects)
     }
   }
 

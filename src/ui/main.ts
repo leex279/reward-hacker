@@ -5,7 +5,7 @@ import { chapter1 } from '../sim/levels'
 import { createState, step } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
-import { canGoNext, initialState, reduce, remaining, trayKinds, type Action } from './game'
+import { canGoNext, initialState, reduce, remaining, tickMs, trayKinds, type Action } from './game'
 import './style.css'
 
 const caption = document.getElementById('caption')!
@@ -14,10 +14,10 @@ const tray = document.getElementById('tray')!
 const result = document.getElementById('result')!
 const outcome = document.getElementById('outcome')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
+const speedButton = document.querySelector<HTMLButtonElement>('#speed')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
 
-playfield.style.setProperty('--tick', `${tuning.tickMs}ms`)
 editButton.textContent = copy.actions.edit
 nextButton.textContent = copy.actions.next
 
@@ -46,7 +46,13 @@ function mountLevel(level: Level) {
 }
 
 function renderApp(): void {
-  const { mode, placements, cursor, selected } = game
+  const { mode, speed, placements, cursor, selected } = game
+  playfield.style.setProperty('--tick', `${tickMs(tuning.tickMs, game)}ms`)
+  const speedLabel = copy.actions[`speed${speed}`]
+  speedButton.textContent = speedLabel
+  speedButton.setAttribute('aria-label', `Speed ${speedLabel}`)
+  speedButton.setAttribute('aria-pressed', String(speed === 2))
+
   if (mode === 'edit') {
     view.board.paint(createState(view.level, placements), { cursor, placed: placements })
   }
@@ -68,15 +74,19 @@ function renderApp(): void {
 function playRun(): void {
   let sim = createState(view.level, game.placements)
   view.board.paint(sim)
-  timer = window.setInterval(() => {
+
+  const schedule = () => { timer = window.setTimeout(advance, tickMs(tuning.tickMs, game)) }
+  function advance(): void {
     if (sim.status === 'running') {
       sim = step(sim)
       view.board.paint(sim)
+      schedule()
     } else {
       // Give the final snapshot one tick for its motion before showing the result.
       dispatch({ type: 'finish', outcome: sim.status })
     }
-  }, tuning.tickMs)
+  }
+  schedule()
 }
 
 function dispatch(action: Action): void {
@@ -84,11 +94,13 @@ function dispatch(action: Action): void {
   game = reduce(chapter1, game, action)
   if (game === previous) return
 
-  if (previous.mode === 'running') window.clearInterval(timer)
+  const modeChanged = previous.mode !== game.mode
+  if (modeChanged && previous.mode === 'running') window.clearTimeout(timer)
   if (game.levelIndex !== previous.levelIndex) view = mountLevel(chapter1[game.levelIndex]!)
-  if (game.mode === 'running') playRun()
   renderApp()
 
+  if (!modeChanged) return
+  if (game.mode === 'running') playRun()
   if (game.mode === 'result') {
     const primary = nextButton.hidden ? editButton : nextButton
     primary.focus()
@@ -103,6 +115,7 @@ const shortcuts = new Map<string, Action>([
   ['arrowup', { type: 'moveCursor', dx: 0, dy: -1 }],
   ['arrowdown', { type: 'moveCursor', dx: 0, dy: 1 }],
   ['r', { type: 'run' }],
+  ['s', { type: 'toggleSpeed' }],
   ['escape', { type: 'stop' }],
   ['z', { type: 'undo' }],
 ])
@@ -126,6 +139,7 @@ document.addEventListener('keydown', (event) => {
 })
 
 bindButton(runButton, () => dispatch({ type: game.mode === 'running' ? 'stop' : 'run' }))
+bindButton(speedButton, () => dispatch({ type: 'toggleSpeed' }))
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
 renderApp()

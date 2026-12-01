@@ -52,6 +52,7 @@ class TestElement extends EventTarget {
   readonly getAnimations = vi.fn<() => object[]>(() => [])
   readonly classes = new Set<string>()
   readonly classList = {
+    add: (...names: string[]) => names.forEach((name) => this.classes.add(name)),
     remove: (...names: string[]) => names.forEach((name) => this.classes.delete(name)),
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
@@ -87,6 +88,7 @@ class TestElement extends EventTarget {
   }
 
   focus(): void { this.document.activeElement = this }
+  getContext(): null { return null }
   setAttribute(name: string, value: string): void { this.attributes.set(name.toLowerCase(), value) }
   removeAttribute(name: string): void { this.attributes.delete(name.toLowerCase()) }
   setPointerCapture(id: number): void { this.captured = id }
@@ -126,7 +128,7 @@ class TestDocument extends EventTarget {
   }
 
   get board(): TestElement { return this.getElementById('playfield').children[0]! }
-  get robot(): TestElement { return this.board.children.at(-1)! }
+  get robot(): TestElement { return this.board.children.find((child) => child.closest('.robot'))! }
   get tile(): TestElement { return this.getElementById('tray').children[0]! }
 
   cell(x: number, y: number): TestElement {
@@ -220,7 +222,7 @@ beforeEach(() => {
   const sessionStorage = storage()
   vi.stubGlobal('localStorage', localStorage)
   vi.stubGlobal('sessionStorage', sessionStorage)
-  vi.stubGlobal('window', { setInterval, clearInterval, localStorage, sessionStorage })
+  vi.stubGlobal('window', { setTimeout, clearTimeout, localStorage, sessionStorage })
 })
 
 afterEach(() => {

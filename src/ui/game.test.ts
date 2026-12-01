@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel } from '../sim/level'
 import { chapter1 } from '../sim/levels'
-import { canGoNext, initialState, reduce, remaining, type Action, type GameState } from './game'
+import { canGoNext, initialState, reduce, remaining, tickMs, type Action, type GameState } from './game'
 
 const practice = parseLevel({
   id: 'practice',
@@ -25,6 +25,7 @@ describe('edit placements', () => {
     expect(game).toEqual({
       levelIndex: 0,
       mode: 'edit',
+      speed: 1,
       cursor: chapter1[0].start,
       placements: [],
       history: [],
@@ -98,6 +99,16 @@ describe('edit placements', () => {
 })
 
 describe('game modes', () => {
+  it.each(['edit', 'running', 'result'] as const)('toggles speed in %s without changing other state', (mode) => {
+    const game = { ...initialState(chapter1), mode }
+    const fast = play(game, { type: 'toggleSpeed' })
+
+    expect(tickMs(400, game)).toBe(400)
+    expect(fast).toEqual({ ...game, speed: 2 })
+    expect(tickMs(400, fast)).toBe(200)
+    expect(play(fast, { type: 'toggleSpeed' })).toEqual(game)
+  })
+
   it('stops back in Edit with the current tiles and ignores a late finish', () => {
     const game = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
     const running = play(game, { type: 'run' })
@@ -151,12 +162,13 @@ describe('game modes', () => {
       { type: 'select', tile: 'cookie' },
       { type: 'toggle', pos: floor },
       { type: 'moveCursor', dx: 1, dy: 0 },
+      { type: 'toggleSpeed' },
       { type: 'run' },
       { type: 'finish', outcome: 'win' },
     )
 
     expect(canGoNext(chapter1, result)).toBe(true)
-    expect(play(result, { type: 'next' })).toEqual(initialState(chapter1, 2))
+    expect(play(result, { type: 'next' })).toEqual({ ...initialState(chapter1, 2), speed: 2 })
   })
 
   it('ends progression after a win on the last level', () => {

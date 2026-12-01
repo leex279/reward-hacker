@@ -5,13 +5,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-01)
+## Project state (updated 2026-12-02)
 
 | | |
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with 1×/2× playback and reduced-motion cues, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -878,3 +878,31 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts` and this audit log.
+
+---
+
+## Entry 33 — 2026-12-02 — Readable run speed and board effects (#40)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+Implement the 1×/2× speed control and event feedback, including visible cues under reduced motion. [Issue #40](https://github.com/leex279/reward-hacker/issues/40)
+
+**Decision**
+
+- Set the base tick to 400 ms in tuning. Game state keeps the selected speed across levels, and the next scheduled delay uses that speed.
+- Tie the shards to the broken-vase reveal. A new tick can settle an impact before the transition callback runs. Returning to Edit clears pending impacts and visible shards along with the board reset.
+
+**Executed and verified**
+
+- Installed from the frozen lockfile and installed the Playwright Chromium headless shell in scratch.
+- Ran the six affected Vitest files covering the reducer, app, board, particles and tuning validation. All 76 tests passed. Scratch edits that restarted playback on a speed change, dropped an adjacent vase impact, or removed the reduced-motion bump outline each failed the matching Chromium test.
+- Played the production build in Chromium at 375 × 812 with touch and DPR 2. L1 visited every cell in order while switching between measured intervals of 401–415 ms at 1× and 201–216 ms at 2×. L2 showed shards on impact and cleared them on Stop. Reduced motion showed the broken vase and eat cue immediately.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the two existing alternative-placement warnings. The built HTML, CSS and JavaScript totaled 7,967 bytes gzip.
+
+**Files changed**
+
+- Tuning, copy, play controls, and playback state in `config/`, `index.html`, and `src/ui/`.
+- Robot feedback, the canvas layer, and focused tests in `src/render/` and `src/ui/`.
+- README, spec, and this audit log.
