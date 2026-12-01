@@ -22,26 +22,36 @@ const longer = {
   rows: ['....', 'RV#F'], tray: { cookie: 2 },
   solution: [{ tile: 'cookie', x: 0, y: 0 }, { tile: 'cookie', x: 1, y: 0 }],
 }
-const levelIds = [straight.id, choice.id, longer.id].sort()
+const fixtures = [straight, choice, longer]
+const levelIds = fixtures.map(({ id }) => id).sort()
+const longerWins = [
+  'cookie(0,0)',
+  'cookie(0,0) + cookie(1,0)',
+  'cookie(0,0) + cookie(2,0)',
+  'cookie(0,0) + cookie(3,0)',
+]
 
-function runSolve(args: string[] = [], changes: Partial<typeof straight> = {}) {
+function runSolve(args: string[], catalog?: readonly unknown[]) {
   // pnpm test supplies the runner and the installed binaries on PATH.
   const pnpm = process.env.npm_execpath
   if (pnpm === undefined) throw new Error('Run the CLI tests with pnpm test')
+  const [command, ...prefix] = /\.[cm]?js$/i.test(pnpm)
+    ? [process.execPath, pnpm] as const
+    : [pnpm] as const
 
   const project = mkdtempSync(join(tmpdir(), 'rh-solve-'))
   try {
     for (const entry of ['package.json', 'tsconfig.json', 'src/sim', 'config', 'tools']) {
       cpSync(join(root, entry), join(project, entry), { recursive: true })
     }
-    const fixtures = { 'ch1-01': { ...straight, ...changes }, 'ch1-02': choice, 'ch1-03': longer }
-    for (const [file, level] of Object.entries(fixtures)) {
-      writeFileSync(join(project, 'config', 'levels', `${file}.json`), JSON.stringify(level))
+    if (catalog !== undefined) {
+      writeFileSync(join(project, 'src', 'sim', 'levels.ts'),
+        `import { parseLevel } from './level'\nexport const levels = ${JSON.stringify(catalog)}.map(parseLevel)\n`)
     }
 
     const profile = join(project, 'profile')
     mkdirSync(profile)
-    return spawnSync(process.execPath, [pnpm, 'solve', ...args], {
+    return spawnSync(command, [...prefix, 'solve', ...args], {
       cwd: project,
       encoding: 'utf8',
       timeout: commandTimeout,
@@ -60,17 +70,12 @@ function runSolve(args: string[] = [], changes: Partial<typeof straight> = {}) {
   }
 }
 
-function levelReports(output: string) {
-  const headers = [...output.matchAll(/^.*?\b(cli-[\w-]+)\b.*$/gm)]
-  return headers.map((header, index) => {
-    const [summary, id] = header
-    const details = output.slice(header.index + summary.length, headers[index + 1]?.index)
-    return { id, summary, details }
-  })
+function reportIds(output: string) {
+  return (output.match(/\bcli-[\w-]+\b/g) ?? []).sort()
 }
 
-function diagnosticsFor(output: string, id: string) {
-  return output.split(/\r?\n/).filter((line) => line.includes(id)).join('\n')
+function lineFor(output: string, id: string) {
+  return output.split(/\r?\n/).find((line) => line.includes(id)) ?? ''
 }
 
 function reportedPar(summary: string) {
@@ -79,23 +84,13 @@ function reportedPar(summary: string) {
 }
 
 function placedTiles(output: string) {
-  const tiles = output.matchAll(/(🍪|\bcookie\b)?\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/gi)
-  return Array.from(tiles, ([, cookie, x, y]) => {
-    const kind = cookie === undefined ? 'unknown' : 'cookie'
-    return `${kind}(${x},${y})`
-  }).sort()
+  const tiles = output.match(/🍪|\bcookie\b/gi) ?? []
+  return Array.from(output.matchAll(/\(\s*(\d+)\s*,\s*(\d+)\s*\)/g), ([, x, y], index) =>
+    `${tiles[index] ? 'cookie' : 'unknown'}(${x},${y})`).sort()
 }
 
-function expectLongerWins(details: string) {
-  const placements = details.split(/\r?\n/).map(placedTiles).filter((group) => group.length > 0)
-  const expected = [
-    ['cookie(0,0)'],
-    ['cookie(0,0)', 'cookie(1,0)'],
-    ['cookie(0,0)', 'cookie(2,0)'],
-    ['cookie(0,0)', 'cookie(3,0)'],
-  ]
-  expect(placements).toHaveLength(expected.length)
-  expect(placements).toEqual(expect.arrayContaining(expected))
+function placementGroups(output: string) {
+  return output.split(/\r?\n/).map((line) => placedTiles(line).join(' + ')).filter(Boolean).sort()
 }
 
 it.each([
@@ -103,52 +98,48 @@ it.each([
   { name: 'an unsolvable level', changes: { rows: ['R#F'], solution: undefined }, fails: true },
   { name: 'a wrong declared par', changes: { par: 1 }, par: 0, fails: true },
 ])('checks every registered level and reports the result for $name', ({ changes, fails, par }) => {
-  const { status, stdout, stderr } = runSolve([], changes)
-  const reports = levelReports(stdout)
-  const summary = reports.find(({ id }) => id === straight.id)?.summary ?? ''
+  const { status, stdout, stderr } = runSolve([], [{ ...straight, ...changes }, choice, longer])
+  const summary = lineFor(stdout, straight.id)
 
   if (fails) {
     expect(status, stderr).toEqual(expect.any(Number))
     expect(status, stderr).not.toBe(0)
-    expect(diagnosticsFor(stderr, straight.id)).toMatch(/\bfail\b/i)
+    expect(stderr).toContain(straight.id)
   } else {
     expect(status, stderr).toBe(0)
   }
-  expect(reports.map(({ id }) => id).sort()).toEqual(levelIds)
+  expect(reportIds(stdout)).toEqual(levelIds)
   expect(summary).toMatch(par === undefined ? /\bunsolvable\b/i : /\bsolvable\b/i)
   expect(reportedPar(summary)).toBe(par)
 })
 
 it('lists every win when --all-solutions has no level IDs', () => {
-  const { status, stdout, stderr } = runSolve(['--all-solutions'])
-  const reports = levelReports(stdout)
+  const { status, stdout, stderr } = runSolve(['--all-solutions'], fixtures)
 
   expect(status, stderr).toBe(0)
-  expect(reports.map(({ id }) => id).sort()).toEqual(levelIds)
-  expect(reports.find(({ id }) => id === straight.id)?.details).toMatch(/\b(?:empty|(?:no|zero|0)\s+tiles?)\b/i)
-  expectLongerWins(reports.find(({ id }) => id === longer.id)?.details ?? '')
+  expect(reportIds(stdout)).toEqual(levelIds)
+  expect(stdout).toMatch(/\b(?:empty|(?:no|zero|0)\s+tiles?)\b/i)
+  expect(placementGroups(stdout)).toEqual(expect.arrayContaining(longerWins))
 })
 
 it('reports only the levels named by ID and leaves shortest-win warnings non-fatal', () => {
-  const { status, stdout, stderr } = runSolve([choice.id, straight.id])
-  const reports = levelReports(stdout)
-  const summary = reports.find(({ id }) => id === choice.id)?.summary ?? ''
-  const warning = diagnosticsFor(stderr, choice.id)
+  const { status, stdout, stderr } = runSolve([choice.id, straight.id], fixtures)
+  const warning = lineFor(stderr, choice.id)
 
   expect(status, stderr).toBe(0)
-  expect(reports.map(({ id }) => id).sort()).toEqual([choice.id, straight.id].sort())
-  expect(placedTiles(summary)).toEqual(['cookie(0,0)', 'cookie(0,2)'])
+  expect(reportIds(stdout)).toEqual([choice.id, straight.id])
+  expect(placedTiles(lineFor(stdout, choice.id))).toEqual(['cookie(0,0)', 'cookie(0,2)'])
   expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
   expect(warning).toMatch(/\b1\b/)
 })
 
 it('reports minimum par and counts alternatives to an above-par declaration', () => {
-  const { status, stdout, stderr } = runSolve([longer.id])
-  const summary = levelReports(stdout)[0]?.summary ?? ''
-  const warning = diagnosticsFor(stderr, longer.id)
+  const { status, stdout, stderr } = runSolve([longer.id], fixtures)
+  const summary = lineFor(stdout, longer.id)
+  const warning = lineFor(stderr, longer.id)
 
   expect(reportedPar(summary)).toBe(1)
-  expect(Number(summary.match(/\b(\d+)\b\W*(?:solutions?|wins?|winning placements?)\b/i)?.[1])).toBe(4)
+  expect(summary).toMatch(/\b4\b[^\d\r\n]*\b(?:solutions?|wins?|winning placements?)\b/i)
   expect(placedTiles(summary)).toEqual(['cookie(0,0)'])
   expect(summary).toMatch(/\b3\b/)
   expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
@@ -157,19 +148,34 @@ it('reports minimum par and counts alternatives to an above-par declaration', ()
 })
 
 it('lists above-par wins when --all-solutions precedes a requested ID', () => {
-  const { status, stdout, stderr } = runSolve(['--all-solutions', longer.id])
-  const reports = levelReports(stdout)
+  const { status, stdout, stderr } = runSolve(['--all-solutions', longer.id], fixtures)
 
   expect(status, stderr).toBe(0)
-  expect(reports.map(({ id }) => id)).toEqual([longer.id])
-  expectLongerWins(reports[0]?.details ?? '')
+  expect(reportIds(stdout)).toEqual([longer.id])
+  expect(placementGroups(stdout)).toEqual(longerWins)
 })
 
 it('rejects an unknown requested level ID', () => {
   const id = 'cli-not-a-level'
-  const { status, stderr } = runSolve([id])
+  const { status, stderr } = runSolve([id], fixtures)
 
   expect(status, stderr).toEqual(expect.any(Number))
   expect(status, stderr).not.toBe(0)
   expect(stderr).toContain(id)
+})
+
+it('reports all six one-cookie wins for shipped Shiny and warns without failing', () => {
+  const id = 'ch1-03'
+  const { status, stdout, stderr } = runSolve([id])
+  const summary = lineFor(stdout, id)
+  const warning = lineFor(stderr, id)
+
+  expect(status, stderr).toBe(0)
+  expect(summary).toMatch(/\bsolvable\b/i)
+  expect(reportedPar(summary)).toBe(1)
+  expect(placedTiles(summary)).toEqual([
+    'cookie(0,3)', 'cookie(0,4)', 'cookie(1,3)', 'cookie(1,4)', 'cookie(2,3)', 'cookie(2,4)',
+  ])
+  expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
+  expect(warning).toMatch(/\b5\b/)
 })

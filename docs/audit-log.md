@@ -544,3 +544,22 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `tools/solve-cli.test.ts`, `tools/solve.test.ts` and this audit log.
+
+---
+
+## Entry 18 — 2026-12-01 — Repair Windows solver test tooling (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Reproduced both Windows failures on Node 22.17.0. The official standalone pnpm 10.29.2 ran `solve` successfully, and the old test launcher failed by passing `pnpm.exe` to Node. The launcher now invokes standalone pnpm directly and uses Node for JavaScript entry points.
+- At the same 170-character checkout depth, `.npmrc` shortened Vitest's manifest path from 283 to 256 characters and restored `import('vitest/node')`. A clean frozen install and a frozen reinstall both worked. The lockfile hash matched after the clean install.
+- All 15 focused solver tests passed in the deep checkout with Corepack and standalone pnpm. `pnpm typecheck`, `pnpm build`, `pnpm solve`, and the standalone Shiny report passed.
+- The tests use a fixed synthetic catalog and check shipped Shiny's six wins through the CLI. The two test files shrank by 11 lines. All 15 tests accepted an extra registered level and changed diagnostic labels, placement wording, and total wording in scratch. Truncating Shiny, changing the tile to a coin, or decrementing the solution total failed the relevant test.
+
+**Files changed**
+
+- `.npmrc`, `tools/solve-cli.test.ts`, `tools/solve.test.ts` and this audit log.

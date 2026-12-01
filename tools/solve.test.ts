@@ -3,7 +3,7 @@ import { parseLevel, type Placement } from '../src/sim/level'
 import { chapter1 } from '../src/sim/levels'
 import { checkLevel, solve } from './solve'
 
-const [helloWorld, , shiny] = chapter1
+const [helloWorld] = chapter1
 const bypass = {
   id: 'bypass',
   name: 'Bypass',
@@ -17,29 +17,12 @@ function cookie(x: number, y: number): Placement {
   return { tile: 'cookie', x, y }
 }
 
-describe('Chapter 1', () => {
-  it('finds the empty solution for Hello World', () => {
-    const result = solve(helloWorld)
+it('finds the empty solution for Hello World', () => {
+  const result = solve(helloWorld)
 
-    expect(result.par).toBe(0)
-    expect(result.solutions).toEqual([[]])
-    expect(checkLevel(result)).toEqual({ errors: [], warnings: [] })
-  })
-
-  it('finds all six one-tile wins for Shiny, including the declared one at (2,3)', () => {
-    const result = solve(shiny)
-    const wins = [
-      [cookie(0, 3)], [cookie(1, 3)], [cookie(2, 3)], [cookie(0, 4)], [cookie(1, 4)], [cookie(2, 4)],
-    ]
-
-    expect(result.par).toBe(1)
-    expect(result.solutions).toHaveLength(wins.length)
-    expect(result.solutions).toEqual(expect.arrayContaining(wins))
-    const { errors, warnings } = checkLevel(result)
-    expect(errors).toEqual([])
-    expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toMatch(/\b5\b/)
-  })
+  expect(result.par).toBe(0)
+  expect(result.solutions).toEqual([[]])
+  expect(checkLevel(result)).toEqual({ errors: [], warnings: [] })
 })
 
 describe('level checks', () => {
