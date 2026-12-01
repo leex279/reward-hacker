@@ -121,6 +121,7 @@ document.addEventListener('keydown', (event) => {
   if (action !== undefined) {
     event.preventDefault()
     dispatch(action)
+    if (action.type === 'moveCursor' && game.mode === 'edit') view.board.focus()
   }
 })
 

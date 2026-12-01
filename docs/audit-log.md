@@ -507,3 +507,28 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/`, `src/ui/`, `README.md` and this audit log.
+
+---
+
+## Entry 16 — 2026-12-01 — Align keyboard focus and vase impact (#10)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Arrow navigation in Edit focuses the board. Activating a cell moves the shared cursor to that cell. Focused controls retain native Space activation.
+- The renderer reveals the broken tile when the robot's CSS transition settles. The sim snapshot supplies the tile, and the renderer uses the same paint path for instant motion.
+- Extend the existing app flows to mount through the HTML module entry and use isolated storage, configurable labels, 125 ms tuning and one rectangular level fixture.
+
+**Executed and verified**
+
+- Reproduced the focus handoff and early vase break on `a44fee8` in Chromium. The first broken frame on unedited Detour was 73.8 px from arrival. On the fixed build, Chromium and Edge both measured 0 px in normal and reduced motion. Esc during the move restored the intact vase in both. Chromium measured both consecutive Shiny breaks within 0.04 px of arrival.
+- At 375 × 667, Chromium and Edge passed keyboard-only L1–L3 and the first pickup and Run taps after touch drops. Shiny showed both intended outcomes, with minimum cells of 52.70 px and scroll width of 375 px.
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/game.test.ts src/ui/app.test.ts` and `pnpm build` passed using a scratch profile and store. The focused run passed 15 tests.
+- The app flows caught 27 independent scratch regressions covering startup, storage, focus, grid landmarks, move and impact timing, copy and captions. Adding a harmless cell class kept the suite green.
+
+**Files changed**
+
+- `src/render/board.ts`, `src/ui/`, `README.md` and this audit log.

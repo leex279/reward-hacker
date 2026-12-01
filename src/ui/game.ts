@@ -74,6 +74,12 @@ function toggle(level: Level, state: GameState, pos: Pos, tile: TileKind | undef
   return tile === undefined ? state : place(level, state, pos, tile)
 }
 
+function moveCursor(level: Level, state: GameState, pos: Pos): GameState {
+  const x = Math.max(0, Math.min(pos.x, level.width - 1))
+  const y = Math.max(0, Math.min(pos.y, level.height - 1))
+  return x === state.cursor.x && y === state.cursor.y ? state : { ...state, cursor: { x, y } }
+}
+
 export function reduce(levels: readonly Level[], state: GameState, action: Action): GameState {
   if (state.mode === 'running') {
     if (action.type === 'stop') return { ...state, mode: 'edit' }
@@ -98,16 +104,13 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
         ? state
         : { ...state, selected: action.tile }
     case 'toggle':
-      return toggle(level, state, action.pos, state.selected)
+      return moveCursor(level, toggle(level, state, action.pos, state.selected), action.pos)
     case 'toggleCursor':
       return toggle(level, state, state.cursor, tileToPlace(level, state))
     case 'place':
       return place(level, state, action.pos, action.tile)
-    case 'moveCursor': {
-      const x = Math.max(0, Math.min(state.cursor.x + action.dx, level.width - 1))
-      const y = Math.max(0, Math.min(state.cursor.y + action.dy, level.height - 1))
-      return x === state.cursor.x && y === state.cursor.y ? state : { ...state, cursor: { x, y } }
-    }
+    case 'moveCursor':
+      return moveCursor(level, state, { x: state.cursor.x + action.dx, y: state.cursor.y + action.dy })
     case 'undo': {
       const placements = state.history.at(-1)
       return placements === undefined ? state : { ...state, placements, history: state.history.slice(0, -1) }

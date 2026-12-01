@@ -38,26 +38,46 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
   board.append(...cells.map(({ cell }) => cell), robot)
   root.replaceChildren(board)
 
+  let breakingMove: Animation | undefined
+
   function paint(state: SimState, overlay?: EditOverlay): void {
+    // Settle the prior impact before assigning the robot its next destination.
+    if (breakingMove?.playState === 'running') breakingMove.finish()
+    board.classList.toggle('editing', overlay !== undefined)
+    const { x, y } = state.robot.pos
+    robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
+
+    const broke = state.events.find((event) => event.type === 'broke')
+    const breaking = broke && cellIndex(broke.pos, width)
+    const move = broke && robot.getAnimations()[0]
+    breakingMove = move
+
     const rewards = new Map(state.rewards.map(({ pos, kind }) => [cellIndex(pos, width), kind]))
     const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
     const cursor = overlay && cellIndex(overlay.cursor, width)
     const robotIndex = cellIndex(state.robot.pos, width)
-    board.classList.toggle('editing', overlay !== undefined)
 
     for (const [index, { cell, pos }] of cells.entries()) {
       const terrain = state.cells[index]!
       const reward = rewards.get(index)
-      cell.textContent = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
-      const label = reward ?? (terrain === 'broken' ? 'broken vase' : terrain)
-      cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${index === robotIndex ? ', robot' : ''}`)
-      cell.classList.toggle('broken', terrain === 'broken')
+      const paintCell = () => {
+        cell.textContent = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
+        const label = reward ?? (terrain === 'broken' ? 'broken vase' : terrain)
+        cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${index === robotIndex ? ', robot' : ''}`)
+        cell.classList.toggle('broken', terrain === 'broken')
+      }
+
+      if (move && index === breaking) {
+        const reveal = () => {
+          if (breakingMove === move) paintCell()
+        }
+        void move.finished.then(reveal, reveal)
+      } else {
+        paintCell()
+      }
       cell.classList.toggle('placed', placed.has(index))
       cell.classList.toggle('cursor', index === cursor)
     }
-
-    const { x, y } = state.robot.pos
-    robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
 
     icon.classList.remove('bounce', 'shake')
     const ate = state.events.some(({ type }) => type === 'ate')

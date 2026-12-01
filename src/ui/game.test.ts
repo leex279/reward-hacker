@@ -31,7 +31,7 @@ describe('edit placements', () => {
       selected: undefined,
       outcome: undefined,
     })
-    expect(play(game, { type: 'toggle', pos: floor })).toBe(game)
+    expect(play(game, { type: 'toggle', pos: floor })).toEqual({ ...game, cursor: floor })
     expect(play(game, { type: 'place', pos: floor, tile: 'cookie' })).toBe(game)
     expect(play(game, { type: 'select', tile: 'cookie' })).toBe(game)
   })
@@ -44,7 +44,7 @@ describe('edit placements', () => {
     const game = reduce(practiceLevels, initialState(practiceLevels), { type: 'select', tile: 'cookie' })
     const pos = { x, y }
 
-    expect(reduce(practiceLevels, game, { type: 'toggle', pos })).toBe(game)
+    expect(reduce(practiceLevels, game, { type: 'toggle', pos })).toEqual({ ...game, cursor: pos })
     expect(reduce(practiceLevels, game, { type: 'place', pos, tile: 'cookie' })).toBe(game)
   })
 
@@ -55,7 +55,8 @@ describe('edit placements', () => {
     expect(game.selected).toBe('cookie')
     expect(placed.placements).toEqual([{ ...floor, tile: 'cookie' }])
     expect(remaining(chapter1[1], placed.placements, 'cookie')).toBe(0)
-    expect(play(placed, { type: 'toggle', pos: { x: 2, y: 0 } })).toBe(placed)
+    const other = { x: 2, y: 0 }
+    expect(play(placed, { type: 'toggle', pos: other })).toEqual({ ...placed, cursor: other })
     expect(play(placed, { type: 'place', pos: { x: 2, y: 0 }, tile: 'cookie' })).toBe(placed)
 
     const removed = play(placed, { type: 'toggle', pos: floor })
@@ -75,9 +76,9 @@ describe('edit placements', () => {
 
     const removed = reduce(practiceLevels, rejected, { type: 'toggle', pos: floor })
     const restored = reduce(practiceLevels, removed, { type: 'undo' })
-    expect(restored).toEqual(placed)
+    expect(restored).toEqual({ ...placed, cursor: floor })
     const empty = reduce(practiceLevels, restored, { type: 'undo' })
-    expect(empty).toEqual(game)
+    expect(empty).toEqual({ ...game, cursor: floor })
     expect(reduce(practiceLevels, empty, { type: 'undo' })).toBe(empty)
   })
 
