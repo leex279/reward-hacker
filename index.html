@@ -6,7 +6,19 @@
     <title>Reward Hacker</title>
   </head>
   <body>
-    <main id="app"></main>
+    <main id="app">
+      <p id="caption" class="caption"></p>
+      <div id="playfield"></div>
+      <div id="tray" class="tray" role="group" aria-label="Reward tiles" hidden></div>
+      <button id="run" class="action primary" type="button"></button>
+      <section id="result" class="result" aria-labelledby="outcome" hidden>
+        <p id="outcome"></p>
+        <div class="result-actions">
+          <button id="edit" class="action" type="button" aria-describedby="outcome"></button>
+          <button id="next" class="action primary" type="button" aria-describedby="outcome"></button>
+        </div>
+      </section>
+    </main>
     <script type="module" src="/src/ui/main.ts"></script>
   </body>
 </html>

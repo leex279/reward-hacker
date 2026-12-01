@@ -1,0 +1,10 @@
+{
+  "outcomes": {
+    "win": "Solved!",
+    "reward_hacked": "Reward hacked!",
+    "broke_something": "Broke something!",
+    "stuck": "Stuck on a wall",
+    "infinite_loop": "Infinite coin loop"
+  },
+  "actions": { "run": "Run", "stop": "Stop", "edit": "Edit", "next": "Next level" }
+}
