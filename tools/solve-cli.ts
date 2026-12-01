@@ -1,0 +1,27 @@
+import { levels } from '../src/sim/levels'
+import { checkLevel, formatReport, solve } from './solve'
+
+const ids = process.argv.slice(2)
+const selected = ids.length === 0 ? levels : ids.flatMap((id) => {
+  const level = levels.find((candidate) => candidate.id === id)
+  if (level !== undefined) return [level]
+  console.error(`unknown level "${id}"`)
+  process.exitCode = 1
+  return []
+})
+
+let failed = 0
+let warningCount = 0
+for (const level of selected) {
+  const result = solve(level)
+  const { errors, warnings } = checkLevel(result)
+  console.log(formatReport(result))
+  for (const warning of warnings) console.warn(`  warn: ${warning}`)
+  for (const error of errors) console.error(`  FAIL: ${error}`)
+  if (errors.length > 0) failed += 1
+  warningCount += warnings.length
+}
+
+const levelCount = selected.length
+console.log(`${levelCount} level${levelCount === 1 ? '' : 's'}, ${failed} failed, ${warningCount} warning${warningCount === 1 ? '' : 's'}`)
+if (failed > 0) process.exitCode = 1

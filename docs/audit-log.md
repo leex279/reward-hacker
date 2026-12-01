@@ -11,13 +11,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 simulation and first three levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, validated level and tuning JSON, L1–L3, board preview, headless Vitest tests and CI. |
+| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, validated level and tuning JSON, L1–L3, board preview, level solver, headless Vitest tests and CI. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env). |
-| **Next** | Build the Chapter 1 play loop (#10) and level solver (#11). |
+| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env), #16 Shiny's additional shortest wins, and #17 coverage for unregistered level files. |
+| **Next** | Build the Chapter 1 play loop (#10). |
 
 ---
 
@@ -438,3 +438,28 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/sim/level.ts`, the three simulation test files, `README.md` and this audit log.
+
+---
+
+## Entry 13 — 2026-12-01 — Level solver and CI check (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Run the existing simulation for each distinct tray placement on floor cells. Enumerate identical tiles as combinations and retain wins at every tile count.
+- All three shipped levels match their declared pars. Detour has four one-tile wins and Shiny has six, including the route at (2,3) in spec §13. The extra shortest wins trigger warnings. Filed [#16](https://github.com/leex279/reward-hacker/issues/16) for Shiny and [#17](https://github.com/leex279/reward-hacker/issues/17) for future unregistered level files.
+
+**Executed and verified**
+
+- `pnpm add -D tsx @types/node@22` added the CLI runner and types for the CI Node version. `pnpm install --frozen-lockfile` succeeded in a scratch copy.
+- `pnpm typecheck`, `pnpm build`, and `pnpm test tools/solve.test.ts src/sim/levels.test.ts src/sim/level.test.ts` passed. The focused run passed 66 tests and enumerated 37,882 placements in the 125 ms three-tile test on a 9 × 7 board.
+- `pnpm solve` passed with two warnings. `pnpm solve ch1-03` reported six wins and one warning, and `pnpm solve nope` exited 1.
+- Scratch runs of `pnpm solve` exited 1 for an unsolvable level, a wrong par, and a losing declared solution. The restored catalog exited 0.
+
+**Files changed**
+
+- `tools/`, `src/sim/levels.ts`, `package.json`, and `pnpm-lock.yaml` for the solver and CLI.
+- `.github/workflows/ci.yml`, `README.md`, and this audit log for the CI step and its usage.

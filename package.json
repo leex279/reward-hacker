@@ -10,10 +10,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/sim/tsconfig.json",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/sim/tsconfig.json && tsc --noEmit -p tools/tsconfig.json",
+    "test": "vitest run",
+    "solve": "tsx tools/solve-cli.ts"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"

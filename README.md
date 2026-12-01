@@ -19,11 +19,14 @@ pnpm dev
 ```sh
 pnpm typecheck
 pnpm test
+pnpm solve
 pnpm build
 ```
 
+`pnpm solve [level-id…]` computes par, lists the shortest wins, and counts larger wins by tile count. With no IDs it checks every registered level, as CI does. Unsolvable levels, par mismatches, and losing declared solutions fail the check. Extra shortest wins produce warnings.
+
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` starts the page, and `src/render/` draws the board as a DOM grid.
 
-`config/levels/` holds the ASCII maps, trays, par counts and captions. Levels can also record a `solution`, `exploits` and a `bonus` of kind `collect_coin` or `no_rewards_left`.
+`config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files in `src/sim/levels.ts` so the game and solver share the same catalog. Levels can also record a `solution`, `exploits` and a `bonus` of kind `collect_coin` or `no_rewards_left`.
 
 The simulation validates `maxTicks` and `tickMs` in the shared `config/tuning.json`, which can also carry animation settings.
