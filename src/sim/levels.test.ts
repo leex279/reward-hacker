@@ -19,15 +19,17 @@ vi.mock(import('./level'), async (importOriginal) => {
 
 const [helloWorld, detour, shiny] = chapter1
 
-it('registers every level file under config/levels', () => {
+it('registers every level file under config/levels', async () => {
   const files = import.meta.glob('../../config/levels/**/*.json', {
-    eager: true,
+    exhaustive: true,
     import: 'default',
   })
   const registeredSources = new Set(levels.map((level) => sourcesByLevel.get(level)))
-  const unregistered = Object.entries(files)
-    .filter(([, source]) => !registeredSources.has(source))
-    .map(([path]) => path)
+  const unregistered: string[] = []
+  for (const [path, load] of Object.entries(files)) {
+    const covered = await load().then((source) => registeredSources.has(source), () => false)
+    if (!covered) unregistered.push(path)
+  }
 
   expect(unregistered).toEqual([])
   expect(Object.keys(files)).toHaveLength(levels.length)

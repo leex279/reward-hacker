@@ -673,4 +673,5 @@ Follow-ups (mid-turn):
 
 - The previous test passed when `ch1-04.json` copied `ch1-01.json` and the registry repeated Detour. The revised test named `ch1-04.json`, including when the copy was parsed and omitted from `levels`. It also named `ch2/ch2-01.json`, `ch2/deeper/null.json`, and `no-id.json` in a single failure.
 - Registering `ch2/ch2-01.json` made the test pass and the solver check it as the fourth level. A glob matching zero files failed the count assertion.
+- The follow-up review called for hidden paths and individual file loads. The focused run listed `.preview/ch2-01.json`, `ch1-04-broken.json`, `ch1-05.json`, and `ch2/ch2-02.json` together. Registering the hidden file passed Vitest and the solver checked it as the fourth level. An empty glob still failed the count assertion.
 - After restoring the scratch copy, `pnpm test src/sim/levels.test.ts src/sim/level.test.ts src/ui/app.test.ts tools/solve.test.ts` passed all 65 tests. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the existing Detour and Shiny warnings.
