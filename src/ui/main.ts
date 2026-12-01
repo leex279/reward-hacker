@@ -2,10 +2,10 @@ import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import type { Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
-import { createState, step } from '../sim/state'
+import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
-import { canGoNext, initialState, reduce, remaining, trayKinds, type Action } from './game'
+import { canGoNext, initialState, reduce, remaining, trayKinds, type Action, type GameState } from './game'
 import './style.css'
 
 const caption = document.getElementById('caption')!
@@ -13,11 +13,14 @@ const playfield = document.getElementById('playfield')!
 const tray = document.getElementById('tray')!
 const result = document.getElementById('result')!
 const outcome = document.getElementById('outcome')!
+const playActions = document.getElementById('play-actions')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
+const stepButton = document.querySelector<HTMLButtonElement>('#step')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
 
 playfield.style.setProperty('--tick', `${tuning.tickMs}ms`)
+stepButton.textContent = copy.actions.step
 editButton.textContent = copy.actions.edit
 nextButton.textContent = copy.actions.next
 
@@ -45,10 +48,12 @@ function mountLevel(level: Level) {
   return { level, board, trayButtons }
 }
 
-function renderApp(): void {
-  const { mode, placements, cursor, selected } = game
-  if (mode === 'edit') {
-    view.board.paint(createState(view.level, placements), { cursor, placed: placements })
+function renderApp(previous?: GameState): void {
+  const { mode, placements, cursor, selected, sim, auto } = game
+  if (mode === 'edit' || sim !== previous?.sim) {
+    const snapshot = sim ?? createState(view.level, placements)
+    const overlay = mode === 'edit' ? { cursor, placed: placements } : undefined
+    view.board.paint(snapshot, preview(snapshot, 3), overlay)
   }
   for (const { tile, button } of view.trayButtons) {
     const count = remaining(view.level, placements, tile)
@@ -58,25 +63,11 @@ function renderApp(): void {
     button.setAttribute('aria-pressed', String(!button.disabled && selected === tile))
   }
 
-  runButton.textContent = mode === 'running' ? copy.actions.stop : copy.actions.run
-  runButton.hidden = mode === 'result'
+  runButton.textContent = auto ? copy.actions.stop : copy.actions.run
+  playActions.hidden = mode === 'result'
   result.hidden = mode !== 'result'
   outcome.textContent = game.outcome === undefined ? '' : copy.outcomes[game.outcome]
   nextButton.hidden = !canGoNext(chapter1, game)
-}
-
-function playRun(): void {
-  let sim = createState(view.level, game.placements)
-  view.board.paint(sim)
-  timer = window.setInterval(() => {
-    if (sim.status === 'running') {
-      sim = step(sim)
-      view.board.paint(sim)
-    } else {
-      // Give the final snapshot one tick for its motion before showing the result.
-      dispatch({ type: 'finish', outcome: sim.status })
-    }
-  }, tuning.tickMs)
 }
 
 function dispatch(action: Action): void {
@@ -84,11 +75,14 @@ function dispatch(action: Action): void {
   game = reduce(chapter1, game, action)
   if (game === previous) return
 
-  if (previous.mode === 'running') window.clearInterval(timer)
+  if (game.auto !== previous.auto) {
+    window.clearInterval(timer)
+    timer = game.auto ? window.setInterval(() => dispatch({ type: 'tick' }), tuning.tickMs) : undefined
+  }
   if (game.levelIndex !== previous.levelIndex) view = mountLevel(chapter1[game.levelIndex]!)
-  if (game.mode === 'running') playRun()
-  renderApp()
+  renderApp(previous)
 
+  if (game.mode === previous.mode) return
   if (game.mode === 'result') {
     const primary = nextButton.hidden ? editButton : nextButton
     primary.focus()
@@ -103,6 +97,7 @@ const shortcuts = new Map<string, Action>([
   ['arrowup', { type: 'moveCursor', dx: 0, dy: -1 }],
   ['arrowdown', { type: 'moveCursor', dx: 0, dy: 1 }],
   ['r', { type: 'run' }],
+  ['s', { type: 'step' }],
   ['escape', { type: 'stop' }],
   ['z', { type: 'undo' }],
 ])
@@ -120,12 +115,17 @@ document.addEventListener('keydown', (event) => {
   const action = shortcuts.get(event.key.toLowerCase())
   if (action !== undefined) {
     event.preventDefault()
+    if (action.type === 'step' && event.repeat) return
     dispatch(action)
     if (action.type === 'moveCursor' && game.mode === 'edit') view.board.focus()
   }
 })
 
-bindButton(runButton, () => dispatch({ type: game.mode === 'running' ? 'stop' : 'run' }))
+bindButton(runButton, () => dispatch({ type: game.auto ? 'stop' : 'run' }))
+bindButton(stepButton, () => dispatch({ type: 'step' }))
+stepButton.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault()
+})
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
 renderApp()

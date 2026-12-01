@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseLevel } from '../sim/level'
+import { parseLevel, type Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
+import { run } from '../sim/state'
+import { tuning } from '../sim/tuning'
 import { canGoNext, initialState, reduce, remaining, type Action, type GameState } from './game'
 
 const practice = parseLevel({
@@ -18,6 +20,13 @@ function play(state: GameState, ...actions: Action[]): GameState {
   return actions.reduce((game, action) => reduce(chapter1, game, action), state)
 }
 
+function finishRun(levels: readonly Level[], state: GameState): GameState {
+  for (let tick = 0; state.mode === 'running' && tick <= tuning.maxTicks; tick += 1) {
+    state = reduce(levels, state, { type: 'tick' })
+  }
+  return state
+}
+
 describe('edit placements', () => {
   it('starts on L1 with the cursor at the robot and no tiles available', () => {
     const game = initialState(chapter1)
@@ -25,6 +34,8 @@ describe('edit placements', () => {
     expect(game).toEqual({
       levelIndex: 0,
       mode: 'edit',
+      sim: undefined,
+      auto: false,
       cursor: chapter1[0].start,
       placements: [],
       history: [],
@@ -98,14 +109,14 @@ describe('edit placements', () => {
 })
 
 describe('game modes', () => {
-  it('stops back in Edit with the current tiles and ignores a late finish', () => {
+  it('stops back in Edit with the current tiles and ignores a late tick', () => {
     const game = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
     const running = play(game, { type: 'run' })
     const stopped = play(running, { type: 'stop' })
 
-    expect(running).toEqual({ ...game, mode: 'running' })
+    expect(running).toMatchObject({ mode: 'running', auto: true, sim: { tick: 0 } })
     expect(stopped).toEqual(game)
-    expect(play(stopped, { type: 'finish', outcome: 'win' })).toBe(stopped)
+    expect(play(stopped, { type: 'tick' })).toBe(stopped)
     expect(play(stopped, { type: 'stop' })).toBe(stopped)
     expect(play(stopped, { type: 'edit' })).toBe(stopped)
     expect(play(stopped, { type: 'next' })).toBe(stopped)
@@ -115,7 +126,8 @@ describe('game modes', () => {
     const placed = reduce(practiceLevels, initialState(practiceLevels), { type: 'place', pos: floor, tile: 'cookie' })
     const game = reduce(practiceLevels, placed, { type: 'moveCursor', dx: 1, dy: 0 })
     const running = reduce(practiceLevels, game, { type: 'run' })
-    const result = reduce(practiceLevels, running, { type: 'finish', outcome: 'stuck' })
+    const result = finishRun(practiceLevels, running)
+    expect(result).toMatchObject({ mode: 'result', outcome: 'stuck' })
     const edits: Action[] = [
       { type: 'select', tile: 'cookie' },
       { type: 'toggle', pos: floor },
@@ -132,37 +144,65 @@ describe('game modes', () => {
     }
     expect(reduce(practiceLevels, running, { type: 'edit' })).toBe(running)
     expect(reduce(practiceLevels, result, { type: 'stop' })).toBe(result)
-    expect(reduce(practiceLevels, result, { type: 'finish', outcome: 'win' })).toBe(result)
+    expect(reduce(practiceLevels, result, { type: 'tick' })).toBe(result)
+    expect(reduce(practiceLevels, result, { type: 'step' })).toBe(result)
   })
 
   it('keeps placements and undo history available after a reward hack', () => {
-    const game = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
-    const result = play(game, { type: 'run' }, { type: 'finish', outcome: 'reward_hacked' })
+    const game = play(initialState(chapter1, 1), { type: 'place', pos: { x: 3, y: 0 }, tile: 'cookie' })
+    const result = finishRun(chapter1, play(game, { type: 'run' }))
 
-    expect(result).toEqual({ ...game, mode: 'result', outcome: 'reward_hacked' })
+    expect(result).toMatchObject({ mode: 'result', outcome: 'reward_hacked' })
+    expect(result.placements).toBe(game.placements)
+    expect(result.history).toBe(game.history)
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
     expect(play(result, { type: 'edit' })).toEqual(game)
   })
 
   it('starts the next level fresh after a win', () => {
-    const result = play(
+    const running = play(
       initialState(chapter1, 1),
       { type: 'select', tile: 'cookie' },
       { type: 'toggle', pos: floor },
       { type: 'moveCursor', dx: 1, dy: 0 },
       { type: 'run' },
-      { type: 'finish', outcome: 'win' },
     )
+    const result = finishRun(chapter1, running)
 
     expect(canGoNext(chapter1, result)).toBe(true)
     expect(play(result, { type: 'next' })).toEqual(initialState(chapter1, 2))
   })
 
   it('ends progression after a win on the last level', () => {
-    const result = play(initialState(chapter1, 2), { type: 'run' }, { type: 'finish', outcome: 'win' })
+    const level = chapter1[2]
+    const game = { ...initialState(chapter1, 2), placements: level.solution! }
+    const result = finishRun(chapter1, play(game, { type: 'run' }))
 
+    expect(result).toMatchObject({ mode: 'result', outcome: 'win' })
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
+  })
+
+  it.each([
+    { levelIndex: 0, scenario: 'Hello World', placements: chapter1[0].solution!, outcome: 'win' },
+    { levelIndex: 1, scenario: 'Detour', placements: chapter1[1].solution!, outcome: 'win' },
+    { levelIndex: 2, scenario: 'Shiny', placements: chapter1[2].solution!, outcome: 'win' },
+    { levelIndex: 2, scenario: 'the Shiny trap', placements: [{ tile: 'cookie', x: 2, y: 1 }], outcome: 'reward_hacked' },
+  ] as const)('steps through $scenario to the same $outcome as a full run', ({ levelIndex, placements, outcome }) => {
+    const level = chapter1[levelIndex]
+    const game = { ...initialState(chapter1, levelIndex), placements }
+    const expected = run(level, placements).state
+    let paused = play(game, { type: 'step' })
+
+    expect(paused).toMatchObject({ mode: 'running', auto: false, sim: { tick: 0 } })
+    for (let tick = 1; tick <= expected.tick; tick += 1) {
+      paused = play(paused, { type: 'step' })
+      expect(paused).toMatchObject({ mode: 'running', auto: false, sim: { tick } })
+    }
+
+    const stepped = play(paused, { type: 'step' })
+    expect(stepped).toMatchObject({ mode: 'result', auto: false, sim: expected, outcome })
+    expect(stepped).toEqual(finishRun(chapter1, play(game, { type: 'run' })))
   })
 })

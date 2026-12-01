@@ -32,7 +32,11 @@ Unsolvable levels, par mismatches, and losing declared solutions fail the check.
 
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 
-Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run, Esc to stop and Z to undo. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. A win unlocks **Next level** when another level is available.
+The bubble shows the robot's next target. Dots mark its next three moves while you edit and during playback.
+
+Press **Step** in Edit to start paused. During playback, **Step** pauses and advances one tick. One more press after the final move opens the result. Press **Run** while paused to resume automatically.
+
+Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. A win unlocks **Next level** when another level is available.
 
 ## Code and config
 

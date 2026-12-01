@@ -1,5 +1,5 @@
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
-import type { RewardKind, SimState, Terrain } from '../sim/state'
+import type { Intent, RewardKind, SimState, Terrain } from '../sim/state'
 import { bindButton } from './button'
 
 const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
@@ -30,17 +30,20 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
 
   const robot = document.createElement('div')
   robot.className = 'robot'
-  robot.setAttribute('aria-hidden', 'true')
   const icon = document.createElement('span')
   icon.className = 'robot-icon'
+  icon.setAttribute('aria-hidden', 'true')
   icon.textContent = '🤖'
-  robot.append(icon)
+  const bubble = document.createElement('span')
+  bubble.className = 'thought-bubble'
+  bubble.setAttribute('role', 'img')
+  robot.append(icon, bubble)
   board.append(...cells.map(({ cell }) => cell), robot)
   root.replaceChildren(board)
 
   let breakingMove: Animation | undefined
 
-  function paint(state: SimState, overlay?: EditOverlay): void {
+  function paint(state: SimState, intent: Intent, overlay?: EditOverlay): void {
     // Settle the prior impact before assigning the robot its next destination.
     if (breakingMove?.playState === 'running') breakingMove.finish()
     board.classList.toggle('editing', overlay !== undefined)
@@ -53,6 +56,16 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
     breakingMove = move
 
     const rewards = new Map(state.rewards.map(({ pos, kind }) => [cellIndex(pos, width), kind]))
+    const target = intent.target && cellIndex(intent.target, width)
+    bubble.hidden = target === undefined
+    if (target !== undefined) {
+      const reward = rewards.get(target)
+      const terrain = state.cells[target]!
+      bubble.textContent = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
+      bubble.setAttribute('aria-label', `Robot target: ${reward ?? terrain}`)
+    }
+
+    const path = new Set(intent.path.map((pos) => cellIndex(pos, width)))
     const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
     const cursor = overlay && cellIndex(overlay.cursor, width)
     const robotIndex = cellIndex(state.robot.pos, width)
@@ -75,6 +88,7 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
       } else {
         paintCell()
       }
+      cell.classList.toggle('intent', path.has(index))
       cell.classList.toggle('placed', placed.has(index))
       cell.classList.toggle('cursor', index === cursor)
     }

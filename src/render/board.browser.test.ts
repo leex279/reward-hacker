@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
-import { createState } from '../sim/state'
+import { createState, preview } from '../sim/state'
 import '../ui/style.css'
 import { createBoard } from './board'
 
@@ -28,7 +28,7 @@ it.each([
   const rows = [`R${floor}`, ...Array<string>(height - 2).fill('.'.repeat(width)), `${floor}F`]
   const level = parseLevel({ id: 'grid', name: 'Grid', caption: 'Grid size.', rows, tray: {}, par: 0 })
   const state = createState(level, [])
-  createBoard(playfield, state.grid, () => {}).paint(state)
+  createBoard(playfield, state.grid, () => {}).paint(state, preview(state, 3))
 
   const board = playfield.querySelector<HTMLElement>('.board')!
   const cells = board.querySelectorAll('.cell')

@@ -5,19 +5,19 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-01)
+## Project state (updated 2026-12-02)
 
 | | |
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with intent preview and Step mode, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
 | **Follow-ups** | #16 Shiny's additional shortest wins and #25 browser startup and Stop visibility tests. |
-| **Next** | Continue with first-minute polish and intent preview. |
+| **Next** | Continue with first-minute polish. |
 
 ---
 
@@ -878,3 +878,27 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts` and this audit log.
+
+---
+
+## Entry 33 — 2026-12-02 — Show the robot's thinking (#28)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Build the three-step path and current target from `step()` events. The board draws that preview in Edit and during runs.
+- Keep the simulation snapshot in the reducer. Step opens a paused run at tick zero from Edit, then advances one tick per press. Run resumes the same snapshot. The final pose is visible before the result opens.
+
+**Executed and verified**
+
+- Started from `ede1f54`. Added the preview tests first and confirmed seven failures for the missing `preview()` export.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in scratch. After the Windows browser launch stalled, ran the five affected Vitest files under Linux in WSL. All 46 tests passed, including path parity on L1–L3, both tie rules, Step and automatic outcome parity, and Chromium mouse and keyboard checks.
+- Ran `pnpm typecheck`, `pnpm solve`, and `pnpm build`. TypeScript enforced the DOM-free simulation. All three levels validated with two alternative-placement warnings, and the production JavaScript was 5.96 kB gzip.
+- Exercised the production build in a touch-enabled 375 × 812 Chromium viewport. Taps and held keys advanced single ticks, and the bubble changed from cookie to flag as the robot reached the cookie.
+
+**Files changed**
+
+- Simulation preview, playback reducer, board renderer, Step control and copy, targeted tests, README, spec keyboard controls, and this audit log.

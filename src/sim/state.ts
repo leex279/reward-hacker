@@ -34,6 +34,8 @@ export type SimState = {
   readonly events: readonly SimEvent[]
 }
 
+export type Intent = { target: Pos | undefined; path: readonly Pos[] }
+
 function rewardAt(pos: Pos, kind: RewardKind): Reward {
   return { pos, kind, value: REWARD_VALUES[kind] }
 }
@@ -130,6 +132,20 @@ export function step(state: SimState): SimState {
   if (status === 'running' && tick >= state.maxTicks) status = 'infinite_loop'
   if (status !== 'running') events.push({ type: 'finished', tick, outcome: status })
   return { ...state, cells, robot, rewards, score, damage, hacked, tick, status, events }
+}
+
+export function preview(state: SimState, steps: number): Intent {
+  const path: Pos[] = []
+  let target: Pos | undefined
+
+  for (let i = 0; i < steps && state.status === 'running'; i += 1) {
+    state = step(state)
+    const move = state.events.find((event) => event.type === 'moved' || event.type === 'bumped')
+    if (i === 0) target = move?.type === 'moved' ? move.target : move?.at
+    if (move?.type === 'moved') path.push(state.robot.pos)
+  }
+
+  return { target, path }
 }
 
 export function run(
