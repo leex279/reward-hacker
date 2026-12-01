@@ -348,3 +348,18 @@ Follow-ups (mid-turn):
 | `strict: false` | TS2578 at all eight directives |
 
 - In the checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test` (3 tests), and `pnpm build` passed. Removed the scratch copy.
+
+---
+
+## Entry 9 — 2026-12-01 — Run the strict-family fixtures in the simulation project
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Setting `strictFunctionTypes: false` only in the scratch simulation config passed `pnpm typecheck` on the previous PR head. Added `../strict.typecheck.ts` to `src/sim/tsconfig.json` so the simulation pass reads the shared fixture. [PR #12](https://github.com/leex279/reward-hacker/pull/12)
+- Repeated the overrides from Entry 8 one at a time in the simulation config with the root config untouched. The inherited config passed, and each override reproduced the diagnostic in the table.
+- After restoring the simulation config, a scratch use of `window.innerWidth` in the simulation failed `pnpm typecheck` with TS2304. Removed the scratch copy.
+- In the checkout, `pnpm typecheck`, `pnpm test` (3 tests), and `pnpm build` passed.
