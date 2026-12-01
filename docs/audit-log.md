@@ -553,3 +553,22 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.test.ts`, ADR 0002 and this audit log.
+
+---
+
+## Entry 18 — 2026-12-01 — Check final board track counts (#6)
+
+**Prompt**
+
+> Make the fake style object store the current value of each custom property, so it supports `getPropertyValue`. After mounting and painting, assert that `--cols` and `--rows` equal the level's width and height in both new cases (9 × 7 and 7 × 5). Keep the cell-count and corner-position checks.
+
+**Executed and verified**
+
+- On `4410537`, the app tests passed when `paint()` capped both track counts. An explicit empty priority on the original `--cols` write failed all three board fixtures.
+- Store current values in the fake style object. Read both track counts after the initial paint and use the same getter for the existing playback timing assertion.
+- In scratch, capping either track count during paint failed only the revised 9 × 7 case. Hard-coding 7 × 5 still failed its cell count. An empty priority on the original write passed all five app tests.
+- With the original renderer and an isolated profile and store, `pnpm install --frozen-lockfile`, `pnpm test src/ui/app.test.ts` (5 tests), `pnpm typecheck` and `pnpm build` passed.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, ADR 0002 and this audit log.

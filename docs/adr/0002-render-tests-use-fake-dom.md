@@ -13,5 +13,5 @@ Use Vitest and the existing fake DOM in `src/ui/app.test.ts` for tests that exer
 
 ## Consequences
 
-- Extend the fake DOM only for APIs the shipped code uses. The simulation has its own DOM-free TypeScript check.
+- Model the effects of the DOM APIs the shipped code uses and make the resulting state available to tests. The simulation has its own DOM-free TypeScript check.
 - Measure the 40 px cell minimum at a 375 px viewport and other layout behavior in a real browser. If layout regressions warrant automation, propose a Playwright smoke test in a new ADR.

@@ -33,7 +33,12 @@ class TestElement extends EventTarget {
   captured?: number
   readonly dataset: Record<string, string> = {}
   readonly attributes = new Map<string, string>()
-  readonly style = { transform: '', setProperty: vi.fn() }
+  private readonly styleProperties = new Map<string, string>()
+  readonly style = {
+    transform: '',
+    setProperty: (name: string, value: string): void => { this.styleProperties.set(name, value) },
+    getPropertyValue: (name: string): string => this.styleProperties.get(name) ?? '',
+  }
   readonly getAnimations = vi.fn<() => object[]>(() => [])
   readonly classes = new Set<string>()
   readonly classList = {
@@ -253,7 +258,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(trap.textContent).toBe('🍪')
   app.key('r')
 
-  expect(app.getElementById('playfield').style.setProperty).toHaveBeenCalledWith('--tick', `${tickMs}ms`)
+  expect(app.getElementById('playfield').style.getPropertyValue('--tick')).toBe(`${tickMs}ms`)
   vi.advanceTimersByTime(tickMs - 1)
   expect(app.robot.style.transform).toBe('translate(0%, 200%)')
   vi.advanceTimersByTime(1)
@@ -329,8 +334,8 @@ it.each([[9, 7, 63], [7, 5, 35]])('renders a %i × %i level as %i cells', async 
   const app = await mount()
   const cells = app.board.children.filter((child) => child.className.split(/\s+/).includes('cell'))
   expect(cells).toHaveLength(count)
-  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', String(width))
-  expect(app.board.style.setProperty).toHaveBeenCalledWith('--rows', String(height))
+  expect(app.board.style.getPropertyValue('--cols')).toBe(String(width))
+  expect(app.board.style.getPropertyValue('--rows')).toBe(String(height))
   expect(app.cell(width - 1, height - 1)).toMatchObject({ textContent: '🏁' })
 })
 
@@ -345,8 +350,8 @@ it('renders a rectangular level fixture and shows its wall and cutoff results', 
 
   const app = await mount()
   expect(app.getElementById('caption').textContent).toBe('Try the longer path.')
-  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '5')
-  expect(app.board.style.setProperty).toHaveBeenCalledWith('--rows', '2')
+  expect(app.board.style.getPropertyValue('--cols')).toBe('5')
+  expect(app.board.style.getPropertyValue('--rows')).toBe('2')
   expect(app.cell(1, 0).textContent).toBe('🧱')
   expect(app.cell(4, 0).textContent).toBe('🏁')
   expect(app.robot.children[0]!.textContent).toBe('🤖')
