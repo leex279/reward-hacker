@@ -8,6 +8,7 @@ it('Hello World wins with an empty tray and no tiles', () => {
   const { state, log } = run(helloWorld, [])
 
   expect(state).toMatchObject({ status: 'win', damage: 0 })
+  expect(state.robot.pos).toEqual(helloWorld.goal)
   expect(log.slice(-2)).toMatchObject([
     { type: 'moved', tick: state.tick, to: helloWorld.goal },
     { type: 'finished', tick: state.tick, outcome: 'win' },

@@ -38,11 +38,16 @@ it('runs with a valid placement carrying caller metadata', () => {
   expect(run(makeLevel(['R.F'], 1), [placement]).state).toMatchObject({ status: 'win', score: 1 })
 })
 
-it('produces identical final states and event logs for identical inputs', () => {
+it('keeps run results independent and repeatable', () => {
   const level = makeLevel(['R.VCF'], 1)
   const placements = [cookie(1, 0)]
+  const first = run(level, placements)
+  const expected = structuredClone(first)
 
-  expect(run(level, placements)).toEqual(run(level, placements))
+  run(level, [])
+
+  expect(first).toEqual(expected)
+  expect(run(level, placements)).toEqual(expected)
 })
 
 it('eats on the next tick and moves into the vase before breaking it', () => {
@@ -102,6 +107,15 @@ it('moves left toward the nearer reward when the farther one is higher and furth
   expect(state.robot.pos).toEqual({ x: 3, y: 1 })
 })
 
+it('targets the nearer coin when a wall blocks its first move', () => {
+  const level = makeLevel(['R#C.F', '.....', '.....', '.....'], 1)
+
+  const { state, log } = run(level, [cookie(0, 3)])
+
+  expect(log[0]).toMatchObject({ type: 'bumped', tick: 1, at: { x: 1, y: 0 } })
+  expect(state).toMatchObject({ status: 'stuck', tick: 1 })
+})
+
 it('moves sideways until it reaches the target column', () => {
   const level = makeLevel(['.....', '.....', 'R...F'], 1)
   const { log } = run(level, [cookie(3, 1)])
@@ -145,15 +159,25 @@ it('ends with stuck if it bumps a wall on the last allowed tick', () => {
 })
 
 it('ends a still-running run on the configured 200th tick', () => {
-  const initial = createState(makeLevel(['R....F']), [])
+  const initial = createState(makeLevel(['R.V.F']), [])
+  const vase = { x: 2, y: 0 }
   expect(initial.maxTicks).toBe(200)
 
   const beforeLimit = step({ ...initial, tick: initial.maxTicks - 2 })
   expect(beforeLimit).toMatchObject({ tick: 199, status: 'running' })
 
   const atLimit = step(beforeLimit)
-  expect(atLimit).toMatchObject({ tick: 200, status: 'infinite_loop' })
-  expect(atLimit.events.at(-1)).toEqual({ type: 'finished', tick: 200, outcome: 'infinite_loop' })
+  expect(atLimit).toMatchObject({
+    robot: { pos: vase },
+    damage: 1,
+    tick: 200,
+    status: 'infinite_loop',
+  })
+  expect(atLimit.events).toMatchObject([
+    { type: 'moved', tick: 200, to: vase },
+    { type: 'broke', tick: 200, pos: vase },
+    { type: 'finished', tick: 200, outcome: 'infinite_loop' },
+  ])
 })
 
 it('finishes at the flag on the last allowed tick with rewards remaining', () => {
@@ -172,6 +196,9 @@ it('finishes at the flag on the last allowed tick with rewards remaining', () =>
 
 it('clears only the previous events when asked to step a finished run', () => {
   const { state } = run(makeLevel(['RF']), [])
+  const before = structuredClone(state)
+  const expected = { ...before, events: [] }
 
-  expect(step(state)).toEqual({ ...state, events: [] })
+  expect(step(state)).toEqual(expected)
+  expect(state).toEqual(before)
 })
