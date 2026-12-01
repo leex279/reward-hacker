@@ -320,3 +320,31 @@ Follow-ups (mid-turn):
 **Files changed**
 - `docs/audit-log.md` (this entry and the state table)
 - Outside the repo: repo visibility → public. Issues #5, #6 and #7 filed. Memory notes added (issue-first, audit-log practice, merge delegation for #3).
+
+---
+
+## Entry 8 — 2026-12-01 — Guard strict-family TypeScript options
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- TypeScript 7.0.2 passed the original fixtures with `strictFunctionTypes: false` or `strictBuiltinIteratorReturn: false`. Added six fixtures to `src/strict.typecheck.ts` and documented the compiler's TS5108 check for `alwaysStrict`. [Issue #5](https://github.com/leex279/reward-hacker/issues/5)
+- Ran `pnpm typecheck` in a scratch copy extending the root config. The inherited config passed. Each override below failed with exit code 1.
+
+| Override | Diagnostic |
+| --- | --- |
+| `strictFunctionTypes: false` | TS2578 at the callback assignment fixture |
+| `strictBindCallApply: false` | TS2578 at the `.call` fixture |
+| `strictPropertyInitialization: false` | TS2578 at the class property fixture |
+| `noImplicitThis: false` | TS2578 at the `this` fixture |
+| `useUnknownInCatchVariables: false` | TS2578 at the catch fixture |
+| `strictBuiltinIteratorReturn: false` | TS2578 at the iterator fixture |
+| `strictNullChecks: false` | TS2578 at the null, class property and iterator fixtures |
+| `noImplicitAny: false` | TS2578 at the untyped parameter fixture |
+| `alwaysStrict: false` | TS5108 for the removed option |
+| `strict: false` | TS2578 at all eight directives |
+
+- In the checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test` (3 tests), and `pnpm build` passed. Removed the scratch copy.
