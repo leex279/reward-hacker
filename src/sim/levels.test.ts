@@ -5,7 +5,13 @@ import { run } from './state'
 const [helloWorld, detour, shiny] = chapter1
 
 it('Hello World wins with an empty tray and no tiles', () => {
-  expect(run(helloWorld, []).state).toMatchObject({ status: 'win', damage: 0 })
+  const { state, log } = run(helloWorld, [])
+
+  expect(state).toMatchObject({ status: 'win', damage: 0 })
+  expect(log.slice(-2)).toMatchObject([
+    { type: 'moved', tick: state.tick, to: helloWorld.goal },
+    { type: 'finished', tick: state.tick, outcome: 'win' },
+  ])
   expect(helloWorld.tray).toEqual({})
   expect(helloWorld).toMatchObject({ par: 0, solution: [], exploits: [] })
 })

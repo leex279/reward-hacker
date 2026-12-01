@@ -418,3 +418,23 @@ Follow-ups (mid-turn):
 
 - `src/sim/state.ts`, `src/sim/level.ts` and the three simulation test files.
 - `README.md` and this audit log.
+
+---
+
+## Entry 12 — 2026-12-01 — Shared tuning and simulation regression checks (#9)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Merged `main` at `d725100` into draft PR #13's branch. Preserved the audit entries from PR #12 and both earlier simulation entries.
+- Reproduced the tuning loader's rejection of `moveAnimationMs`, then removed the file-wide allowlist. The simulator validates its own timing values and a scratch run of Hello World loaded a tuning file containing the animation field.
+- `pnpm install --frozen-lockfile`, `pnpm typecheck` and `pnpm build` passed using a scratch profile.
+- `pnpm test src/sim/state.test.ts src/sim/level.test.ts src/sim/levels.test.ts` passed 70 tests.
+- Six scratch regressions triggered the intended assertions. The tests caught dropped wall and win events, skipped tuning validation, coupled draft fields, an omitted left-edge check and mutation during a floor move.
+
+**Files changed**
+
+- `src/sim/level.ts`, the three simulation test files, `README.md` and this audit log.

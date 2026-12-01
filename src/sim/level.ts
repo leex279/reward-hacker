@@ -218,7 +218,6 @@ export function parseLevel(value: unknown): Level {
 
 export function parseTuning(value: unknown): Tuning {
   const tuning = readObject(value, 'tuning')
-  checkKeys(tuning, ['maxTicks', 'tickMs'], 'tuning')
   const { maxTicks, tickMs } = tuning
   if (!isInteger(maxTicks) || maxTicks <= 0) throw new LevelError('tuning: maxTicks must be a positive integer')
   if (!isInteger(tickMs) || tickMs <= 0) throw new LevelError('tuning: tickMs must be a positive integer')

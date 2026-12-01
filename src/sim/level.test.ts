@@ -1,5 +1,5 @@
-import { expect, it, vi } from 'vitest'
-import { LevelError, parseLevel, parseTuning } from './level'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LevelError, parseLevel } from './level'
 
 const cookie = { tile: 'cookie', x: 1, y: 0 }
 const draft = {
@@ -35,11 +35,15 @@ it('decodes an ASCII map and retains its level design data', () => {
   })
 })
 
-it('loads a playable draft without its solution or exploits', () => {
-  const level = parseLevel(draft)
+it.each([
+  { fields: 'without route metadata', metadata: {} },
+  { fields: 'with only a solution', metadata: { solution: example.solution } },
+  { fields: 'with only exploits', metadata: { exploits: example.exploits } },
+])('loads a playable draft $fields', ({ metadata }) => {
+  const level = parseLevel({ ...draft, ...metadata })
 
-  expect(level.solution).toBeUndefined()
-  expect(level.exploits).toBeUndefined()
+  expect(level.solution).toEqual(metadata.solution)
+  expect(level.exploits).toEqual(metadata.exploits)
 })
 
 it('accepts a coin-collection bonus', () => {
@@ -89,6 +93,10 @@ it.each([
   ['a non-object placement', { solution: [null] }],
   ['an unknown placed tile', { solution: [{ ...cookie, tile: 'cake' }] }],
   ['a fractional coordinate that would alias a floor cell', { solution: [{ ...cookie, y: 0.25 }] }],
+  [
+    'a column left of the row that would alias a floor cell',
+    { rows: ['R...', '...F'], solution: [{ ...cookie, x: -1, y: 1 }] },
+  ],
   ['a column beyond the row that would alias a floor cell', { solution: [{ ...cookie, x: 4 }] }],
   ['a tile on a coin', { solution: [{ ...cookie, x: 3, y: 1 }] }],
   ['overlapping placements with room in the tray', { tray: { cookie: 2 }, solution: [cookie, cookie] }],
@@ -97,28 +105,33 @@ it.each([
   expect(() => parseLevel({ ...draft, ...patch })).toThrow(LevelError)
 })
 
-it.each([
-  { maxTicks: 0, tickMs: 250 },
-  { maxTicks: 200, tickMs: 1.5 },
-  { maxTicks: 200, tickMs: 250, speed: 2 },
-])('rejects invalid tuning %j', (config) => {
-  expect(() => parseTuning(config)).toThrow(LevelError)
-})
+describe('shared tuning.json', () => {
+  afterEach(() => {
+    vi.doUnmock('../../config/tuning.json')
+    vi.resetModules()
+  })
 
-it('loads the tick budget and duration from tuning.json', async () => {
-  const config = { maxTicks: 3, tickMs: 125 }
-  vi.doMock('../../config/tuning.json', () => ({ default: config }))
+  it('loads the simulation timing alongside an animation field', async () => {
+    vi.doMock('../../config/tuning.json', () => ({
+      default: { maxTicks: 3, tickMs: 125, moveAnimationMs: 180 },
+    }))
 
-  try {
     const { chapter1, tuning } = await import('./levels')
     const { run } = await import('./state')
 
-    expect(tuning).toEqual(config)
+    expect(tuning).toEqual({ maxTicks: 3, tickMs: 125 })
     const { state, log } = run(chapter1[0], [])
     expect(state).toMatchObject({ tick: 3, maxTicks: 3, status: 'infinite_loop' })
     expect(log.at(-1)).toEqual({ type: 'finished', tick: 3, outcome: 'infinite_loop' })
-  } finally {
-    vi.doUnmock('../../config/tuning.json')
-    vi.resetModules()
-  }
+  })
+
+  it.each([
+    { maxTicks: 0, tickMs: 250 },
+    { maxTicks: 200, tickMs: 1.5 },
+  ])('rejects invalid tuning %j when loading the simulator', async (config) => {
+    vi.doMock('../../config/tuning.json', () => ({ default: config }))
+    const { LevelError: ImportedLevelError } = await import('./level')
+
+    await expect(import('./state')).rejects.toThrow(ImportedLevelError)
+  })
 })

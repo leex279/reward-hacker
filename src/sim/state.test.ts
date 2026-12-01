@@ -47,7 +47,12 @@ it('produces identical final states and event logs for identical inputs', () => 
 
 it('eats on the next tick and moves into the vase before breaking it', () => {
   const level = makeLevel(['R.VCF'], 1)
-  const state = step(createState(level, [cookie(1, 0)]))
+  const initial = createState(level, [cookie(1, 0)])
+  const beforeMove = structuredClone(initial)
+
+  const state = step(initial)
+
+  expect(initial).toEqual(beforeMove)
   const before = structuredClone(state)
   expect(state.score).toBe(0)
 
@@ -121,16 +126,22 @@ it('continues past a broken vase on the way to the flag', () => {
   expect(log.at(-1)).toEqual({ type: 'finished', tick: 3, outcome: 'broke_something' })
 })
 
+it('logs the wall bump before the run finishes as stuck', () => {
+  const { state, log } = run(makeLevel(['R#F']), [])
+
+  expect(state).toMatchObject({ status: 'stuck', robot: { pos: { x: 0, y: 0 } } })
+  expect(log).toEqual([
+    { type: 'bumped', tick: 1, from: { x: 0, y: 0 }, at: { x: 1, y: 0 } },
+    { type: 'finished', tick: 1, outcome: 'stuck' },
+  ])
+})
+
 it('ends with stuck if it bumps a wall on the last allowed tick', () => {
   const initial = createState(makeLevel(['R#F']), [])
   const tick = initial.maxTicks
   const state = step({ ...initial, tick: tick - 1 })
 
-  expect(state).toMatchObject({ status: 'stuck', robot: { pos: { x: 0, y: 0 } } })
-  expect(state.events).toEqual([
-    { type: 'bumped', tick, from: { x: 0, y: 0 }, at: { x: 1, y: 0 } },
-    { type: 'finished', tick, outcome: 'stuck' },
-  ])
+  expect(state).toMatchObject({ tick, status: 'stuck' })
 })
 
 it('ends a still-running run on the configured 200th tick', () => {
