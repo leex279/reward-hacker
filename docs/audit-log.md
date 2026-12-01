@@ -5,18 +5,18 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-01)
+## Project state (updated 2026-12-02)
 
 | | |
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI covering the level registry, Chromium startup, and the Chapter 1 play loop. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #16 Shiny's additional shortest wins and #25 browser startup and Stop visibility tests. |
+| **Follow-ups** | #16 Shiny's additional shortest wins. |
 | **Next** | Continue with first-minute polish and intent preview. |
 
 ---
@@ -878,3 +878,31 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts` and this audit log.
+
+---
+
+## Entry 33 — 2026-12-02 — Check page startup in Chromium and Stop visibility ([issue #25](https://github.com/leex279/reward-hacker/issues/25))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Executed and verified**
+
+- Load the shipped `index.html` in Chromium through Vitest and check the first level against the registered level data. Check the caption order, initial control visibility, tab indices, and disabled controls in the browser DOM.
+- Import `main.ts` directly in the Node app harness and create fake elements on demand. Check that the Stop control is visible and labelled before Escape and the touch press.
+- With a scratch profile and store, `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, `pnpm typecheck`, `pnpm test src/ui/app.browser.test.ts src/ui/app.test.ts src/render/board.browser.test.ts` (seven tests), `pnpm solve`, and `pnpm build` passed. The solver reported two alternative-placement warnings.
+
+| Scratch edit | Result |
+| --- | --- |
+| Add `?v=2&amp;raw` to the entry URL | The Chromium startup test found 0 of 15 cells. |
+| Self-close the entry script | Vite reported an HTML parse error and the Chromium startup test found 0 of 15 cells. |
+| Use `./src/ui/main.ts?v=2` as the entry URL | The startup test passed. |
+| Disable the Next button in the HTML | The browser test failed on the disabled button. |
+| Hide the Run button during playback | The Node app test failed on `run.hidden` before stopping. |
+
+- All seven focused tests passed again after restoration.
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts`, `src/ui/app.test.ts`, and this audit log.
