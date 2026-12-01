@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #16 Shiny's additional shortest wins. |
+| **Follow-ups** | #16 Shiny's additional shortest wins and #25 browser startup and Stop visibility tests. |
 | **Next** | Continue with first-minute polish and intent preview. |
 
 ---
@@ -678,7 +678,78 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 24 — 2026-12-01 — Board dimensions regression test ([issue #6](https://github.com/leex279/reward-hacker/issues/6))
+## Entry 24 — 2026-12-01 — Close the playable-loop test gaps ([issue #20](https://github.com/leex279/reward-hacker/issues/20))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Kept the DOM double in the app tests and used a shared disabled check for its simulated inputs.
+- Used Detour with a cookie at (1,1) for the damage result. The Shiny retry reuses the trap to interrupt a pending vase impact.
+
+**Executed and verified**
+
+- In an isolated copy of `4d16608`, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/app.test.ts src/ui/game.test.ts`, `pnpm solve`, and `pnpm build` passed. The focused run passed 18 tests. The solver reported the two expected alternative-placement warnings.
+- Startup passed with a relative entry after a commented decoy and failed with a commented-only entry. Adding a disabled Run attribute and bypassing the disabled check for Run, Edit, or Next each failed the relevant assertion.
+- A leaked playback interval and an ignored Stop press each failed the playback assertions. Hit-testing at the press coordinates failed the drag check. A stale impact paint and a delayed result card each failed the interrupted Shiny run.
+- Misclassifying Detour's damage, changing the shipped damage label, and blank or duplicated reward-hack copy each failed. Allowing placement on the coin and robot start failed both new cases.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, `src/ui/game.test.ts`, and this audit log.
+
+---
+
+## Entry 25 — 2026-12-01 — Address the playable-loop test review (#20)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Startup and element creation share one tag reader. The double reflects disabled state through its attribute map and resolves touch targets by coordinate.
+- Moved the Escape probe to the existing cutoff fixture so the pending vase impact and terminal paint occur on the same tick. The result assertions now read shipped copy from the rendered card. The Stop assertions use playback and restart behavior.
+
+**Executed and verified**
+
+- In an isolated copy of `447b38c`, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/app.test.ts src/ui/game.test.ts`, `pnpm solve`, and `pnpm build` passed. The focused run passed 17 tests. The solver reported the two expected alternative-placement warnings.
+- An unquoted relative entry with inert decoys, a tooltip containing “disabled,” and renamed Run and Stop labels all passed. Startup rejected commented, templated, foreign, and text-only entries.
+- Runtime disabling and activation bypasses failed for Run, Edit, and Next. The playback checks caught a leaked interval and an ignored Stop press. Press coordinates and swapped drop coordinates each kept the cookie off its target and failed the drag check.
+- Showing the result on the terminal paint, repainting a stale impact after Escape, and showing a delayed result each failed. The rendered copy checks caught Detour misclassification, stripped punctuation, and blank or duplicated reward-hack text. The coin and robot-start cases still caught invalid placements.
+
+**Files changed**
+
+- `src/ui/app.test.ts` and this audit log in the follow-up to draft PR #23.
+
+---
+
+## Entry 26 — 2026-12-01 — Verify startup URLs and terminal visibility (#20)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Skip iframe fallback content with the other text-bearing elements. Pass the resolved module path and query to Vite and require a mounted board.
+- Reflect `hidden` through the same attribute map as `disabled` so property writes and attribute removal affect the same state.
+
+**Executed and verified**
+
+- In an isolated copy of `8633393`, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/app.test.ts src/ui/game.test.ts`, `pnpm solve`, and `pnpm build` passed. The focused run passed 17 tests. The solver reported the two expected alternative-placement warnings.
+- Startup rejected iframe-only, `?raw`, and `?url` entries. The unquoted relative entry, `?v=2`, and an iframe followed by the active entry all passed.
+- Removing the result card's `hidden` attribute after the terminal paint failed the visibility check before Escape.
+
+**Files changed**
+
+- `src/ui/app.test.ts` and this audit log.
+
+---
+
+## Entry 27 — 2026-12-01 — Board dimensions regression test ([issue #6](https://github.com/leex279/reward-hacker/issues/6))
 
 **Prompt**
 
@@ -700,7 +771,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 25 — 2026-12-01 — Check final board track counts (#6)
+## Entry 28 — 2026-12-01 — Check final board track counts (#6)
 
 **Prompt**
 
@@ -719,7 +790,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 26 — 2026-12-01 — Honor CSS write priorities in the app tests (#6)
+## Entry 29 — 2026-12-01 — Honor CSS write priorities in the app tests (#6)
 
 **Prompt**
 
@@ -737,7 +808,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 27 — 2026-12-01 — Verify board layout in Chromium (#6)
+## Entry 30 — 2026-12-01 — Verify board layout in Chromium (#6)
 
 **Prompt**
 
@@ -770,7 +841,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 28 — 2026-12-01 — Check horizontal board fit in Chromium (#6)
+## Entry 31 — 2026-12-01 — Check horizontal board fit in Chromium (#6)
 
 **Prompt**
 
@@ -790,7 +861,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 29 — 2026-12-01 — Count empty grid tracks in Chromium (#6)
+## Entry 32 — 2026-12-01 — Count empty grid tracks in Chromium (#6)
 
 **Prompt**
 
