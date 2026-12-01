@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #5 strict-family TS guards, #6 renderer grid-size test (decide on a DOM test env). |
+| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env). |
 | **Next** | Build the Chapter 1 play loop (#10) and level solver (#11). |
 
 ---
@@ -323,7 +323,50 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 8 — 2026-12-01 — Greedy Bot v1.0 and levels L1–L3 (#9)
+## Entry 8 — 2026-12-01 — Guard strict-family TypeScript options
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- TypeScript 7.0.2 passed the original fixtures with `strictFunctionTypes: false` or `strictBuiltinIteratorReturn: false`. Added six fixtures to `src/strict.typecheck.ts` and documented the compiler's TS5108 check for `alwaysStrict`. [Issue #5](https://github.com/leex279/reward-hacker/issues/5)
+- Ran `pnpm typecheck` in a scratch copy extending the root config. The inherited config passed. Each override below failed with exit code 1.
+
+| Override | Diagnostic |
+| --- | --- |
+| `strictFunctionTypes: false` | TS2578 at the callback assignment fixture |
+| `strictBindCallApply: false` | TS2578 at the `.call` fixture |
+| `strictPropertyInitialization: false` | TS2578 at the class property fixture |
+| `noImplicitThis: false` | TS2578 at the `this` fixture |
+| `useUnknownInCatchVariables: false` | TS2578 at the catch fixture |
+| `strictBuiltinIteratorReturn: false` | TS2578 at the iterator fixture |
+| `strictNullChecks: false` | TS2578 at the null, class property and iterator fixtures |
+| `noImplicitAny: false` | TS2578 at the untyped parameter fixture |
+| `alwaysStrict: false` | TS5108 for the removed option |
+| `strict: false` | TS2578 at all eight directives |
+
+- In the checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test` (3 tests), and `pnpm build` passed. Removed the scratch copy.
+
+---
+
+## Entry 9 — 2026-12-01 — Run the strict-family fixtures in the simulation project
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Setting `strictFunctionTypes: false` only in the scratch simulation config passed `pnpm typecheck` on the previous PR head. Added `../strict.typecheck.ts` to `src/sim/tsconfig.json` so the simulation pass reads the shared fixture. [PR #12](https://github.com/leex279/reward-hacker/pull/12)
+- Repeated the overrides from Entry 8 one at a time in the simulation config with the root config untouched. The inherited config passed, and each override reproduced the diagnostic in the table.
+- After restoring the simulation config, a scratch use of `window.innerWidth` in the simulation failed `pnpm typecheck` with TS2304. Removed the scratch copy.
+- In the checkout, `pnpm typecheck`, `pnpm test` (3 tests), and `pnpm build` passed.
+
+---
+
+## Entry 10 — 2026-12-01 — Greedy Bot v1.0 and levels L1–L3 (#9)
 
 **Prompt**
 
@@ -352,7 +395,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 9 — 2026-12-01 — Address the review of #9
+## Entry 11 — 2026-12-01 — Address the review of #9
 
 **Prompt**
 
