@@ -27,7 +27,7 @@ function readActiveTags(source: string) {
     }
 
     // Text inside these elements can contain tag-shaped strings.
-    if (!closing && /^(script|style|title|textarea|noscript)$/.test(name)) {
+    if (!closing && /^(script|style|title|textarea|noscript|iframe)$/.test(name)) {
       const end = new RegExp(`</${name}(?=[\\s/>])[^>]*>`, 'gi')
       end.lastIndex = tokens.lastIndex
       tokens.lastIndex = end.test(source) ? end.lastIndex : source.length
@@ -37,13 +37,11 @@ function readActiveTags(source: string) {
 }
 
 const markup = readActiveTags(html)
-const modules = import.meta.glob(['/src/ui/*.ts', '!/src/ui/*.test.ts'])
 
 // Only the event targets and DOM operations used by the shipped entry point.
 class TestElement extends EventTarget {
   className = ''
   textContent = ''
-  hidden: boolean
   tabIndex: number
   parentElement?: TestElement
   children: TestElement[] = []
@@ -61,15 +59,14 @@ class TestElement extends EventTarget {
   constructor(private readonly document: TestDocument, tag = 'div', attrs: ReadonlyMap<string, string> = new Map()) {
     super()
     this.attributes = new Map(attrs)
-    this.hidden = attrs.has('hidden')
     this.tabIndex = Number(attrs.get('tabindex') ?? (tag === 'button' ? 0 : -1))
   }
 
+  get hidden(): boolean { return this.attributes.has('hidden') }
+  set hidden(value: boolean) { this.setBooleanAttribute('hidden', value) }
+
   get disabled(): boolean { return this.attributes.has('disabled') }
-  set disabled(value: boolean) {
-    if (value) this.setAttribute('disabled', '')
-    else this.removeAttribute('disabled')
-  }
+  set disabled(value: boolean) { this.setBooleanAttribute('disabled', value) }
 
   append(...children: TestElement[]): void {
     this.children.push(...children)
@@ -94,6 +91,11 @@ class TestElement extends EventTarget {
   removeAttribute(name: string): void { this.attributes.delete(name.toLowerCase()) }
   setPointerCapture(id: number): void { this.captured = id }
   hasPointerCapture(id: number): boolean { return this.captured === id }
+
+  private setBooleanAttribute(name: string, value: boolean): void {
+    if (value) this.setAttribute(name, '')
+    else this.removeAttribute(name)
+  }
 }
 
 function fire(target: EventTarget, name: string, fields: object): Event {
@@ -167,20 +169,20 @@ class TestDocument extends EventTarget {
 
 async function mount(): Promise<TestDocument> {
   const index = new URL('https://reward-hacker.test/index.html')
-  let entry: (() => Promise<unknown>) | undefined
+  const document = new TestDocument()
+  vi.stubGlobal('document', document)
+  vi.resetModules()
   for (const { name, attributes } of markup) {
     const src = attributes.get('src')
     if (name !== 'script' || attributes.get('type')?.toLowerCase() !== 'module' || !src) continue
     const url = URL.parse(src, index)
     if (!url || url.origin !== index.origin) continue
-    entry = modules[url.pathname]
-    if (entry) break
+    // Let Vite interpret the query as it would for the page's module request.
+    await import(/* @vite-ignore */ `${url.pathname}${url.search}`)
   }
-  if (!entry) throw new Error('Expected a game module entry in index.html')
-  const document = new TestDocument()
-  vi.stubGlobal('document', document)
-  vi.resetModules()
-  await entry()
+  if (!document.getElementById('playfield')?.children.length) {
+    throw new Error('Expected a game module entry in index.html')
+  }
   return document
 }
 

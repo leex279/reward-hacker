@@ -687,3 +687,26 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.test.ts` and this audit log in the follow-up to draft PR #23.
+
+---
+
+## Entry 24 — 2026-12-01 — Verify startup URLs and terminal visibility (#20)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Skip iframe fallback content with the other text-bearing elements. Pass the resolved module path and query to Vite and require a mounted board.
+- Reflect `hidden` through the same attribute map as `disabled` so property writes and attribute removal affect the same state.
+
+**Executed and verified**
+
+- In an isolated copy of `8633393`, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/app.test.ts src/ui/game.test.ts`, `pnpm solve`, and `pnpm build` passed. The focused run passed 17 tests. The solver reported the two expected alternative-placement warnings.
+- Startup rejected iframe-only, `?raw`, and `?url` entries. The unquoted relative entry, `?v=2`, and an iframe followed by the active entry all passed.
+- Removing the result card's `hidden` attribute after the terminal paint failed the visibility check before Escape.
+
+**Files changed**
+
+- `src/ui/app.test.ts` and this audit log.
