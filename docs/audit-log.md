@@ -731,3 +731,23 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Browser test and Vitest configuration, app test restoration, browser dev dependencies and lockfile, CI and README setup, ADR 0002, and this audit log.
+
+---
+
+## Entry 26 — 2026-12-01 — Check horizontal board fit in Chromium (#6)
+
+**Prompt**
+
+> Add horizontal containment to the 9 × 7 case. Assert the leftmost and rightmost cell edges lie within the 375 px viewport (left ≥ 0, right ≤ 375).
+
+**Executed and verified**
+
+- On `2fb0993`, both a 420 px board minimum and a fixed 480 px app width passed the browser tests. Adding named grid lines failed both fixtures because the computed style string included the line names.
+- Count distinct column and row positions from the cell rectangles. The same rectangles supply the leftmost and rightmost edges and the 40 px minimum check in both fixtures.
+- On the revised test, the width changes failed at right edges of 423 px and 482.98 px. A 5 px left shift failed at −2 px. The named grid lines passed both fixtures. All six earlier regression probes still failed on their intended checks.
+- CI now installs Chromium with `--with-deps --only-shell`. The local Playwright dry run selected the headless shell and its support tools.
+- The frozen install, both focused test files (five tests), `pnpm typecheck`, `pnpm solve` and `pnpm build` passed in scratch.
+
+**Files changed**
+
+- `src/render/board.browser.test.ts`, `.github/workflows/ci.yml`, ADR 0002 and this audit log.

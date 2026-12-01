@@ -6,7 +6,8 @@ import '../ui/style.css'
 import { createBoard } from './board'
 
 it.each([[9, 7, 63], [7, 5, 35]])('lays out a %i × %i board with %i cells', (width, height, count) => {
-  expect(window.innerWidth).toBe(375)
+  const viewportWidth = window.innerWidth
+  expect(viewportWidth).toBe(375)
 
   const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
   document.body.append(app)
@@ -23,11 +24,15 @@ it.each([[9, 7, 63], [7, 5, 35]])('lays out a %i × %i board with %i cells', (wi
   const cells = board.querySelectorAll('.cell')
   expect(cells).toHaveLength(count)
 
-  const { gridTemplateColumns, gridTemplateRows } = getComputedStyle(board)
-  expect(gridTemplateColumns.split(' ')).toHaveLength(width)
-  expect(gridTemplateRows.split(' ')).toHaveLength(height)
-  for (const cell of cells) {
-    const bounds = cell.getBoundingClientRect()
+  const cellBounds = Array.from(cells, (cell) => cell.getBoundingClientRect())
+  const columnStarts = new Set(cellBounds.map(({ left }) => left))
+  const rowStarts = new Set(cellBounds.map(({ top }) => top))
+  expect(columnStarts.size).toBe(width)
+  expect(rowStarts.size).toBe(height)
+  expect(Math.min(...columnStarts)).toBeGreaterThanOrEqual(0)
+  expect(Math.max(...cellBounds.map(({ right }) => right))).toBeLessThanOrEqual(viewportWidth)
+
+  for (const bounds of cellBounds) {
     expect(bounds.width).toBeGreaterThanOrEqual(40)
     expect(bounds.height).toBeGreaterThanOrEqual(40)
   }
