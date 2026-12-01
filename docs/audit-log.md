@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, headless Vitest tests and CI with level registry and Chapter 1 play loop coverage. |
-| **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env), #16 Shiny's additional shortest wins, and #25 browser startup and Stop visibility tests. |
+| **Follow-ups** | #16 Shiny's additional shortest wins and #25 browser startup and Stop visibility tests. |
 | **Next** | Continue with first-minute polish and intent preview. |
 
 ---
@@ -746,3 +746,135 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.test.ts` and this audit log.
+
+---
+
+## Entry 27 — 2026-12-01 — Board dimensions regression test ([issue #6](https://github.com/leex279/reward-hacker/issues/6))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decision**
+
+- Use the existing Vitest fake DOM to boot the HTML entry for render tests. Keep the 40 px cell measurement as a browser check. [Initial draft of ADR 0002](https://github.com/leex279/reward-hacker/blob/a70ee8c9f3b7619457269754218330dc0d2fd829/docs/adr/0002-render-tests-use-fake-dom.md)
+
+**Executed and verified**
+
+- Mounted 9 × 7 and 7 × 5 levels and checked 63 and 35 cells, respectively, along with CSS grid dimensions and the bottom-right flag.
+- In a scratch copy, hard-coding the renderer to 7 × 5 failed the 9 × 7 case on the cell count. The 7 × 5 case passed. Capping cell allocation at 35 also failed only the 9 × 7 case, with all four other app tests passing.
+- With a scratch profile and store, `pnpm install --frozen-lockfile`, `pnpm test src/ui/app.test.ts` (5 tests with the original renderer), `pnpm typecheck` and `pnpm build` passed.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, ADR 0002 and this audit log.
+
+---
+
+## Entry 28 — 2026-12-01 — Check final board track counts (#6)
+
+**Prompt**
+
+> Make the fake style object store the current value of each custom property, so it supports `getPropertyValue`. After mounting and painting, assert that `--cols` and `--rows` equal the level's width and height in both new cases (9 × 7 and 7 × 5). Keep the cell-count and corner-position checks.
+
+**Executed and verified**
+
+- On `4410537`, the app tests passed when `paint()` capped both track counts. An explicit empty priority on the original `--cols` write failed all three board fixtures.
+- Store current values in the fake style object. Read both track counts after the initial paint and use the same getter for the existing playback timing assertion.
+- In scratch, capping either track count during paint failed only the revised 9 × 7 case. Hard-coding 7 × 5 still failed its cell count. An empty priority on the original write passed all five app tests.
+- With the original renderer and an isolated profile and store, `pnpm install --frozen-lockfile`, `pnpm test src/ui/app.test.ts` (5 tests), `pnpm typecheck` and `pnpm build` passed.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, ADR 0002 and this audit log.
+
+---
+
+## Entry 29 — 2026-12-01 — Honor CSS write priorities in the app tests (#6)
+
+**Prompt**
+
+> Make the fake style setter behave like CSSOM `setProperty`. It should accept an omitted or empty priority and a case-insensitive `important`. It should ignore any write with another non-empty priority. Keep the final-value assertions.
+
+**Executed and verified**
+
+- Merged `main` at `4d16608` into draft PR #21's branch and preserved the solver and renderer audit entries.
+- The previous setter passed all five app tests with `!important` on either `--cols` or `--tick`. The revised setter applies the CSSOM priority rule for these writes. The invalid column priority now fails all three board fixtures and the invalid tick priority fails only the playback test. Omitted, empty, and mixed-case `important` priorities each pass all five tests. [CSSOM `setProperty()`](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty)
+- `pnpm install --frozen-lockfile`, `pnpm test src/ui/app.test.ts`, `pnpm typecheck`, `pnpm solve` and `pnpm build` passed in a scratch copy. The solver verified all three levels and printed the two expected alternative-placement warnings.
+
+**Files changed**
+
+- `src/ui/app.test.ts` and this audit log.
+
+---
+
+## Entry 30 — 2026-12-01 — Verify board layout in Chromium (#6)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decision**
+
+- Move the board dimension cases to Vitest Browser Mode so Chromium can measure the rendered tracks and cell bounds after the initial paint. Restore the Node app flow tests from `main`. [ADR 0002](adr/0002-render-tests-run-in-vitest-browser.md)
+
+**Executed and verified**
+
+- Continued draft PR #21 from `a70ee8c`. Added `@vitest/browser-playwright` 5.1.2 and Playwright 1.65.1 as dev dependencies. Installed headless Chromium in a scratch profile with `pnpm exec playwright install --only-shell chromium`.
+- Ran `pnpm test src/render/board.browser.test.ts src/ui/app.test.ts`. Both browser cases passed at 375 × 812, along with all three Node app cases.
+- Ran each regression probe separately in scratch and restored the source after each run.
+
+| Scratch edit | Chromium result |
+| --- | --- |
+| Replace the inline `style` attribute with 7 × 5 dimensions | 9 × 7 failed with 7 columns. |
+| Replace `cssText` with `touch-action: manipulation` | Both cases failed with one column. |
+| Hard-code 7 × 5 in `createBoard` | 9 × 7 failed with 35 cells. |
+| Pin the stylesheet to seven columns | 9 × 7 failed with 7 columns. |
+| Cap columns at seven during `paint()` | 9 × 7 failed with 7 columns. |
+| Increase horizontal page padding from 3 px to 9 px | 9 × 7 failed the 40 px minimum at 39.65625 px. |
+
+- The restored tests, frozen install, `pnpm typecheck`, `pnpm solve` and `pnpm build` passed. The solver reported two expected warnings and the production JavaScript was 5.60 kB gzip.
+
+**Files changed**
+
+- Browser test and Vitest configuration, app test restoration, browser dev dependencies and lockfile, CI and README setup, ADR 0002, and this audit log.
+
+---
+
+## Entry 31 — 2026-12-01 — Check horizontal board fit in Chromium (#6)
+
+**Prompt**
+
+> Add horizontal containment to the 9 × 7 case. Assert the leftmost and rightmost cell edges lie within the 375 px viewport (left ≥ 0, right ≤ 375).
+
+**Executed and verified**
+
+- On `2fb0993`, both a 420 px board minimum and a fixed 480 px app width passed the browser tests. Adding named grid lines failed both fixtures because the computed style string included the line names.
+- Count distinct column and row positions from the cell rectangles. The same rectangles supply the leftmost and rightmost edges and the 40 px minimum check in both fixtures.
+- On the revised test, the width changes failed at right edges of 423 px and 482.98 px. A 5 px left shift failed at −2 px. The named grid lines passed both fixtures. All six earlier regression probes still failed on their intended checks.
+- CI now installs Chromium with `--with-deps --only-shell`. The local Playwright dry run selected the headless shell and its support tools.
+- The frozen install, both focused test files (five tests), `pnpm typecheck`, `pnpm solve` and `pnpm build` passed in scratch.
+
+**Files changed**
+
+- `src/render/board.browser.test.ts`, `.github/workflows/ci.yml`, ADR 0002 and this audit log.
+
+---
+
+## Entry 32 — 2026-12-01 — Count empty grid tracks in Chromium (#6)
+
+**Prompt**
+
+> Make the shared fixture check the effective grid track counts after paint, including empty tracks. Ignore grid line names. Keep the cell size, containment and 40 px rectangle checks.
+
+**Executed and verified**
+
+- On `af6ab40`, forcing `--rows` to 7 and setting a six-row minimum in CSS each passed both browser cases.
+- Count the resolved track sizes that Chromium reports after paint, skipping bracketed line names. Use cell rectangles for the 40 px minimum and horizontal containment. [CSS Grid resolved track lists](https://www.w3.org/TR/css-grid-1/#resolved-track-list)
+- The revised 7 × 5 case rejected seven rows from the renderer and six rows from the stylesheet. The 9 × 7 case passed both probes. Both fixtures passed with named lines, including a name with an escaped bracket.
+- The earlier renderer, stylesheet, cell size, and overflow probes still failed on their intended checks. After restoring the source, both Chromium cases and all three Node app cases passed.
+- The frozen install, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch.
+
+**Files changed**
+
+- `src/render/board.browser.test.ts` and this audit log.
