@@ -9,15 +9,15 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 | | |
 |---|---|
-| **Phase** | Phase 3 · Chapter 1 simulation and first three levels. |
+| **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, validated level and tuning JSON, L1–L3, board preview, level solver, headless Vitest tests and CI. |
+| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, headless Vitest tests and CI. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
 | **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env), #16 Shiny's additional shortest wins, and #17 coverage for unregistered level files. |
-| **Next** | Build the Chapter 1 play loop (#10). |
+| **Next** | Continue with first-minute polish and intent preview. |
 
 ---
 
@@ -459,7 +459,83 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 14 — 2026-12-01 — Level solver and CI check (#11)
+## Entry 14 — 2026-12-01 — Playable Chapter 1 loop ([issue #10](https://github.com/leex279/reward-hacker/issues/10))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Started from `main` at `3d72644`. A pure reducer owns editing, undo and progression. The simulation validates placements and supplies board snapshots, tick events and outcomes.
+- Keep each level's board mounted through retries. Let the final snapshot animate for one tick before opening the result card. Focus Next level when available and Edit otherwise.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/game.test.ts` and the Vite production build passed. All 16 focused tests passed.
+- Used a scratch Chromium profile and routed requests to the built assets. Keyboard play ran from L1 at page load through L3, including undo, Esc, the input lock and result focus. The robot moved at 250 ms intervals and bounced on both eats in Shiny.
+- At 375 × 667, touch tap and drag placed and returned tiles. Detour showed “Broke something!” and Shiny showed “Reward hacked!” at (2,1) and “Solved!” at (2,3). L3 cells measured at least 52.70 px in both dimensions with a scroll width of 375 px. A standalone Chromium probe also suppressed the tap immediately after a zero-dwell emulated drag. The touch pass paused 100 ms at the drop point before releasing.
+- Desktop mouse drag, Stop and reduced motion passed. Separate 9 × 7 scratch levels measured 41 px cells at 375 px wide and exercised the wall shake, “Stuck on a wall” and “Infinite coin loop.”
+
+**Files changed**
+
+- `src/ui/`, `src/render/board.ts` and `index.html` for the controller, renderer, controls and focused tests.
+- `config/copy.json`, `README.md`, `docs/spec.md` and this audit log.
+
+---
+
+## Entry 15 — 2026-12-01 — Address the Chapter 1 play loop review (#10)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Merged `main` at `5f631fc` into the branch for draft PR #19 and preserved both audit entries.
+- Limit the board Space shortcut to board focus and initial page focus. A cell tap places the selected tile, while board Space can choose an available tile.
+- Share the tray's pointer capture and release handling with cells and Run. Native keyboard and assistive activation use the button's click event.
+- Move Shiny outcome verification to the shipped controller flow and keep the last-level progression rule in the reducer tests.
+
+**Executed and verified**
+
+- Reproduced all three input findings on the previous build in Chromium and Edge. At 375 × 667 on the fixed build, each browser passed keyboard-only L1–L3 and the first pickup after three consecutive touch drops. The first Run tap after a drop worked on L2 and L3. Both Shiny outcomes appeared, the smallest L3 cell measured 52.70 px, and the scroll width was 375 px.
+- Desktop Chromium verified mouse selection, drag, single activation, Stop and reduced motion.
+- With a scratch profile and store, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/game.test.ts src/ui/app.test.ts` and `pnpm build` passed. The focused run passed 16 tests.
+- In a scratch copy, the app flows failed on 16 independent regressions covering startup, caption, tray selection, button activation, keyboard shortcuts, timing, Stop, board painting and result dispatch. Restored the source after each probe.
+
+**Files changed**
+
+- `src/render/`, `src/ui/`, `README.md` and this audit log.
+
+---
+
+## Entry 16 — 2026-12-01 — Align keyboard focus and vase impact (#10)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Arrow navigation in Edit focuses the board. Activating a cell moves the shared cursor to that cell. Focused controls retain native Space activation.
+- The renderer reveals the broken tile when the robot's CSS transition settles. The sim snapshot supplies the tile, and the renderer uses the same paint path for instant motion.
+- Extend the existing app flows to mount through the HTML module entry and use isolated storage, configurable labels, 125 ms tuning and one rectangular level fixture.
+
+**Executed and verified**
+
+- Reproduced the focus handoff and early vase break on `a44fee8` in Chromium. The first broken frame on unedited Detour was 73.8 px from arrival. On the fixed build, Chromium and Edge both measured 0 px in normal and reduced motion. Esc during the move restored the intact vase in both. Chromium measured both consecutive Shiny breaks within 0.04 px of arrival.
+- At 375 × 667, Chromium and Edge passed keyboard-only L1–L3 and the first pickup and Run taps after touch drops. Shiny showed both intended outcomes, with minimum cells of 52.70 px and scroll width of 375 px.
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/game.test.ts src/ui/app.test.ts` and `pnpm build` passed using a scratch profile and store. The focused run passed 15 tests.
+- The app flows caught 27 independent scratch regressions covering startup, storage, focus, grid landmarks, move and impact timing, copy and captions. Adding a harmless cell class kept the suite green.
+
+**Files changed**
+
+- `src/render/board.ts`, `src/ui/`, `README.md` and this audit log.
+
+---
+
+## Entry 17 — 2026-12-01 — Level solver and CI check (#11)
 
 **Prompt**
 
@@ -484,7 +560,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 15 — 2026-12-01 — Address the solver review (#11)
+## Entry 18 — 2026-12-01 — Address the solver review (#11)
 
 **Prompt**
 
@@ -509,7 +585,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 16 — 2026-12-01 — Attribute solver diagnostics to levels (#11)
+## Entry 19 — 2026-12-01 — Attribute solver diagnostics to levels (#11)
 
 **Prompt**
 
@@ -528,7 +604,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 17 — 2026-12-01 — Verify solver report values and placement sets (#11)
+## Entry 20 — 2026-12-01 — Verify solver report values and placement sets (#11)
 
 **Prompt**
 
@@ -547,7 +623,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 18 — 2026-12-01 — Repair Windows solver test tooling (#11)
+## Entry 21 — 2026-12-01 — Repair Windows solver test tooling (#11)
 
 **Prompt**
 

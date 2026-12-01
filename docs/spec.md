@@ -64,7 +64,7 @@
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
   - `tiles.json`: reward values, passability, sprite keys.
   - `tuning.json`: tick duration, max ticks (default 200), animation timings.
-  - `copy.json`: failure lines and captions, ready for localisation.
+  - `copy.json`: shared result and action labels, ready for localisation.
 
 ## 7. Platform and tech
 
