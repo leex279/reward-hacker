@@ -17,6 +17,7 @@ pnpm dev
 ```
 
 ```sh
+pnpm exec playwright install --only-shell chromium
 pnpm typecheck
 pnpm test
 pnpm solve

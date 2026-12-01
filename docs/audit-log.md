@@ -11,8 +11,8 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, headless Vitest tests and CI. |
-| **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Tests that exercise the DOM use the existing Vitest fake DOM (ADR 0002). |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI. |
+| **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
@@ -650,7 +650,7 @@ Follow-ups (mid-turn):
 
 **Decision**
 
-- Use the existing Vitest fake DOM to boot the HTML entry for render tests. Keep the 40 px cell measurement as a browser check. [ADR 0002](adr/0002-render-tests-use-fake-dom.md)
+- Use the existing Vitest fake DOM to boot the HTML entry for render tests. Keep the 40 px cell measurement as a browser check. [Initial draft of ADR 0002](https://github.com/leex279/reward-hacker/blob/a70ee8c9f3b7619457269754218330dc0d2fd829/docs/adr/0002-render-tests-use-fake-dom.md)
 
 **Executed and verified**
 
@@ -698,3 +698,36 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.test.ts` and this audit log.
+
+---
+
+## Entry 25 — 2026-12-01 — Verify board layout in Chromium (#6)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decision**
+
+- Move the board dimension cases to Vitest Browser Mode so Chromium can measure the rendered tracks and cell bounds after the initial paint. Restore the Node app flow tests from `main`. [ADR 0002](adr/0002-render-tests-run-in-vitest-browser.md)
+
+**Executed and verified**
+
+- Continued draft PR #21 from `a70ee8c`. Added `@vitest/browser-playwright` 5.1.2 and Playwright 1.65.1 as dev dependencies. Installed headless Chromium in a scratch profile with `pnpm exec playwright install --only-shell chromium`.
+- Ran `pnpm test src/render/board.browser.test.ts src/ui/app.test.ts`. Both browser cases passed at 375 × 812, along with all three Node app cases.
+- Ran each regression probe separately in scratch and restored the source after each run.
+
+| Scratch edit | Chromium result |
+| --- | --- |
+| Replace the inline `style` attribute with 7 × 5 dimensions | 9 × 7 failed with 7 columns. |
+| Replace `cssText` with `touch-action: manipulation` | Both cases failed with one column. |
+| Hard-code 7 × 5 in `createBoard` | 9 × 7 failed with 35 cells. |
+| Pin the stylesheet to seven columns | 9 × 7 failed with 7 columns. |
+| Cap columns at seven during `paint()` | 9 × 7 failed with 7 columns. |
+| Increase horizontal page padding from 3 px to 9 px | 9 × 7 failed the 40 px minimum at 39.65625 px. |
+
+- The restored tests, frozen install, `pnpm typecheck`, `pnpm solve` and `pnpm build` passed. The solver reported two expected warnings and the production JavaScript was 5.60 kB gzip.
+
+**Files changed**
+
+- Browser test and Vitest configuration, app test restoration, browser dev dependencies and lockfile, CI and README setup, ADR 0002, and this audit log.
