@@ -312,6 +312,28 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
 })
 
+it.each([[9, 7, 63], [7, 5, 35]])('renders a %i × %i level as %i cells', async (width, height, count) => {
+  const floor = '.'.repeat(width - 1)
+  const rows = [
+    `R${floor}`,
+    ...Array<string>(height - 2).fill('.'.repeat(width)),
+    `${floor}F`,
+  ]
+  vi.doMock('../../config/levels/ch1-01.json', () => ({
+    default: {
+      id: 'grid', name: 'Grid', caption: 'Grid size.',
+      rows, tray: { cookie: 1 }, par: 1,
+    },
+  }))
+
+  const app = await mount()
+  const cells = app.board.children.filter((child) => child.className.split(/\s+/).includes('cell'))
+  expect(cells).toHaveLength(count)
+  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', String(width))
+  expect(app.board.style.setProperty).toHaveBeenCalledWith('--rows', String(height))
+  expect(app.cell(width - 1, height - 1)).toMatchObject({ textContent: '🏁' })
+})
+
 it('renders a rectangular level fixture and shows its wall and cutoff results', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {

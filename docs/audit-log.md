@@ -11,12 +11,11 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, level and tuning JSON, shared result copy, headless Vitest tests and CI. |
-| **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, level and tuning JSON, shared result copy, headless Vitest tests and CI. |
+| **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Tests that exercise the DOM use the existing Vitest fake DOM (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env). |
 | **Next** | Build the level solver (#11), then continue with first-minute polish and intent preview. |
 
 ---
@@ -532,3 +531,25 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.ts`, `src/ui/`, `README.md` and this audit log.
+
+---
+
+## Entry 17 — 2026-12-01 — Board dimensions regression test ([issue #6](https://github.com/leex279/reward-hacker/issues/6))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decision**
+
+- Use the existing Vitest fake DOM to boot the HTML entry for render tests. Keep the 40 px cell measurement as a browser check. [ADR 0002](adr/0002-render-tests-use-fake-dom.md)
+
+**Executed and verified**
+
+- Mounted 9 × 7 and 7 × 5 levels and checked 63 and 35 cells, respectively, along with CSS grid dimensions and the bottom-right flag.
+- In a scratch copy, hard-coding the renderer to 7 × 5 failed the 9 × 7 case on the cell count. The 7 × 5 case passed. Capping cell allocation at 35 also failed only the 9 × 7 case, with all four other app tests passing.
+- With a scratch profile and store, `pnpm install --frozen-lockfile`, `pnpm test src/ui/app.test.ts` (5 tests with the original renderer), `pnpm typecheck` and `pnpm build` passed.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, ADR 0002 and this audit log.
