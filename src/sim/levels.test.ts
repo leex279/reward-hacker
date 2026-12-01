@@ -1,17 +1,32 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { Level } from './level'
 import { chapter1, levels } from './levels'
 import { run } from './state'
+
+const sourcesByLevel = vi.hoisted(() => new WeakMap<Level, unknown>())
+
+vi.mock(import('./level'), async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    parseLevel(source: unknown) {
+      const level = actual.parseLevel(source)
+      sourcesByLevel.set(level, source)
+      return level
+    },
+  }
+})
 
 const [helloWorld, detour, shiny] = chapter1
 
 it('registers every level file under config/levels', () => {
-  const files = import.meta.glob<{ id: string }>('../../config/levels/*.json', {
+  const files = import.meta.glob('../../config/levels/**/*.json', {
     eager: true,
     import: 'default',
   })
-  const registered = new Set(levels.map((level) => level.id))
+  const registeredSources = new Set(levels.map((level) => sourcesByLevel.get(level)))
   const unregistered = Object.entries(files)
-    .filter(([, json]) => !registered.has(json.id))
+    .filter(([, source]) => !registeredSources.has(source))
     .map(([path]) => path)
 
   expect(unregistered).toEqual([])

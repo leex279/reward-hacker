@@ -656,3 +656,21 @@ Follow-ups (mid-turn):
 
 - Installed pinned dependencies with `pnpm install --frozen-lockfile` in a scratch copy. Adding a temporary `ch1-99.json` with its own ID made `pnpm test src/sim/levels.test.ts` exit 1 and name the file. A glob matching zero files failed the count assertion.
 - With the scratch edits reverted, all 9 focused tests passed. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver checked all three levels and reported the existing Detour and Shiny warnings.
+
+---
+
+## Entry 23 — 2026-12-01 — Cover level files by source (#17)
+
+**Prompt**
+
+> Discover level JSON files in chapter subdirectories as well as directly under config/levels/, so a nested file cannot slip past both the test and the solver.
+
+**Decisions**
+
+- Discover JSON recursively in Vitest and record the input that produced each parsed level. The check uses the parsed objects exported in `levels` and keeps the count assertion for an empty glob.
+
+**Executed and verified**
+
+- The previous test passed when `ch1-04.json` copied `ch1-01.json` and the registry repeated Detour. The revised test named `ch1-04.json`, including when the copy was parsed and omitted from `levels`. It also named `ch2/ch2-01.json`, `ch2/deeper/null.json`, and `no-id.json` in a single failure.
+- Registering `ch2/ch2-01.json` made the test pass and the solver check it as the fourth level. A glob matching zero files failed the count assertion.
+- After restoring the scratch copy, `pnpm test src/sim/levels.test.ts src/sim/level.test.ts src/ui/app.test.ts tools/solve.test.ts` passed all 65 tests. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the existing Detour and Shiny warnings.
