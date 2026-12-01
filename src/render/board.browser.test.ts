@@ -11,7 +11,11 @@ function countResolvedTracks(trackList: string): number {
   return trackSizes.split(/\s+/).filter((size) => size.endsWith('px')).length
 }
 
-it.each([[9, 7, 63], [7, 5, 35]])('lays out a %i × %i board with %i cells', (width, height, count) => {
+it.each([
+  [9, 7, 63],
+  [7, 5, 35],
+  [5, 3, 15],
+])('lays out a %i × %i board with %i cells', (width, height, count) => {
   const viewportWidth = window.innerWidth
   expect(viewportWidth).toBe(375)
 
@@ -35,7 +39,14 @@ it.each([[9, 7, 63], [7, 5, 35]])('lays out a %i × %i board with %i cells', (wi
   expect(countResolvedTracks(gridTemplateRows)).toBe(height)
 
   const cellBounds = Array.from(cells, (cell) => cell.getBoundingClientRect())
-  expect(Math.min(...cellBounds.map(({ left }) => left))).toBeGreaterThanOrEqual(0)
+  const columnStarts = new Set(cellBounds.map(({ left }) => left))
+  const rowStarts = new Set(cellBounds.map(({ top }) => top))
+  const occupiedSlots = new Set(cellBounds.map(({ left, top }) => `${left},${top}`))
+  expect(columnStarts.size).toBe(width)
+  expect(rowStarts.size).toBe(height)
+  expect(occupiedSlots.size).toBe(count)
+
+  expect(Math.min(...columnStarts)).toBeGreaterThanOrEqual(0)
   expect(Math.max(...cellBounds.map(({ right }) => right))).toBeLessThanOrEqual(viewportWidth)
 
   for (const bounds of cellBounds) {
