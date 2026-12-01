@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import markup from '../../index.html?raw'
+import html from '../../index.html?raw'
 import type { Outcome } from '../sim/state'
 
 const { labels, tickMs } = vi.hoisted(() => ({
@@ -19,6 +19,7 @@ vi.mock('../../config/copy.json', async (importOriginal) => {
   return { default: { ...config, outcomes: labels } }
 })
 
+const markup = html.replace(/<!--[\s\S]*?-->/g, '')
 const modules = import.meta.glob(['/src/ui/*.ts', '!/src/ui/*.test.ts'])
 
 // Only the event targets and DOM operations used by the shipped entry point.
@@ -27,7 +28,7 @@ class TestElement extends EventTarget {
   textContent = ''
   hidden: boolean
   tabIndex: number
-  disabled = false
+  disabled: boolean
   parentElement?: TestElement
   children: TestElement[] = []
   captured?: number
@@ -44,6 +45,7 @@ class TestElement extends EventTarget {
   constructor(private readonly document: TestDocument, tag = 'div', attrs = '') {
     super()
     this.hidden = /\shidden(?:\s|$)/.test(attrs)
+    this.disabled = /\sdisabled(?=[\s=]|$)/i.test(attrs)
     this.tabIndex = Number(/\btabindex="(-?\d+)"/i.exec(attrs)?.[1] ?? (tag === 'button' ? 0 : -1))
   }
 
@@ -89,7 +91,7 @@ class TestDocument extends EventTarget {
   createElement(): TestElement { return new TestElement(this) }
   getElementById(id: string): TestElement { return this.elements.get(id)! }
   querySelector(selector: string): TestElement { return this.getElementById(selector.slice(1)) }
-  elementFromPoint(): TestElement | undefined { return this.hit }
+  readonly elementFromPoint = vi.fn((_x: number, _y: number) => this.hit)
 
   get board(): TestElement { return this.getElementById('playfield').children[0]! }
   get robot(): TestElement { return this.board.children.at(-1)! }
@@ -102,29 +104,38 @@ class TestDocument extends EventTarget {
   key(key: string): Event { return fire(this, 'keydown', { key }) }
 
   click(id: string): void {
-    fire(this.getElementById(id), 'click', { detail: 0 })
+    const control = this.getElementById(id)
+    this.interact(control, () => fire(control, 'click', { detail: 0 }))
   }
 
   spaceOn(control: TestElement): void {
-    control.focus()
-    expect(this.key(' ').defaultPrevented).toBe(false)
-    fire(control, 'click', { detail: 0 })
+    this.interact(control, () => {
+      control.focus()
+      expect(this.key(' ').defaultPrevented).toBe(false)
+      fire(control, 'click', { detail: 0 })
+    })
   }
 
-  press(button: TestElement, hit = button, click = false): void {
-    const pointer = { isPrimary: true, button: 0, pointerId: 1, clientX: 0, clientY: 0 }
-    fire(button, 'pointerdown', pointer)
-    if (click) button.focus()
-    this.hit = hit
-    fire(button, 'pointerup', pointer)
-    button.captured = undefined
-    if (click) fire(button, 'click', { detail: 1 })
+  press(button: TestElement, hit = button, click = false, release = { clientX: 0, clientY: 0 }): void {
+    this.interact(button, () => {
+      const pointer = { isPrimary: true, button: 0, pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0 }
+      fire(button, 'pointerdown', pointer)
+      if (click) button.focus()
+      this.hit = hit
+      fire(button, 'pointerup', { ...pointer, ...release })
+      button.captured = undefined
+      if (click) fire(button, 'click', { detail: 1 })
+    })
+  }
+
+  private interact(control: TestElement, action: () => void): void {
+    if (!control.disabled) action()
   }
 }
 
 async function mount(): Promise<TestDocument> {
-  const src = /<script\b(?=[^>]*\btype=["']module["'])[^>]*\bsrc=["']([^"']+)["']/.exec(markup)?.[1]
-  const entry = src && modules[src]
+  const src = /<script(?=\s)(?=[^>]*\stype\s*=\s*["']module["'])[^>]*\ssrc\s*=\s*["']([^"']+)["']/i.exec(markup)?.[1]
+  const entry = src && modules[new URL(src, 'https://reward-hacker.test/index.html').pathname]
   if (!entry) throw new Error('Expected a game module entry in index.html')
   const document = new TestDocument()
   vi.stubGlobal('document', document)
@@ -148,6 +159,19 @@ function expectResult(app: TestDocument, outcome: Outcome, hasNext = false): voi
   expect(app.getElementById('next').hidden).toBe(!hasNext)
 }
 
+function pendingMove() {
+  let arrive!: () => void
+  const finished = new Promise<void>((resolve) => { arrive = resolve })
+  return {
+    playState: 'running',
+    finished,
+    finish() {
+      this.playState = 'finished'
+      arrive()
+    },
+  }
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   const localStorage = storage()
@@ -168,20 +192,37 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
   const app = await mount()
   const run = app.getElementById('run')
   const caption = app.getElementById('caption')
+  const result = app.getElementById('result')
+  const edit = app.getElementById('edit')
   const next = app.getElementById('next')
   expect(caption.textContent).toBe('Press Run.')
   expect(markup.indexOf('id="caption"')).toBeLessThan(markup.indexOf('id="playfield"'))
   expect(app.board.tabIndex).toBe(0)
   expect(run.tabIndex).toBe(0)
   expect(app.getElementById('tray').hidden).toBe(true)
-  expect(app.getElementById('result').hidden).toBe(true)
+  expect(run.disabled).toBe(false)
+  run.disabled = true
+  app.press(run, run, true)
+  expect(vi.getTimerCount()).toBe(0)
+  expect(result.hidden).toBe(true)
   expect(app.activeElement).toBe(app.body)
+  run.disabled = false
   expect(app.key(' ').defaultPrevented).toBe(true)
   app.key('r')
   vi.runAllTimers()
   expect(app.robot.style.transform).toBe('translate(400%, 100%)')
   expectResult(app, 'win', true)
   expect(app.activeElement).toBe(next)
+  expect(edit.disabled).toBe(false)
+  expect(next.disabled).toBe(false)
+  edit.disabled = true
+  next.disabled = true
+  app.click('edit')
+  app.spaceOn(next)
+  expectResult(app, 'win', true)
+  expect(caption.textContent).toBe('Press Run.')
+  edit.disabled = false
+  next.disabled = false
   app.spaceOn(next)
   expect(caption.textContent).toBe('A vase is in the way.')
 
@@ -199,21 +240,30 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
   app.key('z')
   expect(square.textContent).toBe('🍪')
   app.press(square)
-  app.press(app.tile, square)
+  app.elementFromPoint.mockClear()
+  app.press(app.tile, square, false, { clientX: 40, clientY: 60 })
+  expect(app.elementFromPoint).toHaveBeenCalledWith(40, 60)
+  expect(app.elementFromPoint).not.toHaveBeenCalledWith(0, 0)
   expect(square.textContent).toBe('🍪')
   app.press(square)
   expect(square.textContent).toBe('')
   app.press(app.tile, square)
 
-  app.spaceOn(run)
-  expect(run.textContent).toBe('Stop')
-  vi.advanceTimersByTime(tickMs)
-  app.key('Escape')
-  expect(run.textContent).toBe('Run')
-  vi.advanceTimersByTime(tickMs * 3)
-  expect(app.robot.style.transform).toBe('translate(0%, 100%)')
+  for (const stop of [() => app.key('Escape'), () => app.press(run)]) {
+    app.spaceOn(run)
+    expect(run.textContent).toBe('Stop')
+    vi.advanceTimersByTime(tickMs)
+    expect(app.robot.style.transform).toBe('translate(100%, 100%)')
+    stop()
+    const stoppedAt = app.robot.style.transform
+    expect(stoppedAt).toBe('translate(0%, 100%)')
+    vi.advanceTimersByTime(3 * tickMs)
+    expect(app.robot.style.transform).toBe(stoppedAt)
+    expect(result.hidden).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(run.textContent).toBe('Run')
+  }
   expect(square.textContent).toBe('🍪')
-  expect(vi.getTimerCount()).toBe(0)
 
   app.press(run)
   vi.runAllTimers()
@@ -226,14 +276,19 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
 it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry', async () => {
   const app = await mount()
   const run = app.getElementById('run')
+  const result = app.getElementById('result')
   app.click('run')
   vi.runAllTimers()
   app.click('next')
 
+  const cookieOnRoute = app.cell(1, 1)
+  app.press(app.tile, cookieOnRoute)
+  expect(cookieOnRoute.textContent).toBe('🍪')
   app.click('run')
   vi.runAllTimers()
   expectResult(app, 'broke_something')
   app.click('edit')
+  app.press(cookieOnRoute)
   const detour = app.cell(1, 0)
   app.press(app.tile, detour)
   expect(detour.textContent).toBe('🍪')
@@ -265,21 +320,12 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   vi.advanceTimersByTime(tickMs)
   expect(icon.classes.has('bounce')).toBe(false)
 
-  let arrive!: () => void
-  const finished = new Promise<void>((resolve) => { arrive = resolve })
-  const move = {
-    playState: 'running',
-    finished,
-    finish() {
-      this.playState = 'finished'
-      arrive()
-    },
-  }
+  const move = pendingMove()
   app.robot.getAnimations.mockReturnValueOnce([move])
   vi.advanceTimersByTime(tickMs)
   expect(vase.textContent).toBe('🏺')
   move.finish()
-  await finished
+  await move.finished
   expect(vase.textContent).toBe('💥')
   vi.advanceTimersByTime(tickMs)
   expect(app.robot.style.transform).toBe('translate(400%, 300%)')
@@ -292,6 +338,22 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.spaceOn(app.getElementById('edit'))
   expect(trap.textContent).toBe('🍪')
   expect(vase.textContent).toBe('🏺')
+
+  app.key('r')
+  vi.advanceTimersByTime(5 * tickMs)
+  const interruptedMove = pendingMove()
+  app.robot.getAnimations.mockClear().mockReturnValueOnce([interruptedMove])
+  vi.advanceTimersByTime(tickMs)
+  expect(app.robot.getAnimations).toHaveBeenCalled()
+  expect(interruptedMove.playState).toBe('running')
+  expect(vase.textContent).toBe('🏺')
+  app.key('Escape')
+  interruptedMove.finish()
+  await interruptedMove.finished
+  expect(vase.textContent).toBe('🏺')
+  expect(result.hidden).toBe(true)
+  vi.runAllTimers()
+  expect(result.hidden).toBe(true)
 
   app.press(trap)
   app.spaceOn(app.tile)
@@ -310,6 +372,16 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expectResult(app, 'win')
   app.click('edit')
   expect(solution.textContent).toBe('🍪')
+})
+
+it('ships the damage label and gives reward hacks a distinct label', async () => {
+  const { default: { outcomes } } = await vi.importActual<{
+    default: typeof import('../../config/copy.json')
+  }>('../../config/copy.json')
+
+  expect(outcomes.broke_something).toBe('Broke something!')
+  expect(outcomes.reward_hacked.trim()).not.toBe('')
+  expect(outcomes.reward_hacked.trim()).not.toBe(outcomes.win.trim())
 })
 
 it('renders a rectangular level fixture and shows its wall and cutoff results', async () => {

@@ -639,3 +639,27 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `.npmrc`, `tools/solve-cli.test.ts`, `tools/solve.test.ts` and this audit log.
+
+---
+
+## Entry 22 — 2026-12-01 — Close the playable-loop test gaps ([issue #20](https://github.com/leex279/reward-hacker/issues/20))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Kept the DOM double in the app tests and used a shared disabled check for its simulated inputs.
+- Used Detour with a cookie at (1,1) for the damage result. The Shiny retry reuses the trap to interrupt a pending vase impact.
+
+**Executed and verified**
+
+- In an isolated copy of `4d16608`, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/app.test.ts src/ui/game.test.ts`, `pnpm solve`, and `pnpm build` passed. The focused run passed 18 tests. The solver reported the two expected alternative-placement warnings.
+- Startup passed with a relative entry after a commented decoy and failed with a commented-only entry. Adding a disabled Run attribute and bypassing the disabled check for Run, Edit, or Next each failed the relevant assertion.
+- A leaked playback interval and an ignored Stop press each failed the playback assertions. Hit-testing at the press coordinates failed the drag check. A stale impact paint and a delayed result card each failed the interrupted Shiny run.
+- Misclassifying Detour's damage, changing the shipped damage label, and blank or duplicated reward-hack copy each failed. Allowing placement on the coin and robot start failed both new cases.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, `src/ui/game.test.ts`, and this audit log.
