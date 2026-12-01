@@ -52,41 +52,62 @@ function runSolve(args: string[] = [], changes: Partial<typeof straight> = {}) {
   }
 }
 
-function reportedLevels(output: string) {
-  return Array.from(output.matchAll(/^(cli-\S+)\s/gm), ([, id]) => id)
+function levelReports(output: string) {
+  return Array.from(output.matchAll(/^[^\w\r\n]*(cli-[\w-]+)\b(.*)$/gm), ([, id, summary]) => ({ id, summary }))
+}
+
+function diagnosticsFor(output: string, id: string) {
+  return output.split(/\r?\n/).filter((line) => line.includes(id)).join('\n')
+}
+
+function coordinates(output: string) {
+  return Array.from(output.matchAll(/\(\s*(\d+)\s*,\s*(\d+)\s*\)/g), ([, x, y]) => [x, y].join(',')).sort()
 }
 
 it.each([
-  { name: 'healthy levels', changes: {}, code: 0 },
-  { name: 'an unsolvable level', changes: { rows: ['R#F'], solution: undefined }, code: 1 },
-  { name: 'a wrong declared par', changes: { par: 1 }, code: 1 },
-])('checks every registered level and returns the status for $name', ({ changes, code }) => {
-  const { status, stdout, stderr } = runSolve([], changes)
+  { name: 'healthy levels', par: 0 },
+  { name: 'healthy levels with --all-solutions', args: ['--all-solutions'], par: 0 },
+  { name: 'an unsolvable level', changes: { rows: ['R#F'], solution: undefined }, fails: true },
+  { name: 'a wrong declared par', changes: { par: 1 }, par: 0, fails: true },
+])('checks every registered level and reports the result for $name', ({ args, changes, fails, par }) => {
+  const { status, stdout, stderr } = runSolve(args, changes)
+  const reports = levelReports(stdout)
+  const summary = reports.find(({ id }) => id === straight.id)?.summary ?? ''
 
-  expect(status, stderr).toBe(code)
-  expect(reportedLevels(stdout)).toEqual([straight.id, choice.id, longer.id])
+  if (fails) {
+    expect(status, stderr).toEqual(expect.any(Number))
+    expect(status, stderr).not.toBe(0)
+    expect(diagnosticsFor(stderr, straight.id)).toMatch(/\bfail\b/i)
+  } else {
+    expect(status, stderr).toBe(0)
+  }
+  expect(reports.map(({ id }) => id).sort()).toEqual([straight.id, choice.id, longer.id].sort())
+  expect(summary).toMatch(par === undefined ? /\bunsolvable\b/i : /\bsolvable\b/i)
+  expect(summary.match(/\bpar\b\s*(?:is\b)?\W*(\d+)\b/i)?.[1]).toBe(par?.toString())
 })
 
 it('reports only the levels named by ID and leaves shortest-win warnings non-fatal', () => {
   const { status, stdout, stderr } = runSolve([choice.id, straight.id])
+  const reports = levelReports(stdout)
+  const summary = reports.find(({ id }) => id === choice.id)?.summary ?? ''
 
   expect(status, stderr).toBe(0)
-  expect(reportedLevels(stdout)).toEqual([choice.id, straight.id])
-  expect(stderr).toMatch(/^\s*warn(?:ing)?\b/im)
+  expect(reports.map(({ id }) => id).sort()).toEqual([choice.id, straight.id].sort())
+  expect(coordinates(summary)).toEqual(['0,0', '0,2'])
+  expect(diagnosticsFor(stderr, choice.id)).toMatch(/\b1\b/)
 })
 
 it('warns about wins above par and lists their placements on request', () => {
   const compact = runSolve([longer.id])
   const expanded = runSolve([longer.id, '--all-solutions'])
+  const summary = levelReports(compact.stdout)[0]?.summary ?? ''
 
   expect(compact.status, compact.stderr).toBe(0)
-  expect(compact.stderr).toMatch(/^\s*warn(?:ing)?\b.*\b3\b/im)
-  expect(compact.stdout.match(/\(\d+,\d+\)/g)).toEqual(['(0,0)'])
-  expect(compact.stdout).toMatch(/\+3\b/)
+  expect(diagnosticsFor(compact.stderr, longer.id)).toMatch(/\b3\b/)
+  expect(coordinates(summary)).toEqual(['0,0'])
+  expect(summary).toMatch(/\b3\b/)
   expect(expanded.status, expanded.stderr).toBe(0)
-  const placements = expanded.stdout.split('\n').flatMap((line) => {
-    const cells = line.match(/\(\d+,\d+\)/g)
-    return cells === null ? [] : [cells]
-  })
-  expect(placements).toEqual([['(0,0)'], ['(0,0)', '(1,0)'], ['(0,0)', '(2,0)'], ['(0,0)', '(3,0)']])
+  const placements = expanded.stdout.split(/\r?\n/).map(coordinates).filter((group) => group.length > 0)
+  expect(placements).toHaveLength(4)
+  expect(placements).toEqual(expect.arrayContaining([['0,0'], ['0,0', '1,0'], ['0,0', '2,0'], ['0,0', '3,0']]))
 })

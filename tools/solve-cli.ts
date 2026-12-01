@@ -19,8 +19,8 @@ for (const level of selected) {
   const result = solve(level)
   const { errors, warnings } = checkLevel(result)
   console.log(formatReport(result, allSolutions))
-  for (const warning of warnings) console.warn(`  warn: ${warning}`)
-  for (const error of errors) console.error(`  FAIL: ${error}`)
+  for (const warning of warnings) console.warn(`  warn ${level.id}: ${warning}`)
+  for (const error of errors) console.error(`  FAIL ${level.id}: ${error}`)
   if (errors.length > 0) failed += 1
   warningCount += warnings.length
 }

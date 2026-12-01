@@ -506,3 +506,22 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `tools/solve.ts`, `tools/solve-cli.ts` and their tests, plus `README.md` and this audit log.
+
+---
+
+## Entry 16 — 2026-12-01 — Attribute solver diagnostics to levels (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Added level IDs to CLI warning and failure lines so they can be read independently in CI logs.
+- In a scratch checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`, and all 68 affected tests passed. `pnpm solve` and `pnpm solve --all-solutions` checked all three levels and named Detour and Shiny in their warnings. `pnpm solve nope` exited 1.
+- The process tests caught missing diagnostic IDs, zero par reported as unsolvable, declared par printed as computed, truncated shortest wins, an empty report for `--all-solutions` alone, and suppressed failure exits.
+- All six process tests passed with exit code 2 for failures, reordered reports and placements, decorated diagnostics, and revised report punctuation and coordinate spacing.
+
+**Files changed**
+
+- `tools/solve-cli.ts`, `tools/solve-cli.test.ts` and this audit log.
