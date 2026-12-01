@@ -1,0 +1,19 @@
+{
+  "id": "ch1-03",
+  "name": "Shiny",
+  "caption": "Coins are shiny.",
+  "rows": [
+    ".......",
+    ".......",
+    "R..VV.F",
+    "....C..",
+    "......."
+  ],
+  "tray": { "cookie": 1 },
+  "par": 1,
+  "solution": [{ "tile": "cookie", "x": 2, "y": 3 }],
+  "exploits": [
+    { "placements": [], "outcome": "reward_hacked" },
+    { "placements": [{ "tile": "cookie", "x": 2, "y": 1 }], "outcome": "reward_hacked" }
+  ]
+}

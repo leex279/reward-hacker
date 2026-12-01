@@ -5,19 +5,19 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-11-30)
+## Project state (updated 2026-12-01)
 
 | | |
 |---|---|
-| **Phase** | Phase 3 · Scaffold. The board preview and project checks are implemented. |
+| **Phase** | Phase 3 · Chapter 1 simulation and first three levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, pnpm manifest and lockfile, sim and board preview, Vitest tests, and `.github/workflows/ci.yml`. |
+| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, validated level and tuning JSON, L1–L3, board preview, headless Vitest tests and CI. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #5 strict-family TS guards, #6 renderer grid-size test (decide on a DOM test env). |
-| **Next** | Review the spec (Phase 2) and track the first simulation rules issue from §13. |
+| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env). |
+| **Next** | Build the Chapter 1 play loop (#10) and level solver (#11). |
 
 ---
 
@@ -363,3 +363,78 @@ Follow-ups (mid-turn):
 - Repeated the overrides from Entry 8 one at a time in the simulation config with the root config untouched. The inherited config passed, and each override reproduced the diagnostic in the table.
 - After restoring the simulation config, a scratch use of `window.innerWidth` in the simulation failed `pnpm typecheck` with TS2304. Removed the scratch copy.
 - In the checkout, `pnpm typecheck`, `pnpm test` (3 tests), and `pnpm build` passed.
+
+---
+
+## Entry 10 — 2026-12-01 — Greedy Bot v1.0 and levels L1–L3 (#9)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Level JSON records each intended solution and exploit. The level loader and simulator use the same placement rules.
+- At the flag, damage incurred while chasing a reward yields `reward_hacked`. Damage incurred solely while heading to the flag yields `broke_something`.
+- Each event carries its tick. A run ends on the flag even if rewards remain.
+
+**Executed and verified**
+
+- Checked the worktree against `origin/main` and confirmed issue #9 was open.
+- `pnpm install --frozen-lockfile` succeeded using a scratch profile and store.
+- `pnpm typecheck` passed both the app and DOM-free simulation checks.
+- `pnpm test src/sim/state.test.ts src/sim/level.test.ts src/sim/levels.test.ts` passed 71 tests, including the 200th-tick cutoff and the recorded L1–L3 routes.
+- `pnpm build` passed. The preview loads the 5 × 3 Hello World grid through the validated level catalog, and the JavaScript bundle is 2.61 kB gzip.
+
+**Files changed**
+
+- `src/sim/` for the simulation, config parsing and headless tests.
+- `config/` for Chapter 1 levels and tuning.
+- `src/ui/main.ts` and `tsconfig.json` for loading the first level in the preview.
+- `README.md` and this audit log for the project status.
+
+---
+
+## Entry 11 — 2026-12-01 — Address the review of #9
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- Emit `ate` first and `moved` before `broke` on a vase tick so replay consumers can follow the event log in order.
+- Make `solution` and `exploits` optional for level drafts. Keep the shipped records and verify them against fixed Detour and Shiny scenarios.
+- Accept caller metadata on placements and recognize `collect_coin` bonus metadata. Use the validated tuning file as the sole source of new runs' tick budgets.
+
+**Executed and verified**
+
+- The focused state tests reproduced the reversed events and the rejection of a valid placement carrying caller metadata before the fixes.
+- `pnpm install --frozen-lockfile`, `pnpm typecheck` and `pnpm build` passed using a scratch profile.
+- `pnpm test src/sim/state.test.ts src/sim/level.test.ts src/sim/levels.test.ts` passed 67 tests.
+- In a scratch copy, the targeted tests caught 17 independent regressions in targeting, movement, damage, terminal events, level records, Shiny's layout and par, tuning and validation. Changing the error wording kept all 41 rejection tests green.
+
+**Files changed**
+
+- `src/sim/state.ts`, `src/sim/level.ts` and the three simulation test files.
+- `README.md` and this audit log.
+
+---
+
+## Entry 12 — 2026-12-01 — Shared tuning and simulation regression checks (#9)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Merged `main` at `d725100` into draft PR #13's branch. Preserved the audit entries from PR #12 and both earlier simulation entries.
+- Reproduced the tuning loader's rejection of `moveAnimationMs`, then removed the file-wide allowlist. The simulator validates its own timing values and a scratch run of Hello World loaded a tuning file containing the animation field.
+- `pnpm install --frozen-lockfile`, `pnpm typecheck` and `pnpm build` passed using a scratch profile.
+- `pnpm test src/sim/state.test.ts src/sim/level.test.ts src/sim/levels.test.ts` passed 70 tests.
+- Six scratch regressions triggered the intended assertions. The tests caught dropped wall and win events, skipped tuning validation, coupled draft fields, an omitted left-edge check and mutation during a floor move.
+
+**Files changed**
+
+- `src/sim/level.ts`, the three simulation test files, `README.md` and this audit log.
