@@ -441,7 +441,25 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 13 — 2026-12-01 — Playable Chapter 1 loop ([issue #10](https://github.com/leex279/reward-hacker/issues/10))
+## Entry 13 — 2026-12-01 — Strengthen three simulator regression tests (#14)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Executed and verified**
+
+- Created a scratch copy of `3d72644` with `git archive`. `pnpm install --frozen-lockfile` passed with a scratch profile and store.
+- Ran `pnpm test src/sim/state.test.ts` with one scratch edit at a time. An empty log on immediate repeat, a flag fallback at a wall and stale cutoff terrain each passed all 16 original tests and failed exactly the corresponding revised test.
+- Restored the simulator in the scratch copy. All 16 revised tests, `pnpm typecheck` and `pnpm build` passed.
+
+**Files changed**
+
+- `src/sim/state.test.ts` and this audit log.
+
+---
+
+## Entry 14 — 2026-12-01 — Playable Chapter 1 loop ([issue #10](https://github.com/leex279/reward-hacker/issues/10))
 
 **Prompt**
 

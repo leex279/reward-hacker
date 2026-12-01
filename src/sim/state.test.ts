@@ -44,6 +44,9 @@ it('keeps run results independent and repeatable', () => {
   const first = run(level, placements)
   const expected = structuredClone(first)
 
+  expect(expected.log.length).toBeGreaterThan(0)
+  expect(run(level, placements)).toEqual(expected)
+
   run(level, [])
 
   expect(first).toEqual(expected)
@@ -108,7 +111,7 @@ it('moves left toward the nearer reward when the farther one is higher and furth
 })
 
 it('targets the nearer coin when a wall blocks its first move', () => {
-  const level = makeLevel(['R#C.F', '.....', '.....', '.....'], 1)
+  const level = makeLevel(['R#C..', 'F....', '.....', '.....'], 1)
 
   const { state, log } = run(level, [cookie(0, 3)])
 
@@ -173,6 +176,7 @@ it('ends a still-running run on the configured 200th tick', () => {
     tick: 200,
     status: 'infinite_loop',
   })
+  expect(atLimit.cells[2]).toBe('broken')
   expect(atLimit.events).toMatchObject([
     { type: 'moved', tick: 200, to: vase },
     { type: 'broke', tick: 200, pos: vase },
