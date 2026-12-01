@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Level } from './level'
-import { chapter1, levels } from './levels'
+import { parseLevel, type Level } from './level'
 import { run } from './state'
 
 const sourcesByLevel = vi.hoisted(() => new WeakMap<Level, unknown>())
@@ -17,20 +16,33 @@ vi.mock(import('./level'), async (importOriginal) => {
   }
 })
 
+const files = import.meta.glob('../../config/levels/**/*.json', {
+  caseSensitive: false,
+  exhaustive: true,
+  import: 'default',
+})
+const validSources = new Map<string, unknown>()
+for (const [path, load] of Object.entries(files)) {
+  try {
+    const source = await load()
+    parseLevel(source)
+    validSources.set(path, source)
+  } catch {
+    // Let the registry load so the coverage test can still report this path.
+    vi.doMock(path, () => ({
+      default: { id: 'placeholder', name: 'Placeholder', caption: 'Invalid level.', rows: ['RF'], tray: {}, par: 0 },
+    }))
+  }
+}
+
+const { chapter1, levels } = await import('./levels')
 const [helloWorld, detour, shiny] = chapter1
 
-it('registers every level file under config/levels', async () => {
-  const files = import.meta.glob('../../config/levels/**/*.json', {
-    exhaustive: true,
-    import: 'default',
-  })
+it('registers every level file under config/levels', () => {
   const registeredSources = new Set(levels.map((level) => sourcesByLevel.get(level)))
-  const unregistered: string[] = []
-  for (const [path, load] of Object.entries(files)) {
-    const covered = await load().then((source) => registeredSources.has(source), () => false)
-    if (!covered) unregistered.push(path)
-  }
-
+  const unregistered = Object.keys(files).filter(
+    (path) => !validSources.has(path) || !registeredSources.has(validSources.get(path)),
+  )
   expect(unregistered).toEqual([])
   expect(Object.keys(files)).toHaveLength(levels.length)
 })
