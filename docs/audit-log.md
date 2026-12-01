@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, headless Vitest tests and CI. |
+| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, headless Vitest tests and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env), #16 Shiny's additional shortest wins, and #17 coverage for unregistered level files. |
+| **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env), #16 Shiny's additional shortest wins, and #25 browser startup and Stop visibility tests. |
 | **Next** | Continue with first-minute polish and intent preview. |
 
 ---
@@ -642,7 +642,43 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 22 — 2026-12-01 — Close the playable-loop test gaps ([issue #20](https://github.com/leex279/reward-hacker/issues/20))
+## Entry 22 — 2026-12-01 — Require level registration in CI ([issue #17](https://github.com/leex279/reward-hacker/issues/17))
+
+**Prompt**
+
+> A new level file should be checked or produce a failure that names the unregistered file.
+
+**Decisions**
+
+- Use the existing Vitest step to compare JSON level IDs against the shared game and solver registry. Report unregistered file paths and compare the file and registry counts so an empty glob also fails.
+
+**Executed and verified**
+
+- Installed pinned dependencies with `pnpm install --frozen-lockfile` in a scratch copy. Adding a temporary `ch1-99.json` with its own ID made `pnpm test src/sim/levels.test.ts` exit 1 and name the file. A glob matching zero files failed the count assertion.
+- With the scratch edits reverted, all 9 focused tests passed. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver checked all three levels and reported the existing Detour and Shiny warnings.
+
+---
+
+## Entry 23 — 2026-12-01 — Cover level files by source (#17)
+
+**Prompt**
+
+> Discover level JSON files in chapter subdirectories as well as directly under config/levels/, so a nested file cannot slip past both the test and the solver.
+
+**Decisions**
+
+- Discover JSON recursively in Vitest and record the input that produced each parsed level. The check uses the parsed objects exported in `levels` and keeps the count assertion for an empty glob.
+
+**Executed and verified**
+
+- The previous test passed when `ch1-04.json` copied `ch1-01.json` and the registry repeated Detour. The revised test named `ch1-04.json`, including when the copy was parsed and omitted from `levels`. It also named `ch2/ch2-01.json`, `ch2/deeper/null.json`, and `no-id.json` in a single failure.
+- Registering `ch2/ch2-01.json` made the test pass and the solver check it as the fourth level. A glob matching zero files failed the count assertion.
+- The follow-up review called for hidden paths and individual file loads. The focused run listed `.preview/ch2-01.json`, `ch1-04-broken.json`, `ch1-05.json`, and `ch2/ch2-02.json` together. Registering the hidden file passed Vitest and the solver checked it as the fourth level. An empty glob still failed the count assertion.
+- After restoring the scratch copy, `pnpm test src/sim/levels.test.ts src/sim/level.test.ts src/ui/app.test.ts tools/solve.test.ts` passed all 65 tests. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the existing Detour and Shiny warnings.
+
+---
+
+## Entry 24 — 2026-12-01 — Close the playable-loop test gaps ([issue #20](https://github.com/leex279/reward-hacker/issues/20))
 
 **Prompt**
 
@@ -666,7 +702,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 23 — 2026-12-01 — Address the playable-loop test review (#20)
+## Entry 25 — 2026-12-01 — Address the playable-loop test review (#20)
 
 **Prompt**
 
@@ -690,7 +726,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 24 — 2026-12-01 — Verify startup URLs and terminal visibility (#20)
+## Entry 26 — 2026-12-01 — Verify startup URLs and terminal visibility (#20)
 
 **Prompt**
 
