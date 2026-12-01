@@ -9,15 +9,15 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 | | |
 |---|---|
-| **Phase** | Phase 3 · Chapter 1 simulation and first three levels. |
+| **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, validated level and tuning JSON, L1–L3, board preview, headless Vitest tests and CI. |
+| **Contents** | Spec v0.1, ADR 0001, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, level and tuning JSON, shared result copy, headless Vitest tests and CI. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
 | **Follow-ups** | #6 renderer grid-size test (decide on a DOM test env). |
-| **Next** | Build the Chapter 1 play loop (#10) and level solver (#11). |
+| **Next** | Build the level solver (#11), then continue with first-minute polish and intent preview. |
 
 ---
 
@@ -438,3 +438,28 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/sim/level.ts`, the three simulation test files, `README.md` and this audit log.
+
+---
+
+## Entry 13 — 2026-12-01 — Playable Chapter 1 loop ([issue #10](https://github.com/leex279/reward-hacker/issues/10))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Started from `main` at `3d72644`. A pure reducer owns editing, undo and progression. The simulation validates placements and supplies board snapshots, tick events and outcomes.
+- Keep each level's board mounted through retries. Let the final snapshot animate for one tick before opening the result card. Focus Next level when available and Edit otherwise.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/game.test.ts` and the Vite production build passed. All 16 focused tests passed.
+- Used a scratch Chromium profile and routed requests to the built assets. Keyboard play ran from L1 at page load through L3, including undo, Esc, the input lock and result focus. The robot moved at 250 ms intervals and bounced on both eats in Shiny.
+- At 375 × 667, touch tap and drag placed and returned tiles. Detour showed “Broke something!” and Shiny showed “Reward hacked!” at (2,1) and “Solved!” at (2,3). L3 cells measured at least 52.70 px in both dimensions with a scroll width of 375 px. A standalone Chromium probe also suppressed the tap immediately after a zero-dwell emulated drag. The touch pass paused 100 ms at the drop point before releasing.
+- Desktop mouse drag, Stop and reduced motion passed. Separate 9 × 7 scratch levels measured 41 px cells at 375 px wide and exercised the wall shake, “Stuck on a wall” and “Infinite coin loop.”
+
+**Files changed**
+
+- `src/ui/`, `src/render/board.ts` and `index.html` for the controller, renderer, controls and focused tests.
+- `config/copy.json`, `README.md`, `docs/spec.md` and this audit log.

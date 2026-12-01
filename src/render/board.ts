@@ -1,17 +1,77 @@
-import type { SimState } from '../sim/state'
+import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
+import type { RewardKind, SimState, Terrain } from '../sim/state'
 
-export function renderBoard(root: HTMLElement, state: SimState): void {
-  const { width, height } = state.grid
+const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
+export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<RewardKind, string>
+
+type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
+
+export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: (pos: Pos) => void) {
   const board = document.createElement('div')
   board.className = 'board'
+  board.tabIndex = 0
+  board.setAttribute('role', 'group')
+  board.setAttribute('aria-label', 'Puzzle board')
   board.style.setProperty('--cols', String(width))
   board.style.setProperty('--rows', String(height))
 
-  for (let index = 0; index < width * height; index++) {
-    const cell = document.createElement('div')
+  const cells = Array.from({ length: width * height }, (_, index) => {
+    const pos = cellPosition(index, width)
+    const cell = document.createElement('button')
+    cell.type = 'button'
     cell.className = 'cell'
-    board.append(cell)
+    cell.tabIndex = -1
+    cell.dataset.x = String(pos.x)
+    cell.dataset.y = String(pos.y)
+    cell.addEventListener('click', () => onCell(pos))
+    return { cell, pos }
+  })
+
+  const robot = document.createElement('div')
+  robot.className = 'robot'
+  robot.setAttribute('aria-hidden', 'true')
+  const icon = document.createElement('span')
+  icon.className = 'robot-icon'
+  icon.textContent = '🤖'
+  robot.append(icon)
+  board.append(...cells.map(({ cell }) => cell), robot)
+  root.replaceChildren(board)
+
+  function paint(state: SimState, overlay?: EditOverlay): void {
+    const rewards = new Map(state.rewards.map(({ pos, kind }) => [cellIndex(pos, width), kind]))
+    const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
+    const cursor = overlay && cellIndex(overlay.cursor, width)
+    const robotIndex = cellIndex(state.robot.pos, width)
+    board.classList.toggle('editing', overlay !== undefined)
+
+    for (const [index, { cell, pos }] of cells.entries()) {
+      const terrain = state.cells[index]!
+      const reward = rewards.get(index)
+      cell.textContent = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
+      const label = reward ?? (terrain === 'broken' ? 'broken vase' : terrain)
+      cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${index === robotIndex ? ', robot' : ''}`)
+      cell.classList.toggle('broken', terrain === 'broken')
+      cell.classList.toggle('placed', placed.has(index))
+      cell.classList.toggle('cursor', index === cursor)
+    }
+
+    const { x, y } = state.robot.pos
+    robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
+
+    icon.classList.remove('bounce', 'shake')
+    const ate = state.events.some(({ type }) => type === 'ate')
+    const bumped = state.events.some(({ type }) => type === 'bumped')
+    if (ate || bumped) {
+      void icon.offsetWidth // Restart an effect on consecutive ticks.
+      icon.classList.toggle('bounce', ate)
+      icon.classList.toggle('shake', bumped)
+    }
   }
 
-  root.replaceChildren(board)
+  function cellAt(x: number, y: number): Pos | undefined {
+    const cell = document.elementFromPoint(x, y)?.closest<HTMLElement>('.cell')
+    if (cell?.parentElement === board) return { x: Number(cell.dataset.x), y: Number(cell.dataset.y) }
+  }
+
+  return { paint, cellAt, focus: () => board.focus() }
 }

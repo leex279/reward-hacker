@@ -2,7 +2,7 @@
 
 A browser puzzle game about AI alignment. Place reward tiles so a literal-minded robot reaches the flag, press **Run**, and watch it exploit every loophole you left open.
 
-**Phase 3 · Chapter 1 simulation** includes Greedy Bot v1.0, three verified levels and an empty board preview.
+**Phase 3 · Chapter 1 play loop** includes Greedy Bot v1.0 and three playable levels.
 
 - Spec: [docs/spec.md](docs/spec.md)
 - Decisions: [docs/adr/](docs/adr/)
@@ -22,8 +22,16 @@ pnpm test
 pnpm build
 ```
 
-`src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` starts the page, and `src/render/` draws the board as a DOM grid.
+## Play
+
+Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
+
+Use the arrow keys to move the cursor, Space to place or remove, R to run, Esc to stop and Z to undo. Choose **Edit** to retry with your tiles in place. A win unlocks **Next level** when another level is available.
+
+## Code and config
+
+`src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.
 
 `config/levels/` holds the ASCII maps, trays, par counts and captions. Levels can also record a `solution`, `exploits` and a `bonus` of kind `collect_coin` or `no_rewards_left`.
 
-The simulation validates `maxTicks` and `tickMs` in the shared `config/tuning.json`, which can also carry animation settings.
+The simulation validates `maxTicks` and `tickMs` in `config/tuning.json`. Playback uses the same tick duration. `config/copy.json` defines result and action labels.
