@@ -5,19 +5,19 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-01)
+## Project state (updated 2026-12-02)
 
 | | |
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with first-minute cues on L1 and L2, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
 | **Follow-ups** | #16 Shiny's additional shortest wins and #25 browser startup and Stop visibility tests. |
-| **Next** | Continue with first-minute polish and intent preview. |
+| **Next** | Continue with game feel and intent preview. |
 
 ---
 
@@ -878,3 +878,23 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts` and this audit log.
+
+---
+
+## Entry 33 — 2026-12-02 — First-minute cues (#33)
+
+**Prompt**
+
+> - On first launch, L1 is already on screen and the Run button pulses until the first run.
+> - On L2, a ghost hand drags the cookie once to show placement, then disappears.
+
+**Executed and verified**
+
+- Declared hints in the level JSON and validated the drag target through the existing solution parser. The reducer dismisses cues on the first run or successful placement. The hand uses the tray and target cell positions, and follows them on resize and scroll.
+- Ran a frozen pnpm install, `pnpm typecheck`, `pnpm build`, and the focused level parser, catalog, game, app, and solver tests. All 96 tests passed with one worker and a shared scratch Corepack cache after a Windows file lock interrupted the initial solver CLI test run.
+- `pnpm solve` verified all three levels and printed the two expected alternative-placement warnings.
+- Ran the production build in scratch Chromium on desktop and a 375 × 667 touch viewport. Verified immediate Run, the single cookie drag to (1, 0), pointer hit testing, static reduced-motion cues, alignment after resize and scroll, and dismissal through a touch drop and Undo.
+
+**Files changed**
+
+- L1 and L2 level JSON, level parser and tests, board cell access, game and app cue rendering and tests, page markup and styles, README, spec, and this audit log.

@@ -94,5 +94,9 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
     if (cell?.parentElement === board) return { x: Number(cell.dataset.x), y: Number(cell.dataset.y) }
   }
 
-  return { paint, cellAt, focus: () => board.focus() }
+  function cellElement(pos: Pos): HTMLButtonElement {
+    return cells[cellIndex(pos, width)]!.cell
+  }
+
+  return { paint, cellAt, cellElement, focus: () => board.focus() }
 }
