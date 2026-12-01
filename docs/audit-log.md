@@ -481,3 +481,28 @@ Follow-ups (mid-turn):
 
 - `tools/`, `src/sim/levels.ts`, `package.json`, and `pnpm-lock.yaml` for the solver and CLI.
 - `.github/workflows/ci.yml`, `README.md`, and this audit log for the CI step and its usage.
+
+---
+
+## Entry 15 — 2026-12-01 — Address the solver review (#11)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decisions**
+
+- `--all-solutions` prints each winning placement. The default lists shortest wins and counts the rest by tile count.
+- The declared solution is the warning baseline at every tile count. Drafts without one still get solvability and par checks. PR #18 reports all six Shiny wins at par 1 and warns about five alternatives.
+
+**Executed and verified**
+
+- Merged `main` at `5f631fc` into draft PR #18's branch and preserved both audit entries.
+- In a scratch checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`, and the 67 affected tests passed. The board test verifies 37,882 runs for a three-tile tray on a 9 × 7 grid.
+- The process tests run `pnpm solve` with isolated level fixtures. Removing the failure exit code broke both negative cases. Ignoring IDs, suppressing warnings, and omitting above-par wins from either the warning or the full report each broke the corresponding test.
+- All 12 solver tests passed after rewording diagnostics and adding a valid wall to Detour in the scratch copy. `pnpm solve ch1-02` still passed with par 1.
+- `pnpm solve` and `pnpm solve --all-solutions ch1-03` passed with the expected warnings. `pnpm solve nope` exited 1.
+
+**Files changed**
+
+- `tools/solve.ts`, `tools/solve-cli.ts` and their tests, plus `README.md` and this audit log.

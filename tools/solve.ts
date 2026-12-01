@@ -74,11 +74,9 @@ export function solve(level: Level): SolveResult {
 
 const GLYPH: Record<TileKind, string> = { cookie: '🍪' }
 
-function formatSolutions(solutions: readonly Solution[]): string {
-  return solutions.map((solution) => {
-    const tiles = solution.map(({ x, y, tile }) => `${GLYPH[tile]}(${x},${y})`)
-    return tiles.join(' + ') || '(no tiles)'
-  }).join(' | ')
+function formatSolution(solution: Solution): string {
+  const tiles = solution.map(({ x, y, tile }) => `${GLYPH[tile]}(${x},${y})`)
+  return tiles.join(' + ') || '(no tiles)'
 }
 
 export function checkLevel({ level, par, solutions }: SolveResult): Check {
@@ -89,23 +87,26 @@ export function checkLevel({ level, par, solutions }: SolveResult): Check {
   else if (level.par !== par) errors.push(`declared par ${level.par}, computed ${par}`)
 
   const declared = level.solution?.slice().sort(comparePlacements)
-  const intended = declared === undefined
-    ? undefined
-    : solutions.find((solution) => compareSolutions(solution, declared) === 0)
-  if (declared !== undefined && intended === undefined) errors.push('declared solution does not win')
+  if (declared !== undefined) {
+    const declaredWins = solutions.some((solution) => compareSolutions(solution, declared) === 0)
+    if (!declaredWins) errors.push('declared solution does not win')
 
-  const alternatives = solutions.filter((solution) => solution.length === par && solution !== intended)
-  const count = alternatives.length
-  if (count > (declared === undefined ? 1 : 0)) {
-    const other = declared === undefined ? '' : 'other '
-    warnings.push(`${count} ${other}par-sized solution${count === 1 ? '' : 's'}: ${formatSolutions(alternatives)}`)
+    const alternatives = solutions.length - (declaredWins ? 1 : 0)
+    if (alternatives > 0) warnings.push(`${alternatives} alternative winning placement${alternatives === 1 ? '' : 's'}`)
   }
   return { errors, warnings }
 }
 
-export function formatReport({ level, par, solutions, runs }: SolveResult): string {
+export function formatReport({ level, par, solutions, runs }: SolveResult, allSolutions = false): string {
   const label = `${level.id} ${level.name}`
   if (par === undefined) return `${label}: UNSOLVABLE (${runs} placement${runs === 1 ? '' : 's'} tried)`
+
+  const count = solutions.length
+  const summary = `${label}: solvable, par ${par}, ${count} solution${count === 1 ? '' : 's'}`
+  if (allSolutions) {
+    const placements = solutions.map((solution) => `  ${formatSolution(solution)}`).join('\n')
+    return `${summary}:\n${placements}`
+  }
 
   const shortest: Solution[] = []
   const larger = new Map<number, number>()
@@ -115,8 +116,7 @@ export function formatReport({ level, par, solutions, runs }: SolveResult): stri
     else larger.set(size, (larger.get(size) ?? 0) + 1)
   }
 
-  let details = formatSolutions(shortest)
+  let details = shortest.map(formatSolution).join(' | ')
   for (const [size, count] of larger) details += ` (+${count} with ${size} tile${size === 1 ? '' : 's'})`
-  const count = solutions.length
-  return `${label}: solvable, par ${par}, ${count} solution${count === 1 ? '' : 's'}: ${details}`
+  return `${summary}: ${details}`
 }

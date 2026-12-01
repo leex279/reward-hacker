@@ -23,7 +23,9 @@ pnpm solve
 pnpm build
 ```
 
-`pnpm solve [level-id…]` computes par, lists the shortest wins, and counts larger wins by tile count. With no IDs it checks every registered level, as CI does. Unsolvable levels, par mismatches, and losing declared solutions fail the check. Extra shortest wins produce warnings.
+`pnpm solve [level-id…]` computes par, lists the shortest wins, and counts larger wins by tile count. `pnpm solve --all-solutions [level-id…]` lists each winning placement on its own line. With no IDs, either command checks every registered level, as CI does.
+
+Unsolvable levels, par mismatches, and losing declared solutions fail the check. For a level with a declared solution, the solver warns about every other win, including wins above par. Drafts with no declared solution are checked for solvability and par.
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` starts the page, and `src/render/` draws the board as a DOM grid.
 
