@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -1556,7 +1556,124 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 66 — 2026-12-02 — Run sounds and crash vibration ([issue #41](https://github.com/leex279/reward-hacker/issues/41))
+## Entry 66 — 2026-12-02 — Enforce bundle size budgets in CI ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> CI enforces bundle budgets: boot ≤ 1 MB gzip, total ≤ 3 MB
+
+**Decision**
+
+- Measure the boot slice from Vite's built `index.html` and its unique local script and link assets. Sum each file's gzip size at level 9 against 1,000,000 bytes. Sum all build files by their on-disk size against 3,000,000 bytes.
+- Run `pnpm size` after `pnpm build` on pull requests and pushes to `main`.
+
+**Executed and verified**
+
+- In a scratch checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed. The solver reported two expected warnings. The build measured **7.02 kB gzip** for boot and **17.27 kB** total.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests after a Windows subprocess timeout on the first attempt. The tests cover boot asset selection, the inclusive limits and the CLI's exit status and output.
+- `pnpm size` exited 1 for two separate copies of the production output. A linked asset raised boot to **1.11 MB gzip** and an unlinked nested file raised total to **3.02 MB**. The command also exited 1 and identified the missing file when `index.html` or a referenced asset was absent.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `package.json`, `.github/workflows/ci.yml`, `README.md` and this audit log.
+
+---
+
+## Entry 67 — 2026-12-02 — Follow startup asset references ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Measure the dependencies of the first playable screen: include assets reached through its stylesheet (CSS url() references) and eager HTML images, and exclude links that only declare page metadata (e.g. canonical).
+
+**Decision**
+
+- Start from Vite's HTML resource links, scripts and eager image sources. Follow local `url()` references from boot stylesheets. Resolve URLs relative to the file that names them and decode their paths before deduplicating. Use `dist/` as the fixed build directory.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The production build measured **7.02 kB gzip** for boot and **17.27 kB** total. The solver reported two expected warnings.
+- Separate Vite builds with a CSS background or eager image each exited 1 at **1.16 MB gzip** for boot and **1.17 MB** total. Both included a relative canonical link and raw and encoded URLs for the same public icon with a space in its name.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests. The command fixtures invoke `pnpm size` and check its reported quantities independently. Overruns of one byte fail for boot, total and both together.
+- Scratch regressions failed when the checker skipped stylesheet assets or preloads, mis-scaled kB, rounded before enforcing, accepted simultaneous overruns, or lost its package script. The focused tests passed with reordered assets, revised report wording and a different nonzero exit code.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `README.md` and this audit log.
+
+---
+
+## Entry 68 — 2026-12-02 — Measure startup requests in Chromium ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Boot membership = the files headless Chromium actually requests from the production build (served by Vite preview) before any interaction, at phone and desktop viewports.
+
+**Decision**
+
+- Continue draft PR #51. Replace the HTML and CSS parsers with a loopback Vite preview and fresh Chromium contexts at 375 × 812 and 1280 × 800. Each viewport gzip-sums the unique built files requested on the preview origin by network idle. The larger boot measurement determines whether boot passes.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The production build measured **7.02 kB gzip** at each viewport and **17.27 kB** total. The solver reported two expected warnings.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests. The same imported image exceeded boot when mounted at desktop startup and passed when its mount was bound to a click handler. An unrequested 3.1 MB file exceeded total, and the combined fixture exceeded both budgets.
+- The tests detected scratch changes that used only the phone viewport, charged the click-only sprite to boot, or used gzip bytes for total. The CLI exited 1 when the build or Chromium was missing.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `README.md` and this audit log.
+
+---
+
+## Entry 69 — 2026-12-02 — Carry the bundle budget onto the review branch ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Deliver the planned work on the branch being checked
+
+**Decision**
+
+- Merge PR #51's `b1d77cc` into the review branch based on `937d8ff`. Preserve both audit histories and use the same commit for the review branch and the existing draft.
+
+**Executed and verified**
+
+- The three budget tool files, package manifest and CI workflow match `b1d77cc` byte for byte. The README retains main's first-minute cue guidance, and the audit log retains both histories.
+- In a scratch archive of the merged tree, the frozen install, Chromium install, typecheck, all eight focused budget tests, solver, build and size check passed. The solver reported two expected warnings. The build measured **7.65 kB gzip** at each viewport and **19.05 kB** total.
+
+---
+
+## Entry 70 — 2026-12-02 — Exercise mobile boot and the default size command ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Measure the phone viewport with a mobile and touch context (`isMobile: true`, `hasTouch: true`, 375 × 812), as `src/render/board.browser-fixture.ts:35` does.
+
+**Decision**
+
+- Match the game's mobile test profile. Keep the desktop-only overrun and start its image request 100 ms after `load`. Use one healthy fixture to check bare `pnpm size` and deduplication of `/opening.svg` and `/opening%2Esvg`.
+- Merge `main` at `8e7d199` and retain both audit histories.
+
+**Executed and verified**
+
+- The frozen install, headless Chromium install, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The build measured **7.76 kB gzip** at each viewport and **19.57 kB** total. The solver passed all three levels with zero warnings.
+- All ten focused tests passed. The tests rejected independent phone, desktop and total overruns and accepted the click-only and default-directory fixtures.
+- Removing mobile and touch emulation or stopping at `load` let the corresponding oversized build pass and failed its test. Changing the default to `build` failed the bare command. Removing deduplication inflated the healthy boot result to **1.20 MB gzip** and failed its test.
+
+---
+
+## Entry 71 — 2026-12-02 — Integrate bundle budgets with current main (#31)
+
+**Prompt**
+
+> Resolve only the new audit-log conflict against current main, preserve both histories, push to the existing PR branch, and let CI check the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `87c187f` into PR #51. Preserved the vase-count and Chapter 1 progression histories, renumbered the five budget entries, and reconciled the Project state table.
+- In scratch, the frozen install, `pnpm typecheck`, all ten focused budget tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All three levels solved with zero warnings. The build measured **11.73 kB gzip** on each viewport and **31.54 kB** total.
+
+---
+
+## Entry 72 — 2026-12-02 — Run sounds and crash vibration ([issue #41](https://github.com/leex279/reward-hacker/issues/41))
 
 **Prompt**
 
@@ -1576,7 +1693,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 67 — 2026-12-02 — Align crash and win feedback with playback (#41)
+## Entry 73 — 2026-12-02 — Align crash and win feedback with playback (#41)
 
 **Review request**
 
@@ -1598,7 +1715,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 68 — 2026-12-02 — Verify feedback samples and both mute settings (#41)
+## Entry 74 — 2026-12-02 — Verify feedback samples and both mute settings (#41)
 
 **Review request**
 
@@ -1619,7 +1736,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 69 — 2026-12-02 — Integrate playback sounds with Step (#41)
+## Entry 75 — 2026-12-02 — Integrate playback sounds with Step (#41)
 
 **Review request**
 
@@ -1638,8 +1755,15 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 70 — 2026-12-02 — Integrate playback sounds with Chapter 1 progress (#41)
+## Entry 76 — 2026-12-02 — Integrate playback sounds with Chapter 1 progress (#41)
 
 - Merged `main` at `87c187f` into PR #56. Kept Mute on the gameplay screen, and played the win cue with the result card when the app awards stars. The mute preference still works when saved progress opens the level picker.
 - In scratch, the frozen install, typecheck, 96 focused tests, solver, and build passed. The solver verified all three levels with zero warnings. Boot files total 12,626 gzip bytes.
 - At 2× in Chromium, a win sounded with the stars, Escape cancelled the final win cue, and consecutive vase breaks in Shiny requested vibration with the crash sound. Muted Detour stayed silent and still requested vibration at the impact. The mute setting held after reopening the level from Chapter 1 level select.
+
+---
+
+## Entry 77 — 2026-12-02 — Bring the bundle budget into the audio branch (#41)
+
+- Merged `main` at `017d9ad`. Preserved both audit histories and the approved playback code.
+- Typecheck and the build passed. Chromium requested the same three boot files on phone and desktop. They total 12,627 gzip bytes at the budget check's compression level. The build is 33,851 bytes on disk.
