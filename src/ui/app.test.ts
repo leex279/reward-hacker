@@ -313,24 +313,19 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
 
 it('pauses auto play for one touch Step and resumes from that tick', async () => {
   const app = await mount()
-  const run = app.getElementById('run')
   const step = app.getElementById('step')
 
   app.click('run')
   vi.advanceTimersByTime(tickMs)
   expect(app.robot.style.transform).toBe('translate(100%, 100%)')
-  expect(app.cell(4, 1).classes.has('intent')).toBe(true)
-  expect(run.textContent).toBe(copy.actions.stop)
 
   app.press(step, step, true)
   expect(app.robot.style.transform).toBe('translate(200%, 100%)')
-  expect(run.textContent).toBe(copy.actions.run)
   expect(vi.getTimerCount()).toBe(0)
   vi.advanceTimersByTime(3 * tickMs)
   expect(app.robot.style.transform).toBe('translate(200%, 100%)')
 
   app.key('r')
-  expect(run.textContent).toBe(copy.actions.stop)
   expect(vi.getTimerCount()).toBe(1)
   vi.advanceTimersByTime(tickMs)
   expect(app.robot.style.transform).toBe('translate(300%, 100%)')

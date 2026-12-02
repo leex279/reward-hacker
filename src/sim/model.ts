@@ -13,3 +13,8 @@ export function cellIndex({ x, y }: Pos, width: number): number {
 export function cellPosition(index: number, width: number): Pos {
   return { x: index % width, y: Math.floor(index / width) }
 }
+
+export function stepToward(from: Pos, target: Pos): Pos {
+  const dx = Math.sign(target.x - from.x)
+  return { x: from.x + dx, y: dx === 0 ? from.y + Math.sign(target.y - from.y) : from.y }
+}

@@ -85,17 +85,21 @@ function moveCursor(level: Level, state: GameState, pos: Pos): GameState {
   return x === state.cursor.x && y === state.cursor.y ? state : { ...state, cursor: { x, y } }
 }
 
+function advance(state: GameState, sim: SimState, auto: boolean): GameState {
+  const next = sim.status === 'running' ? step(sim) : sim
+  // Automatic playback holds the final pose for one interval.
+  if (next.status !== 'running' && (!auto || sim.status !== 'running')) {
+    return { ...state, mode: 'result', sim: next, auto: false, outcome: next.status }
+  }
+  return { ...state, mode: 'running', sim: next, auto, outcome: undefined }
+}
+
 export function reduce(levels: readonly Level[], state: GameState, action: Action): GameState {
   if (state.mode === 'running') {
     if (action.type === 'stop') return { ...state, mode: 'edit', sim: undefined, auto: false }
     if (action.type === 'run') return state.auto ? state : { ...state, auto: true }
     if (action.type === 'step' || (action.type === 'tick' && state.auto)) {
-      const { sim } = state
-      // Leave the terminal snapshot visible for one beat before showing the result.
-      if (sim.status !== 'running') {
-        return { ...state, mode: 'result', auto: false, outcome: sim.status }
-      }
-      return { ...state, sim: step(sim), auto: action.type === 'tick' }
+      return advance(state, state.sim, action.type === 'tick')
     }
     return state
   }
@@ -111,8 +115,12 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
   const level = levels[state.levelIndex]!
   switch (action.type) {
     case 'run':
-    case 'step':
-      return { ...state, mode: 'running', sim: createState(level, state.placements), auto: action.type === 'run' }
+    case 'step': {
+      const sim = createState(level, state.placements)
+      return action.type === 'run'
+        ? { ...state, mode: 'running', sim, auto: true }
+        : advance(state, sim, false)
+    }
     case 'select':
       return state.selected === action.tile || remaining(level, state.placements, action.tile) === 0
         ? state

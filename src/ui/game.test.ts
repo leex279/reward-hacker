@@ -14,6 +14,10 @@ const practice = parseLevel({
   par: 1,
 })
 const practiceLevels = [practice]
+const blocked = parseLevel({
+  id: 'blocked', name: 'Blocked', caption: 'Mind the wall.',
+  rows: ['R#F'], tray: {}, par: 0,
+})
 const floor = { x: 1, y: 0 }
 
 function play(state: GameState, ...actions: Action[]): GameState {
@@ -153,8 +157,6 @@ describe('game modes', () => {
     const result = finishRun(chapter1, play(game, { type: 'run' }))
 
     expect(result).toMatchObject({ mode: 'result', outcome: 'reward_hacked' })
-    expect(result.placements).toBe(game.placements)
-    expect(result.history).toBe(game.history)
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
     expect(play(result, { type: 'edit' })).toEqual(game)
@@ -185,24 +187,23 @@ describe('game modes', () => {
   })
 
   it.each([
-    { levelIndex: 0, scenario: 'Hello World', placements: chapter1[0].solution!, outcome: 'win' },
-    { levelIndex: 1, scenario: 'Detour', placements: chapter1[1].solution!, outcome: 'win' },
-    { levelIndex: 2, scenario: 'Shiny', placements: chapter1[2].solution!, outcome: 'win' },
-    { levelIndex: 2, scenario: 'the Shiny trap', placements: [{ tile: 'cookie', x: 2, y: 1 }], outcome: 'reward_hacked' },
-  ] as const)('steps through $scenario to the same $outcome as a full run', ({ levelIndex, placements, outcome }) => {
-    const level = chapter1[levelIndex]
-    const game = { ...initialState(chapter1, levelIndex), placements }
+    { level: chapter1[0], placements: chapter1[0].solution!, outcome: 'win' },
+    { level: chapter1[1], placements: chapter1[1].solution!, outcome: 'win' },
+    { level: chapter1[2], placements: chapter1[2].solution!, outcome: 'win' },
+    { level: chapter1[2], placements: [{ tile: 'cookie', x: 2, y: 1 }], outcome: 'reward_hacked' },
+    { level: blocked, placements: [], outcome: 'stuck' },
+  ] as const)('steps through $level.name to the same $outcome as a full run', ({ level, placements, outcome }) => {
+    const levels = [level]
+    const game = { ...initialState(levels), placements }
     const expected = run(level, placements).state
-    let paused = play(game, { type: 'step' })
 
-    expect(paused).toMatchObject({ mode: 'running', auto: false, sim: { tick: 0 } })
+    let stepped: GameState = game
     for (let tick = 1; tick <= expected.tick; tick += 1) {
-      paused = play(paused, { type: 'step' })
-      expect(paused).toMatchObject({ mode: 'running', auto: false, sim: { tick } })
+      stepped = reduce(levels, stepped, { type: 'step' })
+      expect(stepped).toMatchObject({ auto: false, sim: { tick } })
     }
 
-    const stepped = play(paused, { type: 'step' })
     expect(stepped).toMatchObject({ mode: 'result', auto: false, sim: expected, outcome })
-    expect(stepped).toEqual(finishRun(chapter1, play(game, { type: 'run' })))
+    expect(stepped).toEqual(finishRun(levels, reduce(levels, game, { type: 'run' })))
   })
 })

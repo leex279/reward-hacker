@@ -65,7 +65,13 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
       bubble.setAttribute('aria-label', `Robot target: ${reward ?? terrain}`)
     }
 
-    const path = new Set(intent.path.map((pos) => cellIndex(pos, width)))
+    const path = new Map<number, string>()
+    for (const [order, pos] of intent.path.entries()) {
+      const index = cellIndex(pos, width)
+      const dot = '❶❷❸'[order] ?? String(order + 1)
+      const previous = path.get(index)
+      path.set(index, previous === undefined ? dot : `${previous} ${dot}`)
+    }
     const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
     const cursor = overlay && cellIndex(overlay.cursor, width)
     const robotIndex = cellIndex(state.robot.pos, width)
@@ -88,7 +94,9 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
       } else {
         paintCell()
       }
-      cell.classList.toggle('intent', path.has(index))
+      const dots = path.get(index) ?? ''
+      cell.dataset.intent = dots
+      cell.classList.toggle('intent', dots.length > 0)
       cell.classList.toggle('placed', placed.has(index))
       cell.classList.toggle('cursor', index === cursor)
     }

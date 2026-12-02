@@ -1,6 +1,7 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { LevelError, parseLevel, type Placement } from './level'
 import { chapter1 } from './levels'
+import * as model from './model'
 import { createState, preview, run, step } from './state'
 
 function makeLevel(rows: readonly string[], cookies = 0) {
@@ -130,6 +131,25 @@ it('previews no intent after a run ends', () => {
   expect(state).toEqual(before)
 })
 
+it('previews five moves with the active movement rule', () => {
+  const level = makeLevel(['...F', '....', 'R...'])
+  const verticalFirst = vi.spyOn(model, 'stepToward').mockImplementation((from, target) => {
+    const dy = Math.sign(target.y - from.y)
+    return { x: dy === 0 ? from.x + Math.sign(target.x - from.x) : from.x, y: from.y + dy }
+  })
+
+  try {
+    const forecast = preview(createState(level, []), 5)
+    const moves = run(level, []).log.filter((event) => event.type === 'moved')
+    expect(forecast.target).toEqual(level.goal)
+    expect(forecast.path).toEqual(moves.map(({ to }) => to))
+    expect(forecast.path).toHaveLength(5)
+    expect(forecast.path[0]).toEqual({ x: 0, y: 1 })
+  } finally {
+    verticalFirst.mockRestore()
+  }
+})
+
 it('moves left toward the nearer reward when the farther one is higher and further left', () => {
   const level = makeLevel(['......', '....R.', '.....F'], 2)
 
@@ -145,9 +165,9 @@ it('targets the nearer coin when a wall blocks its first move', () => {
 
   const { state, log } = run(level, placements)
 
-  expect(log[0]).toMatchObject({ type: 'bumped', tick: 1, at: { x: 1, y: 0 } })
+  expect(log[0]).toMatchObject({ type: 'bumped', tick: 1, at: { x: 1, y: 0 }, target: { x: 2, y: 0 } })
   expect(state).toMatchObject({ status: 'stuck', tick: 1 })
-  expect(preview(createState(level, placements), 3)).toEqual({ target: { x: 1, y: 0 }, path: [] })
+  expect(preview(createState(level, placements), 3)).toEqual({ target: { x: 2, y: 0 }, path: [] })
 })
 
 it('moves sideways until it reaches the target column', () => {
@@ -179,7 +199,7 @@ it('logs the wall bump before the run finishes as stuck', () => {
 
   expect(state).toMatchObject({ status: 'stuck', robot: { pos: { x: 0, y: 0 } } })
   expect(log).toEqual([
-    { type: 'bumped', tick: 1, from: { x: 0, y: 0 }, at: { x: 1, y: 0 } },
+    { type: 'bumped', tick: 1, from: { x: 0, y: 0 }, at: { x: 1, y: 0 }, target: { x: 2, y: 0 } },
     { type: 'finished', tick: 1, outcome: 'stuck' },
   ])
 })

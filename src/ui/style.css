@@ -75,10 +75,14 @@ body {
 .cell.intent::after {
   position: absolute;
   bottom: 10%;
-  left: 25%;
-  width: 50%;
-  border-top: 3px dotted #4338ca;
-  content: '';
+  left: 0;
+  right: 0;
+  color: #3730a3;
+  font-size: 0.875rem;
+  line-height: 1;
+  text-align: center;
+  pointer-events: none;
+  content: attr(data-intent);
 }
 
 .robot {
@@ -161,10 +165,17 @@ body {
 }
 
 .play-actions {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
+  display: flex;
   gap: 8px;
   touch-action: manipulation;
+}
+
+.play-actions .action {
+  flex: 1;
+}
+
+.play-actions .primary {
+  flex: 2;
 }
 
 .action {

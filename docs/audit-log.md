@@ -902,3 +902,28 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Simulation preview, playback reducer, board renderer, Step control and copy, targeted tests, README, spec keyboard controls, and this audit log.
+
+---
+
+## Entry 34 — 2026-12-02 — Correct Step and intent after review (#28)
+
+**Prompt**
+
+> Make the first Step press (from Edit) advance one tick and leave playback paused. Show the result automatically after the terminal tick, without another press.
+
+**Decisions**
+
+- Step advances from Edit and finishes on its terminal tick, including a wall bump. Automatic runs still show the final pose for one interval. Paused Stop returns to Edit with the current placements and undo history.
+- Number each previewed visit so a cell can show both visits when the robot doubles back. A bump event records the selected target and the collision separately.
+- Use native clicks for Step and paused Stop. A touch trace showed the final Step revealing Next during `pointerup` and the same tap's click activating Next.
+
+**Executed and verified**
+
+- Continued draft PR #48 from `6aa1237`. The updated reducer and bump tests first failed on that implementation. The Chromium terminal-tap test also reproduced the jump to Detour before the native click fix.
+- In isolated WSL scratch, ran the affected simulation, reducer, app, Chromium, and solver tests. All 110 passed. Tests caught 12 deliberately reintroduced regressions. Equivalent copy and label changes passed, and the layout cases passed with the preview disabled.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver validated all three levels with two alternative-placement warnings. The production JavaScript was 6.10 kB gzip.
+- Replayed the production build in touch-enabled Chromium at 375 × 812. Four taps finished Hello World, Stop kept the Detour cookie, and Shiny showed visits 1 and 3 together. Captured the Detour and Shiny screens for the draft.
+
+**Files changed**
+
+- Simulation movement and bump events, ordered board markers, reducer and controls, targeted tests, README, and this audit log.

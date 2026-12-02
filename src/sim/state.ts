@@ -1,5 +1,5 @@
 import { LevelError, placementError, type Level, type LevelCell, type Placement } from './level'
-import { cellIndex, cellPosition, type Grid, type Outcome, type Pos } from './model'
+import { cellIndex, cellPosition, stepToward, type Grid, type Outcome, type Pos } from './model'
 import { tuning } from './tuning'
 
 export { OUTCOMES, type FailureOutcome, type Grid, type Outcome, type Pos } from './model'
@@ -14,7 +14,7 @@ export type SimEvent = { readonly tick: number } & (
   | { readonly type: 'ate'; readonly pos: Pos; readonly reward: RewardKind; readonly value: number }
   | { readonly type: 'moved'; readonly from: Pos; readonly to: Pos; readonly target: Pos }
   | { readonly type: 'broke'; readonly pos: Pos }
-  | { readonly type: 'bumped'; readonly from: Pos; readonly at: Pos }
+  | { readonly type: 'bumped'; readonly from: Pos; readonly at: Pos; readonly target: Pos }
   | { readonly type: 'finished'; readonly outcome: Outcome }
 )
 
@@ -98,8 +98,7 @@ export function step(state: SimState): SimState {
 
   const targetReward = nearestReward(from, rewards)
   const target = targetReward?.pos ?? state.goal
-  const dx = Math.sign(target.x - from.x)
-  const to = { x: from.x + dx, y: dx === 0 ? from.y + Math.sign(target.y - from.y) : from.y }
+  const to = stepToward(from, target)
   const index = cellIndex(to, state.grid.width)
   const cell = state.cells[index]
   let cells = state.cells
@@ -109,7 +108,7 @@ export function step(state: SimState): SimState {
   let status: SimState['status'] = 'running'
 
   if (cell === 'wall') {
-    events.push({ type: 'bumped', tick, from, at: to })
+    events.push({ type: 'bumped', tick, from, at: to, target })
     status = 'stuck'
   } else {
     robot = { pos: to }
@@ -141,7 +140,7 @@ export function preview(state: SimState, steps: number): Intent {
   for (let i = 0; i < steps && state.status === 'running'; i += 1) {
     state = step(state)
     const move = state.events.find((event) => event.type === 'moved' || event.type === 'bumped')
-    if (i === 0) target = move?.type === 'moved' ? move.target : move?.at
+    if (i === 0) target = move?.target
     if (move?.type === 'moved') path.push(state.robot.pos)
   }
 
