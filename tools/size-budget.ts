@@ -1,54 +1,79 @@
-import { posix } from 'node:path'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, posix, resolve } from 'node:path'
 import { URL } from 'node:url'
+import { gzipSync } from 'node:zlib'
+import { chromium } from 'playwright'
+import { preview } from 'vite'
 
 // Decimal MB, per docs/spec.md §8 and ADR 0001.
 export const BOOT_GZIP_BUDGET = 1_000_000
 export const TOTAL_BUDGET = 3_000_000
 
-const buildRoot = new URL('https://dist.invalid/')
-const startupLinks = new Set(['stylesheet', 'modulepreload', 'preload', 'icon'])
+const viewports = [
+  { name: 'phone', width: 375, height: 812 },
+  { name: 'desktop', width: 1280, height: 800 },
+]
 
-function localAsset(reference: string | undefined, source = buildRoot): string | undefined {
-  const value = reference?.trim()
-  if (!value || /^(?:[a-z][a-z\d+.-]*:|[\\/]{2}|[?#])/i.test(value)) return
+type BootMeasurement = { viewport: string; files: string[]; gzip: number }
 
-  const { pathname } = new URL(value, source)
-  const decoded = decodeURIComponent(pathname).replaceAll('\\', '/')
-  return posix.normalize(decoded).slice(1) || undefined
+export async function measureBoot(dir: string): Promise<BootMeasurement[]> {
+  const outDir = resolve(dir)
+  const server = await preview({
+    root: dirname(outDir),
+    configFile: false,
+    build: { outDir },
+    preview: { host: '127.0.0.1', port: 0, strictPort: true },
+    logLevel: 'silent',
+  })
+
+  try {
+    const address = server.resolvedUrls?.local[0]
+    if (address === undefined) throw new Error('Vite preview has no local URL')
+    const url = new URL(address)
+    const browser = await chromium.launch()
+    try {
+      const measurements: BootMeasurement[] = []
+      for (const { name, ...viewport } of viewports) {
+        const context = await browser.newContext({ viewport })
+        try {
+          const page = await context.newPage()
+          const paths = new Set<string>()
+          page.on('request', (request) => {
+            const target = new URL(request.url())
+            if (target.protocol === url.protocol && target.origin === url.origin) paths.add(target.pathname)
+          })
+          await page.goto(address, { waitUntil: 'networkidle', timeout: 30_000 })
+
+          const files = new Set<string>()
+          let gzip = 0
+          for (const path of paths) {
+            const decoded = decodeURIComponent(path).replaceAll('\\', '/')
+            const file = posix.normalize(decoded).slice(1) || 'index.html'
+            const fullPath = join(outDir, file)
+            if (files.has(file) || !statSync(fullPath, { throwIfNoEntry: false })?.isFile()) continue
+            files.add(file)
+            gzip += gzipSync(readFileSync(fullPath), { level: 9 }).length
+          }
+          measurements.push({ viewport: name, files: [...files].sort(), gzip })
+        } finally {
+          await context.close()
+        }
+      }
+      return measurements
+    } finally {
+      await browser.close()
+    }
+  } finally {
+    await server.close()
+  }
 }
 
-export function bootAssets(html: string): string[] {
-  const files = new Set<string>()
-  const tags = /<!--[\s\S]*?-->|<(script|link|img)\s+((?:[^>"']|"[^"]*"|'[^']*')*)>/gi
-  const attributes = /([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))/g
-
-  for (const [, tag, attrs] of html.matchAll(tags)) {
-    if (tag === undefined || attrs === undefined) continue
-    const element = tag.toLowerCase()
-    const values = new Map(Array.from(attrs.matchAll(attributes), ([, name, doubleQuoted, singleQuoted, unquoted]) =>
-      [name?.toLowerCase(), doubleQuoted ?? singleQuoted ?? unquoted ?? ''],
-    ))
-
-    const isLink = element === 'link'
-    const relations = values.get('rel')?.toLowerCase().split(/\s+/)
-    if (isLink && !relations?.some((rel) => startupLinks.has(rel))) continue
-    if (element === 'img' && values.get('loading')?.trim().toLowerCase() === 'lazy') continue
-
-    const file = localAsset(values.get(isLink ? 'href' : 'src'))
-    if (file !== undefined) files.add(file)
+export function totalSize(dir: string): number {
+  let total = 0
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) total += statSync(join(entry.parentPath, entry.name)).size
   }
-  return [...files]
-}
-
-export function cssAssets(css: string, stylesheet: string): string[] {
-  const source = new URL(stylesheet.split('/').map(encodeURIComponent).join('/'), buildRoot)
-  const urls = /\/\*[\s\S]*?\*\/|"[^"]*"|'[^']*'|\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)]+))\s*\)/gi
-  const files: string[] = []
-  for (const [, doubleQuoted, singleQuoted, unquoted] of css.matchAll(urls)) {
-    const file = localAsset(doubleQuoted ?? singleQuoted ?? unquoted, source)
-    if (file !== undefined) files.push(file)
-  }
-  return files
+  return total
 }
 
 export function checkBudgets({ bootGzip, total }: { bootGzip: number; total: number }): string[] {

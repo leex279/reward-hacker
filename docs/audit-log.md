@@ -924,3 +924,25 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `tools/size-budget*.ts`, `README.md` and this audit log.
+
+---
+
+## Entry 35 — 2026-12-02 — Measure startup requests in Chromium ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Boot membership = the files headless Chromium actually requests from the production build (served by Vite preview) before any interaction, at phone and desktop viewports.
+
+**Decision**
+
+- Continue draft PR #51. Replace the HTML and CSS parsers with a loopback Vite preview and fresh Chromium contexts at 375 × 812 and 1280 × 800. Each viewport gzip-sums the unique built files requested on the preview origin by network idle. The larger boot measurement determines whether boot passes.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The production build measured **7.02 kB gzip** at each viewport and **17.27 kB** total. The solver reported two expected warnings.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests. The same imported image exceeded boot when mounted at desktop startup and passed when its mount was bound to a click handler. An unrequested 3.1 MB file exceeded total, and the combined fixture exceeded both budgets.
+- The tests detected scratch changes that used only the phone viewport, charged the click-only sprite to boot, or used gzip bytes for total. The CLI exited 1 when the build or Chromium was missing.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `README.md` and this audit log.
