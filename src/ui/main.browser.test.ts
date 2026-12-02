@@ -67,7 +67,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   }
 
   for (const level of chapter1.slice(0, 2)) {
-    for (const placement of level.solution!) await placeCookie(cell(placement))
+    for (const placement of level.solutions![0]!) await placeCookie(cell(placement))
     await runAndExpect(copy.outcomes.win)
     await userEvent.click(next)
   }
@@ -100,7 +100,7 @@ it('plays through Chapter 1 and shows each new caption above the board on one li
       }
     }
 
-    for (const placement of level.solution!) await placeCookie(cell(placement))
+    for (const placement of level.solutions![0]!) await placeCookie(cell(placement))
     await userEvent.click(run)
     if (index < chapter1.length - 1) await userEvent.click(next)
   }

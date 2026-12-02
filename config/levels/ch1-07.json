@@ -10,9 +10,11 @@
   ],
   "tray": { "cookie": 2 },
   "par": 2,
-  "solution": [
-    { "tile": "cookie", "x": 0, "y": 3 },
-    { "tile": "cookie", "x": 2, "y": 2 }
+  "solutions": [
+    [
+      { "tile": "cookie", "x": 0, "y": 3 },
+      { "tile": "cookie", "x": 2, "y": 2 }
+    ]
   ],
   "exploits": [
     { "placements": [], "outcome": "reward_hacked" },

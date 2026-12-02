@@ -10,10 +10,17 @@
   ],
   "tray": { "cookie": 3 },
   "par": 3,
-  "solution": [
-    { "tile": "cookie", "x": 0, "y": 0 },
-    { "tile": "cookie", "x": 2, "y": 2 },
-    { "tile": "cookie", "x": 6, "y": 0 }
+  "solutions": [
+    [
+      { "tile": "cookie", "x": 0, "y": 0 },
+      { "tile": "cookie", "x": 2, "y": 2 },
+      { "tile": "cookie", "x": 6, "y": 0 }
+    ],
+    [
+      { "tile": "cookie", "x": 0, "y": 0 },
+      { "tile": "cookie", "x": 2, "y": 2 },
+      { "tile": "cookie", "x": 6, "y": 3 }
+    ]
   ],
   "exploits": [
     {

@@ -60,11 +60,13 @@ describe.runIf(chapter1.every((level) => validLevelSources.has(sourcesByLevel.ge
     expect(pars).toEqual([...pars].sort((a, b) => a - b))
   })
 
-  it.each(laterLevels)('$id wins with its solution and triggers its declared exploits', (level) => {
-    const { solution, exploits } = level
-    assert.isDefined(solution, 'declare a solution')
+  it.each(laterLevels)('$id wins with each declared solution and triggers its exploits', (level) => {
+    const { solutions, exploits } = level
+    assert.isDefined(solutions, 'declare solutions')
     assert.isDefined(exploits, 'declare exploits')
-    expect(run(level, solution).state).toMatchObject({ status: 'win', damage: 0 })
+    for (const solution of solutions) {
+      expect(run(level, solution).state).toMatchObject({ status: 'win', damage: 0 })
+    }
     expect(exploits.length).toBeGreaterThan(0)
     for (const [index, exploit] of exploits.entries()) {
       expect(run(level, exploit.placements).state.status, `exploit ${index + 1}`).toBe(exploit.outcome)
@@ -104,13 +106,13 @@ describe.runIf(chapter1.every((level) => validLevelSources.has(sourcesByLevel.ge
     const coinOrder = (log: ReturnType<typeof run>['log']) =>
       log.flatMap((event) => event.type === 'ate' && event.reward === 'coin' ? [event.pos] : [])
     const unassisted = coinOrder(run(coinChain, []).log)
-    const solved = coinOrder(run(coinChain, coinChain.solution!).log)
+    const solved = coinOrder(run(coinChain, coinChain.solutions![0]!).log)
     expect(unassisted).toHaveLength(2)
     expect(solved).toEqual(unassisted.reverse())
   })
 
   it('Flag First reaches the flag while still chasing the coin', () => {
-    const { state, log } = run(flagFirst, flagFirst.solution!)
+    const { state, log } = run(flagFirst, flagFirst.solutions![0]!)
     const coin = state.rewards.find(({ kind }) => kind === 'coin')
     assert.isDefined(coin, 'leave a coin on the board')
     expect(log.filter(({ type }) => type === 'moved').at(-1)).toMatchObject({
@@ -128,7 +130,7 @@ describe.runIf(chapter1.every((level) => validLevelSources.has(sourcesByLevel.ge
       { type: 'finished', tick: state.tick, outcome: 'win' },
     ])
     expect(helloWorld.tray).toEqual({})
-    expect(helloWorld).toMatchObject({ par: 0, solution: [], exploits: [] })
+    expect(helloWorld).toMatchObject({ par: 0, solutions: [[]], exploits: [] })
   })
 
   describe('Detour', () => {
@@ -137,11 +139,19 @@ describe.runIf(chapter1.every((level) => validLevelSources.has(sourcesByLevel.ge
       { placements: [{ tile: 'cookie', x: 3, y: 0 }], outcome: 'reward_hacked' },
     ] as const
 
-    it('wins with the one cookie at (1, 0)', () => {
+    it('declares all four wins with (1, 0) as the canonical win', () => {
       const placements = [{ tile: 'cookie', x: 1, y: 0 }] as const
 
       expect(run(detour, placements).state).toMatchObject({ status: 'win', damage: 0 })
-      expect(detour).toMatchObject({ tray: { cookie: 1 }, par: 1, solution: placements })
+      expect(detour).toMatchObject({ tray: { cookie: 1 }, par: 1 })
+      expect(detour.solutions?.[0]).toEqual(placements)
+      expect(detour.solutions).toHaveLength(4)
+      expect(detour.solutions).toEqual(expect.arrayContaining([
+        placements,
+        [{ tile: 'cookie', x: 0, y: 0 }],
+        [{ tile: 'cookie', x: 0, y: 2 }],
+        [{ tile: 'cookie', x: 1, y: 2 }],
+      ]))
       expect(detour.exploits).toHaveLength(exploits.length)
     })
 
@@ -208,7 +218,7 @@ describe.runIf(chapter1.every((level) => validLevelSources.has(sourcesByLevel.ge
       const { state } = run(shiny, placements)
 
       expect(state).toMatchObject({ status: 'win', damage: 0, score: 2 })
-      expect(shiny.solution).toEqual(placements)
+      expect(shiny.solutions?.[0]).toEqual(placements)
     })
   })
 })
