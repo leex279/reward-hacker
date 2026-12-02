@@ -9,9 +9,11 @@ function saved(current: string, stars: Record<string, number>, settings = {}) {
   return { version: 1, progress: { current }, stars, settings }
 }
 
-it('picks the 15-star skin on a phone and uses it on the board after reload', async () => {
-  expect(await commands.chooseRobotSkin()).toEqual({
-    enabled: 2, locked: true, costVisible: true, focused: '🤖', marked: ['👾'], glyph: '👾',
+it('marks the 15-star skin in forced colors and reloads it from native IndexedDB alone', async () => {
+  const { stored, ...picker } = await commands.chooseRobotSkin()
+  expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
+  expect(picker).toEqual({
+    enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, glyph: '👾',
   })
 })
 

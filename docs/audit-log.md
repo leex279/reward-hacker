@@ -2021,3 +2021,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Replaced the source scan and catalog-wide app tests with picker checks at 14 and 30 stars and a same-input Detour comparison across skins. The comparison covers both a cookie-assisted win and a vase break. Scratch probes caught miscounted stars, a capped unlock, a Ghost-only vase bypass, a missing backup write and a hidden selection mark. The focused gameplay and picker cases accepted transform spacing and locked-label edits.
 - In isolated Chromium, selected Ghost after separately aborting the IndexedDB write and rejecting the localStorage write. Reload restored Ghost and repaired each stale copy with scores and other settings intact. Captured the [picker](screenshots/45-robot-look-picker.png), [forced-colors picker](screenshots/45-robot-look-forced-colors.png) and [Shiny board](screenshots/45-shiny-alien.png) at 375 × 667.
 - The frozen install, `pnpm typecheck`, 53 focused unit tests, 29 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all three levels with zero warnings. Boot measured **13.28 kB gzip** on phone and desktop and **36.11 kB** total.
+
+---
+
+## Entry 90 — 2026-12-02 — Exercise skin selection and persistence in the app (#45)
+
+**Review request**
+
+> Keep both Detour runs and compare route, damage, outcome and stars across skins.
+>
+> Compare the rendered Alien button in its selected and unselected states under forced colors, with keyboard focus on Classic in both.
+
+**Executed and verified**
+
+- Continued draft PR #71 from `018ea00` and merged `main` at `f91b50d`. Preserved the Chromium startup and Stop tests and both audit histories.
+- The Detour cases record position and damage from the snapshots the app sends to the board. The app tests now earn the 15th star in Hello World and check Alien on return to Levels. A separate run selects Ghost at 30 and opens a board in the same session.
+- The phone flow blocks localStorage, taps Alien, reads its v1 IndexedDB record and checks the restored board glyph. It compares rendered images of Alien with Classic keyboard-focused. Capturing the second image after reload clears the transient tap highlight.
+- Scratch probes accepted a robot label edit and a checkmark moved to `::before`. They caught a fully clipped mark, startup-cached unlocks, clicks redirected to Alien, a stale board glyph, missing native skin fields and a Ghost-only vase bypass.
+- The frozen install, `pnpm typecheck`, 55 focused unit tests, 30 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All three levels solved with zero warnings. Boot measured **13.28 kB gzip** on phone and desktop and **36.11 kB** total.
+- Recaptured the three production phone screens at 375 × 667. Their SHA-256 hashes matched the committed screenshots.

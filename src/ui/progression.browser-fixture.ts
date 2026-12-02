@@ -101,6 +101,11 @@ function openLevel(page: Page, name: RegExp): Promise<void> {
 export async function chooseRobotSkin(context: BrowserCommandContext) {
   return inGame(context, async (phone, app) => {
     const game = await phone.newPage()
+    await game.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('Storage blocked', 'SecurityError') },
+      })
+    })
     await game.goto(app.href)
     await game.locator('#run').waitFor({ state: 'visible' })
     await browserSave(game, 1, {
@@ -113,7 +118,8 @@ export async function chooseRobotSkin(context: BrowserCommandContext) {
     const picker = game.locator('#skins')
     const choices = picker.getByRole('button')
     const alien = choices.filter({ hasText: '👾' })
-    await alien.waitFor({ state: 'visible' })
+    const selected = alien.and(picker.locator('[aria-pressed="true"]'))
+    await alien.and(picker.locator('[aria-pressed="false"]')).waitFor({ state: 'visible' })
     const enabled = await picker.locator('button:enabled').count()
     const ghost = choices.filter({ hasText: '👻' })
     const locked = await ghost.isDisabled()
@@ -121,29 +127,30 @@ export async function chooseRobotSkin(context: BrowserCommandContext) {
       cost.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
     )
 
-    const selected = alien.and(picker.locator('[aria-pressed="true"]'))
+    const classic = choices.filter({ hasText: '🤖' })
+    await game.emulateMedia({ forcedColors: 'active' })
+    async function alienImage() {
+      await game.locator('#level-list button').last().focus()
+      await game.keyboard.press('Tab')
+      await classic.and(picker.locator(':focus-visible')).waitFor({ state: 'visible' })
+      return alien.screenshot({ animations: 'disabled' })
+    }
+
+    const unselectedImage = await alienImage()
     await alien.tap()
     await selected.waitFor({ state: 'visible' })
+    const stored = await browserSave(game)
+    // Reload clears Chromium's tap highlight before comparing the button images.
     await game.reload()
-    await selected.waitFor({ state: 'visible' })
-
-    await game.emulateMedia({ forcedColors: 'active' })
-    await game.locator('#level-list button').last().focus()
-    await game.keyboard.press('Tab')
-    const focused = await picker.locator('button:focus-visible span').textContent()
-    const marked = await choices.evaluateAll((buttons) => buttons.flatMap((button) => {
-      const marker = getComputedStyle(button, '::after')
-      return marker.content.startsWith('"') && marker.content.length > 2 && marker.display !== 'none' &&
-        marker.visibility === 'visible' && marker.opacity !== '0' && marker.color !== getComputedStyle(button).backgroundColor
-        ? [button.querySelector('span')?.textContent]
-        : []
-    }))
+    await picker.waitFor({ state: 'visible' })
+    const restored = await selected.isVisible()
+    const reloadedImage = await alienImage()
 
     await openLevel(game, /^Shiny/)
     const glyph = await game.locator('.robot-icon').evaluate((icon) =>
       icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? icon.textContent : null,
     )
-    return { enabled, locked, costVisible, focused, marked, glyph }
+    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, glyph }
   })
 }
 
