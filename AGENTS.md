@@ -29,3 +29,4 @@ A browser puzzle game about AI alignment. Players place reward tiles so a litera
 - Simulation rules are deterministic and covered by unit tests. A robot-behavior bug gets a failing test first.
 - Keep the boot bundle small (target ≤ 1 MB gzip, see ADR 0001).
 - UI text: short, one-line captions (max 8 words on the board), no modal tutorials (spec §5).
+- **Screenshots on visual changes.** When a change runs screenshot or visual testing of the game (Vitest Browser Mode or Playwright screenshots, or a browser check by the product reviewer), post 1–3 screenshots of the changed screens as a **PR comment**, as GitHub image uploads or images committed to the repo, so they render inline. Give each a one-line caption: level, state, viewport. Changes with no visual testing are exempt.
