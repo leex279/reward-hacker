@@ -119,10 +119,20 @@ these, suggest how to improve it; edit it only when the person agrees.
 - **The label as a review.** With the `inspect-on-label` binding set up the same way, adding
   the label `factory-review` to a pull request someone else proposed starts `inspect` on
   `pr-<number>`: it posts its report on the pull request and changes nothing in it.
+- **A backlog drain.** Fire the drain file with a new key, such as
+  `--input key=drain-<date>`. It judges the open issues it has no judgment for, chooses what
+  to take now, and records the list, asks (`approve`, `edit` with the changes in the answer,
+  `skip`) or orders it, as the `drain` setting says. Approved picks are ordered as members
+  of the drain's item. A second ask lists open issues judged to close; approving it closes them.
 - **`depends_on`** in an order, or on a member, states what the person already knows must
   land first. The link stage takes it as given: the item waits and goes on by itself when
   it has landed.
   `items.md` says how to read a waiting item.
+- **Priority.** When the person says an item or a work order is urgent, give it priority:
+  `archon workflow priority --item <key>`, any time, also before it is ordered. At every
+  stage its queued starts, and those of every item part of it, start before ordinary queued
+  starts; nothing running is stopped for it. `--clear` takes it back. Give priority only
+  when the person asks: when everything has it, nothing does.
 
 ## Pause and resume
 
@@ -139,7 +149,7 @@ Follow "Update the pack" in the README, in this order:
    shows no start queued. If the pack was already updated without a hold, set it now and go on.
 2. `archon plugin update dynamous-community/archon-software-factory`.
 3. `archon pack bindings dynamous-community.archon-software-factory --repo <the same repo> --force`,
-   from the project's checkout, with any other flag setup passed (`--host`, `--config` and so on).
+   from the project's checkout, with any other flag setup passed (`--host`, `--config`, `--labellers` and so on).
    The binding files setup wrote show the host and config they carry; if you cannot tell, ask.
 4. Run every `archon trigger add` line it prints. A file with the same name replaces the old one.
 5. Delete from Archon's triggers directory only the files an earlier `pack bindings` run
@@ -152,7 +162,8 @@ Runs that started before the update finish on the pack revision they started wit
 
 ## What the pack does not do yet
 
-- Nothing enters on its own: every item is ordered by an operator, by hand or by label.
+- Nothing enters on its own unless the project sets `drain: auto`: every item is ordered by
+  an operator, by hand, by label, or by approving a drain's list.
 - The link stage waits only on a member of the item's work order or on what its order
   states; an outside item it names as `would_wait` and does not wait on. A member on the
   same files as another it names as `would_follow` (shadow) and does not wait on.
@@ -166,6 +177,8 @@ Runs that started before the update finish on the pack revision they started wit
 - Nothing lands without an answer unless the project set `land_gate: policy`.
 - A split member that waits on a ruling or a signal starts only when the split runs
   again, and a split does not create the landing branch.
+- With a tracker, split members are filed as issues unless the project set
+  `member_issues: off`; the issue the item came from closes when the order is reported (a PRD stays open for its verdict).
 - Changes built side by side can conflict; the later one goes back to its builder.
 - The discoveries drain files nothing without a tracker.
 - A review may attach a screenshot to a finding; no real report has carried one yet.

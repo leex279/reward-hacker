@@ -75,7 +75,7 @@
 - **2D / 3D:** 2D.
 - **Input:**
   - Pointer and touch: tap a tray tile, then tap a cell, or drag. Tap a placed tile to pick it back up.
-  - Keyboard: arrows to move the cursor, Space to place or remove, R to run, Esc to stop, Z to undo. Tab to the speed button and press Space to change playback speed.
+  - Keyboard: arrows to move the cursor, Space to place or remove, R to run or resume, S to step, Esc to stop, Z to undo. Tab to the speed button and press Space to change playback speed.
 - **Orientation:** responsive, portrait-first. Boards are at most 9 × 7 cells, and cells stay at least 40 px on a 375 px wide phone.
 
 ## 8. Budgets

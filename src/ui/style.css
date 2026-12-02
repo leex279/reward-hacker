@@ -41,6 +41,7 @@ body {
 }
 
 .cell {
+  position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
@@ -71,6 +72,20 @@ body {
   outline-offset: -3px;
 }
 
+/* Keep the ordinals on the left and the moving target on the right. */
+.cell.intent::after {
+  position: absolute;
+  bottom: 20%;
+  inset-inline: 3px 50%;
+  z-index: 1;
+  color: #3730a3;
+  font-size: 0.875rem;
+  line-height: 1;
+  text-align: start;
+  pointer-events: none;
+  content: attr(data-intent);
+}
+
 .robot {
   position: absolute;
   top: 0;
@@ -94,6 +109,32 @@ body {
 
 .walk {
   --walk: walk var(--tick) ease-in-out;
+}
+
+.thought-bubble {
+  position: absolute;
+  bottom: 72%;
+  inset-inline-end: 2px;
+  inline-size: min(1.375rem, 50% - 2px);
+  padding: 2px 0;
+  border: 1px solid #a5b4fc;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.875rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.thought-bubble::after {
+  position: absolute;
+  top: 100%;
+  left: 42%;
+  width: 5px;
+  height: 5px;
+  border: 1px solid #a5b4fc;
+  border-radius: 50%;
+  background: #fff;
+  content: '';
 }
 
 .bounce {
@@ -135,22 +176,31 @@ body {
   pointer-events: none;
 }
 
-.run-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.run-actions .primary {
-  flex: 1;
-}
-
 .tray,
 .result-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+}
+
+.play-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  touch-action: manipulation;
+}
+
+.play-actions .action {
+  flex: 1;
+}
+
+.play-actions #step {
+  flex: 0 0 calc(100% / 3);
+}
+
+.play-actions #speed {
+  flex: none;
 }
 
 .action {

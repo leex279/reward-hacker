@@ -25,7 +25,7 @@ function mountBoard(width: number, height: number): HTMLElement {
   const playfield = mountPlayfield()
   const level = parseLevel(boardFixture(width, height))
   const state = createState(level, [])
-  createBoard(playfield, state.grid, () => {}).paint(state)
+  createBoard(playfield, state.grid, () => {}).paint(state, { target: level.goal, path: [{ x: 1, y: 0 }] })
   return playfield.querySelector<HTMLElement>('.board')!
 }
 
@@ -85,6 +85,7 @@ const secondBreak = step(firstBreak)
 const reachCoin = step(secondBreak)
 const eatAndBump = step(reachCoin)
 const effectTick = 1000
+const emptyIntent = { target: undefined, path: [] }
 
 async function setReducedMotion(value: 'no-preference' | 'reduce', forcedColors: 'none' | 'active' = 'none'): Promise<void> {
   const session = cdp()
@@ -147,9 +148,9 @@ const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(r
 it('lifts the robot with transforms on consecutive steps and draws shards at each vase arrival', async () => {
   await setReducedMotion('no-preference')
   const { view, robot, icon, vases: [firstVase, secondVase], canvas } = mountEffectsBoard()
-  onTestFinished(() => view.paint(start, { cursor: start.robot.pos, placed: [] }))
+  onTestFinished(() => view.paint(start, emptyIntent, { cursor: start.robot.pos, placed: [] }))
 
-  view.paint(start)
+  view.paint(start, emptyIntent)
   const idle = iconGeometry(icon, robot)
   expect(canvas).toBeInstanceOf(HTMLCanvasElement)
   expect(canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true })).toBe(true)
@@ -165,17 +166,17 @@ it('lifts the robot with transforms on consecutive steps and draws shards at eac
     expect(matrix.m42 < 0 || translateY < 0).toBe(true)
   }
 
-  view.paint(approach)
+  view.paint(approach, emptyIntent)
   expectLift()
   expect(hasShardsAt(canvas, firstVase!)).toBe(false)
 
-  view.paint(firstBreak)
+  view.paint(firstBreak, emptyIntent)
   expect(iconGeometry(icon, robot).y).toBeCloseTo(idle.y, 0)
   expectLift()
   expect(firstVase!.textContent).toBe('🏺')
   expect(hasShardsAt(canvas, firstVase!)).toBe(false)
   const firstArrival = robot.getAnimations()[0]!.finished
-  view.paint(secondBreak)
+  view.paint(secondBreak, emptyIntent)
   await firstArrival.catch(() => {})
   await nextFrame()
   expect(firstVase!.textContent).toBe('💥')
@@ -199,10 +200,10 @@ it('bounces on eat, shakes on a bump, and shows both motions together', async ()
     seek(icon, progress)
     return iconGeometry(icon, robot)
   }
-  view.paint({ ...eatAndBump, events: [] })
+  view.paint({ ...eatAndBump, events: [] }, emptyIntent)
   const idle = iconGeometry(icon, robot)
   const showOnly = (type: 'ate' | 'bumped') => {
-    view.paint({ ...eatAndBump, events: eatAndBump.events.filter((event) => event.type === type) })
+    view.paint({ ...eatAndBump, events: eatAndBump.events.filter((event) => event.type === type) }, emptyIntent)
   }
 
   showOnly('ate')
@@ -217,12 +218,12 @@ it('bounces on eat, shakes on a bump, and shows both motions together', async ()
   expect(firstShake * (bump.x - idle.x)).toBeLessThan(-0.25)
   expect(bump.y).toBeCloseTo(idle.y, 0)
 
-  view.paint(eatAndBump)
+  view.paint(eatAndBump, emptyIntent)
   const combined = sample(0.5)
   expect(Math.abs(combined.x - idle.x)).toBeGreaterThan(0.5)
   expect(combined.y).toBeLessThan(idle.y - 0.5)
 
-  view.paint({ ...eatAndBump, events: [] })
+  view.paint({ ...eatAndBump, events: [] }, emptyIntent)
   expectSameGeometry(sample(0.25), idle)
   expectSameGeometry(sample(0.5), idle)
 })
@@ -233,14 +234,14 @@ it.each(['none', 'active'] as const)('shows visible stationary feedback with red
   const { view, robot, icon, vases: [vase] } = mountEffectsBoard()
   const coinCell = robot.parentElement!.querySelector('.cell[data-x="4"][data-y="0"]')!
 
-  view.paint(start)
+  view.paint(start, emptyIntent)
   const { backgroundColor, outlineColor, outlineStyle, outlineWidth } = getComputedStyle(icon)
   if (forcedColors === 'active') expect(getComputedStyle(icon, '::after').display).toBe('none')
   const intactColor = getComputedStyle(vase!).backgroundColor
   const floorCell = robot.parentElement!.querySelector('.cell[data-x="0"][data-y="0"]')!
   const occupiedFloorOutline = getComputedStyle(floorCell).outlineStyle
   const idle = iconGeometry(icon, robot)
-  view.paint(firstBreak)
+  view.paint(firstBreak, emptyIntent)
   expect(robot.getBoundingClientRect().x).toBeCloseTo(vase!.getBoundingClientRect().x, 1)
   expect(vase!.textContent).toBe('💥')
   if (forcedColors === 'none') {
@@ -255,7 +256,7 @@ it.each(['none', 'active'] as const)('shows visible stationary feedback with red
   seek(icon, 0.25)
   expectSameGeometry(iconGeometry(icon, robot), idle)
 
-  view.paint(eatAndBump)
+  view.paint(eatAndBump, emptyIntent)
   const cellColor = getComputedStyle(coinCell).backgroundColor
   for (const phase of [0, 0.25, 0.5, 0.75]) {
     seek(icon, phase)
