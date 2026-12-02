@@ -253,6 +253,11 @@ body {
   }
 
   @media (forced-colors: active) {
+    .cell.broken {
+      outline: 2px dashed CanvasText;
+      outline-offset: -4px;
+    }
+
     .robot-icon {
       position: relative;
     }

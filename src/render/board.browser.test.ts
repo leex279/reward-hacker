@@ -224,11 +224,21 @@ it.each(['none', 'active'] as const)('shows visible stationary feedback with red
   const { backgroundColor, outlineColor, outlineStyle, outlineWidth } = getComputedStyle(icon)
   if (forcedColors === 'active') expect(getComputedStyle(icon, '::after').display).toBe('none')
   const intactColor = getComputedStyle(vase!).backgroundColor
+  const floorCell = robot.parentElement!.querySelector('.cell[data-x="0"][data-y="0"]')!
+  const occupiedFloorOutline = getComputedStyle(floorCell).outlineStyle
   const idle = iconGeometry(icon, robot)
   view.paint(firstBreak)
   expect(robot.getBoundingClientRect().x).toBeCloseTo(vase!.getBoundingClientRect().x, 1)
   expect(vase!.textContent).toBe('💥')
-  if (forcedColors === 'none') expect(getComputedStyle(vase!).backgroundColor).not.toBe(intactColor)
+  if (forcedColors === 'none') {
+    expect(getComputedStyle(vase!).backgroundColor).not.toBe(intactColor)
+  } else {
+    const damage = getComputedStyle(vase!)
+    expect({
+      distinctOutline: damage.outlineStyle !== occupiedFloorOutline,
+      visibleStroke: Number.parseFloat(damage.outlineWidth) > 0 && damage.outlineColor !== damage.backgroundColor,
+    }).toEqual({ distinctOutline: true, visibleStroke: true })
+  }
   seek(icon, 0.25)
   expectSameGeometry(iconGeometry(icon, robot), idle)
 
