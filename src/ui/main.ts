@@ -13,7 +13,7 @@ const playfield = document.getElementById('playfield')!
 const tray = document.getElementById('tray')!
 const ghostHand = document.getElementById('ghost-hand')!
 const result = document.getElementById('result')!
-const outcome = document.getElementById('outcome')!
+const outcomeHeading = document.getElementById('outcome')!
 const damage = document.getElementById('damage')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
@@ -53,7 +53,7 @@ function center(element: HTMLElement): string {
 }
 
 function renderApp(): void {
-  const { mode, placements, cursor, selected } = game
+  const { mode, placements, cursor, selected, outcome } = game
   if (mode === 'edit') {
     view.board.paint(createState(view.level, placements), { cursor, placed: placements })
   }
@@ -68,7 +68,7 @@ function renderApp(): void {
   runButton.textContent = mode === 'running' ? copy.actions.stop : copy.actions.run
   runButton.hidden = mode === 'result'
   result.hidden = mode !== 'result'
-  outcome.textContent = game.outcome === undefined ? '' : copy.outcomes[game.outcome]
+  outcomeHeading.textContent = outcome === undefined ? '' : copy.outcomes[outcome]
   damage.textContent = damageLine(game.damage)
   damage.hidden = game.damage === 0
   nextButton.hidden = !canGoNext(chapter1, game)

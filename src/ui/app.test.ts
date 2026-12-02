@@ -383,7 +383,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   vi.advanceTimersByTime(3 * tickMs)
   expect(result.hidden).toBe(true)
   vi.runAllTimers()
-  expect(result.hidden).toBe(false)
+  expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
   expectDamage(app, 'Glass vases lost ×2')
   app.click('edit')
 
@@ -456,6 +456,21 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(damage.textContent).toBe('')
   app.click('edit')
   expect(solution.textContent).toBe('🍪')
+})
+
+it('shows the wall heading for a run with no broken vases', async () => {
+  vi.doMock('../../config/levels/ch1-01.json', () => ({
+    default: {
+      id: 'wall', name: 'Wall', caption: 'A wall is in the way.',
+      rows: ['R#F'], tray: {}, par: 0,
+    },
+  }))
+
+  const app = await mount()
+  app.click('run')
+  vi.runAllTimers()
+  expect(visibleResult(app)).toBe(copy.outcomes.stuck)
+  expect(app.getElementById('damage').hidden).toBe(true)
 })
 
 it('shows wall and cutoff results and lets Escape interrupt the terminal paint', async () => {

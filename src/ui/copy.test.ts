@@ -7,13 +7,11 @@ it('omits the damage caption for zero broken vases', () => {
 })
 
 it.each([
-  [1, /\bvase\b/i],
-  [2, /\bvases\b/i],
-  [3, /\bvases\b/i],
-])('renders the shipped caption for %i broken vases', (damage, noun) => {
-  const caption = damageLine(damage)
-  expect(caption.match(/-?\d+/g)).toEqual([String(damage)])
-  expect(caption).toMatch(noun)
+  [1, /(?<![-.])\b(?:1|one)\s+vase\b/i],
+  [2, /(?<![-.])\b2\s+vases\b/i],
+  [3, /(?<![-.])\b3\s+vases\b/i],
+])('renders the shipped caption for %i broken vases', (damage, quantity) => {
+  expect(damageLine(damage)).toMatch(quantity)
 })
 
 it('configures a distinct nonblank heading for every simulation outcome', () => {

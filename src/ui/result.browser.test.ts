@@ -6,11 +6,13 @@ import './style.css'
 
 const visibilityOptions = { opacityProperty: true, visibilityProperty: true }
 
-function expectVisibleSingleLine(element: HTMLElement): void {
+function expectVisibleSingleLine(element: HTMLElement): DOMRect {
   expect(element.checkVisibility(visibilityOptions), element.id).toBe(true)
   const text = document.createRange()
   text.selectNodeContents(element)
-  expect(text.getClientRects().length, element.textContent).toBe(1)
+  const lines = text.getClientRects()
+  expect(lines.length, element.textContent).toBe(1)
+  return lines[0]!
 }
 
 it('starts hidden and renders result copy on one line at 375 px', () => {
@@ -31,6 +33,9 @@ it('starts hidden and renders result copy on one line at 375 px', () => {
   damage.hidden = false
   for (const count of [1, 2]) {
     damage.textContent = damageLine(count)
-    expectVisibleSingleLine(damage)
+    const line = expectVisibleSingleLine(damage)
+    const { left, right } = damage.getBoundingClientRect()
+    expect(line.left).toBeGreaterThanOrEqual(left)
+    expect(line.right).toBeLessThanOrEqual(right)
   }
 })
