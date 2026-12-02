@@ -82,10 +82,29 @@ function withStars(save: SaveData, earned: SaveData['stars'], levelIds: readonly
     : { ...save, stars, progress: { ...save.progress, current } }
 }
 
+function skinRevision(settings: JsonRecord): number {
+  const revision = settings.skinRevision
+  return typeof settings.skin === 'string' && typeof revision === 'number' && Number.isSafeInteger(revision) && revision > 0
+    ? revision
+    : 0
+}
+
+function hasNewerSkin(candidate: JsonRecord, current: JsonRecord): boolean {
+  const later = skinRevision(candidate)
+  const earlier = skinRevision(current)
+  // Independent tabs can pick in the same millisecond. Use the same winner in both stores.
+  return later > earlier || (later > 0 && later === earlier && String(candidate.skin) > String(current.skin))
+}
+
 function mergeSaves(preferred: SaveData, other: SaveData, levelIds: readonly string[]): SaveData {
   if (other.version > preferred.version) return mergeSaves(other, preferred, levelIds)
   const addsSettings = Object.keys(other.settings).some((key) => !Object.hasOwn(preferred.settings, key))
-  const save = addsSettings ? { ...preferred, settings: { ...other.settings, ...preferred.settings } } : preferred
+  const newerSkin = hasNewerSkin(other.settings, preferred.settings)
+    ? { skin: other.settings.skin, skinRevision: other.settings.skinRevision }
+    : undefined
+  const save = addsSettings || newerSkin
+    ? { ...preferred, settings: { ...other.settings, ...preferred.settings, ...newerSkin } }
+    : preferred
   return withStars(save, other.stars, levelIds)
 }
 
@@ -181,12 +200,10 @@ async function read(backend: Backend | undefined): Promise<unknown> {
 export async function loadSave({ indexed, local }: Backends, levelIds: readonly string[]): Promise<SaveStore> {
   let data = emptySave(levelIds[0]!)
 
-  async function persist(backend: Backend | undefined, patch?: JsonRecord): Promise<void> {
+  async function persist(backend: Backend | undefined): Promise<void> {
     try {
       await backend?.update((raw) => {
-        const merged = mergeSaves(migrate(raw, levelIds), data, levelIds)
-        // An explicit choice replaces the stored setting after merging progress.
-        data = patch === undefined ? merged : { ...merged, settings: { ...merged.settings, ...patch } }
+        data = mergeSaves(migrate(raw, levelIds), data, levelIds)
         // Keep future payloads intact, including ones whose structure we cannot read.
         if (data.version > SAVE_VERSION || (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION)) return
         if (data !== raw) return data
@@ -194,18 +211,20 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
     } catch { /* The other backend and the in-memory scores remain usable. */ }
   }
 
-  async function commit(patch?: JsonRecord): Promise<void> {
-    await persist(indexed, patch)
+  async function commit(): Promise<void> {
+    await persist(indexed)
     // Keep a copy that can still be read when the database closes in another tab.
-    await persist(local, patch)
+    await persist(local)
   }
 
   async function refresh(): Promise<void> {
     const [indexedRaw, localRaw] = await Promise.all([read(indexed), read(local)])
     const stored = migrate(indexedRaw, levelIds)
-    const recovered = mergeSaves(stored, migrate(localRaw, levelIds), levelIds)
+    const backup = migrate(localRaw, levelIds)
+    const recovered = mergeSaves(stored, backup, levelIds)
     data = mergeSaves(recovered, data, levelIds)
-    if (indexed !== undefined && recovered !== stored) await commit()
+    if ((indexed !== undefined && recovered !== stored) ||
+        (local !== undefined && hasNewerSkin(data.settings, backup.settings))) await commit()
   }
 
   await refresh()
@@ -217,9 +236,9 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
       await commit()
     },
     async setSkin(id) {
-      const patch = { skin: id }
-      data = { ...data, settings: { ...data.settings, ...patch } }
-      await commit(patch)
+      const revision = Math.max(Date.now(), skinRevision(data.settings) + 1)
+      data = { ...data, settings: { ...data.settings, skin: id, skinRevision: revision } }
+      await commit()
     },
   }
 }

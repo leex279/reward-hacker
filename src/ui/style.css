@@ -348,11 +348,20 @@ body {
 }
 
 .skin-option {
+  position: relative;
   flex: 1;
   display: grid;
   place-content: center;
   gap: 2px;
   font-size: 1.25rem;
+}
+
+.skin-option[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 8px;
+  font-size: 0.875rem;
 }
 
 .skin-option small {

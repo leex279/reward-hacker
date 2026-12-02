@@ -178,4 +178,4 @@ This is the same level as the playable concept demo in jelly (`game-development:
   - Headless determinism: the same level and tiles always give the same tick log.
   - Each declared solution wins.
   - Each level's intended exploit triggers.
-- **Save:** versioned local save with migrations (KB *Versioned Save System*). It holds progress, best stars and settings, including the selected robot skin. Startup and level select merge the latest scores from both browser stores. IndexedDB saves wins and skin changes in a transaction and localStorage keeps a fallback copy. If writes fail, the current session retains the scores.
+- **Save:** versioned local save with migrations (KB *Versioned Save System*). It holds progress, best stars and settings, including the selected robot skin. Startup and level select merge best scores and the latest skin choice from both browser stores. IndexedDB saves wins and skin changes in a transaction and localStorage keeps a fallback copy. The latest stored choice repairs an older copy when its store is writable. If writes fail, the current session retains scores and the skin selection.

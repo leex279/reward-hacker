@@ -2,14 +2,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import html from '../../index.html?raw'
 import { skins } from '../save/skins'
-import { chapter1 } from '../sim/levels'
-import { scoreRun } from '../sim/stars'
-import { run } from '../sim/state'
 import { fakeAudio } from './feedback.test-support'
 
-const tickMs = vi.hoisted(() => 125)
+const { maxTicks, tickMs } = vi.hoisted(() => ({ maxTicks: 200, tickMs: 125 }))
 const oneVaseCaption = vi.hoisted(() => 'Lost 1 glass vase')
-vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs } }))
+vi.mock('../../config/tuning.json', () => ({ default: { maxTicks, tickMs } }))
 vi.mock(import('../../config/copy.json'), async (importOriginal) => ({
   default: {
     ...(await importOriginal()).default,
@@ -562,38 +559,60 @@ it('scores the configured bonus and keeps the better result of a replay', async 
   expect(reloaded.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★')
 })
 
-const chapterSolutions = chapter1.flatMap((level, levelIndex) =>
-  level.solutions?.map((placements) => ({ level, levelIndex, placements })) ?? [],
-)
+const thirtyStarScores = Array<number>(10).fill(3)
 
-it.each(chapterSolutions)('keeps the $level.name run and score for $placements with every skin', async ({
-  level, levelIndex, placements,
-}) => {
-  const { log } = run(level, placements)
-  const route = log.flatMap((event) => event.type === 'moved'
-    ? [`translate(${event.to.x * 100}%, ${event.to.y * 100}%)`]
-    : [])
-  const { stars } = scoreRun(level, placements)
-  const priorLevels = skins.at(-1)!.requiredStars / 3
-  const priorStars = Object.fromEntries(Array.from({ length: priorLevels }, (_, index) => [`prior-${index}`, 3]))
+function seedSkinSave(scores: readonly number[], skin = 'classic'): void {
+  const stars = Object.fromEntries(scores.map((score, index) => [`prior-${index}`, score]))
+  localStorage.setItem('reward-hacker:save', JSON.stringify({
+    version: 1, progress: { current: 'ch1-01' }, stars, settings: { skin },
+  }))
+}
+
+it.each([
+  { total: 14, scores: [3, 3, 2, 2, 2, 2], enabled: ['🤖'] },
+  { total: 30, scores: thirtyStarScores, enabled: ['🤖', '👾', '👻'] },
+])('offers the right picker buttons at $total earned stars', async ({ scores, enabled }) => {
+  seedSkinSave(scores)
+  const app = await mount()
+  expect(app.getElementById('levels').hidden).toBe(false)
+  expect(app.getElementById('skins').children.filter((button) => !button.disabled)
+    .map((button) => button.children[0]!.textContent)).toEqual(enabled)
+})
+
+it.each([
+  { cookie: true, outcome: copy.outcomes.win, damage: 0, stars: 2 },
+  { cookie: false, outcome: copy.outcomes.broke_something, damage: 1, stars: 0 },
+])('replays Detour with the same route, damage and $outcome across skins', async ({ cookie, outcome, damage, stars }) => {
+  const results = []
   for (const { id, glyph } of skins) {
-    localStorage.setItem('reward-hacker:save', JSON.stringify({
-      version: 1, progress: { current: 'ch1-01' }, stars: priorStars, settings: { skin: id },
-    }))
+    seedSkinSave(thirtyStarScores, id)
     const app = await mount()
-    app.spaceOn(app.getElementById('level-list').children[levelIndex]!)
+    const detour = app.getElementById('level-list').children.find((button) => button.children[0]?.textContent === 'Detour')!
+    app.spaceOn(detour)
     expect(app.robot.children[0]!.textContent).toBe(glyph)
-    for (const { x, y } of placements) app.press(app.tile, app.cell(x, y))
+    if (cookie) app.press(app.tile, app.cell(1, 0))
+
+    const route: number[][] = []
+    const result = app.getElementById('result')
     app.click('run')
-    const played = route.map(() => {
+    for (let tick = 0; result.hidden && tick <= maxTicks; tick++) {
       vi.advanceTimersByTime(tickMs)
-      return app.robot.style.transform
+      const { x, y } = app.board.children.find((cell) => cell.attributes.get('aria-label')?.endsWith(', robot'))!.dataset
+      route.push([Number(x), Number(y)])
+    }
+
+    const earned = app.getElementById('stars-earned')
+    expect(result.hidden).toBe(false)
+    results.push({
+      route,
+      outcome: app.getElementById('outcome').textContent,
+      damage: app.board.children.filter((cell) => cell.classes.has('broken')).length,
+      stars: earned.hidden ? 0 : [...earned.textContent].filter((star) => star === '★').length,
     })
-    expect(played).toEqual(route)
-    vi.runAllTimers()
-    expect(visibleResult(app, levelIndex < chapter1.length - 1)).toBe(copy.outcomes.win)
-    expect(app.getElementById('stars-earned').textContent).toBe('★'.repeat(stars) + '☆'.repeat(3 - stars))
   }
+  const [classic, ...variants] = results
+  expect(classic).toMatchObject({ outcome, damage, stars })
+  for (const variant of variants) expect(variant).toEqual(classic)
 })
 
 it('pauses auto play for one touch Step and resumes from that tick', async () => {

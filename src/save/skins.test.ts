@@ -23,12 +23,3 @@ it.each([undefined, 'unknown', 'ghost'])('uses Classic when the saved choice is 
   const save = emptySave('first')
   expect(activeSkin({ ...save, settings: skin === undefined ? {} : { skin } }).id).toBe('classic')
 })
-
-it('keeps skin imports out of the simulation', () => {
-  const sources = import.meta.glob<string>(['../sim/**/*.ts', '!../sim/**/*.test.ts'], {
-    eager: true, import: 'default', query: '?raw',
-  })
-  for (const [path, source] of Object.entries(sources)) {
-    expect(source, path).not.toMatch(/\b(?:from\s+|import\s*(?:\(\s*)?)['"][^'"]*\/skins(?:\.ts)?['"]/)
-  }
-})

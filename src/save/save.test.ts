@@ -1,5 +1,5 @@
-import { expect, it, vi } from 'vitest'
-import { emptySave, loadSave, migrate, openStore, recordStars, SAVE_VERSION } from './save'
+import { expect, it, onTestFinished, vi } from 'vitest'
+import { emptySave, loadSave, migrate, openStore, recordStars, SAVE_VERSION, type SaveData } from './save'
 
 const levelIds = ['first', 'second', 'last'] as const
 const key = 'reward-hacker:save'
@@ -9,6 +9,15 @@ function stubStorage() {
   return {
     getItem: (id: string) => items.get(id) ?? null,
     setItem: vi.fn((id: string, value: string) => { items.set(id, value) }),
+  }
+}
+
+function stubIndexed(stored: SaveData) {
+  return {
+    async read() { return stored },
+    update: vi.fn(async (change: (raw: unknown) => SaveData | undefined) => {
+      stored = change(stored) ?? stored
+    }),
   }
 }
 
@@ -70,8 +79,56 @@ it.each([0, SAVE_VERSION])('replaces a stored skin while retaining v%i save data
   await save.setSkin('classic')
 
   expect((await open()).data).toEqual({
-    ...previous, version: SAVE_VERSION, settings: { ...previous.settings, skin: 'classic' },
+    ...previous, version: SAVE_VERSION, settings: expect.objectContaining({ ...previous.settings, skin: 'classic' }),
   })
+})
+
+it('keeps the selection on a localStorage-only reload after writing to both stores', async () => {
+  const localStorage = stubStorage()
+  const indexed = stubIndexed(emptySave('first'))
+  const backends = await openStore({ localStorage })
+  const save = await loadSave({ ...backends, indexed }, levelIds)
+  await save.setSkin('alien')
+
+  expect((await indexed.read()).settings.skin).toBe('alien')
+  const reloaded = await loadSave(backends, levelIds)
+  expect(reloaded.data).toMatchObject({ version: SAVE_VERSION, settings: { skin: 'alien' } })
+})
+
+it.each(['indexed', 'local'] as const)('restores the latest skin after a failed %s write', async (failure) => {
+  const localStorage = stubStorage()
+  const indexed = stubIndexed(recordStars({
+    ...emptySave('first'), settings: { sound: false },
+  }, 'first', 3, levelIds))
+  localStorage.setItem(key, JSON.stringify({
+    ...emptySave('first'), stars: { second: 2 }, settings: { playback: { speed: 2 } },
+  }))
+  const backends = { ...await openStore({ localStorage }), indexed }
+  const save = await loadSave(backends, levelIds)
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000)
+  onTestFinished(() => { clock.mockRestore() })
+  await save.setSkin('ghost')
+
+  if (failure === 'indexed') {
+    indexed.update.mockImplementationOnce(async (change) => {
+      change(await indexed.read())
+      throw new Error('Transaction aborted')
+    })
+  } else {
+    localStorage.setItem.mockImplementationOnce(() => { throw new Error('Storage full') })
+  }
+  await save.setSkin('alien')
+  const readBackup = () => JSON.parse(localStorage.getItem(key)!) as SaveData
+  expect((await indexed.read()).settings.skin).toBe(failure === 'indexed' ? 'ghost' : 'alien')
+  expect(readBackup().settings.skin).toBe(failure === 'local' ? 'ghost' : 'alien')
+
+  const reloaded = await loadSave(backends, levelIds)
+  expect(reloaded.data).toEqual({
+    version: SAVE_VERSION, progress: { current: 'last' }, stars: { first: 3, second: 2 },
+    settings: expect.objectContaining({ skin: 'alien', sound: false, playback: { speed: 2 } }),
+  })
+  expect(await indexed.read()).toEqual(reloaded.data)
+  expect(readBackup()).toEqual(reloaded.data)
 })
 
 it('keeps the better score when a stale localStorage session replays the same level', async () => {

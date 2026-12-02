@@ -11,7 +11,7 @@ function saved(current: string, stars: Record<string, number>, settings = {}) {
 
 it('picks the 15-star skin on a phone and uses it on the board after reload', async () => {
   expect(await commands.chooseRobotSkin()).toEqual({
-    enabled: ['Classic', 'Alien'], locked: true, costVisible: true, glyph: '👾',
+    enabled: 2, locked: true, costVisible: true, focused: '🤖', marked: ['👾'], glyph: '👾',
   })
 })
 

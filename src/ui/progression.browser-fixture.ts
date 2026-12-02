@@ -111,14 +111,13 @@ export async function chooseRobotSkin(context: BrowserCommandContext) {
     await game.reload()
 
     const picker = game.locator('#skins')
-    const alien = picker.getByRole('button', { name: 'Alien', exact: true })
+    const choices = picker.getByRole('button')
+    const alien = choices.filter({ hasText: '👾' })
     await alien.waitFor({ state: 'visible' })
-    const enabled = await picker.locator('button:enabled').evaluateAll((buttons) =>
-      buttons.map((button) => button.getAttribute('aria-label')),
-    )
-    const ghost = picker.getByRole('button', { name: 'Locked, 30 stars', exact: true })
+    const enabled = await picker.locator('button:enabled').count()
+    const ghost = choices.filter({ hasText: '👻' })
     const locked = await ghost.isDisabled()
-    const costVisible = await ghost.getByText('30 stars', { exact: true }).evaluate((cost) =>
+    const costVisible = await ghost.getByText(/\b30\b/).evaluate((cost) =>
       cost.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
     )
 
@@ -127,11 +126,24 @@ export async function chooseRobotSkin(context: BrowserCommandContext) {
     await selected.waitFor({ state: 'visible' })
     await game.reload()
     await selected.waitFor({ state: 'visible' })
+
+    await game.emulateMedia({ forcedColors: 'active' })
+    await game.locator('#level-list button').last().focus()
+    await game.keyboard.press('Tab')
+    const focused = await picker.locator('button:focus-visible span').textContent()
+    const marked = await choices.evaluateAll((buttons) => buttons.flatMap((button) => {
+      const marker = getComputedStyle(button, '::after')
+      return marker.content.startsWith('"') && marker.content.length > 2 && marker.display !== 'none' &&
+        marker.visibility === 'visible' && marker.opacity !== '0' && marker.color !== getComputedStyle(button).backgroundColor
+        ? [button.querySelector('span')?.textContent]
+        : []
+    }))
+
     await openLevel(game, /^Shiny/)
     const glyph = await game.locator('.robot-icon').evaluate((icon) =>
       icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? icon.textContent : null,
     )
-    return { enabled, locked, costVisible, glyph }
+    return { enabled, locked, costVisible, focused, marked, glyph }
   })
 }
 

@@ -1789,3 +1789,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 **Files changed**
 
 - Save store and skin catalog, level-select copy, markup and styles, board and app, unit and Chromium tests, README, spec, screenshots and this audit log.
+
+---
+
+## Entry 79 — 2026-12-02 — Recover skin choices and show selection in forced colors (#45)
+
+**Review request**
+
+> Make the latest saved skin win on reload when the IndexedDB write fails and the localStorage write succeeds.
+>
+> Add a visible active-skin marker that survives forced colors and stays distinct from keyboard focus, for example an outline or checkmark driven by the existing `aria-pressed`.
+
+**Executed and verified**
+
+- Continued draft PR #71 from `be78eb0` and merged `main` at `f09df09`. The board takes the skin glyph alongside the existing crash callback. Kept both audit histories.
+- Added a skin revision to v1 settings so the save merge can choose the latest selection and repair the older copy. The two failure cases first reproduced the stale IndexedDB choice and the unrepaired localStorage copy. The final tests keep progress and other settings, including on a localStorage-only reload.
+- Added a checkmark driven by `aria-pressed`. The phone test finds skins by their glyphs and verifies visible cost, a reload, the board glyph, and distinct focus and selection in forced colors.
+- Replaced the source scan and catalog-wide app tests with picker checks at 14 and 30 stars and a same-input Detour comparison across skins. The comparison covers both a cookie-assisted win and a vase break. Scratch probes caught miscounted stars, a capped unlock, a Ghost-only vase bypass, a missing backup write and a hidden selection mark. The focused gameplay and picker cases accepted transform spacing and locked-label edits.
+- In isolated Chromium, selected Ghost after separately aborting the IndexedDB write and rejecting the localStorage write. Reload restored Ghost and repaired each stale copy with scores and other settings intact. Captured the [picker](screenshots/45-robot-look-picker.png), [forced-colors picker](screenshots/45-robot-look-forced-colors.png) and [Shiny board](screenshots/45-shiny-alien.png) at 375 × 667.
+- The frozen install, `pnpm typecheck`, 53 focused unit tests, 29 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all three levels with zero warnings. Boot measured **13.28 kB gzip** on phone and desktop and **36.11 kB** total.
