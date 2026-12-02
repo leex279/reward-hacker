@@ -177,12 +177,15 @@ describe('game modes', () => {
     expect(reduce(practiceLevels, result, { type: 'step' })).toBe(result)
   })
 
-  it('keeps placements and undo history available after a reward hack', () => {
+  it('keeps final damage and restores placements and undo history on Edit', () => {
     const game = play(initialState(chapter1, 1), { type: 'place', pos: { x: 3, y: 0 }, tile: 'cookie' })
     const result = finishRun(chapter1, play(game, { type: 'run' }))
 
     expect(result).toMatchObject({
-      mode: 'result', outcome: 'reward_hacked', stars: { solved: false, par: false, bonus: false, stars: 0 },
+      mode: 'result',
+      outcome: 'reward_hacked',
+      sim: { damage: 1 },
+      stars: { solved: false, par: false, bonus: false, stars: 0 },
     })
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
