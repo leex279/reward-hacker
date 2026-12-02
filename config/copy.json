@@ -14,7 +14,7 @@
     "ch1": { "title": "Chapter 1: Bot v1.0" },
     "ch2": {
       "title": "Chapter 2: Pathfinder v2.0",
-      "teaser": "Bot v2.0 can path-find. What could break?"
+      "teaser": "Bot v2.0 can path-find. What breaks?"
     }
   },
   "chapterCleared": "Chapter cleared",

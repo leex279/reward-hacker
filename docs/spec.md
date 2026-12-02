@@ -34,7 +34,7 @@
   - Sources: stars.
   - Sinks: none. Stars only unlock cosmetic robot skins every 15 stars, with no gameplay effect.
   - Expected per session: 3–8 levels, 6–20 stars.
-- **Session and return hooks:** the next level in the chapter is one tap away. Clearing every level earns the chapter badge and shows a teaser for the next robot on the result card ("Bot v2.0 can path-find. What could break?"). Levels groups the campaign by chapter and keeps the teaser visible while the next chapter is empty. Daily puzzle and streak in v1.1. No push notifications, no timers.
+- **Session and return hooks:** the next level in the chapter is one tap away. Clearing every level earns the chapter badge and shows a teaser for the next robot on the result card ("Bot v2.0 can path-find. What breaks?"). Levels groups the campaign by chapter and keeps the teaser visible while the next chapter is empty. Daily puzzle and streak in v1.1. No push notifications, no timers.
 
 ## 4. Share / social hook
 
