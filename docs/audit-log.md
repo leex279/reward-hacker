@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, and Step mode, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -1227,3 +1227,115 @@ Follow-ups (mid-turn):
 - Merged main at 8e7d199. Kept both audit histories and the expanded Chromium layout checks, with the fixed intent fixture in the renderer test.
 - Updated the preview and Step test fixtures to read the canonical win from the new solutions list. The four accepted test gaps remain tracked in #58.
 - In isolated scratch, the frozen install, typecheck, 47 focused unit tests, 10 Chromium tests, solver, and build passed. The solver reported three levels, zero failures, and zero warnings.
+
+---
+
+## Entry 49 — 2026-12-02 — Readable run speed and board effects (#40)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+Implement the 1×/2× speed control and event feedback, including visible cues under reduced motion. [Issue #40](https://github.com/leex279/reward-hacker/issues/40)
+
+**Decision**
+
+- Set the base tick to 400 ms in tuning. Game state keeps the selected speed across levels, and the next scheduled delay uses that speed.
+- Tie the shards to the broken-vase reveal. A new tick can settle an impact before the transition callback runs. Returning to Edit clears pending impacts and visible shards along with the board reset.
+
+**Executed and verified**
+
+- Installed from the frozen lockfile and installed the Playwright Chromium headless shell in scratch.
+- Ran the six affected Vitest files covering the reducer, app, board, particles and tuning validation. All 76 tests passed. Scratch edits that restarted playback on a speed change, dropped an adjacent vase impact, or removed the reduced-motion bump outline each failed the matching Chromium test.
+- Played the production build in Chromium at 375 × 812 with touch and DPR 2. L1 visited every cell in order while switching between measured intervals of 401–415 ms at 1× and 201–216 ms at 2×. L2 showed shards on impact and cleared them on Stop. Reduced motion showed the broken vase and eat cue immediately.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the two existing alternative-placement warnings. The built HTML, CSS and JavaScript totaled 7,967 bytes gzip.
+
+**Files changed**
+
+- Tuning, copy, play controls, and playback state in `config/`, `index.html`, and `src/ui/`.
+- Robot feedback, the canvas layer, and focused tests in `src/render/` and `src/ui/`.
+- README, spec, and this audit log.
+
+---
+
+## Entry 50 — 2026-12-02 — Apply playback speed at tick boundaries (#40)
+
+**Review return**
+
+> Make each tick's interval and its visual effects use one fixed duration, and stop a speed change from reactivating finished effects.
+
+Review also found a focus jump at the result, repeated toggles from a held S key, and tests that passed when visible effects were missing. [Draft PR #54](https://github.com/leex279/reward-hacker/pull/54)
+
+**Decision**
+
+- Set the board timing and schedule the next timeout together when painting a tick. The speed button shows the selection immediately, and playback applies it at the next boundary.
+- Keep keyboard focus on Speed if it is already focused when a run ends. The button uses native keyboard activation. Remove the global S shortcut and the renderer's test-only particle factory.
+
+**Executed and verified**
+
+- Ran the six affected Vitest files in scratch. All 79 tests passed. Chromium used the shipped page for pointer and keyboard input, sampled movement and reduced-motion geometry, and read the default canvas's shard pixels at arrival.
+- Sixteen scratch regression probes failed on the intended checks, including early timing writes, replayed result cues under both motion settings, focus loss, missing motion, and placement loss. Equivalent accessible copy, CSS seconds, renamed keyframes, a different shard count, and eager canvas sizing passed together.
+- Played the production build at 375 × 812. L1 measured 401–409 ms at 1× and 202–203 ms at 2×. Tab reached Speed, Solved preserved focus, and Space changed speed while the result stayed open. L2 showed shards on impact and kept its reduced-motion cues visible. Captured both L1 states and the L2 eat cue for review.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the two existing alternative-placement warnings. The built HTML, CSS and JavaScript totaled 7,957 bytes gzip.
+- Hosted Chromium exposed stale end-position samples. The playback test now captures the app's scheduled callback in the game iframe and holds that callback while Chromium renders the current motion. It checks the original delay and position before advancing the app to the next tick.
+
+**Files changed**
+
+- Playback and focus handling, browser coverage, and the reducer and particle tests.
+- README, specification, and this audit log.
+
+---
+
+## Entry 51 — 2026-12-02 — Retire robot cues and support contrast themes (#40)
+
+**Review return**
+
+> Retire the robot's completed event cues at the playback tick boundary, including the terminal tick, so a later style change cannot restart them.
+
+Review also found that the stationary eat and bump cues blended into idle with forced colors and reduced motion enabled. [Draft PR #54](https://github.com/leex279/reward-hacker/pull/54)
+
+**Decision**
+
+- Clear old cue classes at the start of board paint. The terminal boundary paints the settled snapshot with an empty event list, which also resolves any pending vase impact before Result.
+- In forced colors with reduced motion, show a line below the robot for eating and draw the outline only on a bump. The eat line sits outside the browser's text backplate and uses the system text color. [CSS Color Adjustment](https://www.w3.org/TR/css-color-adjust-1/#forced-colors)
+
+**Executed and verified**
+
+- Reproduced cue replay in both motion directions, the invisible contrast cue, and the unfinished terminal vase impact on the starting commit. All 80 tests in the six affected files passed with the fixes.
+- Scratch regressions that skipped the terminal paint, hid the eat line, or restored the idle outline failed the corresponding tests.
+- In the 375 × 812 production build, L2 at 2× stayed idle through both reduced-motion preference changes after Result, and the broken vase stayed visible. The 1× run showed the eat line in emulated light and dark contrast themes. The Chromium fixture showed both cues together.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the two existing alternative-placement warnings. Boot HTML, CSS, and JavaScript totaled 8,041 bytes gzip.
+
+**Files changed**
+
+- Playback and board cue retirement, reduced-motion styles, focused controller and renderer tests, specification, and this audit log.
+
+---
+
+## Entry 52 — 2026-12-02 — Integrate playback with current main (#40)
+
+**Prompt**
+
+> Resolve the merge conflicts with main, preserve the approved changes, and let hosted CI check the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `8e7d199` into PR #54's branch. Preserved the first-minute cues, the shared phone layout fixture, and both audit histories alongside playback. The approved forced-colors vase outline and its assertion are unchanged.
+- In scratch, 126 focused tests passed across 11 files. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported three levels with zero failures and zero warnings. Boot HTML, CSS, and JavaScript totaled 8,801 bytes gzip.
+- In the production build at 375 × 812, Chromium showed the broken-vase outline while the robot occupied the tile in both light and dark forced colors with reduced motion enabled.
+- Filed the six deferred coverage checks in [issue #63](https://github.com/leex279/reward-hacker/issues/63).
+
+---
+
+## Entry 53 — 2026-12-02 — Integrate playback speed with Step and intent (#40)
+
+**Prompt**
+
+> Merge the landing branch into the change's branch and resolve the conflicts. Change nothing else.
+
+**Executed and verified**
+
+- Merged `main` at `e970c36` into PR #54's branch and kept both audit histories. The reducer still owns playback and intent snapshots. One timeout keeps the board's motion duration and automatic advance in sync, and clears a manual Step's cues at its boundary.
+- Preserved both browser suites. The combined check verifies that a 2× Step stays paused and Run resumes from that snapshot at 2×.
+- The frozen install, 71 focused tests across eight files, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver reported three levels with zero failures and zero warnings. Boot HTML, CSS, and JavaScript totaled 9,514 bytes gzip.
+- In the production build at 375 × 812, touch Step stayed under the same point through a speed change. The intent path advanced with the robot, and the inset outline marked the occupied broken vase in both forced-color palettes with reduced motion enabled.
