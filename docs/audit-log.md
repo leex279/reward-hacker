@@ -931,3 +931,25 @@ Follow-ups (mid-turn):
 - The unwired Run and seven-column regressions still failed. Seven columns forced at 320 px failed the new geometry check, and the 375 px cases passed. The padding probe still measured 39.875 px at 375 px, and the narrow overflow probe still measured 343 px of document scroll width.
 - After restoring the probes, the two focused browser files passed with the 320 px case first. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed.
 - Captured Shiny's trap card at 375 × 812 for the draft PR's screenshot comment.
+
+---
+
+## Entry 35 — 2026-12-02 — Measure the playable board in mobile Chromium (#24)
+
+**Prompt**
+
+> Measure the 320 px fit in a top-level mobile Chromium page that serves index.html and loads a playable 9 × 7 fixture.
+
+**Decision**
+
+- Use a mobile context in Vitest's Chromium process. Serve the 9 × 7 fixture on the opening level's request so the page renders its own caption, tray, and controls.
+- Measure layout and visual viewport widths, document scroll width, and cell bounds in the game document. Share the track and occupied-slot assertions with the 375 px renderer cases.
+- Replace the smoke's viewport-text check with the mobile measurement. Expect the literal “Solved!” for Shiny's winning placement and “Reward hacked!” for the trap.
+
+**Executed and verified**
+
+- At 320 × 568, both viewport widths and the document scroll width were 320 px. The 63 cells fit between x = 3 and x = 317. Captured the editing screen for the draft PR's screenshot comment.
+- Widening the tray or body failed the scroll check at 363 px and 340 px. A half or double initial scale failed at 640 px and 160 px. Removing the viewport tag failed at 980 px.
+- A seven-column rule at 320 px failed the track count. Stacking the cells failed the occupied-column check, and shifting the board left failed the cell-edge check at −1 px. The 8 px padding probe still failed the 375 px minimum at 39.875 px.
+- Mapping the win to “Reward hacked!” failed at the Shiny win. The unwired Run and wrong trap-copy probes also failed. All five browser cases accepted a relative entry URL and reordered viewport directives.
+- Restored all scratch edits and ran `pnpm test src/render/board.browser.test.ts src/ui/main.browser.test.ts --project browser` with the 320 px case first. All five passed, along with `pnpm typecheck`, `pnpm solve`, and `pnpm build`.

@@ -20,9 +20,6 @@ it('plays through to L3 and shows its win and trap results', async () => {
   onTestFinished(() => frame.remove())
 
   const game = page.frameLocator(page.elementLocator(frame))
-  const viewport = await game.getByCSS('meta[name="viewport"]').findElement()
-  expect(viewport.getAttribute('content')).toMatch(/(?:^|,)\s*width\s*=\s*device-width\s*(?:,|$)/i)
-
   const run = game.getByRole('button', { name: copy.actions.run, exact: true })
   const result = game.getByCSS('#result')
   const cell = ({ x, y }: Pos) => game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
@@ -47,7 +44,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await expect.element(game.getByCSS('#caption')).toHaveTextContent(chapter1[2].caption)
   const winningCell = cell({ x: 2, y: 3 })
   await placeCookie(winningCell)
-  await runAndExpect(copy.outcomes.win)
+  await runAndExpect('Solved!')
 
   await userEvent.click(game.getByCSS('#edit'))
   await userEvent.click(winningCell)
