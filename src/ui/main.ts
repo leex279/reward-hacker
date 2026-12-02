@@ -1,30 +1,66 @@
 import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
+import { loadSave, openStore, recordStars } from '../save/save'
 import type { Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
+import { scoreRun, type StarResult } from '../sim/stars'
 import { createState, step } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
 import { canGoNext, cue, initialState, reduce, remaining, trayKinds, type Action } from './game'
 import './style.css'
 
+const levelsPanel = document.getElementById('levels')!
+const levelList = document.getElementById('level-list')!
+const gamePanel = document.getElementById('game')!
 const caption = document.getElementById('caption')!
 const playfield = document.getElementById('playfield')!
 const tray = document.getElementById('tray')!
 const ghostHand = document.getElementById('ghost-hand')!
 const result = document.getElementById('result')!
 const outcome = document.getElementById('outcome')!
+const starsEarned = document.getElementById('stars-earned')!
+const playActions = document.getElementById('play-actions')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
+const editLevelsButton = document.querySelector<HTMLButtonElement>('#edit-levels')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
+const resultLevelsButton = document.querySelector<HTMLButtonElement>('#result-levels')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
 
+document.getElementById('chapter')!.textContent = copy.chapter
 playfield.style.setProperty('--tick', `${tuning.tickMs}ms`)
 editButton.textContent = copy.actions.edit
 nextButton.textContent = copy.actions.next
 
-let game = initialState(chapter1)
+const levelIds = chapter1.map(({ id }) => id)
+const store = await openStore()
+let save = await loadSave(store, levelIds)
+
+function progressIndex(): number {
+  return Math.max(0, levelIds.indexOf(save.progress.current))
+}
+
+// First launch opens directly on L1 so the first Run takes one tap (spec §5).
+const hasProgress = Object.keys(save.stars).length > 0
+let game = initialState(chapter1, progressIndex(), hasProgress ? 'select' : 'edit')
 let view = mountLevel(chapter1[game.levelIndex]!)
 let timer: number | undefined
+
+const levelEntries = chapter1.map((level, levelIndex) => {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'action level-entry'
+  button.addEventListener('click', () => dispatch({ type: 'open', levelIndex }))
+
+  const name = document.createElement('span')
+  name.textContent = level.name
+  const stars = document.createElement('span')
+  stars.className = 'stars'
+  stars.setAttribute('role', 'img')
+  button.append(name, stars)
+  return { button, stars, level }
+})
+levelList.replaceChildren(...levelEntries.map(({ button }) => button))
 
 function mountLevel(level: Level) {
   caption.textContent = level.caption
@@ -51,8 +87,22 @@ function center(element: HTMLElement): string {
   return `${left + width / 2}px ${top + height / 2}px`
 }
 
+function renderStars(element: HTMLElement, stars: StarResult['stars']): void {
+  element.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars)
+  element.setAttribute('aria-label', copy.stars.replace('{n}', String(stars)))
+}
+
 function renderApp(): void {
   const { mode, placements, cursor, selected } = game
+  levelsPanel.hidden = mode !== 'select'
+  gamePanel.hidden = mode === 'select'
+  if (mode === 'select') {
+    const current = progressIndex()
+    for (const [index, { button, stars, level }] of levelEntries.entries()) {
+      button.setAttribute('aria-current', String(index === current))
+      renderStars(stars, save.stars[level.id] ?? 0)
+    }
+  }
   if (mode === 'edit') {
     view.board.paint(createState(view.level, placements), { cursor, placed: placements })
   }
@@ -64,10 +114,19 @@ function renderApp(): void {
     button.setAttribute('aria-pressed', String(!button.disabled && selected === tile))
   }
 
+  const finished = mode === 'result' || mode === 'complete'
+  playActions.hidden = finished
+  editLevelsButton.hidden = mode !== 'edit'
   runButton.textContent = mode === 'running' ? copy.actions.stop : copy.actions.run
-  runButton.hidden = mode === 'result'
-  result.hidden = mode !== 'result'
+  result.hidden = !finished
   outcome.textContent = game.outcome === undefined ? '' : copy.outcomes[game.outcome]
+  starsEarned.hidden = mode !== 'complete'
+  if (mode === 'complete') {
+    renderStars(starsEarned, game.stars!.stars)
+  } else {
+    starsEarned.textContent = ''
+    starsEarned.removeAttribute('aria-label')
+  }
   nextButton.hidden = !canGoNext(chapter1, game)
   renderCue()
 }
@@ -95,7 +154,7 @@ function playRun(): void {
       view.board.paint(sim)
     } else {
       // Give the final snapshot one tick for its motion before showing the result.
-      dispatch({ type: 'finish', outcome: sim.status })
+      dispatch({ type: 'finish', outcome: sim.status, stars: scoreRun(view.level, game.placements) })
     }
   }, tuning.tickMs)
 }
@@ -106,13 +165,25 @@ function dispatch(action: Action): void {
   if (game === previous) return
 
   if (previous.mode === 'running') window.clearInterval(timer)
-  if (game.levelIndex !== previous.levelIndex) view = mountLevel(chapter1[game.levelIndex]!)
+  if (action.type === 'finish' && action.stars.stars !== 0) {
+    const updated = recordStars(save, view.level.id, action.stars.stars, levelIds)
+    if (updated !== save) {
+      save = updated
+      void store.save(save)
+    }
+  }
+  if (previous.mode === 'select' || game.levelIndex !== previous.levelIndex) {
+    view = mountLevel(chapter1[game.levelIndex]!)
+  }
   if (game.mode === 'running') playRun()
   renderApp()
 
-  if (game.mode === 'result') {
-    const primary = nextButton.hidden ? editButton : nextButton
-    primary.focus()
+  if (game.mode === 'select') {
+    levelEntries[progressIndex()]!.button.focus()
+  } else if (game.mode === 'complete') {
+    (nextButton.hidden ? resultLevelsButton : nextButton).focus()
+  } else if (game.mode === 'result') {
+    editButton.focus()
   } else if (previous.mode !== 'edit') {
     view.board.focus()
   }
@@ -129,7 +200,7 @@ const shortcuts = new Map<string, Action>([
 ])
 
 document.addEventListener('keydown', (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (game.mode === 'select' || event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === ' ' && game.mode === 'edit') {
     const focus = document.activeElement
     if (focus === document.body || playfield.contains(focus)) {
@@ -147,6 +218,10 @@ document.addEventListener('keydown', (event) => {
 })
 
 bindButton(runButton, () => dispatch({ type: game.mode === 'running' ? 'stop' : 'run' }))
+for (const button of [editLevelsButton, resultLevelsButton]) {
+  button.textContent = copy.actions.levels
+  button.addEventListener('click', () => dispatch({ type: 'levels' }))
+}
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
 ghostHand.addEventListener('animationend', () => {

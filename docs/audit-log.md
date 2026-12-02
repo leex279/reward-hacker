@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with first-minute cues on L1 and L2, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with first-minute cues, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -938,3 +938,25 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Cue styles, Chromium tests, spec, audit log, and the L1 PR screenshot.
+
+---
+
+## Entry 36 — 2026-12-02 — Chapter 1 progression (#43)
+
+**Prompt**
+
+> - An app state machine: Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → LevelSelect or next level.
+> - Up to three stars per level: one for solving, one for solving with at most the level's par tiles, and one for meeting the bonus objective declared in the level JSON (existing kinds: no_rewards_left, collect_coin).
+> - A level select screen for Chapter 1 that shows each level's best stars.
+> - A versioned local save holding progress, best stars per level and settings. It uses IndexedDB, falls back to localStorage, and falls back to memory when neither is available. It runs migrations from older versions.
+
+**Executed and verified**
+
+- Extended the existing reducer with level select and completion. Fresh saves still open on L1. The scorer uses the simulator's final state and event log. The save keeps the best count from one run and identifies the first uncleared level from the chapter order.
+- Ran a frozen pnpm install, `pnpm typecheck`, `pnpm build`, and 40 focused simulation, save, reducer and app tests. `pnpm solve` verified all three levels with two expected alternative-placement warnings. The built HTML, CSS and JavaScript total 9,500 bytes gzip.
+- In scratch, adding an unhandled bonus kind failed typecheck. Replacing a best score with a weaker replay failed both the save test and the app test that reloads the replay result.
+- Played the production build in an isolated Chromium profile. Verified IndexedDB reload, all three levels and final return to Chapter 1, legacy localStorage migration at 320 × 568, play with both storage APIs blocked, and keyboard navigation at 1280 × 800. Captured the L1 edit and completion screens and the reloaded level list at 375 × 667.
+
+**Files changed**
+
+- Star scorer and tests, save module and tests, UI reducer, app, copy, markup and styles, UI tests, README, spec, screenshots and this audit log.

@@ -6,5 +6,7 @@
     "stuck": "Stuck on a wall",
     "infinite_loop": "Infinite coin loop"
   },
-  "actions": { "run": "Run", "stop": "Stop", "edit": "Edit", "next": "Next level" }
+  "actions": { "run": "Run", "stop": "Stop", "edit": "Edit", "next": "Next level", "levels": "Levels" },
+  "chapter": "Chapter 1",
+  "stars": "{n} of 3 stars"
 }

@@ -28,6 +28,7 @@
 ## 3. Long-term loop
 
 - **Meta system:** a campaign of chapters. Each chapter is a new **robot version** with one changed rule, plus one new tile (see §13). Up to 3 stars per level. The next chapter unlocks after the current one is cleared, not by star count. v1.1 adds a **daily puzzle** that remixes rules the player has already unlocked.
+- **Stars:** a solve earns one star. A winning run earns another star for using at most par tiles and another for meeting the bonus objective. With no bonus declared, a solve earns the bonus star. Level select shows the best count from a single run on each level. It marks the first uncleared level, or the final level when the chapter is cleared.
 - **Mechanic IDs:** `i00095` Achievement/Milestone (stars, chapter badges), `i00038` Hint System (free intent preview), `i00021` Retry (free and unlimited), `i00010` Randomization (seeded, daily only, v1.1).
 - **Economy:** no currency.
   - Sources: stars.
@@ -170,10 +171,10 @@ This is the same level as the playable concept demo in jelly (`game-development:
 ## 14. Architecture notes (for Phase 3)
 
 - **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` holds menus. An event bus connects sim events to render and audio (KB *Typed Event Bus*).
-- **FSM for app state** (KB *Finite State Machine*): `Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → …`.
+- **FSM for app state** (KB *Finite State Machine*): `Boot` loads progress and opens `LevelSelect` for returning players. A new player enters `Edit` on L1. From `LevelSelect`, picking a level enters `Edit`. `Edit ⇄ Running` supports Stop. A failed run opens `Result` and a solve opens `LevelComplete` on the same result card. Both offer Edit and Levels. A solve also offers Next level when the chapter has another level.
 - **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file.
 - **Tests:**
   - Headless determinism: the same level and tiles always give the same tick log.
   - Each level's intended solution passes.
   - Each level's intended exploit triggers.
-- **Save:** versioned local save with migrations (KB *Versioned Save System*), IndexedDB with a fallback to localStorage. It holds progress, stars and settings.
+- **Save:** versioned local save with migrations (KB *Versioned Save System*). It holds progress, best stars and settings. It uses IndexedDB when available, falls back to localStorage and keeps progress in memory when both are unavailable.

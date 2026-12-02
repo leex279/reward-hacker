@@ -187,11 +187,12 @@ async function mount(): Promise<TestDocument> {
   return document
 }
 
-function storage(): Pick<Storage, 'getItem' | 'setItem'> {
+function storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   const data = new Map<string, string>()
   return {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => { data.set(key, String(value)) },
+    removeItem: (key) => { data.delete(key) },
   }
 }
 
@@ -217,11 +218,9 @@ function pendingMove() {
 
 beforeEach(() => {
   vi.useFakeTimers()
-  const localStorage = storage()
-  const sessionStorage = storage()
-  vi.stubGlobal('localStorage', localStorage)
-  vi.stubGlobal('sessionStorage', sessionStorage)
-  vi.stubGlobal('window', Object.assign(new EventTarget(), { setInterval, clearInterval, localStorage, sessionStorage }))
+  vi.stubGlobal('indexedDB', undefined)
+  vi.stubGlobal('localStorage', storage())
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { setInterval, clearInterval }))
 })
 
 afterEach(() => {
@@ -249,7 +248,7 @@ it('reaches Next from the first tap and dismisses the drag cue through a drop an
   expect(hand.hidden).toBe(true)
 })
 
-it('starts at L1, handles focused controls and pointer editing, and resets progress on remount', async () => {
+it('starts at L1 and handles focused controls and pointer editing', async () => {
   const app = await mount()
   const run = app.getElementById('run')
   const caption = app.getElementById('caption')
@@ -326,8 +325,69 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
   vi.runAllTimers()
   app.click('next')
   expect(caption.textContent).toBe('Coins are shiny.')
+})
+
+it('shows L1 stars on completion and restores Chapter 1 progress on reload', async () => {
+  const app = await mount()
+  expect(app.getElementById('levels').hidden).toBe(true)
+  expect(app.getElementById('game').hidden).toBe(false)
+  expect(markup.some(({ name, attributes }) =>
+    name === 'dialog' || attributes.get('role') === 'dialog' || attributes.get('aria-modal') === 'true',
+  )).toBe(false)
+
+  app.click('run')
+  vi.runAllTimers()
+  const earned = app.getElementById('stars-earned')
+  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+  expect(earned.hidden).toBe(false)
+  expect(earned.textContent).toBe('★★★')
+  expect(earned.attributes.get('aria-label')).toBe('3 of 3 stars')
+
+  app.click('result-levels')
+  expect(app.getElementById('levels').hidden).toBe(false)
+
   const reloaded = await mount()
-  expect(reloaded.getElementById('caption').textContent).toBe('Press Run.')
+  expect(reloaded.getElementById('levels').hidden).toBe(false)
+  expect(reloaded.getElementById('game').hidden).toBe(true)
+  const entries = reloaded.getElementById('level-list').children
+  expect(entries.map(({ children }) => children.map(({ textContent }) => textContent))).toEqual([
+    ['Hello World', '★★★'], ['Detour', '☆☆☆'], ['Shiny', '☆☆☆'],
+  ])
+  const detour = entries[1]!
+  expect(detour.attributes.get('aria-current')).toBe('true')
+  reloaded.spaceOn(detour)
+  expect(reloaded.getElementById('game').hidden).toBe(false)
+  expect(reloaded.getElementById('caption').textContent).toBe('A vase is in the way.')
+  reloaded.click('edit-levels')
+  expect(reloaded.activeElement).toBe(detour)
+})
+
+it('plays L1 and keeps the earned stars for the session without browser storage', async () => {
+  vi.stubGlobal('localStorage', undefined)
+  const app = await mount()
+
+  app.click('run')
+  vi.runAllTimers()
+  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+  app.click('result-levels')
+  expect(app.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★')
+})
+
+it('shows fewer stars for an over-par replay and keeps the better score saved', async () => {
+  vi.doMock('../../config/levels/ch1-01.json', () => ({
+    default: { id: 'replay', name: 'Replay', caption: 'Try a cookie.', rows: ['R..F'], tray: { cookie: 1 }, par: 0 },
+  }))
+  const app = await mount()
+  app.click('run')
+  vi.runAllTimers()
+  app.click('edit')
+  app.press(app.tile, app.cell(1, 0))
+  app.click('run')
+  vi.runAllTimers()
+
+  expect(app.getElementById('stars-earned').textContent).toBe('★★☆')
+  const reloaded = await mount()
+  expect(reloaded.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★')
 })
 
 it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry', async () => {
@@ -392,6 +452,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(rewardHack).toBe(copy.outcomes.reward_hacked)
   expect(rewardHack.trim()).not.toBe('')
   expect(app.activeElement).toBe(app.getElementById('edit'))
+  expect(app.getElementById('stars-earned').hidden).toBe(true)
   app.spaceOn(app.getElementById('edit'))
   expect(trap.textContent).toBe('🍪')
   expect(vase.textContent).toBe('🏺')

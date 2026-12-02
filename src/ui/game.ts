@@ -1,18 +1,22 @@
 import { placementError, type Level, type Placement, type TileKind } from '../sim/level'
+import type { StarResult } from '../sim/stars'
 import type { Outcome, Pos } from '../sim/state'
 
 export type GameState = {
   readonly levelIndex: number
-  readonly mode: 'edit' | 'running' | 'result'
+  readonly mode: 'select' | 'edit' | 'running' | 'result' | 'complete'
   readonly fresh: boolean
   readonly placements: readonly Placement[]
   readonly history: readonly (readonly Placement[])[]
   readonly cursor: Pos
   readonly selected: TileKind | undefined
   readonly outcome: Outcome | undefined
+  readonly stars: StarResult | undefined
 }
 
 export type Action =
+  | { type: 'open'; levelIndex: number }
+  | { type: 'levels' }
   | { type: 'select'; tile: TileKind }
   | { type: 'toggle'; pos: Pos }
   | { type: 'toggleCursor' }
@@ -21,20 +25,21 @@ export type Action =
   | { type: 'undo' }
   | { type: 'run' }
   | { type: 'stop' }
-  | { type: 'finish'; outcome: Outcome }
+  | { type: 'finish'; outcome: Outcome; stars: StarResult }
   | { type: 'edit' }
   | { type: 'next' }
 
-export function initialState(levels: readonly Level[], levelIndex = 0): GameState {
+export function initialState(levels: readonly Level[], levelIndex = 0, mode: 'edit' | 'select' = 'edit'): GameState {
   return {
     levelIndex,
-    mode: 'edit',
+    mode,
     fresh: true,
     placements: [],
     history: [],
     cursor: levels[levelIndex]!.start,
     selected: undefined,
     outcome: undefined,
+    stars: undefined,
   }
 }
 
@@ -54,7 +59,7 @@ export function tileToPlace(level: Level, state: GameState): TileKind | undefine
 }
 
 export function canGoNext(levels: readonly Level[], state: GameState): boolean {
-  return state.mode === 'result' && state.outcome === 'win' && state.levelIndex + 1 < levels.length
+  return state.mode === 'complete' && state.levelIndex + 1 < levels.length
 }
 
 export function cue(level: Level, state: GameState): Level['hint'] {
@@ -87,16 +92,25 @@ function moveCursor(level: Level, state: GameState, pos: Pos): GameState {
 }
 
 export function reduce(levels: readonly Level[], state: GameState, action: Action): GameState {
+  if (state.mode === 'select') {
+    return action.type === 'open' && levels[action.levelIndex] !== undefined
+      ? initialState(levels, action.levelIndex)
+      : state
+  }
   if (state.mode === 'running') {
     if (action.type === 'stop') return { ...state, mode: 'edit' }
-    if (action.type === 'finish') return { ...state, mode: 'result', outcome: action.outcome }
+    if (action.type === 'finish') {
+      return { ...state, mode: action.stars.solved ? 'complete' : 'result', outcome: action.outcome, stars: action.stars }
+    }
     return state
   }
 
-  if (state.mode === 'result') {
-    if (action.type === 'edit') return { ...state, mode: 'edit', outcome: undefined }
-    if (action.type === 'next' && canGoNext(levels, state)) {
-      return initialState(levels, state.levelIndex + 1)
+  if (action.type === 'levels') return { ...state, mode: 'select' }
+
+  if (state.mode === 'result' || state.mode === 'complete') {
+    if (action.type === 'edit') return { ...state, mode: 'edit', outcome: undefined, stars: undefined }
+    if (action.type === 'next' && state.mode === 'complete') {
+      return canGoNext(levels, state) ? initialState(levels, state.levelIndex + 1) : { ...state, mode: 'select' }
     }
     return state
   }

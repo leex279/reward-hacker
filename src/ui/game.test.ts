@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel } from '../sim/level'
 import { chapter1 } from '../sim/levels'
+import type { FailureOutcome } from '../sim/state'
 import { canGoNext, cue, initialState, reduce, remaining, type Action, type GameState } from './game'
 
 const practice = parseLevel({
@@ -13,6 +14,11 @@ const practice = parseLevel({
 })
 const practiceLevels = [practice]
 const floor = { x: 1, y: 0 }
+const win = { type: 'finish', outcome: 'win', stars: { solved: true, par: true, bonus: true, stars: 3 } } as const
+
+function fail(outcome: FailureOutcome): Extract<Action, { type: 'finish' }> {
+  return { type: 'finish', outcome, stars: { solved: false, par: false, bonus: false, stars: 0 } }
+}
 
 function play(state: GameState, ...actions: Action[]): GameState {
   return actions.reduce((game, action) => reduce(chapter1, game, action), state)
@@ -31,6 +37,7 @@ describe('edit placements', () => {
       history: [],
       selected: undefined,
       outcome: undefined,
+      stars: undefined,
     })
     expect(play(game, { type: 'toggle', pos: floor })).toEqual({ ...game, cursor: floor })
     expect(play(game, { type: 'place', pos: floor, tile: 'cookie' })).toBe(game)
@@ -106,17 +113,18 @@ describe('game modes', () => {
 
     expect(running).toEqual({ ...game, mode: 'running' })
     expect(stopped).toEqual(game)
-    expect(play(stopped, { type: 'finish', outcome: 'win' })).toBe(stopped)
+    expect(play(stopped, win)).toBe(stopped)
     expect(play(stopped, { type: 'stop' })).toBe(stopped)
     expect(play(stopped, { type: 'edit' })).toBe(stopped)
     expect(play(stopped, { type: 'next' })).toBe(stopped)
   })
 
-  it('locks editing and a second run during Running and Result', () => {
+  it('locks editing and a second run during Running, Result and Complete', () => {
     const placed = reduce(practiceLevels, initialState(practiceLevels), { type: 'place', pos: floor, tile: 'cookie' })
     const game = reduce(practiceLevels, placed, { type: 'moveCursor', dx: 1, dy: 0 })
     const running = reduce(practiceLevels, game, { type: 'run' })
-    const result = reduce(practiceLevels, running, { type: 'finish', outcome: 'stuck' })
+    const result = reduce(practiceLevels, running, fail('stuck'))
+    const complete = reduce(practiceLevels, running, win)
     const edits: Action[] = [
       { type: 'select', tile: 'cookie' },
       { type: 'toggle', pos: floor },
@@ -130,41 +138,59 @@ describe('game modes', () => {
     for (const action of edits) {
       expect(reduce(practiceLevels, running, action)).toBe(running)
       expect(reduce(practiceLevels, result, action)).toBe(result)
+      expect(reduce(practiceLevels, complete, action)).toBe(complete)
     }
     expect(reduce(practiceLevels, running, { type: 'edit' })).toBe(running)
     expect(reduce(practiceLevels, result, { type: 'stop' })).toBe(result)
-    expect(reduce(practiceLevels, result, { type: 'finish', outcome: 'win' })).toBe(result)
+    expect(reduce(practiceLevels, result, win)).toBe(result)
+    expect(reduce(practiceLevels, running, { type: 'levels' })).toBe(running)
   })
 
   it('keeps placements and undo history available after a reward hack', () => {
     const game = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
-    const result = play(game, { type: 'run' }, { type: 'finish', outcome: 'reward_hacked' })
+    const finish = fail('reward_hacked')
+    const result = play(game, { type: 'run' }, finish)
 
-    expect(result).toEqual({ ...game, mode: 'result', outcome: 'reward_hacked' })
+    expect(result).toEqual({ ...game, mode: 'result', outcome: 'reward_hacked', stars: finish.stars })
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
     expect(play(result, { type: 'edit' })).toEqual(game)
   })
 
-  it('starts the next level fresh after a win', () => {
-    const result = play(
+  it('retains the winning attempt in Complete and starts the next level fresh', () => {
+    const game = play(
       initialState(chapter1, 1),
       { type: 'select', tile: 'cookie' },
       { type: 'toggle', pos: floor },
       { type: 'moveCursor', dx: 1, dy: 0 },
-      { type: 'run' },
-      { type: 'finish', outcome: 'win' },
     )
+    const complete = play(game, { type: 'run' }, win)
 
-    expect(canGoNext(chapter1, result)).toBe(true)
-    expect(play(result, { type: 'next' })).toEqual(initialState(chapter1, 2))
+    expect(complete).toEqual({ ...game, mode: 'complete', outcome: 'win', stars: win.stars })
+    expect(play(complete, { type: 'edit' })).toEqual(game)
+    expect(canGoNext(chapter1, complete)).toBe(true)
+    expect(play(complete, { type: 'next' })).toEqual(initialState(chapter1, 2))
   })
 
-  it('ends progression after a win on the last level', () => {
-    const result = play(initialState(chapter1, 2), { type: 'run' }, { type: 'finish', outcome: 'win' })
+  it('goes to level select after the last level', () => {
+    const complete = play(initialState(chapter1, 2), { type: 'run' }, win)
 
-    expect(canGoNext(chapter1, result)).toBe(false)
-    expect(play(result, { type: 'next' })).toBe(result)
+    expect(canGoNext(chapter1, complete)).toBe(false)
+    expect(play(complete, { type: 'next' }).mode).toBe('select')
+  })
+
+  it('opens a fresh attempt from Levels, including a replay of the same level', () => {
+    const edit = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
+    const running = play(edit, { type: 'run' })
+    const result = play(running, fail('stuck'))
+    const complete = play(running, win)
+
+    for (const game of [edit, result, complete]) {
+      const select = play(game, { type: 'levels' })
+      expect(select.mode).toBe('select')
+      expect(play(select, { type: 'run' })).toBe(select)
+      expect(play(select, { type: 'open', levelIndex: 1 })).toEqual(initialState(chapter1, 1))
+    }
   })
 })
 
@@ -176,7 +202,7 @@ describe('level cues', () => {
 
     const running = play(first, { type: 'run' })
     expect(cue(helloWorld, play(running, { type: 'stop' }))).toBeUndefined()
-    const result = play(running, { type: 'finish', outcome: 'win' })
+    const result = play(running, win)
     expect(cue(helloWorld, result)).toBeUndefined()
     expect(cue(helloWorld, play(result, { type: 'edit' }))).toBeUndefined()
 
