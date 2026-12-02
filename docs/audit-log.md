@@ -11,13 +11,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with intent preview and Step mode, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with first-minute cues, intent preview and Step mode, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
 | **Follow-ups** | #16 Shiny's additional shortest wins and #25 browser startup and Stop visibility tests. |
-| **Next** | Continue with first-minute polish. |
+| **Next** | Continue with game feel. |
 
 ---
 
@@ -881,7 +881,67 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 33 — 2026-12-02 — Show the robot's thinking (#28)
+## Entry 33 — 2026-12-02 — First-minute cues (#33)
+
+**Prompt**
+
+> - On first launch, L1 is already on screen and the Run button pulses until the first run.
+> - On L2, a ghost hand drags the cookie once to show placement, then disappears.
+
+**Executed and verified**
+
+- Declared hints in the level JSON and validated the drag target through the existing solution parser. The reducer dismisses cues on the first run or successful placement. The hand uses the tray and target cell positions, and follows them on resize and scroll.
+- Ran a frozen pnpm install, `pnpm typecheck`, `pnpm build`, and the focused level parser, catalog, game, app, and solver tests. All 96 tests passed with one worker and a shared scratch Corepack cache after a Windows file lock interrupted the initial solver CLI test run.
+- `pnpm solve` verified all three levels and printed the two expected alternative-placement warnings.
+- Ran the production build in scratch Chromium on desktop and a 375 × 667 touch viewport. Verified immediate Run, the single cookie drag to (1, 0), pointer hit testing, static reduced-motion cues, alignment after resize and scroll, and dismissal through a touch drop and Undo.
+
+**Files changed**
+
+- L1 and L2 level JSON, level parser and tests, board cell access, game and app cue rendering and tests, page markup and styles, README, spec, and this audit log.
+
+---
+
+## Entry 34 — 2026-12-02 — Preserve unfinished placement cues on retry (#33)
+
+**Prompt**
+
+> Keep L2's unfinished placement cue through Run, Stop and Edit. Dismiss it permanently only after one completed demonstration or a successful placement. Under reduced motion, restore the static hand on retry. Run must not clear it. The cue must still never delay input.
+
+**Executed and verified**
+
+- Continued draft PR #52 from `a7774cc` and merged `main` at `81007af` for the screenshot requirement. Kept the pending drag cue in the existing reducer state during a run. The same completion handler clears the animated cue after a full demonstration.
+- Added Chromium tests that load the game page, tap the real controls, and check drag geometry, retry, reduced motion, pointer hit testing, and the absence of a tutorial modal. The app test uses the visible Next control to prove Run started. The reducer test checks that Edit keeps the L1 pulse dismissed.
+- Both new browser cases failed against the original reducer and passed against the fixed production build in scratch Chromium. Captured the L1 pulse, L2 mid-drag, and L2 reduced-motion retry at 375 × 667 for the PR.
+- The first CI run showed that Vitest Browser Mode owns `/`. Pointed the game frame at `/index.html` so the same assertions exercise the game in CI.
+- Scratch probes caught drag destinations on the tray and flag, a missing cookie glyph, a repeated drag, blocked touch controls, incorrect motion preferences, a single Run pulse, modals on either level, and the L1 pulse returning on Edit. Renaming the pulse class and uppercasing Stop still passed.
+- The frozen install, `pnpm typecheck`, `pnpm build`, and all 20 focused app and reducer tests passed. `pnpm solve` verified three levels with two expected alternative-placement warnings.
+
+**Files changed**
+
+- Game reducer, UI tests, spec, audit log, and three PR screenshots.
+
+---
+
+## Entry 35 — 2026-12-02 — Keep the Run cue visible in forced colors (#33)
+
+**Prompt**
+
+> Give the Run cue a visible treatment in forced-colors mode (for example an outline or border colour that forced colors keeps). Do the same for the static reduced-motion ring.
+
+**Executed and verified**
+
+- Continued draft PR #52 from `969a9ac`. The Run cue uses an outline and pulses by changing its offset. The ring follows the system palette and the existing reduced-motion rule keeps it still. [CSS Color Adjustment §3.1](https://www.w3.org/TR/2022/CR-css-color-adjust-1-20220210/#forced-colors-properties)
+- The new forced-colors checks failed on the original CSS with motion enabled and disabled. Both passed on the updated production build in scratch Chromium. Separate probes caught a stationary pulse and a pulse left on under reduced motion.
+- At 375 × 667, both forced-colors modes showed a visible ring, one tap reached the result, and Tab still showed the keyboard focus outline. Replaced the L1 screenshot in the PR evidence with the forced-colors pulse.
+- The frozen install, `pnpm typecheck`, `pnpm build`, and all four focused app tests passed. `pnpm solve` verified all three levels with two expected alternative-placement warnings.
+
+**Files changed**
+
+- Cue styles, Chromium tests, spec, audit log, and the L1 PR screenshot.
+
+---
+
+## Entry 36 — 2026-12-02 — Show the robot's thinking (#28)
 
 **Prompt**
 
@@ -905,7 +965,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 34 — 2026-12-02 — Correct Step and intent after review (#28)
+## Entry 37 — 2026-12-02 — Correct Step and intent after review (#28)
 
 **Prompt**
 
@@ -930,7 +990,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 35 — 2026-12-02 — Keep Step and robot motion steady (#28)
+## Entry 38 — 2026-12-02 — Keep Step and robot motion steady (#28)
 
 **Prompt**
 

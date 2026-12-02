@@ -3,6 +3,7 @@ import { createState, step, type Outcome, type Pos, type SimState } from '../sim
 
 export type GameState = {
   readonly levelIndex: number
+  readonly fresh: boolean
   readonly placements: readonly Placement[]
   readonly history: readonly (readonly Placement[])[]
   readonly cursor: Pos
@@ -33,6 +34,7 @@ export function initialState(levels: readonly Level[], levelIndex = 0): GameStat
     mode: 'edit',
     sim: undefined,
     auto: false,
+    fresh: true,
     placements: [],
     history: [],
     cursor: levels[levelIndex]!.start,
@@ -60,8 +62,12 @@ export function canGoNext(levels: readonly Level[], state: GameState): boolean {
   return state.mode === 'result' && state.outcome === 'win' && state.levelIndex + 1 < levels.length
 }
 
+export function cue(level: Level, state: GameState): Level['hint'] {
+  return state.fresh && state.mode === 'edit' ? level.hint : undefined
+}
+
 function changePlacements(state: GameState, placements: readonly Placement[]): GameState {
-  return { ...state, placements, history: [...state.history, state.placements] }
+  return { ...state, fresh: false, placements, history: [...state.history, state.placements] }
 }
 
 function place(level: Level, state: GameState, pos: Pos, tile: TileKind): GameState {
@@ -117,9 +123,10 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
     case 'run':
     case 'step': {
       const sim = createState(level, state.placements)
+      const fresh = state.fresh && level.hint === 'drag'
       return action.type === 'run'
-        ? { ...state, mode: 'running', sim, auto: true }
-        : advance(state, sim, false)
+        ? { ...state, mode: 'running', sim, auto: true, fresh }
+        : advance({ ...state, fresh }, sim, false)
     }
     case 'select':
       return state.selected === action.tile || remaining(level, state.placements, action.tile) === 0

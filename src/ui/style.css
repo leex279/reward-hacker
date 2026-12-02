@@ -196,6 +196,15 @@ body {
   color: #fff;
 }
 
+:where(#run).cue {
+  outline: 3px solid #a5b4fc;
+  animation: run-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes run-pulse {
+  50% { outline-offset: 3px; }
+}
+
 .action:disabled {
   opacity: 0.6;
   cursor: default;
@@ -224,6 +233,34 @@ body {
   background: #e0e7ff;
 }
 
+.ghost-hand {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  translate: var(--to);
+  transform: translate(-50%, -50%);
+  font-size: 1.5rem;
+  line-height: 1;
+  animation: ghost-drag 1.6s ease-in-out both;
+}
+
+.ghost-hand::before {
+  position: absolute;
+  bottom: 65%;
+  left: 50%;
+  translate: -50%;
+  content: var(--tile-glyph);
+  opacity: 0.8;
+}
+
+@keyframes ghost-drag {
+  0%, 15% { translate: var(--from); }
+  75% { translate: var(--to); opacity: 1; }
+  to { opacity: 0; }
+}
+
 .result {
   padding: 12px;
   border: 1px solid #cbd5e1;
@@ -247,7 +284,13 @@ body {
     transition: none;
   }
 
-  .robot-icon {
+  .robot-icon,
+  :where(#run).cue,
+  .ghost-hand {
     animation: none;
+  }
+
+  .ghost-hand::before {
+    content: none;
   }
 }

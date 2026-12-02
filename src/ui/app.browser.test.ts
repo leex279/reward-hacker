@@ -43,11 +43,13 @@ async function tapAt(point: Point): Promise<void> {
 }
 
 it('shows ordered intent and advances one tick by keyboard, mouse, and touch', async () => {
-  const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
-  document.body.append(app)
+  const parsed = new DOMParser().parseFromString(markup, 'text/html')
+  const app = parsed.getElementById('app')!
+  const elements = parsed.querySelectorAll('body > :not(script)')
+  document.body.append(...elements)
   onTestFinished(() => {
     vi.useRealTimers()
-    app.remove()
+    elements.forEach((element) => element.remove())
   })
   await import('./main')
 

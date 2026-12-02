@@ -3,7 +3,7 @@ import { parseLevel, type Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { run } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { canGoNext, initialState, reduce, remaining, type Action, type GameState } from './game'
+import { canGoNext, cue, initialState, reduce, remaining, type Action, type GameState } from './game'
 
 const practice = parseLevel({
   id: 'practice',
@@ -40,6 +40,7 @@ describe('edit placements', () => {
       mode: 'edit',
       sim: undefined,
       auto: false,
+      fresh: true,
       cursor: chapter1[0].start,
       placements: [],
       history: [],
@@ -95,7 +96,7 @@ describe('edit placements', () => {
     const restored = reduce(practiceLevels, removed, { type: 'undo' })
     expect(restored).toEqual({ ...placed, cursor: floor })
     const empty = reduce(practiceLevels, restored, { type: 'undo' })
-    expect(empty).toEqual({ ...game, cursor: floor })
+    expect(empty).toEqual({ ...game, cursor: floor, fresh: false })
     expect(reduce(practiceLevels, empty, { type: 'undo' })).toBe(empty)
   })
 
@@ -205,5 +206,35 @@ describe('game modes', () => {
 
     expect(stepped).toMatchObject({ mode: 'result', auto: false, sim: expected, outcome })
     expect(stepped).toEqual(finishRun(levels, reduce(levels, game, { type: 'run' })))
+  })
+})
+
+describe('level cues', () => {
+  it('keeps the first Run cue dismissed after Stop and Edit', () => {
+    const [helloWorld, , shiny] = chapter1
+    const first = initialState(chapter1)
+    expect(cue(helloWorld, first)).toBe('run')
+
+    const running = play(first, { type: 'run' })
+    expect(cue(helloWorld, play(running, { type: 'stop' }))).toBeUndefined()
+    const result = finishRun(chapter1, running)
+    expect(cue(helloWorld, result)).toBeUndefined()
+    expect(cue(helloWorld, play(result, { type: 'edit' }))).toBeUndefined()
+
+    expect(cue(shiny, initialState(chapter1, 2))).toBeUndefined()
+  })
+
+  it('keeps the drag cue while aiming and clears it after a successful placement', () => {
+    const detour = chapter1[1]
+    const aiming = play(
+      initialState(chapter1, 1),
+      { type: 'select', tile: 'cookie' },
+      { type: 'moveCursor', dx: 1, dy: -1 },
+      { type: 'place', tile: 'cookie', pos: detour.goal },
+    )
+    expect(cue(detour, aiming)).toBe('drag')
+
+    const placed = play(aiming, { type: 'toggleCursor' })
+    expect(cue(detour, placed)).toBeUndefined()
   })
 })
