@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with first-minute cues on L1 and L2, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with first-minute cues on L1 and L2, run sounds with remembered mute and crash vibration, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -938,3 +938,23 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Cue styles, Chromium tests, spec, audit log, and the L1 PR screenshot.
+
+---
+
+## Entry 36 — 2026-12-02 — Run sounds and crash vibration ([issue #41](https://github.com/leex279/reward-hacker/issues/41))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Executed and verified**
+
+- Started from `main` at `5b09657`. Playback uses the simulator's existing tick events. The Mute toggle keeps its accessible name and displays “Sound off” when pressed. A shared gain silences any cue already playing. [WAI-ARIA button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/)
+- In scratch, the frozen pnpm install, typecheck, production build and 18 focused Vitest cases passed. `pnpm solve` verified all three levels and printed two existing alternative-placement warnings. The boot build consists of HTML, CSS and JavaScript totaling 8,529 gzip bytes.
+- The production build in Chromium produced a measurable signal for each cue across Hello World and both Detour routes. At 375 × 812, touch unlocked audio, mute worked during a cue and after reload, and vase breaks requested 120 ms of vibration even when muted. Captured the opening screen, muted Detour result and muted reload for the PR.
+- At 1280 × 800, the R key unlocked audio through the prefixed constructor. The game also ran with audio and vibration APIs absent and storage access blocked.
+- Scratch mutations that removed tick delivery or kept the output gain open while muted failed the corresponding focused tests. Both tests passed on restoration.
+
+**Files changed**
+
+- UI feedback, mute control and labels, focused tests, README, spec, and audit log.

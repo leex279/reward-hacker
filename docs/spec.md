@@ -77,13 +77,14 @@
   - Pointer and touch: tap a tray tile, then tap a cell, or drag. Tap a placed tile to pick it back up.
   - Keyboard: arrows to move the cursor, Space to place or remove, R to run, Esc to stop, Z to undo.
 - **Orientation:** responsive, portrait-first. Boards are at most 9 × 7 cells, and cells stay at least 40 px on a 375 px wide phone.
+- **Sound and haptics:** Run sounds are synthesized with Web Audio after a player gesture. Moving, eating, breaking a vase and winning each have a cue. Mute is remembered across visits. A vase break also vibrates where supported, including when muted.
 
 ## 8. Budgets
 
 | Budget | Target | Note |
 | --- | --- | --- |
 | Boot slice (gzip) | ≤ 1 MB | Well under the KB default of 5 MB (D9) |
-| Total size | ≤ 3 MB | Including SFX (MP3) and sprites (SVG/WebP) |
+| Total size | ≤ 3 MB | Including shipped assets such as sprites (SVG/WebP) |
 | Time to first playable (throttled mobile) | < 3 s | |
 | FPS | 60 | iPhone 11-class / mid-range Android 2021 as minimum |
 | Memory ceiling on iPhone | < 150 MB | |
@@ -169,7 +170,7 @@ This is the same level as the playable concept demo in jelly (`game-development:
 
 ## 14. Architecture notes (for Phase 3)
 
-- **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` holds menus. An event bus connects sim events to render and audio (KB *Typed Event Bus*).
+- **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` manages playback and menus. Playback passes each tick's snapshot to the board and its events to sound and haptics.
 - **FSM for app state** (KB *Finite State Machine*): `Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → …`.
 - **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file.
 - **Tests:**

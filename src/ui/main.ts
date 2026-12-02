@@ -5,6 +5,7 @@ import { chapter1 } from '../sim/levels'
 import { createState, step } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
+import { createFeedback } from './feedback'
 import { canGoNext, cue, initialState, reduce, remaining, trayKinds, type Action } from './game'
 import './style.css'
 
@@ -17,10 +18,13 @@ const outcome = document.getElementById('outcome')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
+const muteButton = document.querySelector<HTMLButtonElement>('#mute')!
 
+const feedback = createFeedback()
 playfield.style.setProperty('--tick', `${tuning.tickMs}ms`)
 editButton.textContent = copy.actions.edit
 nextButton.textContent = copy.actions.next
+muteButton.setAttribute('aria-label', copy.actions.mute)
 
 let game = initialState(chapter1)
 let view = mountLevel(chapter1[game.levelIndex]!)
@@ -86,12 +90,19 @@ function renderCue(): void {
   ghostHand.hidden = !showHand
 }
 
+function renderMute(): void {
+  const muted = feedback.muted()
+  muteButton.textContent = muted ? `${copy.actions.mute} · ${copy.soundOff}` : copy.actions.mute
+  muteButton.setAttribute('aria-pressed', String(muted))
+}
+
 function playRun(): void {
   let sim = createState(view.level, game.placements)
   view.board.paint(sim)
   timer = window.setInterval(() => {
     if (sim.status === 'running') {
       sim = step(sim)
+      feedback.play(sim.events)
       view.board.paint(sim)
     } else {
       // Give the final snapshot one tick for its motion before showing the result.
@@ -107,7 +118,10 @@ function dispatch(action: Action): void {
 
   if (previous.mode === 'running') window.clearInterval(timer)
   if (game.levelIndex !== previous.levelIndex) view = mountLevel(chapter1[game.levelIndex]!)
-  if (game.mode === 'running') playRun()
+  if (game.mode === 'running') {
+    feedback.unlock()
+    playRun()
+  }
   renderApp()
 
   if (game.mode === 'result') {
@@ -147,6 +161,11 @@ document.addEventListener('keydown', (event) => {
 })
 
 bindButton(runButton, () => dispatch({ type: game.mode === 'running' ? 'stop' : 'run' }))
+bindButton(muteButton, () => {
+  feedback.toggleMute()
+  feedback.unlock()
+  renderMute()
+})
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
 ghostHand.addEventListener('animationend', () => {
@@ -155,4 +174,5 @@ ghostHand.addEventListener('animationend', () => {
 })
 window.addEventListener('resize', renderCue)
 window.addEventListener('scroll', renderCue, { passive: true })
+renderMute()
 renderApp()

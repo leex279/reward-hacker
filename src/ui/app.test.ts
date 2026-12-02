@@ -249,6 +249,37 @@ it('reaches Next from the first tap and dismisses the drag cue through a drop an
   expect(hand.hidden).toBe(true)
 })
 
+it('unlocks on Run, sends the vase impact during playback and restores the mute control', async () => {
+  const construct = vi.fn(function AudioCtx() { throw new Error('Audio blocked') })
+  const vibrate = vi.fn()
+  vi.stubGlobal('AudioContext', construct)
+  vi.stubGlobal('navigator', { vibrate })
+  const app = await mount()
+  const mute = app.getElementById('mute')
+  expect(construct).not.toHaveBeenCalled()
+  expect(mute.attributes.get('aria-pressed')).toBe('false')
+
+  app.key('r')
+  expect(construct).toHaveBeenCalledOnce()
+  vi.runAllTimers()
+  expect(vibrate).not.toHaveBeenCalled()
+  app.click('next')
+  app.press(mute)
+  expect(mute.attributes.get('aria-pressed')).toBe('true')
+
+  app.press(app.getElementById('run'))
+  vi.advanceTimersByTime(tickMs)
+  expect(vibrate).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(tickMs)
+  expect(vibrate.mock.calls).toEqual([[120]])
+  vi.runAllTimers()
+  expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
+
+  const reloadedMute = (await mount()).getElementById('mute')
+  expect(reloadedMute.attributes.get('aria-pressed')).toBe('true')
+  expect(reloadedMute.textContent).toContain(copy.soundOff)
+})
+
 it('starts at L1, handles focused controls and pointer editing, and resets progress on remount', async () => {
   const app = await mount()
   const run = app.getElementById('run')
