@@ -1449,6 +1449,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `ee7b114` after the playback update landed. Preserved both audit histories and combined their project state.
 - The new 400 ms tick puts Tie Break's result at 6.4 seconds. The mobile walkthrough timed out with its six-second result wait. Raised the wait to eight seconds and verified both tests in `src/ui/main.browser.test.ts` in Chromium.
 - In isolated scratch, `pnpm typecheck`, 76 focused unit tests, `pnpm solve`, and `pnpm build` passed. The solver verified eight levels with zero failures and zero warnings.
+- GitHub marked the PR mergeable after `6084300`. The two merge pushes produced no hosted run, so this audit update triggers another check on the same implementation.
 
 **Files changed**
 
