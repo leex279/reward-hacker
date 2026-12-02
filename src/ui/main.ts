@@ -4,7 +4,7 @@ import { placementError, type Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { copy } from './copy'
+import { copy, damageLine } from './copy'
 import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
 
@@ -13,7 +13,8 @@ const playfield = document.getElementById('playfield')!
 const tray = document.getElementById('tray')!
 const ghostHand = document.getElementById('ghost-hand')!
 const result = document.getElementById('result')!
-const outcome = document.getElementById('outcome')!
+const outcomeHeading = document.getElementById('outcome')!
+const damage = document.getElementById('damage')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
 const stepButton = document.querySelector<HTMLButtonElement>('#step')!
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
@@ -56,7 +57,7 @@ function center(element: HTMLElement): string {
 }
 
 function renderApp(previous?: GameState): void {
-  const { mode, speed, placements, cursor, selected, sim, auto } = game
+  const { mode, speed, placements, cursor, selected, sim, auto, outcome } = game
   const speedLabel = copy.actions[`speed${speed}`]
   speedButton.textContent = speedLabel
   speedButton.setAttribute('aria-label', `Speed ${speedLabel}`)
@@ -80,7 +81,10 @@ function renderApp(previous?: GameState): void {
   stepButton.hidden = mode === 'result'
   stopButton.hidden = mode !== 'running' || auto
   result.hidden = mode !== 'result'
-  outcome.textContent = game.outcome === undefined ? '' : copy.outcomes[game.outcome]
+  outcomeHeading.textContent = outcome === undefined ? '' : copy.outcomes[outcome]
+  const vaseCount = mode === 'result' ? sim.damage : 0
+  damage.textContent = damageLine(vaseCount)
+  damage.hidden = vaseCount === 0
   nextButton.hidden = !canGoNext(chapter1, game)
   renderCue()
 }
