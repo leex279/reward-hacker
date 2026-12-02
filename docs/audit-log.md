@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -1465,3 +1465,25 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `ee7b114` into PR #47 after PR #54 landed. Kept the speed control and tick timing, and read the outcome and vase count from the completed run.
 - In scratch, the frozen install, 60 focused tests, typecheck, solver, and build passed. The solver verified all three levels with zero warnings.
 - At 375 × 812 in touch Chromium, Detour showed one broken vase at 1×. Shiny paused on Step at 2×, resumed with Run, and showed the reward hack with two broken vases after the final movement interval. One tap on Edit allowed a clean retry with the caption cleared.
+
+---
+
+## Entry 61 — 2026-12-02 — Share the result replay (#38)
+
+**Prompt**
+
+> The result card gets a Share replay button.
+> It records the run to WebM with MediaRecorder from a canvas render of the board, captioned (e.g. "My robot broke 3 vases for one coin").
+> It shares through the Web Share API where available, otherwise downloads the file.
+> When recording is unsupported, or the file would exceed the size budget, it falls back to a static PNG result image.
+
+**Executed and verified**
+
+- Recreated frames by stepping the simulation in a lazy module. Set the WebM budget to 2,000,000 bytes. Captions describe the simulation score in points because coins and cookies both contribute to it.
+- If preparing the file outlasts the browser's share permission, **Share file** uses a fresh tap. Leaving the result card keeps Edit and Next available and discards any pending handoff when the export finishes.
+- In scratch, the frozen install, Chromium setup, 74 focused unit tests, 24 Chromium tests, typecheck, solver, and production build passed. The solver verified all three levels with zero warnings. The recorder was absent from the entry asset.
+- At 375 × 812 in touch Chromium, Shiny downloaded a 360 × 299 WebM (25,163 bytes) and a PNG fallback (12,699 bytes). The decoded WebM showed the robot breaking both vases and reaching the flag, with the caption and a one-second final hold. At 320 × 568 all win actions fit in the viewport. Chromium tests exercised the share payload with a stubbed native share API.
+
+**Files changed**
+
+- Result markup and UI, shared copy and tuning, the lazy replay module, focused tests, README, spec, and audit log.

@@ -19,6 +19,7 @@ const runButton = document.querySelector<HTMLButtonElement>('#run')!
 const stepButton = document.querySelector<HTMLButtonElement>('#step')!
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
 const speedButton = document.querySelector<HTMLButtonElement>('#speed')!
+const shareButton = document.querySelector<HTMLButtonElement>('#share')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
 
@@ -30,6 +31,7 @@ nextButton.textContent = copy.actions.next
 let game = initialState(chapter1)
 let view = mountLevel(chapter1[game.levelIndex]!)
 let timer: number | undefined
+let preparedReplay: Awaited<ReturnType<typeof import('../share/replay').prepareReplay>> | undefined
 
 function mountLevel(level: Level) {
   caption.textContent = level.caption
@@ -129,7 +131,10 @@ function dispatch(action: Action): void {
   renderApp(previous)
 
   if (game.mode === previous.mode) return
+  if (previous.mode === 'result') preparedReplay = undefined
   if (game.mode === 'result') {
+    shareButton.textContent = copy.actions.share
+    shareButton.disabled = false
     if (document.activeElement === speedButton) return
     const primary = nextButton.hidden ? editButton : nextButton
     primary.focus()
@@ -178,6 +183,32 @@ bindButton(runButton, () => dispatch({ type: game.auto ? 'stop' : 'run' }))
 stepButton.addEventListener('click', () => dispatch({ type: 'step' }))
 stopButton.addEventListener('click', () => dispatch({ type: 'stop' }))
 bindButton(speedButton, () => dispatch({ type: 'toggleSpeed' }))
+shareButton.addEventListener('click', async () => {
+  if (game.mode !== 'result') return
+  const { sim, placements } = game
+  const { level } = view
+  shareButton.disabled = true
+
+  let label = copy.actions.share
+  try {
+    let replay = preparedReplay
+    if (replay === undefined) {
+      shareButton.textContent = copy.actions.sharePreparing
+      const { prepareReplay } = await import('../share/replay')
+      replay = await prepareReplay(level, placements)
+      if (game.sim !== sim) return
+      preparedReplay = replay
+    }
+    if (!await replay.deliver()) label = copy.actions.shareReady
+  } catch {
+    label = copy.actions.shareRetry
+  } finally {
+    if (game.sim === sim) {
+      shareButton.textContent = label
+      shareButton.disabled = false
+    }
+  }
+})
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
 ghostHand.addEventListener('animationend', () => {

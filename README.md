@@ -38,6 +38,8 @@ Each **Step** advances one tick, including the first press from Edit. Playback s
 
 Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. A win unlocks **Next level** when another level is available.
 
+Choose **Share replay** on a result card to export a captioned WebM. If WebM recording is unavailable or the clip exceeds the share budget, the final board exports as a captioned PNG. The browser shares the file or downloads it. If the button changes to **Share file**, tap it to open the share sheet.
+
 ## Code and config
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.
@@ -46,4 +48,4 @@ Arrow keys focus the board and move the cursor. Use Space on the board to place 
 
 Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal.
 
-The simulation validates `maxTicks` and `tickMs` in `config/tuning.json`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines result and action labels.
+`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines result labels, action labels, and share captions.
