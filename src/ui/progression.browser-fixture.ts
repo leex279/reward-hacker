@@ -112,20 +112,29 @@ export async function playInTwoTabs(context: BrowserCommandContext) {
     const reloaded = await picker(first)
 
     const refreshedTab = await tapLevels(second, '#edit-levels')
-    await openLevel(second, /^Shiny/)
+    await openLevel(second, /^Detour/)
 
-    await openLevel(first, /^Detour/)
-    await run(first, 'Broke something!')
+    await openLevel(first, /^Shiny/)
+    await run(first, 'Reward hacked!')
     await tapLevels(first, '#result-levels')
-    await openLevel(first, /^Detour/)
-    await run(first, 'Solved!', { x: 1, y: 0 })
+    await openLevel(first, /^Shiny/)
+    await run(first, 'Solved!', { x: 2, y: 3 })
     await browserSave(first)
 
-    await run(second, 'Solved!', { x: 2, y: 3 })
+    await run(second, 'Solved!', { x: 1, y: 0 })
     const allCleared = await browserSave(second)
+    const teaser = second.locator('#teaser')
+    await teaser.waitFor({ state: 'visible' })
+    const clearingTeaser = await teaser.textContent()
+    await second.locator('#edit').tap()
+    await run(second, 'Solved!')
+    const replayTeaser = await teaser.isVisible()
     const reopened = await tapLevels(second, '#result-levels')
     await second.reload()
-    return { firstSave, firstArrival, reloaded, refreshedTab, allCleared, reopened, clearedReload: await picker(second) }
+    return {
+      firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser,
+      reopened, clearedReload: await picker(second),
+    }
   })
 }
 

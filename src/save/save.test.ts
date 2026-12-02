@@ -1,4 +1,6 @@
 import { expect, it, vi } from 'vitest'
+import { chapters, levels } from '../sim/levels'
+import { isUnlocked } from './progress'
 import { emptySave, loadSave, migrate, openStore, recordStars, SAVE_VERSION } from './save'
 
 const levelIds = ['first', 'second', 'last'] as const
@@ -22,6 +24,22 @@ it('loads legacy stars and settings, leaving zero scores uncleared', async () =>
   expect(save.data).toEqual({
     version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 3, last: 2, retired: 3 }, settings,
   })
+})
+
+const clearedStars = { 'ch1-01': 3, 'ch1-02': 1, 'ch1-03': 2 }
+const clearedProgress = { current: 'ch1-03' }
+const settings = { sound: false }
+
+it.each([
+  ['unversioned', { stars: clearedStars, settings }],
+  ['v1', { version: 1, progress: clearedProgress, stars: clearedStars, settings }],
+] as const)('restores a cleared chapter from a %s save', async (_description, payload) => {
+  const localStorage = stubStorage()
+  localStorage.setItem(key, JSON.stringify(payload))
+  const save = await loadSave(await openStore({ localStorage }), levels.map(({ id }) => id))
+
+  expect(save.data).toEqual({ version: 1, progress: clearedProgress, stars: clearedStars, settings })
+  expect(isUnlocked(chapters, 1, save.data.stars)).toBe(true)
 })
 
 it.each([undefined, { version: 1, progress: null, stars: {}, settings: {} }])(

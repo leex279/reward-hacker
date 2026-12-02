@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, chapter-grouped level select with clear badges and a Pathfinder preview, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -1553,3 +1553,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged the new main tip at 7f8fcc4. The result card reads the vase count from the final simulation snapshot and keeps the earned stars on clean wins. Both audit histories and the result-card layout test are kept.
 - In isolated scratch, 81 focused unit tests, 23 Chromium tests, typecheck, and the production build passed. The solver verified all three levels with zero failures and zero warnings. Startup assets total 11,732 bytes gzip.
 - The 375 × 667 production check showed two broken vases on Shiny's failed run. A clean retry cleared the damage caption and showed two stars. Saved scores still returned after reload.
+
+---
+
+## Entry 66 — 2026-12-02 — Unlock chapters and tease Pathfinder (#44)
+
+**Prompt**
+
+> Lock chapters until the previous one is cleared, and tease the next robot
+
+**Executed and verified**
+
+- Built from `main` at `87c187f`. The catalog owns chapter membership and order. The save's existing win entries determine each clear badge and the next chapter's unlock. Version 1 saves and unversioned saves keep their progress and settings.
+- The result shows the teaser when a new solve clears a chapter, including when a win from another tab joins the save during the write. Removing that rerender in scratch hid the teaser in the two-tab test. Restoring it passed the same test. Next level stays within the current chapter.
+- Used an isolated Windows checkout, profile and Chromium shell. The frozen pnpm install, `pnpm typecheck`, 88 focused unit tests, 23 Chromium tests, `pnpm solve` and `pnpm build` passed. The solver verified all three levels with zero failures and zero warnings.
+- Played the production build from a fresh save through Shiny and checked the badge and teaser after reload. Shortened the teaser to fit on one line at phone widths. A 320 px session restored three one-star wins from an unversioned save. A scratch Chapter 2 level was disabled while Detour was unsolved and opened after the last missing win and a reload.
+- Captured Levels before clearing Chapter 1, Shiny's clearing result, and Levels after reloading in touch Chromium at 375 × 812 for the draft PR comment.

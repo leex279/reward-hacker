@@ -1,6 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands } from 'vitest/browser'
 import { loadSave, openStore } from '../save/save'
+import { copy } from './copy'
 import { deleteSaveDatabase } from './progression.browser-fixture'
 
 const helloWorld = { 'ch1-01': 3 }
@@ -10,12 +11,16 @@ function saved(current: string, stars: Record<string, number>, settings = {}) {
 }
 
 it('persists native wins across reload and preserves wins from another tab', async () => {
-  const { firstSave, firstArrival, reloaded, refreshedTab, allCleared, reopened, clearedReload } = await commands.playInTwoTabs()
+  const {
+    firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
+  } = await commands.playInTwoTabs()
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: ['★★★', '☆☆☆', '☆☆☆'], current: 1, modal: false })
   expect(reloaded).toEqual(firstArrival)
   expect(refreshedTab).toEqual(firstArrival)
   expect(allCleared).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2 }))
+  expect(clearingTeaser).toBe(copy.chapters.ch2.teaser)
+  expect(replayTeaser).toBe(false)
   expect(reopened).toEqual({ stars: ['★★★', '★★☆', '★★☆'], current: 2, modal: false })
   expect(clearedReload).toEqual(reopened)
 })

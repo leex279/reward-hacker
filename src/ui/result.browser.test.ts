@@ -24,6 +24,7 @@ it('starts hidden and renders result copy on one line at 375 px', () => {
   const result = app.querySelector<HTMLElement>('#result')!
   const heading = result.querySelector<HTMLElement>('#outcome')!
   const damage = result.querySelector<HTMLElement>('#damage')!
+  const teaser = result.querySelector<HTMLElement>('#teaser')!
 
   expect(result.checkVisibility(visibilityOptions)).toBe(false)
   result.hidden = false
@@ -39,4 +40,7 @@ it('starts hidden and renders result copy on one line at 375 px', () => {
     expect(line.left).toBeGreaterThanOrEqual(left)
     expect(line.right).toBeLessThanOrEqual(right)
   }
+  teaser.hidden = false
+  teaser.textContent = copy.chapters.ch2.teaser!
+  expectVisibleSingleLine(teaser)
 })

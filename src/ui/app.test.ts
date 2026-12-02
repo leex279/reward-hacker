@@ -78,10 +78,10 @@ class TestElement extends EventTarget {
   }
 
   get hidden(): boolean { return this.attributes.has('hidden') }
-  set hidden(value: boolean) { this.setBooleanAttribute('hidden', value) }
+  set hidden(value: boolean) { this.toggleAttribute('hidden', value) }
 
   get disabled(): boolean { return this.attributes.has('disabled') }
-  set disabled(value: boolean) { this.setBooleanAttribute('disabled', value) }
+  set disabled(value: boolean) { this.toggleAttribute('disabled', value) }
 
   append(...children: TestElement[]): void {
     this.children.push(...children)
@@ -109,7 +109,7 @@ class TestElement extends EventTarget {
   setPointerCapture(id: number): void { this.captured = id }
   hasPointerCapture(id: number): boolean { return this.captured === id }
 
-  private setBooleanAttribute(name: string, value: boolean): void {
+  toggleAttribute(name: string, value: boolean): void {
     if (value) this.setAttribute(name, '')
     else this.removeAttribute(name)
   }
@@ -209,6 +209,12 @@ function storage(): Pick<Storage, 'getItem' | 'setItem'> {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => { data.set(key, String(value)) },
   }
+}
+
+function levelEntries(app: TestDocument): TestElement[] {
+  return app.getElementById('chapter-list').children.flatMap(({ children }) =>
+    children.find(({ className }) => className === 'level-list')?.children ?? [],
+  )
 }
 
 function visibleResult(app: TestDocument, hasNext = false): string {
@@ -370,7 +376,7 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   const reloaded = await mount()
   expect(reloaded.getElementById('levels').hidden).toBe(false)
   expect(reloaded.getElementById('game').hidden).toBe(true)
-  const entries = reloaded.getElementById('level-list').children
+  const entries = levelEntries(reloaded)
   expect(entries.map(({ children }) => children.map(({ textContent }) => textContent))).toEqual([
     ['Hello World', '★★★'], ['Detour', '☆☆☆'], ['Shiny', '☆☆☆'],
   ])
@@ -383,6 +389,31 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   await vi.waitFor(() => expect(reloaded.activeElement).toBe(detour))
 })
 
+it('shows the next chapter locked before play and restores its unlock from one-star wins', async () => {
+  const app = await mount()
+  app.click('edit-levels')
+  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
+  const [first, next] = app.getElementById('chapter-list').children
+  expect(first!.children[0]!.children[1]!.hidden).toBe(true)
+  expect(next!.attributes.has('data-locked')).toBe(true)
+  expect(next!.children.at(-1)!.textContent).toBe(copy.locked)
+
+  localStorage.setItem('reward-hacker:save', JSON.stringify({
+    version: 1, progress: { current: 'ch1-03' },
+    stars: { 'ch1-01': 1, 'ch1-02': 1, 'ch1-03': 1 }, settings: {},
+  }))
+  const reloaded = await mount()
+  expect(reloaded.getElementById('levels').hidden).toBe(false)
+  const [cleared, unlocked] = reloaded.getElementById('chapter-list').children
+  const badge = cleared!.children[0]!.children[1]!
+  expect(badge.hidden).toBe(false)
+  expect(badge.textContent).toContain(copy.chapterCleared)
+  expect(unlocked!.attributes.has('data-locked')).toBe(false)
+  const note = unlocked!.children.at(-1)!
+  expect(note.hidden).toBe(false)
+  expect(note.textContent).toBe(copy.chapters.ch2.teaser)
+})
+
 it('plays L1 and keeps the earned stars for the session without browser storage', async () => {
   vi.stubGlobal('localStorage', undefined)
   const app = await mount()
@@ -391,7 +422,7 @@ it('plays L1 and keeps the earned stars for the session without browser storage'
   vi.runAllTimers()
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   app.click('result-levels')
-  await vi.waitFor(() => expect(app.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★'))
+  await vi.waitFor(() => expect(levelEntries(app)[0]!.children[1]!.textContent).toBe('★★★'))
 })
 
 it('scores the configured bonus and keeps the better result of a replay', async () => {
@@ -411,7 +442,7 @@ it('scores the configured bonus and keeps the better result of a replay', async 
 
   expect(app.getElementById('stars-earned').textContent).toBe('★★☆')
   const reloaded = await mount()
-  expect(reloaded.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★')
+  expect(levelEntries(reloaded)[0]!.children[1]!.textContent).toBe('★★★')
 })
 
 it('pauses auto play for one touch Step and resumes from that tick', async () => {
