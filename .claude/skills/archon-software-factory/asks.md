@@ -87,7 +87,7 @@ ask as one an agent may answer without the person; it is recorded only, so today
 you what the policy would allow and nothing answers by itself. The policy is the file the
 `attend_policy` setting names: the person edits it to change what an agent may do alone.
 
-An ask that is already answered no longer shows in attention. Its question, context and recommendation are in the asking run's result: `archon workflow get <run id> --json`, under `terminal_record.returns.value.asks`.
+An ask that is already answered no longer shows in attention. Its question, context and recommendation are in the asking run's result: `archon workflow get <run id> --json --verbose`, under `terminal_record.returns.value.asks`.
 
 ## Reading the report
 

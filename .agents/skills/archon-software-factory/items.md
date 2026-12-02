@@ -91,3 +91,12 @@ archon workflow run dynamous-community/archon-software-factory:split --item <key
 depends on another member waits as above and goes on by itself. Members that wait on a
 ruling or a signal stay in the run's result. Nothing watches that: when it has happened,
 run the split again, or answer the ask if it left one.
+
+With the setting `member_issues` on (not set: on when the project has a tracker), each
+member that starts now is also filed as an issue, linked to the issue the item came from,
+and ordered from that issue, so its pull request closes it. A member the split could not
+file is ordered as text; the split's `why` and a notice say which. Tell the person, and
+offer to file it by hand. The issue the item came from closes when the work order is
+reported (`order-done`), unless it is a PRD, which stays open for its verdict, or the
+split kept members for later; then it stays open and
+the person closes it when those are done.
