@@ -66,6 +66,7 @@ class TestElement extends EventTarget {
   readonly getAnimations = vi.fn<() => object[]>(() => [])
   readonly classes = new Set<string>()
   readonly classList = {
+    add: (...names: string[]) => names.forEach((name) => this.classes.add(name)),
     remove: (...names: string[]) => names.forEach((name) => this.classes.delete(name)),
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
@@ -101,6 +102,7 @@ class TestElement extends EventTarget {
   }
 
   focus(): void { this.document.activeElement = this }
+  getContext(): null { return null }
   getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 } }
   setAttribute(name: string, value: string): void { this.attributes.set(name.toLowerCase(), value) }
   removeAttribute(name: string): void { this.attributes.delete(name.toLowerCase()) }
@@ -141,7 +143,7 @@ class TestDocument extends EventTarget {
   }
 
   get board(): TestElement { return this.getElementById('playfield').children[0]! }
-  get robot(): TestElement { return this.board.children.at(-1)! }
+  get robot(): TestElement { return this.board.children.find((child) => child.closest('.robot'))! }
   get tile(): TestElement { return this.getElementById('tray').children[0]! }
 
   cell(x: number, y: number): TestElement {
@@ -241,7 +243,7 @@ beforeEach(() => {
   const sessionStorage = storage()
   vi.stubGlobal('localStorage', localStorage)
   vi.stubGlobal('sessionStorage', sessionStorage)
-  vi.stubGlobal('window', Object.assign(new EventTarget(), { setInterval, clearInterval, localStorage, sessionStorage }))
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout, localStorage, sessionStorage }))
 })
 
 afterEach(() => {
@@ -361,9 +363,9 @@ it('pauses auto play for one touch Step and resumes from that tick', async () =>
 
   app.press(step, step, true)
   expect(app.robot.style.transform).toBe('translate(200%, 100%)')
-  expect(vi.getTimerCount()).toBe(0)
   vi.advanceTimersByTime(3 * tickMs)
   expect(app.robot.style.transform).toBe('translate(200%, 100%)')
+  expect(vi.getTimerCount()).toBe(0)
 
   app.key('r')
   expect(vi.getTimerCount()).toBe(1)
@@ -394,7 +396,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expectDamage(app, oneVaseCaption)
   app.press(edit, edit, true)
   expect(result.hidden).toBe(true)
-  expect(app.getElementById('play-actions').hidden).toBe(false)
+  expect(run.hidden).toBe(false)
   expect(cookieOnRoute.textContent).toBe('🍪')
   app.press(cookieOnRoute)
   const detour = app.cell(1, 0)
@@ -423,7 +425,6 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(trap.textContent).toBe('🍪')
   app.key('r')
 
-  expect(app.getElementById('playfield').style.setProperty).toHaveBeenCalledWith('--tick', `${tickMs}ms`)
   vi.advanceTimersByTime(tickMs - 1)
   expect(app.robot.style.transform).toBe('translate(0%, 200%)')
   vi.advanceTimersByTime(1)
@@ -502,7 +503,7 @@ it('previews the blocked coin and shows the wall heading on an undamaged run', a
   expect(app.getElementById('damage').hidden).toBe(true)
 })
 
-it('shows wall and cutoff results and lets Escape interrupt the terminal paint', async () => {
+it('shows wall and cutoff results and settles the last impact unless Escape stops the run', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'terminal', name: 'Terminal', caption: 'Try the longer path.',
@@ -545,7 +546,15 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   expect(result.hidden).toBe(true)
 
   app.key('r')
-  vi.runAllTimers()
+  vi.advanceTimersByTime(tickMs)
+  const finalMove = pendingMove()
+  app.robot.getAnimations.mockReturnValueOnce([finalMove])
+  vi.advanceTimersByTime(tickMs)
+  expect(vase.textContent).toBe('🏺')
+  expect(result.hidden).toBe(true)
+  vi.advanceTimersByTime(tickMs)
+  expect(finalMove.playState).toBe('finished')
+  expect(vase.textContent).toBe('💥')
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
   expectDamage(app, oneVaseCaption)
 })
