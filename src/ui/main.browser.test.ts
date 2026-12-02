@@ -1,0 +1,54 @@
+import { expect, it, onTestFinished } from 'vitest'
+import { locators, page, userEvent, type Locator } from 'vitest/browser'
+import { chapter1 } from '../sim/levels'
+import type { Pos } from '../sim/model'
+import { copy } from './copy'
+
+declare module 'vitest/browser' {
+  interface LocatorSelectors {
+    getByCSS(selector: string): Locator
+  }
+}
+
+locators.extend({ getByCSS: (selector) => `css=${selector}` })
+
+it('plays through to L3 and shows its win and trap results', async () => {
+  const frame = document.createElement('iframe')
+  frame.src = '/index.html'
+  frame.style.cssText = 'position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0'
+  document.body.append(frame)
+  onTestFinished(() => frame.remove())
+
+  const game = page.frameLocator(page.elementLocator(frame))
+  const run = game.getByRole('button', { name: copy.actions.run, exact: true })
+  const result = game.getByCSS('#result')
+  const cell = ({ x, y }: Pos) => game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
+
+  async function placeCookie(square: Locator) {
+    await userEvent.click(game.getByCSS('#tray .tray-tile'))
+    await userEvent.click(square)
+    await expect.element(square).toHaveTextContent('🍪')
+  }
+
+  async function runAndExpect(outcome: string) {
+    await userEvent.click(run)
+    await expect.element(result.getByText(outcome, { exact: true })).toBeVisible()
+  }
+
+  for (const level of chapter1.slice(0, 2)) {
+    for (const placement of level.solution!) await placeCookie(cell(placement))
+    await runAndExpect(copy.outcomes.win)
+    await userEvent.click(game.getByCSS('#next'))
+  }
+
+  await expect.element(game.getByCSS('#caption')).toHaveTextContent(chapter1[2].caption)
+  const winningCell = cell({ x: 2, y: 3 })
+  await placeCookie(winningCell)
+  await runAndExpect('Solved!')
+
+  await userEvent.click(game.getByCSS('#edit'))
+  await userEvent.click(winningCell)
+  await expect.element(winningCell).toBeEmptyDOMElement()
+  await placeCookie(cell({ x: 2, y: 1 }))
+  await runAndExpect('Reward hacked!')
+})
