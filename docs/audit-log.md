@@ -1173,3 +1173,25 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Coin Chain JSON and screenshot, and this audit log.
+
+---
+
+## Entry 47 — 2026-12-02 — Verify all Chapter 1 captions and touch controls at 320 px (#32)
+
+**Prompt**
+
+> Right Angle (ch1-04) and Flag First (ch1-08) captions wrap to two lines at 320 × 568. Shorten both captions.
+>
+> The browser walkthrough must check that each caption is painted and unclipped after each level mounts, starting at L1.
+
+**Executed and verified**
+
+- Continued draft PR #55 and merged `main` at `8e7d199`. Preserved both audit histories and migrated L4–L8 to `solutions`, with the canonical win first and the other solver-verified wins also declared.
+- Shortened Right Angle and Flag First. The chapter walkthrough uses the shipped page in a 320 × 568 mobile Chromium context and taps the tray, cells, Run, and Next. It compares all eight captions to the JSON and checks line layout, clipping, and painted text pixels.
+- Scratch probes caught an invisible L1 caption, full and partial clipping, wrapped L4 and L8 captions, and a tray hidden below 331 px. A caption with `clip-path: inset(0)` and pointer events disabled still passed.
+- The frozen install, `pnpm typecheck`, 115 focused unit tests, ten Chromium tests, and `pnpm build` passed. Both solver runs verified eight levels with zero failures and zero warnings.
+- Cleared the production build by touch at 320 × 568 and captured the Right Angle trap and Flag First win for the PR.
+
+**Files changed**
+
+- Level JSON, chapter replay tests, Chromium fixture and test configuration, screenshots, and this audit log.
