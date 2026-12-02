@@ -1056,3 +1056,16 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Coin Chain JSON and screenshot, headless and browser tests, and this audit log.
+
+---
+
+## Entry 41 — 2026-12-02 — Fit the Coin Chain caption in Linux Chromium (#32)
+
+**Executed and verified**
+
+- GitHub Actions on `3dce57d` measured two lines for the first revised caption at 320 px. Shortened it to “Each bite changes what's closest.” [CI run](https://github.com/leex279/reward-hacker/actions/runs/46872553303)
+- Reran `pnpm typecheck`, 107 focused unit tests, six Chromium tests, `pnpm solve`, and `pnpm build` in scratch. The production build cleared all eight levels by touch at 320 × 568 with single-line captions. Recaptured the Coin Chain screenshot.
+
+**Files changed**
+
+- Coin Chain JSON and screenshot, and this audit log.
