@@ -40,7 +40,7 @@ A clean solve earns one star. The run can earn one more for staying at or below 
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.
 
-`src/save/` keeps progress, best stars and settings in a versioned save. It reads both browser stores and merges the best scores. Wins go to IndexedDB when possible, with localStorage and session memory as fallbacks.
+`src/save/` keeps progress, best stars and settings in a versioned save. It merges the latest scores from both browser stores at startup and when you open Levels. Wins are saved to IndexedDB and copied to localStorage when each is available. If writes fail, the current session retains the scores.
 
 `config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files in `src/sim/levels.ts` so the game and solver share the same catalog. When present, `solutions` is a nonempty list of accepted placement sets, with the canonical win first. Use `[[]]` for a level whose only win uses no tiles. The catalog loads well-formed `solutions` and `exploits` after a board or tray edit so the solver can diagnose stale placements. Levels can also record a `bonus` of kind `collect_coin` or `no_rewards_left`.
 

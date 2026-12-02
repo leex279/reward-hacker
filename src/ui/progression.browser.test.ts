@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import { commands } from 'vitest/browser'
+import { loadSave, openStore } from '../save/save'
+import { deleteSaveDatabase } from './progression.browser-fixture'
 
 const helloWorld = { 'ch1-01': 3 }
 
@@ -8,25 +10,41 @@ function saved(current: string, stars: Record<string, number>, settings = {}) {
 }
 
 it('persists native wins across reload and preserves wins from another tab', async () => {
-  const { firstSave, reloaded, both, reopened, bothReloaded } = await commands.playInTwoTabs()
+  const { firstSave, firstArrival, reloaded, refreshedTab, allCleared, reopened, clearedReload } = await commands.playInTwoTabs()
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
-  expect(reloaded).toEqual({ stars: ['★★★', '☆☆☆', '☆☆☆'], modal: false })
-  expect(both).toEqual(saved('ch1-02', { ...helloWorld, 'ch1-03': 2 }))
-  expect(reopened.stars).toEqual(['★★★', '☆☆☆', '★★☆'])
-  expect(bothReloaded).toEqual(reopened)
+  expect(firstArrival).toEqual({ stars: ['★★★', '☆☆☆', '☆☆☆'], current: 1, modal: false })
+  expect(reloaded).toEqual(firstArrival)
+  expect(refreshedTab).toEqual(firstArrival)
+  expect(allCleared).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2 }))
+  expect(reopened).toEqual({ stars: ['★★★', '★★☆', '★★☆'], current: 2, modal: false })
+  expect(clearedReload).toEqual(reopened)
+})
+
+it('keeps both overlapping wins in native IndexedDB', async () => {
+  const name = 'reward-hacker-overlap'
+  await deleteSaveDatabase(name)
+  onTestFinished(() => deleteSaveDatabase(name))
+  const env = { indexedDB: { open: (_name: string, version?: number) => indexedDB.open(name, version) } }
+  const open = async () => loadSave(await openStore(env), ['first', 'second'])
+  const [first, second] = await Promise.all([open(), open()])
+
+  await Promise.all([first.recordStars('first', 3), second.recordStars('second', 2)])
+
+  expect((await open()).data).toEqual(saved('second', { first: 3, second: 2 }))
 })
 
 it('uses local progress after a native open error and recovers it when IndexedDB returns', async () => {
   const { blocked, empty, imported, older, merged } = await commands.recoverLocalProgress()
-  expect(blocked.stars).toEqual(['★★★', '☆☆☆', '☆☆☆'])
+  expect(blocked.stars).toEqual(['★★★', '★☆☆', '☆☆☆'])
   expect(empty.stars).toEqual(blocked.stars)
-  expect(imported).toEqual(saved('ch1-02', helloWorld, { sound: false }))
-  expect(older.stars).toEqual(['★★★', '☆☆☆', '★★☆'])
-  expect(merged).toEqual(saved('ch1-02', { ...helloWorld, 'ch1-03': 2 }, { sound: false, speed: 2 }))
+  expect(imported).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 1 }, { sound: false }))
+  expect(older.stars).toEqual(['★★★', '★★☆', '★★☆'])
+  expect(merged).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2 }, { sound: false, speed: 2 }))
 })
 
-it('falls back to a durable local save when the opened database stops accepting writes', async () => {
-  const { stored, reloaded } = await commands.recoverAfterWriteFailure()
+it.each(['closed', 'aborted'] as const)('keeps wins after a %s IndexedDB write and reloads them', async (failure) => {
+  const { database, stored, reloaded } = await commands.recoverAfterWriteFailure(failure)
+  expect(database).toEqual(saved('ch1-02', helloWorld))
   expect(stored).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 2 }))
   expect(reloaded.stars).toEqual(['★★★', '★★☆', '☆☆☆'])
 })

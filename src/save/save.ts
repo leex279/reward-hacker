@@ -72,22 +72,26 @@ export function recordStars(
 }
 
 function withStars(save: SaveData, earned: SaveData['stars'], levelIds: readonly string[]): SaveData {
-  const updates = Object.entries(earned).map(([id, count]) => {
-    const best = Object.hasOwn(save.stars, id) ? save.stars[id]! : 0
-    return [id, Math.max(best, count) as EarnedStars] as const
-  })
-  const stars = Object.fromEntries([...Object.entries(save.stars), ...updates])
-  return { ...save, stars, progress: { ...save.progress, current: currentLevel(levelIds, stars) } }
+  const improvements = Object.entries(earned).filter(([id, count]) =>
+    !Object.hasOwn(save.stars, id) || count > save.stars[id]!,
+  )
+  const stars = improvements.length ? { ...save.stars, ...Object.fromEntries(improvements) } : save.stars
+  const current = currentLevel(levelIds, stars)
+  return stars === save.stars && current === save.progress.current
+    ? save
+    : { ...save, stars, progress: { ...save.progress, current } }
 }
 
 function mergeSaves(preferred: SaveData, other: SaveData, levelIds: readonly string[]): SaveData {
-  const save = other.version > preferred.version ? other : preferred
-  return withStars({ ...save, settings: { ...other.settings, ...preferred.settings } },
-    save === preferred ? other.stars : preferred.stars, levelIds)
+  if (other.version > preferred.version) return mergeSaves(other, preferred, levelIds)
+  const addsSettings = Object.keys(other.settings).some((key) => !Object.hasOwn(preferred.settings, key))
+  const save = addsSettings ? { ...preferred, settings: { ...other.settings, ...preferred.settings } } : preferred
+  return withStars(save, other.stars, levelIds)
 }
 
 export interface SaveStore {
   readonly data: SaveData
+  refresh(): Promise<void>
   recordStars(levelId: string, earned: EarnedStars): Promise<void>
 }
 
@@ -174,35 +178,40 @@ async function read(backend: Backend | undefined): Promise<unknown> {
 }
 
 export async function loadSave({ indexed, local }: Backends, levelIds: readonly string[]): Promise<SaveStore> {
-  const [indexedRaw, localRaw] = await Promise.all([read(indexed), read(local)])
-  const fallback = migrate(localRaw, levelIds)
-  let data = mergeSaves(migrate(indexedRaw, levelIds), fallback, levelIds)
+  let data = emptySave(levelIds[0]!)
 
-  async function persist(backend: Backend): Promise<boolean> {
+  async function persist(backend: Backend | undefined): Promise<void> {
     try {
-      await backend.update((raw) => {
+      await backend?.update((raw) => {
         data = mergeSaves(migrate(raw, levelIds), data, levelIds)
         // Keep future payloads intact, including ones whose structure we cannot read.
         if (data.version > SAVE_VERSION || (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION)) return
-        return data
+        if (data !== raw) return data
       })
-      return true
-    } catch {
-      return false
-    }
+    } catch { /* The other backend and the in-memory scores remain usable. */ }
   }
 
-  // Recover fallback data into the preferred database once it becomes available.
-  if (indexed !== undefined && (Object.keys(fallback.stars).length || Object.keys(fallback.settings).length)) {
+  async function commit(): Promise<void> {
     await persist(indexed)
+    // Keep a copy that can still be read when the database closes in another tab.
+    await persist(local)
   }
 
+  async function refresh(): Promise<void> {
+    const [indexedRaw, localRaw] = await Promise.all([read(indexed), read(local)])
+    const stored = migrate(indexedRaw, levelIds)
+    const recovered = mergeSaves(stored, migrate(localRaw, levelIds), levelIds)
+    data = mergeSaves(recovered, data, levelIds)
+    if (indexed !== undefined && recovered !== stored) await commit()
+  }
+
+  await refresh()
   return {
     get data() { return data },
+    refresh,
     async recordStars(levelId, earned) {
       data = recordStars(data, levelId, earned, levelIds)
-      if (indexed !== undefined && await persist(indexed)) return
-      if (local !== undefined) await persist(local)
+      await commit()
     },
   }
 }

@@ -1117,7 +1117,10 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - The audit log, the canonical placement reader in the browser test, and the screenshot for the PR comment.
-\r\n---\r\n\r\n## Entry 44 — 2026-12-02 — Chapter 1 progression (#43)
+
+---
+
+## Entry 44 — 2026-12-02 — Chapter 1 progression (#43)
 
 **Prompt**
 
@@ -1157,3 +1160,23 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Save logic and tests, level bonus and scoring tests, reducer and app, Chromium progression fixtures and tests, spec, README, and PR screenshots.
+
+---
+
+## Entry 46 — 2026-12-02 — Refresh the level picker and retain a fallback copy (#43)
+
+**Review**
+
+> Make the save session the single authority for best scores. Re-read and merge the saved scores when the player enters level select (boot, Levels button, after a win), not only from the tab's cached save.data. When IndexedDB stops working, keep earlier committed wins recoverable through the localStorage fallback.
+
+**Executed and verified**
+
+- Continued draft PR #57 and merged `main` at `8e7d199`. Kept the canonical `solutions` data, its cue reader, and Hello World's bonus. The save session refreshes both backends before Levels opens. It copies database wins to localStorage and merges against the latest record at each write. Recovery writes only when the persisted data needs updating.
+- Ran `pnpm typecheck`, `pnpm build`, and all 124 focused unit tests covering the level catalog, scorer, save, app, reducer, and solver. `pnpm solve` verified three levels with zero failures and zero warnings. Boot assets total 9,904 bytes gzip.
+- Isolated Chromium opened Levels on a stale tab, overlapped two IndexedDB-only save sessions, and checked a closed database and an aborted write. The fallback and reload retained both tabs' wins. It also checked the final current marker, the hidden board, named Levels controls, and the first arrival without an active modal. With IndexedDB absent and localStorage methods throwing, the game still played in memory.
+- Scratch regressions caught missing refresh and backup writes, an IndexedDB read moved outside its write transaction, an unhandled abort, a lower fallback score, a stale localStorage write, and a throwing read. They also caught the three scoring rule regressions, a wrong final marker, the visible board, an unnamed Levels control, and a dialog on the first arrival.
+- Recaptured the three production phone screens at 375 × 667. Their hashes matched the committed screenshots.
+
+**Files changed**
+
+- Save session and app, scorer and progression tests, README, spec, and this audit log.

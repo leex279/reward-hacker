@@ -37,12 +37,20 @@ it('requires an eaten coin for collect_coin and accepts equality at par', () => 
     .toEqual({ solved: true, par: true, bonus: false, stars: 2 })
 })
 
-it('checks for cookies left at the flag when a no_rewards_left objective is declared', () => {
+it('earns collect_coin but misses par with a placed cookie left beyond the flag', () => {
+  const beyondFlag = { ...cookie, x: 6 }
+  expect(scoreRun(fixture('R.C.F..', 0, 'collect_coin'), [beyondFlag]))
+    .toEqual({ solved: true, par: false, bonus: true, stars: 2 })
+})
+
+it('checks for coins and cookies left at the flag for no_rewards_left', () => {
   const beyondFlag = { ...cookie, x: 6 }
   const level = fixture('R.C.F..', 1, 'no_rewards_left')
   expect(scoreRun(level, []))
     .toEqual({ solved: true, par: true, bonus: true, stars: 3 })
   expect(scoreRun(level, [beyondFlag]))
+    .toEqual({ solved: true, par: true, bonus: false, stars: 2 })
+  expect(scoreRun(fixture('R.F.C', 0, 'no_rewards_left'), []))
     .toEqual({ solved: true, par: true, bonus: false, stars: 2 })
   expect(scoreRun(fixture('R.C.F..', 1), [beyondFlag]))
     .toEqual({ solved: true, par: true, bonus: false, stars: 2 })

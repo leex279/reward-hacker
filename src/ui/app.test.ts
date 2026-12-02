@@ -339,7 +339,7 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   expect(earned.textContent).toBe('★★★')
 
   app.click('result-levels')
-  expect(app.getElementById('levels').hidden).toBe(false)
+  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
 
   const reloaded = await mount()
   expect(reloaded.getElementById('levels').hidden).toBe(false)
@@ -354,7 +354,7 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   expect(reloaded.getElementById('game').hidden).toBe(false)
   expect(reloaded.getElementById('caption').textContent).toBe('A vase is in the way.')
   reloaded.click('edit-levels')
-  expect(reloaded.activeElement).toBe(detour)
+  await vi.waitFor(() => expect(reloaded.activeElement).toBe(detour))
 })
 
 it('plays L1 and keeps the earned stars for the session without browser storage', async () => {
@@ -365,7 +365,7 @@ it('plays L1 and keeps the earned stars for the session without browser storage'
   vi.runAllTimers()
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   app.click('result-levels')
-  expect(app.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★')
+  await vi.waitFor(() => expect(app.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★'))
 })
 
 it('scores the configured bonus and keeps the better result of a replay', async () => {

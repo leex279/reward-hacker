@@ -57,12 +57,28 @@ it('round-trips the current save through localStorage when opening IndexedDB thr
   expect(reloaded.data).toEqual(stored)
 })
 
-it('uses memory when accessing localStorage throws', async () => {
-  const store = await openStore({
-    get localStorage(): Storage { throw new Error('localStorage disabled') },
-  })
-  const save = await loadSave(store, levelIds)
+it('keeps the better score when a stale localStorage session replays the same level', async () => {
+  const env = { localStorage: stubStorage() }
+  const first = await loadSave(await openStore(env), levelIds)
+  const stale = await loadSave(await openStore(env), levelIds)
+
+  await first.recordStars('first', 3)
+  await stale.recordStars('first', 1)
+  const reloaded = await loadSave(await openStore(env), levelIds)
+  expect(reloaded.data.stars).toEqual({ first: 3 })
+})
+
+function blockedStorage(): never {
+  throw new DOMException('Storage blocked', 'SecurityError')
+}
+
+it.each([
+  ['getter', { get localStorage(): Storage { return blockedStorage() } }],
+  ['methods', { localStorage: { getItem: blockedStorage, setItem: blockedStorage } }],
+] as const)('uses memory when localStorage %s throws', async (_path, env) => {
+  const save = await loadSave(await openStore(env), levelIds)
   await save.recordStars('first', 1)
+  await save.refresh()
   expect(save.data.stars).toEqual({ first: 1 })
 })
 

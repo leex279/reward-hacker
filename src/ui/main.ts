@@ -219,7 +219,10 @@ document.addEventListener('keydown', (event) => {
 bindButton(runButton, () => dispatch({ type: game.mode === 'running' ? 'stop' : 'run' }))
 for (const button of [editLevelsButton, resultLevelsButton]) {
   button.textContent = copy.actions.levels
-  button.addEventListener('click', () => dispatch({ type: 'levels' }))
+  button.addEventListener('click', async () => {
+    await save.refresh()
+    dispatch({ type: 'levels' })
+  })
 }
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
