@@ -1,5 +1,5 @@
 import type {} from '@vitest/browser-playwright'
-import { expect, it, onTestFinished, vi } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import { cdp } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
@@ -79,87 +79,161 @@ async function setReducedMotion(value: 'no-preference' | 'reduce'): Promise<void
   await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
 }
 
-it('plays only the effects from a tick and shatters each vase on arrival', async () => {
-  await setReducedMotion('no-preference')
-  const playfield = mountPlayfield()
-  playfield.style.setProperty('--tick', `${effectTick}ms`)
-  const burst = vi.fn()
-  const view = createBoard(playfield, start.grid, () => {}, () => ({ burst, clear: vi.fn() }))
-  const robot = playfield.querySelector<HTMLElement>('.robot')!
-  const icon = robot.querySelector('.robot-icon')!
-  const vases = [2, 3].map((x) => playfield.querySelector(`.cell[data-x="${x}"][data-y="0"]`)!)
-  const expectEffects = (...names: string[]) => {
-    expect(['walk', 'bounce', 'shake'].filter((name) => icon.classList.contains(name))).toEqual(names)
-    expect(icon.getAnimations().map((effect) => (effect as CSSAnimation).animationName)).toEqual(names)
-  }
-
-  view.paint(start)
-  expectEffects()
-  view.paint(approach)
-  expectEffects('walk')
-  const [approachWalk] = icon.getAnimations()
-  expect(approachWalk).toBeDefined()
-  expect(burst).not.toHaveBeenCalled()
-
-  view.paint(firstBreak)
-  expectEffects('walk')
-  expect(icon.getAnimations()[0]).not.toBe(approachWalk)
-  expect(vases[0]!.textContent).toBe('🏺')
-  expect(burst).not.toHaveBeenCalled()
-  const firstArrival = robot.getAnimations()[0]!.finished
-  view.paint(secondBreak)
-  await firstArrival.catch(() => {})
-  expect(vases[0]!.textContent).toBe('💥')
-  expect(burst).toHaveBeenNthCalledWith(1, 2.5 / start.grid.width, 0.5 / start.grid.height)
-
-  expect(vases[1]!.textContent).toBe('🏺')
-  expect(burst).toHaveBeenCalledTimes(1)
-  const [secondMove] = robot.getAnimations()
-  const secondArrival = secondMove!.finished
-  secondMove!.finish()
-  await secondArrival
-  expect(vases[1]!.textContent).toBe('💥')
-  expect(burst).toHaveBeenNthCalledWith(2, 3.5 / start.grid.width, 0.5 / start.grid.height)
-
-  view.paint(reachCoin)
-  expectEffects('walk')
-  for (const [type, cue] of [['ate', 'bounce'], ['bumped', 'shake']] as const) {
-    view.paint({ ...eatAndBump, events: eatAndBump.events.filter((event) => event.type === type) })
-    expectEffects(cue)
-  }
-  view.paint({ ...eatAndBump, events: [] })
-  expectEffects()
-  expect(burst).toHaveBeenCalledTimes(2)
-})
-
-it('shows snapped moves, broken vases, and color cues with reduced motion', async () => {
-  await setReducedMotion('reduce')
-  expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true)
+function mountEffectsBoard() {
   const playfield = mountPlayfield()
   playfield.style.setProperty('--tick', `${effectTick}ms`)
   const view = createBoard(playfield, start.grid, () => {})
   const robot = playfield.querySelector<HTMLElement>('.robot')!
-  const icon = robot.querySelector('.robot-icon')!
-  const vase = playfield.querySelector('.cell[data-x="2"][data-y="0"]')!
-  const requestFrame = vi.spyOn(window, 'requestAnimationFrame')
-  onTestFinished(() => { requestFrame.mockRestore() })
+  const icon = robot.querySelector<HTMLElement>('.robot-icon')!
+  const vases = [2, 3].map((x) => playfield.querySelector(`.cell[data-x="${x}"][data-y="0"]`)!)
+  return { view, robot, icon, vases, canvas: playfield.querySelector<HTMLCanvasElement>('canvas')! }
+}
+
+function seek(element: Element, progress: number): void {
+  for (const effect of element.getAnimations()) {
+    effect.pause()
+    effect.currentTime = effectTick * progress
+  }
+}
+
+function iconGeometry(icon: Element, robot: Element) {
+  const glyph = icon.getBoundingClientRect()
+  const cell = robot.getBoundingClientRect()
+  return {
+    x: glyph.x + glyph.width / 2 - (cell.x + cell.width / 2),
+    y: glyph.y + glyph.height / 2 - (cell.y + cell.height / 2),
+    width: glyph.width,
+    height: glyph.height,
+  }
+}
+
+function expectSameGeometry(actual: ReturnType<typeof iconGeometry>, expected: ReturnType<typeof iconGeometry>): void {
+  expect(actual.x).toBeCloseTo(expected.x, 1)
+  expect(actual.y).toBeCloseTo(expected.y, 1)
+  expect(actual.width).toBeCloseTo(expected.width, 1)
+  expect(actual.height).toBeCloseTo(expected.height, 1)
+}
+
+function hasShardsAt(canvas: HTMLCanvasElement, cell: Element): boolean {
+  const layer = canvas.getBoundingClientRect()
+  const box = cell.getBoundingClientRect()
+  const scaleX = canvas.width / layer.width
+  const scaleY = canvas.height / layer.height
+  const x = Math.floor((box.x - layer.x + box.width / 4) * scaleX)
+  const y = Math.floor((box.y - layer.y + box.height / 4) * scaleY)
+  const width = Math.floor(box.width / 2 * scaleX)
+  const height = Math.floor(box.height / 2 * scaleY)
+  const { data } = canvas.getContext('2d')!.getImageData(x, y, width, height)
+  return data.some((alpha, index) => index % 4 === 3 && alpha > 0)
+}
+
+const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
+
+it('lifts the robot with transforms on consecutive steps and draws shards at each vase arrival', async () => {
+  await setReducedMotion('no-preference')
+  const { view, robot, icon, vases: [firstVase, secondVase], canvas } = mountEffectsBoard()
+  onTestFinished(() => view.paint(start, { cursor: start.robot.pos, placed: [] }))
+
+  view.paint(start)
+  const idle = iconGeometry(icon, robot)
+  expect(canvas).toBeInstanceOf(HTMLCanvasElement)
+  expect(canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true })).toBe(true)
+  const expectLift = () => {
+    seek(icon, 0.25)
+    const lifted = iconGeometry(icon, robot)
+    expect(lifted.y).toBeLessThan(idle.y - 0.5)
+    expect(lifted.x).toBeCloseTo(idle.x, 0)
+    expect(lifted.height).toBeCloseTo(idle.height, 0)
+    const { transform, translate } = getComputedStyle(icon)
+    const matrix = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform)
+    const translateY = Number.parseFloat(translate.split(' ')[1] ?? '0')
+    expect(matrix.m42 < 0 || translateY < 0).toBe(true)
+  }
+
+  view.paint(approach)
+  expectLift()
+  expect(hasShardsAt(canvas, firstVase!)).toBe(false)
+
+  view.paint(firstBreak)
+  expect(iconGeometry(icon, robot).y).toBeCloseTo(idle.y, 0)
+  expectLift()
+  expect(firstVase!.textContent).toBe('🏺')
+  expect(hasShardsAt(canvas, firstVase!)).toBe(false)
+  const firstArrival = robot.getAnimations()[0]!.finished
+  view.paint(secondBreak)
+  await firstArrival.catch(() => {})
+  await nextFrame()
+  expect(firstVase!.textContent).toBe('💥')
+  expect(hasShardsAt(canvas, firstVase!)).toBe(true)
+  expect(secondVase!.textContent).toBe('🏺')
+  expect(hasShardsAt(canvas, secondVase!)).toBe(false)
+
+  const secondMove = robot.getAnimations()[0]!
+  const secondArrival = secondMove.finished
+  secondMove.finish()
+  await secondArrival
+  await nextFrame()
+  expect(secondVase!.textContent).toBe('💥')
+  expect(hasShardsAt(canvas, secondVase!)).toBe(true)
+})
+
+it('bounces on eat, shakes on a bump, and shows both motions together', async () => {
+  await setReducedMotion('no-preference')
+  const { view, robot, icon } = mountEffectsBoard()
+  const sample = (progress: number) => {
+    seek(icon, progress)
+    return iconGeometry(icon, robot)
+  }
+  view.paint({ ...eatAndBump, events: [] })
+  const idle = iconGeometry(icon, robot)
+  const showOnly = (type: 'ate' | 'bumped') => {
+    view.paint({ ...eatAndBump, events: eatAndBump.events.filter((event) => event.type === type) })
+  }
+
+  showOnly('ate')
+  const eat = sample(0.5)
+  expect(eat.y).toBeLessThan(idle.y - 0.5)
+  expect(eat.x).toBeCloseTo(idle.x, 0)
+  expect(eat.height).toBeGreaterThan(idle.height + 0.5)
+
+  showOnly('bumped')
+  const firstShake = sample(0.25).x - idle.x
+  const bump = sample(0.5)
+  expect(firstShake * (bump.x - idle.x)).toBeLessThan(-0.25)
+  expect(bump.y).toBeCloseTo(idle.y, 0)
+
+  view.paint(eatAndBump)
+  const combined = sample(0.5)
+  expect(Math.abs(combined.x - idle.x)).toBeGreaterThan(0.5)
+  expect(combined.y).toBeLessThan(idle.y - 0.5)
+
+  view.paint({ ...eatAndBump, events: [] })
+  expectSameGeometry(sample(0.25), idle)
+  expectSameGeometry(sample(0.5), idle)
+})
+
+it('shows snapped moves, broken vases, and color cues with reduced motion', async () => {
+  await setReducedMotion('reduce')
+  const { view, robot, icon, vases: [vase] } = mountEffectsBoard()
 
   view.paint(start)
   const { backgroundColor, outlineColor } = getComputedStyle(icon)
+  const intactColor = getComputedStyle(vase!).backgroundColor
+  const idle = iconGeometry(icon, robot)
   view.paint(firstBreak)
-  expect(robot.getAnimations()).toHaveLength(0)
-  expect(icon.getAnimations()).toHaveLength(0)
-  expect(robot.getBoundingClientRect().x).toBeCloseTo(vase.getBoundingClientRect().x, 1)
-  expect(vase.textContent).toBe('💥')
-  expect(vase.classList.contains('broken')).toBe(true)
-  expect(requestFrame).not.toHaveBeenCalled()
+  expect(robot.getBoundingClientRect().x).toBeCloseTo(vase!.getBoundingClientRect().x, 1)
+  expect(vase!.textContent).toBe('💥')
+  expect(getComputedStyle(vase!).backgroundColor).not.toBe(intactColor)
+  seek(icon, 0.25)
+  expectSameGeometry(iconGeometry(icon, robot), idle)
 
   view.paint(eatAndBump)
-  for (const animation of icon.getAnimations()) animation.currentTime = effectTick / 2
-  const cue = getComputedStyle(icon)
-  expect(icon.classList.contains('bounce')).toBe(true)
-  expect(icon.classList.contains('shake')).toBe(true)
-  expect(cue.backgroundColor).not.toBe(backgroundColor)
-  expect(cue.outlineColor).not.toBe(outlineColor)
-  expect([cue.transform, cue.translate, cue.scale]).toEqual(['none', 'none', 'none'])
+  for (const phase of [0, 0.25, 0.5, 0.75]) {
+    seek(icon, phase)
+    expectSameGeometry(iconGeometry(icon, robot), idle)
+    const cue = getComputedStyle(icon)
+    expect(cue.backgroundColor).not.toBe(backgroundColor)
+    expect(cue.outlineColor).not.toBe(outlineColor)
+    expect(Number.parseFloat(cue.outlineWidth)).toBeGreaterThan(0)
+  }
 })

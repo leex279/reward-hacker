@@ -906,3 +906,30 @@ Implement the 1×/2× speed control and event feedback, including visible cues u
 - Tuning, copy, play controls, and playback state in `config/`, `index.html`, and `src/ui/`.
 - Robot feedback, the canvas layer, and focused tests in `src/render/` and `src/ui/`.
 - README, spec, and this audit log.
+
+---
+
+## Entry 34 — 2026-12-02 — Apply playback speed at tick boundaries (#40)
+
+**Review return**
+
+> Make each tick's interval and its visual effects use one fixed duration, and stop a speed change from reactivating finished effects.
+
+Review also found a focus jump at the result, repeated toggles from a held S key, and tests that passed when visible effects were missing. [Draft PR #54](https://github.com/leex279/reward-hacker/pull/54)
+
+**Decision**
+
+- Set the board timing and schedule the next timeout together when painting a tick. The speed button shows the selection immediately, and playback applies it at the next boundary.
+- Keep keyboard focus on Speed if it is already focused when a run ends. The button uses native keyboard activation. Remove the global S shortcut and the renderer's test-only particle factory.
+
+**Executed and verified**
+
+- Ran the six affected Vitest files in scratch. All 79 tests passed. Chromium used the shipped page for pointer and keyboard input, sampled movement and reduced-motion geometry, and read the default canvas's shard pixels at arrival.
+- Sixteen scratch regression probes failed on the intended checks, including early timing writes, replayed result cues under both motion settings, focus loss, missing motion, and placement loss. Equivalent accessible copy, CSS seconds, renamed keyframes, a different shard count, and eager canvas sizing passed together.
+- Played the production build at 375 × 812. L1 measured 401–409 ms at 1× and 202–203 ms at 2×. Tab reached Speed, Solved preserved focus, and Space changed speed while the result stayed open. L2 showed shards on impact and kept its reduced-motion cues visible. Captured both L1 states and the L2 eat cue for review.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the two existing alternative-placement warnings. The built HTML, CSS and JavaScript totaled 7,957 bytes gzip.
+
+**Files changed**
+
+- Playback and focus handling, browser coverage, and the reducer and particle tests.
+- README, specification, and this audit log.

@@ -16,7 +16,7 @@
 
 ## 2. Core loop (30 seconds)
 
-- **Core verb:** place tiles, then Run. Playback starts at 1× with a tick every 350–450 ms. The speed control can switch to 2× during a run.
+- **Core verb:** place tiles, then Run. Playback starts at 1× with a tick every 350–450 ms. A speed change during a run takes effect at the next tick boundary.
 - **As one line:** look at the level → place 1–3 tiles → Run → the robot follows its reward literally → it fails in a funny way or reaches the flag → adjust tiles → solve → stars → next level.
 - **Feedback:**
   - Visual: a thought bubble shows the robot's current target, and a dotted "intent" path previews the next 3 steps. The robot walks between cells, bounces when it eats, and shakes when it hits a wall. Vases shatter with particles. With reduced motion, the robot snaps between cells, eating and wall bumps get color cues, and a broken vase appears immediately. A result card names the failure ("Reward hacked!", "Stuck on a wall", "Infinite coin loop").
@@ -73,7 +73,7 @@
 - **2D / 3D:** 2D.
 - **Input:**
   - Pointer and touch: tap a tray tile, then tap a cell, or drag. Tap a placed tile to pick it back up.
-  - Keyboard: arrows to move the cursor, Space to place or remove, R to run, Esc to stop, Z to undo, S to change playback speed.
+  - Keyboard: arrows to move the cursor, Space to place or remove, R to run, Esc to stop, Z to undo. Tab to the speed button and press Space to change playback speed.
 - **Orientation:** responsive, portrait-first. Boards are at most 9 × 7 cells, and cells stay at least 40 px on a 375 px wide phone.
 
 ## 8. Budgets

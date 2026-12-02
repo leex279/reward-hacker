@@ -47,7 +47,6 @@ function mountLevel(level: Level) {
 
 function renderApp(): void {
   const { mode, speed, placements, cursor, selected } = game
-  playfield.style.setProperty('--tick', `${tickMs(tuning.tickMs, game)}ms`)
   const speedLabel = copy.actions[`speed${speed}`]
   speedButton.textContent = speedLabel
   speedButton.setAttribute('aria-label', `Speed ${speedLabel}`)
@@ -73,20 +72,24 @@ function renderApp(): void {
 
 function playRun(): void {
   let sim = createState(view.level, game.placements)
-  view.board.paint(sim)
 
-  const schedule = () => { timer = window.setTimeout(advance, tickMs(tuning.tickMs, game)) }
+  function paintTick(): void {
+    const duration = tickMs(tuning.tickMs, game)
+    playfield.style.setProperty('--tick', `${duration}ms`)
+    view.board.paint(sim)
+    timer = window.setTimeout(advance, duration)
+  }
+
   function advance(): void {
     if (sim.status === 'running') {
       sim = step(sim)
-      view.board.paint(sim)
-      schedule()
+      paintTick()
     } else {
       // Give the final snapshot one tick for its motion before showing the result.
       dispatch({ type: 'finish', outcome: sim.status })
     }
   }
-  schedule()
+  paintTick()
 }
 
 function dispatch(action: Action): void {
@@ -102,6 +105,7 @@ function dispatch(action: Action): void {
   if (!modeChanged) return
   if (game.mode === 'running') playRun()
   if (game.mode === 'result') {
+    if (document.activeElement === speedButton) return
     const primary = nextButton.hidden ? editButton : nextButton
     primary.focus()
   } else if (previous.mode !== 'edit') {
@@ -115,7 +119,6 @@ const shortcuts = new Map<string, Action>([
   ['arrowup', { type: 'moveCursor', dx: 0, dy: -1 }],
   ['arrowdown', { type: 'moveCursor', dx: 0, dy: 1 }],
   ['r', { type: 'run' }],
-  ['s', { type: 'toggleSpeed' }],
   ['escape', { type: 'stop' }],
   ['z', { type: 'undo' }],
 ])

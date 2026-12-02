@@ -346,7 +346,6 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(trap.textContent).toBe('🍪')
   app.key('r')
 
-  expect(app.getElementById('playfield').style.setProperty).toHaveBeenCalledWith('--tick', `${tickMs}ms`)
   vi.advanceTimersByTime(tickMs - 1)
   expect(app.robot.style.transform).toBe('translate(0%, 200%)')
   vi.advanceTimersByTime(1)

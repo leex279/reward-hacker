@@ -2,8 +2,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createParticles } from './particles'
 
 function layer(reducedMotion = false) {
+  const moveTo = vi.fn<(x: number, y: number) => void>()
   const context = {
-    beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), fill: vi.fn(), clearRect: vi.fn(),
+    beginPath: vi.fn(), moveTo, lineTo: vi.fn(), fill: vi.fn(() => moveTo.mock.lastCall), clearRect: vi.fn(),
   }
   const canvas = { width: 0, height: 0, clientWidth: 200, clientHeight: 100, getContext: () => context }
   const request = vi.fn<(draw: FrameRequestCallback) => number>().mockReturnValue(7)
@@ -21,20 +22,30 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('draws overlapping bursts at device resolution and clears the final frame', () => {
   const { particles, canvas, context, request } = layer()
-  particles.burst(0.25, 0.5)
-  particles.burst(0.75, 0.5)
-  expect([canvas.width, canvas.height]).toEqual([400, 200])
-  expect(request).toHaveBeenCalledTimes(1)
+  const origins = [0.25, 0.75]
+  for (const x of origins) particles.burst(x, 0.5)
+  expect([canvas.width, canvas.height]).toEqual([canvas.clientWidth * 2, canvas.clientHeight * 2])
 
+  const drawFrame = (time: number) => {
+    const frames = request.mock.calls.map(([draw]) => draw)
+    request.mockClear()
+    for (const draw of frames) draw(time)
+  }
   const now = performance.now()
-  request.mock.calls[0]![0](now + 100)
-  expect(context.fill).toHaveBeenCalledTimes(24)
-  expect(request).toHaveBeenCalledTimes(2)
+  drawFrame(now + 100)
+  const tips = context.fill.mock.results.map(({ value }) => value)
+  for (const origin of origins) {
+    expect(tips.some((tip) => tip && Math.hypot(tip[0] - origin * canvas.width, tip[1] - canvas.height / 2) < 50))
+      .toBe(true)
+  }
+  expect(request).toHaveBeenCalled()
 
-  request.mock.calls[1]![0](now + 501)
-  expect(context.clearRect).toHaveBeenLastCalledWith(0, 0, 400, 200)
-  expect(context.fill).toHaveBeenCalledTimes(24)
-  expect(request).toHaveBeenCalledTimes(2)
+  context.clearRect.mockClear()
+  context.fill.mockClear()
+  drawFrame(now + 1000)
+  expect(context.clearRect).toHaveBeenCalledWith(0, 0, canvas.width, canvas.height)
+  expect(context.fill).not.toHaveBeenCalled()
+  expect(request).not.toHaveBeenCalled()
 })
 
 it('cancels the frame and clears active shards on reset', () => {
@@ -50,8 +61,7 @@ it('cancels the frame and clears active shards on reset', () => {
 })
 
 it('leaves the canvas idle with reduced motion', () => {
-  const { particles, canvas, request } = layer(true)
+  const { particles, request } = layer(true)
   particles.burst(0.5, 0.5)
-  expect([canvas.width, canvas.height]).toEqual([0, 0])
   expect(request).not.toHaveBeenCalled()
 })

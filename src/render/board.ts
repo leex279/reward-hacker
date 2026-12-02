@@ -10,12 +10,7 @@ const effectClasses = Object.values(robotEffects)
 
 type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
 
-export function createBoard(
-  root: HTMLElement,
-  { width, height }: Grid,
-  onCell: (pos: Pos) => void,
-  makeParticles = createParticles,
-) {
+export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: (pos: Pos) => void) {
   const board = document.createElement('div')
   board.className = 'board'
   board.tabIndex = 0
@@ -48,7 +43,7 @@ export function createBoard(
   canvas.setAttribute('aria-hidden', 'true')
   board.append(...cells.map(({ cell }) => cell), robot, canvas)
   root.replaceChildren(board)
-  const particles = makeParticles(canvas)
+  const particles = createParticles(canvas)
 
   let breakingMove: { animation: Animation; reveal: () => void } | undefined
 

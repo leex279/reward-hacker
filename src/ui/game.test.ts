@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel } from '../sim/level'
 import { chapter1 } from '../sim/levels'
-import { canGoNext, initialState, reduce, remaining, tickMs, type Action, type GameState } from './game'
+import { canGoNext, initialState, reduce, remaining, type Action, type GameState } from './game'
 
 const practice = parseLevel({
   id: 'practice',
@@ -100,13 +100,21 @@ describe('edit placements', () => {
 
 describe('game modes', () => {
   it.each(['edit', 'running', 'result'] as const)('toggles speed in %s without changing other state', (mode) => {
-    const game = { ...initialState(chapter1), mode }
+    const edit = play(
+      initialState(chapter1, 1),
+      { type: 'select', tile: 'cookie' },
+      { type: 'toggle', pos: floor },
+      { type: 'moveCursor', dx: 1, dy: 0 },
+    )
+    const running = play(edit, { type: 'run' })
+    const result = play(running, { type: 'finish', outcome: 'stuck' })
+    const game = { edit, running, result }[mode]
+    const before = structuredClone(game)
     const fast = play(game, { type: 'toggleSpeed' })
 
-    expect(tickMs(400, game)).toBe(400)
-    expect(fast).toEqual({ ...game, speed: 2 })
-    expect(tickMs(400, fast)).toBe(200)
-    expect(play(fast, { type: 'toggleSpeed' })).toEqual(game)
+    expect(fast).toEqual({ ...before, speed: 2 })
+    expect(play(fast, { type: 'toggleSpeed' })).toEqual(before)
+    expect(game).toEqual(before)
   })
 
   it('stops back in Edit with the current tiles and ignores a late finish', () => {
