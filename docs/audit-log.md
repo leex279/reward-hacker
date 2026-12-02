@@ -956,6 +956,7 @@ Follow-ups (mid-turn):
 - Ran a frozen pnpm install, `pnpm typecheck`, `pnpm build`, and 40 focused simulation, save, reducer and app tests. `pnpm solve` verified all three levels with two expected alternative-placement warnings. The built HTML, CSS and JavaScript total 9,500 bytes gzip.
 - In scratch, adding an unhandled bonus kind failed typecheck. Replacing a best score with a weaker replay failed both the save test and the app test that reloads the replay result.
 - Played the production build in an isolated Chromium profile. Verified IndexedDB reload, all three levels and final return to Chapter 1, legacy localStorage migration at 320 × 568, play with both storage APIs blocked, and keyboard navigation at 1280 × 800. Captured the L1 edit and completion screens and the reloaded level list at 375 × 667.
+- The first CI run caught the board layout fixture measuring a hidden game panel because it mounts the board without booting the app. The fixture now shows the game panel before measuring the shipped layout.
 
 **Files changed**
 

@@ -20,6 +20,8 @@ it.each([
   expect(viewportWidth).toBe(375)
 
   const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
+  // This fixture mounts the board directly, bypassing the app boot that shows the game.
+  app.querySelector<HTMLElement>('#game')!.hidden = false
   document.body.append(app)
   onTestFinished(() => app.remove())
   const playfield = app.querySelector<HTMLElement>('#playfield')!
