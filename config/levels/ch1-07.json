@@ -1,7 +1,7 @@
 {
   "id": "ch1-07",
   "name": "Coin Chain",
-  "caption": "Each bite changes which reward is closest.",
+  "caption": "After eating, chase the closest reward.",
   "rows": [
     ".....",
     "R.VC.",

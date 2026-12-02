@@ -1034,3 +1034,25 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Five level JSON files, the chapter registry, simulation and app tests, README, this audit log, and three PR screenshots.
+
+---
+
+## Entry 40 — 2026-12-02 — Verify Chapter 1 captions and puzzle lessons (#32)
+
+**Prompt**
+
+> Shorten the Coin Chain caption so it fits on one line at 320 × 568.
+>
+> Extend the headless replays so they assert the state that shows each lesson.
+
+**Executed and verified**
+
+- Continued draft PR #55 and merged `main` at `937d8ff`, preserving both audit histories and reusing the Chromium playthrough harness.
+- Shortened the Coin Chain caption. The chapter test uses the shipped page and real placement controls. It checks the five new captions against their JSON at 375 px and checks Coin Chain again at 320 × 568. The opening examples retain their existing coverage.
+- Added headless checks for the five puzzle lessons. One scratch edit per puzzle, including moving the Tie Break cookie out of a tie and removing the Flag First coin, failed only its lesson check. A nine-word Double Bend caption failed only the registry guard, which reported the file by name.
+- Chromium rejected a hidden caption, a truncated caption from the parser, long Coin Chain copy wrapping at each width, and the hidden multi-cookie tray.
+- In isolated scratch, `pnpm typecheck`, 107 focused unit tests, six Chromium tests, `pnpm solve`, and `pnpm build` passed. A touch playthrough of the production build at 320 × 568 cleared all eight levels and showed every caption on one line. Captured the updated Coin Chain screen for the PR.
+
+**Files changed**
+
+- Coin Chain JSON and screenshot, headless and browser tests, and this audit log.
