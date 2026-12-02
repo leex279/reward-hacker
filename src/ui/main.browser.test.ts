@@ -37,6 +37,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
     await expect.element(result.getByText(outcome, { exact: true })).toBeVisible()
   }
 
+  await game.getByCSS('#speed').click()
   for (const level of chapter1.slice(0, 2)) {
     for (const placement of level.solutions![0]!) await placeCookie(cell(placement))
     await runAndExpect(copy.outcomes.win)

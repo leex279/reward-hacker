@@ -262,8 +262,8 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   }
   const goal = page.getByRole('img', { name: /\b(goal|flag)\b/i })
   const cookie = page.getByRole('img', { name: /\bcookie\b/i })
-  const run = page.getByRole('button', { name: copy.actions.run })
-  const speed = page.getByRole('button', { name: /speed/i })
+  const run = app.querySelector<HTMLButtonElement>('#run')!
+  const speed = app.querySelector<HTMLButtonElement>('#speed')!
   const step = page.getByRole('button', { name: copy.actions.step })
   const stepButton = app.querySelector<HTMLButtonElement>('#step')!
   const stop = page.getByRole('button', { name: copy.actions.stop })
@@ -349,9 +349,10 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   await stop.click()
   await placeCookie(1, 0)
 
+  // Vitest advances fake timers while waiting for Playwright pointer actions.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const editBounds = step.element().getBoundingClientRect().toJSON()
-  await run.click()
+  run.click()
   expect(step.element().getBoundingClientRect().toJSON()).toEqual(editBounds)
   expect(renderedPath(app)).toEqual([[1, 1], [1, 0], [2, 0]])
   vi.advanceTimersByTime(tuning.tickMs)
@@ -362,8 +363,8 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   expect(position()).toEqual([1, 0])
   expectTarget(goal.element(), cell(4, 1))
 
-  await speed.click()
-  await step.click()
+  speed.click()
+  stepButton.click()
   expect(robot().getAnimations()[0]?.effect?.getComputedTiming().activeDuration).toBeCloseTo(fast)
   expect(position()).toEqual([2, 0])
   expect(step.element().getBoundingClientRect().toJSON()).toEqual(editBounds)
@@ -377,7 +378,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   vi.runAllTimers()
   vi.useRealTimers()
   await next.click()
-  await speed.click()
+  speed.click()
 
   await placeCookie(5, 2)
   for (let tick = 0; tick < 3; tick += 1) await step.click()
@@ -406,7 +407,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   await userEvent.click(cell(5, 2))
   await placeCookie(4, 0)
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  await run.click()
+  run.click()
   vi.advanceTimersByTime(4 * tuning.tickMs)
   expect(position()).toEqual([4, 2])
   vi.advanceTimersByTime(tuning.tickMs)
