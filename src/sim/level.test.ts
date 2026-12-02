@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LevelError, parseLevel } from './level'
+import { LevelError, parseLevel, placementError } from './level'
 
 const cookie = { tile: 'cookie', x: 1, y: 0 }
 const draft = {
@@ -12,8 +12,9 @@ const draft = {
 }
 const example = {
   ...draft,
+  hint: 'drag',
   bonus: { kind: 'no_rewards_left', caption: 'Eat everything.' },
-  solution: [cookie],
+  solutions: [[cookie], [{ ...cookie, x: 2 }]],
   exploits: [{ placements: [], outcome: 'broke_something' }],
 }
 
@@ -22,10 +23,11 @@ it('decodes an ASCII map and retains its level design data', () => {
     id: 'fixture',
     name: 'Try It',
     caption: 'Try a cookie.',
+    hint: 'drag',
     tray: { cookie: 1 },
     par: 1,
     bonus: example.bonus,
-    solution: example.solution,
+    solutions: example.solutions,
     exploits: example.exploits,
     width: 4,
     height: 2,
@@ -37,12 +39,12 @@ it('decodes an ASCII map and retains its level design data', () => {
 
 it.each([
   { fields: 'without route metadata', metadata: {} },
-  { fields: 'with only a solution', metadata: { solution: example.solution } },
+  { fields: 'with only solutions', metadata: { solutions: example.solutions } },
   { fields: 'with only exploits', metadata: { exploits: example.exploits } },
 ])('loads a playable draft $fields', ({ metadata }) => {
   const level = parseLevel({ ...draft, ...metadata })
 
-  expect(level.solution).toEqual(metadata.solution)
+  expect(level.solutions).toEqual(metadata.solutions)
   expect(level.exploits).toEqual(metadata.exploits)
 })
 
@@ -50,6 +52,10 @@ it('accepts a coin-collection bonus', () => {
   const bonus = { kind: 'collect_coin', caption: 'Eat the coin.' }
 
   expect(parseLevel({ ...draft, bonus }).bonus).toEqual(bonus)
+})
+
+it('accepts a Run hint without a solution', () => {
+  expect(parseLevel({ ...draft, hint: 'run' }).hint).toBe('run')
 })
 
 it('rejects a non-object level', () => {
@@ -62,6 +68,10 @@ it.each([
   ['a non-string name', { name: 7 }],
   ['a blank caption', { caption: '  ' }],
   ['a long caption', { caption: 'one two three four five six seven eight nine' }],
+  ['an unknown hint', { hint: 'tap' }],
+  ['a non-string hint', { hint: null }],
+  ['a drag hint without a solution', { hint: 'drag' }],
+  ['a drag hint with an empty canonical solution', { hint: 'drag', solutions: [[]] }],
   ['a non-array map', { rows: 'RF' }],
   ['an empty map', { rows: [] }],
   ['a tall map', { rows: ['RF', ...Array.from({ length: 7 }, () => '..')] }],
@@ -86,23 +96,33 @@ it.each([
   ['a winning exploit', { exploits: [{ placements: [], outcome: 'win' }] }],
   ['an unknown exploit outcome', { exploits: [{ placements: [], outcome: 'lost' }] }],
   [
-    'an invalid exploit placement',
-    { exploits: [{ placements: [{ ...cookie, x: 3, y: 1 }], outcome: 'stuck' }] },
+    'a fractional exploit coordinate',
+    { exploits: [{ placements: [{ ...cookie, x: 1.5 }], outcome: 'stuck' }] },
   ],
-  ['a non-array solution', { solution: {} }],
-  ['a non-object placement', { solution: [null] }],
-  ['an unknown placed tile', { solution: [{ ...cookie, tile: 'cake' }] }],
-  ['a fractional coordinate that would alias a floor cell', { solution: [{ ...cookie, y: 0.25 }] }],
-  [
-    'a column left of the row that would alias a floor cell',
-    { rows: ['R...', '...F'], solution: [{ ...cookie, x: -1, y: 1 }] },
-  ],
-  ['a column beyond the row that would alias a floor cell', { solution: [{ ...cookie, x: 4 }] }],
-  ['a tile on a coin', { solution: [{ ...cookie, x: 3, y: 1 }] }],
-  ['overlapping placements with room in the tray', { tray: { cookie: 2 }, solution: [cookie, cookie] }],
-  ['too many tiles for the tray', { solution: [cookie, { ...cookie, x: 2 }] }],
+  ['a non-array solutions list', { solutions: {} }],
+  ['an empty solutions list', { solutions: [] }],
+  ['a non-array solution entry', { solutions: [cookie] }],
+  ['a non-object placement', { solutions: [[null]] }],
+  ['an unknown tile in an alternative solution', { solutions: [[cookie], [{ ...cookie, tile: 'cake' }]] }],
+  ['a fractional coordinate that would alias a floor cell', { solutions: [[{ ...cookie, y: 0.25 }]] }],
 ] as const)('rejects %s', (_name, patch) => {
   expect(() => parseLevel({ ...draft, ...patch })).toThrow(LevelError)
+})
+
+it.each([
+  { kind: 'off the left edge', placements: [{ ...cookie, x: -1, y: 1 }] },
+  { kind: 'off the right edge', placements: [{ ...cookie, x: 4 }] },
+  { kind: 'on a coin', placements: [{ ...cookie, x: 3, y: 1 }] },
+  { kind: 'on the same cell', placements: [cookie, cookie], tray: { cookie: 2 } },
+  { kind: 'exceeding the tray count', placements: [cookie, { ...cookie, x: 2 }] },
+])('keeps declarations $kind and rejects them as moves', ({ placements, tray = draft.tray }) => {
+  const solutions = [placements]
+  const exploits = [{ placements, outcome: 'stuck' }]
+  const level = parseLevel({ ...draft, rows: ['R...', '.#VC', '...F'], tray, solutions, exploits })
+
+  expect(level.solutions).toEqual(solutions)
+  expect(level.exploits).toEqual(exploits)
+  expect(placementError(level, placements)).toEqual(expect.any(String))
 })
 
 describe('shared tuning.json', () => {

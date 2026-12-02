@@ -1,5 +1,6 @@
 import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
+import { measureMobileBoard } from './src/render/board.browser-fixture.ts'
 
 export default defineConfig({
   test: {
@@ -17,12 +18,13 @@ export default defineConfig({
           browser: {
             enabled: true,
             provider: playwright({ contextOptions: { hasTouch: true } }),
-            commands: {
-              tap: ({ iframe }, selector: string) => iframe.locator(selector).tap(),
-            },
             headless: true,
             instances: [{ browser: 'chromium' }],
             viewport: { width: 375, height: 812 },
+            commands: {
+              measureMobileBoard,
+              tap: ({ iframe }, selector: string) => iframe.locator(selector).tap(),
+            },
           },
         },
       },
