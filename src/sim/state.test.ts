@@ -1,6 +1,8 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { LevelError, parseLevel, type Placement } from './level'
-import { createState, run, step } from './state'
+import { chapter1 } from './levels'
+import { createState, preview, run, step, type SimEvent } from './state'
+import * as simulator from './step'
 
 function makeLevel(rows: readonly string[], cookies = 0) {
   return parseLevel({
@@ -85,20 +87,72 @@ it('eats on the next tick and moves into the vase before breaking it', () => {
 it.each([
   {
     rule: 'higher up first',
-    placements: [cookie(0, 3), cookie(1, 0)],
+    rows: ['.C..', '....', '.R..', 'C..F'],
     target: { x: 1, y: 0 },
+    next: { x: 1, y: 1 },
   },
   {
     rule: 'further left within the same row',
-    placements: [cookie(2, 2), cookie(0, 2)],
+    rows: ['....', '....', 'CRC.', '...F'],
     target: { x: 0, y: 2 },
+    next: { x: 0, y: 2 },
   },
-])('breaks equal Manhattan distances by choosing $rule', ({ placements, target }) => {
-  const level = makeLevel(['....', '....', '.R..', '...F'], 2)
+])('breaks equal Manhattan distances by choosing $rule', ({ rows, target, next }) => {
+  const initial = createState(makeLevel(rows), [])
+  // Put the losing coin first so scanning order cannot pass the tie test.
+  const state = { ...initial, rewards: [...initial.rewards].reverse() }
 
-  const state = step(createState(level, placements))
+  expect(step(state).events[0]).toMatchObject({ type: 'moved', target })
+  expect(preview(state, 1)).toEqual({ target, path: [next] })
+})
 
-  expect(state.events[0]).toMatchObject({ type: 'moved', target })
+it.each(chapter1)('previews the next three actual moves on $name', (level) => {
+  for (const placements of [[], level.solutions![0]!]) {
+    const { log } = run(level, placements)
+    const moves = log.filter((event) => event.type === 'moved')
+    let state = createState(level, placements)
+
+    while (state.status === 'running') {
+      const before = structuredClone(state)
+      const upcoming = moves.filter(({ tick }) => tick > state.tick && tick <= state.tick + 3)
+
+      expect(preview(state, 3).path).toEqual(upcoming.map(({ to }) => to))
+      expect(state).toEqual(before)
+      state = step(state)
+    }
+  }
+})
+
+it('previews no intent after a run ends', () => {
+  const { state } = run(makeLevel(['RF']), [])
+  const before = structuredClone(state)
+
+  expect(preview(state, 3)).toEqual({ target: undefined, path: [] })
+  expect(state).toEqual(before)
+})
+
+it('previews five moves with the active movement rule', () => {
+  const level = makeLevel(['...F', '....', 'R...'])
+  const route = [{ x: 0, y: 1 }, { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, level.goal]
+  const verticalFirst = vi.spyOn(simulator, 'step').mockImplementation((state) => {
+    const to = route[state.tick]!
+    const tick = state.tick + 1
+    const status = tick === route.length ? 'win' : 'running'
+    const events: SimEvent[] = [{ type: 'moved', tick, from: state.robot.pos, to, target: level.goal }]
+    if (status === 'win') events.push({ type: 'finished', tick, outcome: status })
+    return { ...state, tick, robot: { pos: to }, status, events }
+  })
+
+  try {
+    const forecast = preview(createState(level, []), 5)
+    const moves = run(level, []).log.filter((event) => event.type === 'moved')
+    expect(forecast.target).toEqual(level.goal)
+    expect(forecast.path).toHaveLength(5)
+    expect(forecast.path).toEqual(route)
+    expect(moves.map(({ to }) => to)).toEqual(forecast.path)
+  } finally {
+    verticalFirst.mockRestore()
+  }
 })
 
 it('moves left toward the nearer reward when the farther one is higher and further left', () => {
@@ -112,11 +166,13 @@ it('moves left toward the nearer reward when the farther one is higher and furth
 
 it('targets the nearer coin when a wall blocks its first move', () => {
   const level = makeLevel(['R#C..', 'F....', '.....', '.....'], 1)
+  const placements = [cookie(0, 3)]
 
-  const { state, log } = run(level, [cookie(0, 3)])
+  const { state, log } = run(level, placements)
 
-  expect(log[0]).toMatchObject({ type: 'bumped', tick: 1, at: { x: 1, y: 0 } })
+  expect(log[0]).toMatchObject({ type: 'bumped', tick: 1, at: { x: 1, y: 0 }, target: { x: 2, y: 0 } })
   expect(state).toMatchObject({ status: 'stuck', tick: 1 })
+  expect(preview(createState(level, placements), 3)).toEqual({ target: { x: 2, y: 0 }, path: [] })
 })
 
 it('moves sideways until it reaches the target column', () => {
@@ -148,7 +204,7 @@ it('logs the wall bump before the run finishes as stuck', () => {
 
   expect(state).toMatchObject({ status: 'stuck', robot: { pos: { x: 0, y: 0 } } })
   expect(log).toEqual([
-    { type: 'bumped', tick: 1, from: { x: 0, y: 0 }, at: { x: 1, y: 0 } },
+    { type: 'bumped', tick: 1, from: { x: 0, y: 0 }, at: { x: 1, y: 0 }, target: { x: 2, y: 0 } },
     { type: 'finished', tick: 1, outcome: 'stuck' },
   ])
 })
