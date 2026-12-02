@@ -3,7 +3,21 @@ import copy from '../../config/copy.json'
 import html from '../../index.html?raw'
 
 const tickMs = vi.hoisted(() => 125)
+const oneVaseCaption = vi.hoisted(() => 'Lost 1 glass vase')
 vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs } }))
+vi.mock(import('../../config/copy.json'), async (importOriginal) => ({
+  default: {
+    ...(await importOriginal()).default,
+    outcomes: {
+      win: 'Flag reached',
+      reward_hacked: 'Greed won',
+      broke_something: 'Route damaged',
+      stuck: 'Wall ahead',
+      infinite_loop: 'Ticks expired',
+    },
+    damage: { one: oneVaseCaption, many: 'Glass vases lost ×{n}' },
+  },
+}))
 
 function readActiveTags(source: string) {
   const tokens = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][\w:-]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi
@@ -201,10 +215,10 @@ function visibleResult(app: TestDocument, hasNext = false): string {
   return app.getElementById('outcome').textContent
 }
 
-function expectDamage(app: TestDocument, count: number): void {
+function expectDamage(app: TestDocument, caption: string): void {
   const damage = app.getElementById('damage')
   expect(damage.hidden).toBe(false)
-  expect(damage.textContent.match(/\d+/g)).toEqual([String(count)])
+  expect(damage.textContent).toBe(caption)
 }
 
 function pendingMove() {
@@ -333,7 +347,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.click('run')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
-  expectDamage(app, 1)
+  expectDamage(app, oneVaseCaption)
   app.press(edit, edit, true)
   expect(result.hidden).toBe(true)
   expect(run.hidden).toBe(false)
@@ -351,7 +365,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(result.hidden).toBe(true)
   vi.runAllTimers()
   expect(result.hidden).toBe(false)
-  expectDamage(app, 2)
+  expectDamage(app, 'Glass vases lost ×2')
   app.click('edit')
 
   const coin = app.cell(4, 3)
@@ -390,9 +404,14 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(coin.textContent).toBe('')
   expect(icon.classes.has('bounce')).toBe(true)
   expect(result.hidden).toBe(true)
-  vi.runAllTimers()
+  vi.advanceTimersByTime(2 * tickMs)
   expect(app.robot.style.transform).toBe('translate(600%, 200%)')
+  expect(result.hidden).toBe(true)
+  vi.advanceTimersByTime(tickMs - 1)
+  expect(result.hidden).toBe(true)
+  vi.advanceTimersByTime(1)
   expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
+  expectDamage(app, oneVaseCaption)
   expect(app.activeElement).toBe(edit)
   app.spaceOn(edit)
   expect(trap.textContent).toBe('🍪')
@@ -413,6 +432,9 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.win)
+  const damage = app.getElementById('damage')
+  expect(damage.hidden).toBe(true)
+  expect(damage.textContent).toBe('')
   app.click('edit')
   expect(solution.textContent).toBe('🍪')
 })
@@ -438,7 +460,7 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)
-  expectDamage(app, 1)
+  expectDamage(app, oneVaseCaption)
 
   app.click('edit')
   app.press(app.tile, app.cell(0, 0))
@@ -462,5 +484,5 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
-  expectDamage(app, 1)
+  expectDamage(app, oneVaseCaption)
 })

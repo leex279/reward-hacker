@@ -920,3 +920,22 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.test.ts`, `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 35 — 2026-12-02 — Verify configured captions, visibility, and reveal timing (#29)
+
+**Prompt**
+
+> In the existing Shiny failed-run-then-clean-retry flow in app.test.ts, assert the full visible vase caption after the trap and assert that the caption is hidden and empty on the clean win.
+
+**Executed and verified**
+
+- Continued draft PR #47. The existing app flows use distinctive configured headings and vase templates. The Shiny test checks the full caption after the trap, the hidden and empty caption on a clean win, and the reveal after the final movement interval.
+- All 21 focused UI tests passed in scratch. Seven renderer probes failed at their intended assertions, covering bare counts, stale captions, a dropped singular count, inlined copy, and early reveal.
+- At 375 px the Chromium layout assertions passed on the shipped markup and rejected `visibility:hidden` on either paragraph. Captured the clean Shiny win at 375 × 812 for the screenshot comment.
+- The frozen install, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all three levels and printed two warnings about alternate winning placements.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, `src/ui/result.browser.test.ts`, and this audit log.

@@ -4,7 +4,8 @@ import { OUTCOMES } from '../sim/model'
 import { copy, damageLine } from './copy'
 import './style.css'
 
-function expectSingleLine(element: HTMLElement): void {
+function expectVisibleSingleLine(element: HTMLElement): void {
+  expect(element.checkVisibility({ opacityProperty: true, visibilityProperty: true }), element.id).toBe(true)
   const text = document.createRange()
   text.selectNodeContents(element)
   expect(text.getClientRects().length, element.textContent).toBe(1)
@@ -22,11 +23,11 @@ it('renders each result heading and vase caption on one line at 375 px', () => {
   result.hidden = false
   for (const outcome of OUTCOMES) {
     heading.textContent = copy.outcomes[outcome]
-    expectSingleLine(heading)
+    expectVisibleSingleLine(heading)
   }
   damage.hidden = false
   for (const count of [1, 2]) {
     damage.textContent = damageLine(count)
-    expectSingleLine(damage)
+    expectVisibleSingleLine(damage)
   }
 })
