@@ -919,3 +919,22 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Game reducer, UI tests, spec, audit log, and three PR screenshots.
+
+---
+
+## Entry 35 — 2026-12-02 — Keep the Run cue visible in forced colors (#33)
+
+**Prompt**
+
+> Give the Run cue a visible treatment in forced-colors mode (for example an outline or border colour that forced colors keeps). Do the same for the static reduced-motion ring.
+
+**Executed and verified**
+
+- Continued draft PR #52 from `969a9ac`. The Run cue uses an outline and pulses by changing its offset. The ring follows the system palette and the existing reduced-motion rule keeps it still. [CSS Color Adjustment §3.1](https://www.w3.org/TR/2022/CR-css-color-adjust-1-20220210/#forced-colors-properties)
+- The new forced-colors checks failed on the original CSS with motion enabled and disabled. Both passed on the updated production build in scratch Chromium. Separate probes caught a stationary pulse and a pulse left on under reduced motion.
+- At 375 × 667, both forced-colors modes showed a visible ring, one tap reached the result, and Tab still showed the keyboard focus outline. Replaced the L1 screenshot in the PR evidence with the forced-colors pulse.
+- The frozen install, `pnpm typecheck`, `pnpm build`, and all four focused app tests passed. `pnpm solve` verified all three levels with two expected alternative-placement warnings.
+
+**Files changed**
+
+- Cue styles, Chromium tests, spec, audit log, and the L1 PR screenshot.

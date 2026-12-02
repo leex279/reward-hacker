@@ -56,7 +56,7 @@
   - 60 s (L3, "Shiny"): a 🪙 coin is placed next to a vase. The first Run almost certainly ends in "Reward hacked!", which teaches the core joke and the rule "nearest reward wins".
 - **Tutorial form:** the levels themselves, a ghost hand on L2, and one-line captions above the board (max 8 words). No text walls, no modal tutorial.
 - The L2 cue returns when the player goes back to editing until a drag demonstration finishes or the player places a tile.
-- With reduced motion enabled, Run has a static ring and the hand points at the drop cell.
+- The Run ring follows the system palette in forced colors. With reduced motion enabled, the ring stays still and the hand points at the drop cell.
 
 ## 6. Content and config
 

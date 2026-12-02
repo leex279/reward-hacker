@@ -22,7 +22,15 @@ function expectNoModal(doc: Document): void {
   expect(Array.from(dialogs).some(visible)).toBe(false)
 }
 
-async function openGame(motion: 'no-preference' | 'reduce') {
+function expectRunRing(run: HTMLElement): void {
+  const view = run.ownerDocument.defaultView!
+  const { outlineStyle, outlineWidth, outlineColor } = view.getComputedStyle(run)
+  expect(outlineStyle).not.toBe('none')
+  expect(Number.parseFloat(outlineWidth)).toBeGreaterThan(0)
+  expect(outlineColor).not.toBe(view.getComputedStyle(run.ownerDocument.body).backgroundColor)
+}
+
+async function openGame(motion: 'no-preference' | 'reduce', forcedColors: 'none' | 'active' = 'none') {
   const session = cdp()
   const frame = document.createElement('iframe')
   frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0'
@@ -32,7 +40,12 @@ async function openGame(motion: 'no-preference' | 'reduce') {
     await session.send('Emulation.setTouchEmulationEnabled', { enabled: false })
   })
   await session.send('Emulation.setTouchEmulationEnabled', { enabled: true })
-  await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: motion }] })
+  await session.send('Emulation.setEmulatedMedia', {
+    features: [
+      { name: 'prefers-reduced-motion', value: motion },
+      { name: 'forced-colors', value: forcedColors },
+    ],
+  })
 
   const loaded = new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), { once: true }))
   // Vitest serves its own tester at the root URL.
@@ -85,13 +98,30 @@ async function runAndEdit(game: GamePage): Promise<void> {
   await game.tap(game.edit)
 }
 
-async function pauseDrag(hand: Element): Promise<Animation> {
-  const drag = hand.getAnimations()[0]!
-  expect(drag).toBeDefined()
-  drag.pause()
-  await drag.ready
-  return drag
+async function pauseAnimation(element: Element): Promise<Animation> {
+  const animation = element.getAnimations()[0]!
+  expect(animation).toBeDefined()
+  animation.pause()
+  await animation.ready
+  return animation
 }
+
+it.each(['no-preference', 'reduce'] as const)('shows the Run ring in forced colors with motion set to %s', async (motion) => {
+  const { doc, run } = await openGame(motion, 'active')
+  const view = doc.defaultView!
+  expect(view.matchMedia('(forced-colors: active)').matches).toBe(true)
+  expectRunRing(run)
+
+  if (motion === 'reduce') {
+    expect(run.getAnimations()).toHaveLength(0)
+  } else {
+    const pulse = await pauseAnimation(run)
+    pulse.currentTime = 0
+    const startOffset = view.getComputedStyle(run).outlineOffset
+    pulse.currentTime = Number(pulse.effect!.getTiming().duration) / 2
+    expect(view.getComputedStyle(run).outlineOffset).not.toBe(startOffset)
+  }
+})
 
 it('runs on the first touch and completes an interrupted cookie demonstration on retry', { timeout: 10_000 }, async () => {
   const game = await openGame('no-preference')
@@ -99,15 +129,15 @@ it('runs on the first touch and completes an interrupted cookie demonstration on
   expect(run.getAnimations()[0]?.effect?.getTiming().iterations).toBe(Infinity)
   const { tile, target } = await enterDetour(game)
 
-  const interrupted = await pauseDrag(hand)
+  const interrupted = await pauseAnimation(hand)
   interrupted.currentTime = Number(interrupted.effect!.getTiming().duration) / 4
   await tap(run)
   expect(visible(hand)).toBe(false)
   await tap(run)
-  await pauseDrag(hand)
+  await pauseAnimation(hand)
 
   await runAndEdit(game)
-  const drag = await pauseDrag(hand)
+  const drag = await pauseAnimation(hand)
   const { duration, iterations } = drag.effect!.getTiming()
   expect(iterations).toBe(1)
   const middle = Number(duration) / 2
@@ -135,7 +165,7 @@ it('restores a static reduced-motion hand on retry and allows a tap through it',
   const game = await openGame('reduce')
   const { run, hand, tap } = game
   expect(run.getAnimations()).toHaveLength(0)
-  expect(game.doc.defaultView!.getComputedStyle(run).boxShadow).not.toBe('none')
+  expectRunRing(run)
   const { tile, target } = await enterDetour(game)
   expect(hand.getAnimations()).toHaveLength(0)
   expect(distance(hand, target)).toBeLessThan(1)

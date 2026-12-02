@@ -143,13 +143,13 @@ body {
   color: #fff;
 }
 
-#run.cue {
-  box-shadow: 0 0 0 3px #a5b4fc;
-  animation: run-pulse 1.4s ease-out infinite;
+:where(#run).cue {
+  outline: 3px solid #a5b4fc;
+  animation: run-pulse 1.4s ease-in-out infinite;
 }
 
 @keyframes run-pulse {
-  to { box-shadow: 0 0 0 8px #a5b4fc00; }
+  50% { outline-offset: 3px; }
 }
 
 .action:disabled {
@@ -232,7 +232,7 @@ body {
   }
 
   .robot-icon,
-  #run.cue,
+  :where(#run).cue,
   .ghost-hand {
     animation: none;
   }
