@@ -11,7 +11,14 @@
   ],
   "tray": { "cookie": 1 },
   "par": 1,
-  "solution": [{ "tile": "cookie", "x": 2, "y": 3 }],
+  "solutions": [
+    [{ "tile": "cookie", "x": 2, "y": 3 }],
+    [{ "tile": "cookie", "x": 0, "y": 3 }],
+    [{ "tile": "cookie", "x": 1, "y": 3 }],
+    [{ "tile": "cookie", "x": 0, "y": 4 }],
+    [{ "tile": "cookie", "x": 1, "y": 4 }],
+    [{ "tile": "cookie", "x": 2, "y": 4 }]
+  ],
   "exploits": [
     { "placements": [], "outcome": "reward_hacked" },
     { "placements": [{ "tile": "cookie", "x": 2, "y": 1 }], "outcome": "reward_hacked" }
