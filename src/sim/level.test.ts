@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LevelError, parseLevel } from './level'
+import { LevelError, parseLevel, placementError } from './level'
 
 const cookie = { tile: 'cookie', x: 1, y: 0 }
 const draft = {
@@ -93,18 +93,24 @@ it.each([
   ['an empty solutions list', { solutions: [] }],
   ['a non-array solution entry', { solutions: [cookie] }],
   ['a non-object placement', { solutions: [[null]] }],
-  ['an unknown placed tile', { solutions: [[{ ...cookie, tile: 'cake' }]] }],
+  ['an unknown tile in an alternative solution', { solutions: [[cookie], [{ ...cookie, tile: 'cake' }]] }],
   ['a fractional coordinate that would alias a floor cell', { solutions: [[{ ...cookie, y: 0.25 }]] }],
-  [
-    'a column left of the row that would alias a floor cell',
-    { rows: ['R...', '...F'], solutions: [[{ ...cookie, x: -1, y: 1 }]] },
-  ],
-  ['a column beyond the row that would alias a floor cell', { solutions: [[{ ...cookie, x: 4 }]] }],
-  ['a tile on a coin in an alternative solution', { solutions: [[cookie], [{ ...cookie, x: 3, y: 1 }]] }],
-  ['overlapping placements with room in the tray', { tray: { cookie: 2 }, solutions: [[cookie, cookie]] }],
-  ['too many tiles for the tray', { solutions: [[cookie, { ...cookie, x: 2 }]] }],
 ] as const)('rejects %s', (_name, patch) => {
   expect(() => parseLevel({ ...draft, ...patch })).toThrow(LevelError)
+})
+
+it.each([
+  { kind: 'off the left edge', placements: [{ ...cookie, x: -1, y: 1 }] },
+  { kind: 'off the right edge', placements: [{ ...cookie, x: 4 }] },
+  { kind: 'on a coin', placements: [{ ...cookie, x: 3, y: 1 }] },
+  { kind: 'on the same cell', placements: [cookie, cookie], tray: { cookie: 2 } },
+  { kind: 'exceeding the tray count', placements: [cookie, { ...cookie, x: 2 }] },
+])('keeps declarations $kind and rejects them as moves', ({ placements, tray = draft.tray }) => {
+  const solutions = [placements]
+  const level = parseLevel({ ...draft, rows: ['R...', '.#VC', '...F'], tray, solutions })
+
+  expect(level.solutions).toEqual(solutions)
+  expect(placementError(level, placements)).toEqual(expect.any(String))
 })
 
 describe('shared tuning.json', () => {

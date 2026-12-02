@@ -91,14 +91,11 @@ export function checkLevel({ level, par, solutions }: SolveResult): Check {
     for (const [index, win] of declared.entries()) {
       if (solutions.some((solution) => compareSolutions(solution, win) === 0)) continue
       if (index === 0) errors.push('declared solution does not win')
-      else warnings.push(`declared win ${formatSolution(win)} no longer wins`)
+      warnings.push(`declared win ${formatSolution(win)} no longer wins`)
     }
 
-    const undeclared = solutions.filter((solution) => !declared.some((win) => compareSolutions(solution, win) === 0))
-    const count = undeclared.length
-    if (count > 0) {
-      warnings.push(`${count} undeclared winning placement${count === 1 ? '' : 's'}: ${undeclared.map(formatSolution).join(' | ')}`)
-    }
+    const count = solutions.filter((solution) => !declared.some((win) => compareSolutions(solution, win) === 0)).length
+    if (count > 0) warnings.push(`${count} undeclared winning placement${count === 1 ? '' : 's'}`)
   }
   return { errors, warnings }
 }

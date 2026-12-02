@@ -124,28 +124,40 @@ it('lists every win when --all-solutions has no level IDs', () => {
 
 it('reports only the levels named by ID and leaves shortest-win warnings non-fatal', () => {
   const { status, stdout, stderr } = runSolve([choice.id, straight.id], fixtures)
-  const warning = lineFor(stderr, choice.id)
 
   expect(status, stderr).toBe(0)
   expect(reportIds(stdout)).toEqual([choice.id, straight.id])
   expect(placedTiles(lineFor(stdout, choice.id))).toEqual(['cookie(0,0)', 'cookie(0,2)'])
-  expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
-  expect(warning).toMatch(/\b1\b\s+undeclared\b/i)
+  expect(reportIds(stderr)).toEqual([choice.id])
+  expect(stderr).toMatch(/\b1\b/)
 })
 
-it('reports minimum par and lists undeclared wins alongside an above-par declaration', () => {
+it('reports minimum par and the undeclared win count alongside an above-par declaration', () => {
   const { status, stdout, stderr } = runSolve([longer.id], fixtures)
   const summary = lineFor(stdout, longer.id)
   const warning = lineFor(stderr, longer.id)
 
   expect(reportedPar(summary)).toBe(1)
-  expect(summary).toMatch(/\b4\b[^\d\r\n]*\b(?:solutions?|wins?|winning placements?)\b/i)
+  expect(summary).toMatch(/\b4\b/)
   expect(placedTiles(summary)).toEqual(['cookie(0,0)'])
   expect(summary).toMatch(/\b3\b/)
-  expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
-  expect(warning).toMatch(/\b3\b\s+undeclared\b/i)
-  expect(placedTiles(warning)).toEqual(['cookie(0,0)', 'cookie(0,0)', 'cookie(0,0)', 'cookie(2,0)', 'cookie(3,0)'])
+  expect(reportIds(stderr)).toEqual([longer.id])
+  expect(warning.match(/\b\d+\b/g)).toEqual(['3'])
   expect(status, stderr).toBe(0)
+})
+
+it('reports a declared placement on a wall and continues checking the catalog', () => {
+  const walled = {
+    ...choice,
+    rows: ['...', 'RVF', '#..'],
+    solutions: [...choice.solutions, [{ tile: 'cookie', x: 0, y: 2 }]],
+  }
+  const { status, stdout, stderr } = runSolve([], [walled, straight])
+
+  expect(status, stderr).toBe(0)
+  expect(reportIds(stdout)).toEqual([choice.id, straight.id])
+  expect(reportIds(stderr)).toEqual([choice.id])
+  expect(placedTiles(stderr)).toEqual(['cookie(0,2)'])
 })
 
 it('lists above-par wins when --all-solutions precedes a requested ID', () => {
@@ -167,15 +179,16 @@ it('rejects an unknown requested level ID', () => {
 
 it('reports all six one-cookie wins for Shiny and zero warnings for L1–L3', () => {
   const id = 'ch1-03'
-  const { status, stdout, stderr } = runSolve(['ch1-01', 'ch1-02', id])
+  const { status, stdout, stderr } = runSolve([])
   const summary = lineFor(stdout, id)
 
   expect(status, stderr).toBe(0)
+  expect(lineFor(stdout, 'ch1-01')).not.toBe('')
+  expect(lineFor(stdout, 'ch1-02')).not.toBe('')
   expect(summary).toMatch(/\bsolvable\b/i)
   expect(reportedPar(summary)).toBe(1)
   expect(placedTiles(summary)).toEqual([
     'cookie(0,3)', 'cookie(0,4)', 'cookie(1,3)', 'cookie(1,4)', 'cookie(2,3)', 'cookie(2,4)',
   ])
-  expect(stdout).toMatch(/\b0 warnings\b/i)
-  expect(stderr).not.toMatch(/\bwarn(?:ing)?\b/i)
+  expect(stderr.trim()).toBe('')
 })

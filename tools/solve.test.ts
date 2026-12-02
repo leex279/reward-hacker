@@ -39,24 +39,37 @@ describe('level checks', () => {
 
     expect(checkLevel(result)).toEqual({
       errors: [],
-      warnings: [expect.stringMatching(/declared win.*\(\s*0,\s*2\s*\).*no longer wins/)],
+      warnings: [expect.stringMatching(/\(\s*0\s*,\s*2\s*\)/)],
     })
   })
 
   it('warns about an undeclared win', () => {
     const result = solve(parseLevel({ ...bypass, solutions: [bypassWins[0]] }))
 
-    expect(checkLevel(result)).toEqual({
-      errors: [],
-      warnings: [expect.stringMatching(/1 undeclared winning placement\b.*\(\s*0,\s*2\s*\)/)],
-    })
+    expect(checkLevel(result)).toEqual({ errors: [], warnings: [expect.stringMatching(/\b1\b/)] })
   })
 
-  it('rejects a losing canonical solution even when par and other wins match', () => {
-    const result = solve(parseLevel({ ...bypass, solutions: [[cookie(1, 0)], ...bypassWins] }))
+  it('reports both differences when the win count and par match', () => {
+    const solutions = [bypassWins[0], [cookie(1, 0)]]
+    const result = solve(parseLevel({ ...bypass, solutions }))
+    const { errors, warnings } = checkLevel(result)
+    const stale = /\(\s*1\s*,\s*0\s*\)/
 
     expect(result.par).toBe(bypass.par)
-    expect(checkLevel(result)).toEqual({ errors: ['declared solution does not win'], warnings: [] })
+    expect(result.solutions).toHaveLength(solutions.length)
+    expect(errors).toHaveLength(0)
+    expect(warnings).toHaveLength(2)
+    expect(warnings.some((warning) => stale.test(warning))).toBe(true)
+    expect(warnings.find((warning) => !stale.test(warning))).toMatch(/\b1\b/)
+  })
+
+  it('fails and identifies a losing canonical solution when par and other wins match', () => {
+    const result = solve(parseLevel({ ...bypass, solutions: [[cookie(1, 0)], ...bypassWins] }))
+    const { errors, warnings } = checkLevel(result)
+
+    expect(result.par).toBe(bypass.par)
+    expect(errors).toHaveLength(1)
+    expect(warnings).toEqual([expect.stringMatching(/\(\s*1\s*,\s*0\s*\)/)])
   })
 
   it('accepts multiple wins in a draft with no declared solutions', () => {

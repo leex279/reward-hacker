@@ -899,3 +899,27 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `config/levels/ch1-01.json` through `ch1-03.json`, level parser and solver, their tests, README, spec, and this audit log.
+
+---
+
+## Entry 34 — 2026-12-02 — Report stale level declarations (#16)
+
+**Prompt**
+
+> Let a declared win invalidated by a layout edit (for example a wall on the declared cell) reach the solver so it can warn about the stale placement. Do not validate declared solutions as legal moves at parse time. Keep strict validation for actual player moves, and compare stale declarations against the computed wins. Add a CLI fixture with a wall on a declared cell.
+
+> Emit the missing-win warning for the first accepted entry too. A lost first entry with matching par and no other problem currently fails with a generic error and zero warnings. Make it report the stale coordinates.
+
+> Shrink the default undeclared-win warning to the level ID and the count. Keep the full placement listing for `--all-solutions`.
+
+**Executed and verified**
+
+- Share placement shape checks between declarations and moves. Compare well-formed declared placements with the current wins in the solver. Actual moves and exploit fixtures also require legal board and tray placements.
+- Warn with the placements for every stale declaration. A stale canonical entry also fails the check. Report undeclared wins by count and list every win through `--all-solutions`.
+- The revised tests exposed eight failures on `a0b9cab`. With the fix, the frozen install, `pnpm typecheck`, `pnpm build`, and all 108 focused tests passed in scratch. `pnpm solve` reported three levels, zero failures, and zero warnings.
+- A scratch wall at Shiny's (0,4) produced one coordinate warning and let the catalog finish. Moving the stale declaration to the first slot also failed the check. The 9 × 7 fixture reported 37,881 undeclared wins in 52 bytes of stderr.
+- Skipping comparison for equal counts failed the new mismatch test. Removing a win and its declaration from Detour still left the solver warning-free, and the catalog test caught the missing fourth placement. Rewording both diagnostics and the summary warning count passed all 20 solver and CLI tests.
+
+**Files changed**
+
+- The level parser, solver checks, parser, catalog and CLI tests, README, spec, and this audit log.

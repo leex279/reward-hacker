@@ -24,7 +24,7 @@ export type Level = Grid & {
   readonly tray: Tray
   readonly par: number
   readonly bonus?: Bonus
-  /** Every accepted winning placement, with the canonical one first. */
+  /** Accepted wins with the canonical one first. The solver checks them against the current board. */
   readonly solutions?: readonly (readonly Placement[])[]
   readonly exploits?: readonly Exploit[]
 }
@@ -76,6 +76,14 @@ function isTileKind(value: unknown): value is TileKind {
   return TILE_KINDS.some((tile) => tile === value)
 }
 
+function placementShapeError(value: unknown): string | undefined {
+  if (!isObject(value)) return 'must be an object'
+  const { tile, x, y } = value
+  if (!isTileKind(tile)) return 'must use a known tile kind'
+  if (!isInteger(x) || !isInteger(y)) return 'coordinates must be integers'
+  return undefined
+}
+
 export function placementError(level: PlacementBoard, placements: unknown): string | undefined {
   if (!Array.isArray(placements)) return 'placements must be an array'
 
@@ -83,11 +91,10 @@ export function placementError(level: PlacementBoard, placements: unknown): stri
   const used: Partial<Record<TileKind, number>> = {}
   for (const [index, placement] of placements.entries()) {
     const field = `placement ${index + 1}`
-    if (!isObject(placement)) return `${field} must be an object`
+    const error = placementShapeError(placement)
+    if (error !== undefined) return `${field} ${error}`
 
-    const { tile, x, y } = placement
-    if (!isTileKind(tile)) return `${field} must use a known tile kind`
-    if (!isInteger(x) || !isInteger(y)) return `${field} coordinates must be integers`
+    const { tile, x, y } = placement as Placement
     const location = `${field} at (${x}, ${y})`
     if (x < 0 || x >= level.width || y < 0 || y >= level.height) {
       return `${location} is outside the grid`
@@ -105,7 +112,7 @@ export function placementError(level: PlacementBoard, placements: unknown): stri
   return undefined
 }
 
-function readPlacements(value: unknown, level: PlacementBoard, field: string): readonly Placement[] {
+function readLegalPlacements(value: unknown, level: PlacementBoard, field: string): readonly Placement[] {
   const error = placementError(level, value)
   if (error !== undefined) throw new LevelError(`${field}: ${error}`)
   return value as readonly Placement[]
@@ -172,10 +179,18 @@ function parseBonus(value: unknown, field: string): Bonus {
   return { kind, caption: readText(bonus.caption, `${field}.caption`) }
 }
 
-function parseSolutions(value: unknown, level: PlacementBoard, field: string): readonly (readonly Placement[])[] {
+function parseSolutions(value: unknown, field: string): readonly (readonly Placement[])[] {
   const entries = readArray(value, field)
   if (entries.length === 0) throw new LevelError(`${field} must not be empty`)
-  return Array.from(entries, (entry, index) => readPlacements(entry, level, `${field}[${index}]`))
+  return Array.from(entries, (entry, index) => {
+    const solutionField = `${field}[${index}]`
+    const placements = readArray(entry, solutionField)
+    for (const [placementIndex, placement] of placements.entries()) {
+      const error = placementShapeError(placement)
+      if (error !== undefined) throw new LevelError(`${solutionField}: placement ${placementIndex + 1} ${error}`)
+    }
+    return placements as readonly Placement[]
+  })
 }
 
 function parseExploits(value: unknown, level: PlacementBoard, id: string): readonly Exploit[] {
@@ -187,7 +202,7 @@ function parseExploits(value: unknown, level: PlacementBoard, id: string): reado
     if (outcome === undefined || outcome === 'win') {
       throw new LevelError(`${field}.outcome must be a failure outcome`)
     }
-    return { placements: readPlacements(exploit.placements, level, `${field}.placements`), outcome }
+    return { placements: readLegalPlacements(exploit.placements, level, `${field}.placements`), outcome }
   })
 }
 
@@ -218,7 +233,7 @@ export function parseLevel(value: unknown): Level {
     caption,
     par,
     bonus: bonus === undefined ? undefined : parseBonus(bonus, `${id}: bonus`),
-    solutions: solutions === undefined ? undefined : parseSolutions(solutions, board, `${id}: solutions`),
+    solutions: solutions === undefined ? undefined : parseSolutions(solutions, `${id}: solutions`),
     exploits: exploits === undefined ? undefined : parseExploits(exploits, board, id),
   }
 }
