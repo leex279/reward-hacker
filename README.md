@@ -32,9 +32,13 @@ Unsolvable levels, par mismatches, losing canonical solutions, and illegal explo
 
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 
-Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run, Esc to stop and Z to undo. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. A win unlocks **Next level** when another level is available.
+The bubble shows the robot's next target. Numbered dots mark its next three moves while you edit and during playback. A cell can show two dots if the robot returns to it.
 
-Use **Mute** to turn run sounds off or back on. The game remembers the setting. Breaking a vase vibrates on supported devices.
+Each **Step** advances one tick, including the first press from Edit. Playback stays paused between presses, and the final tick opens the result. While paused, press **Run** to resume or **Stop** to return to Edit with your tiles in place.
+
+Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. A win unlocks **Next level** when another level is available.
+
+Use **Mute** to turn playback sounds off or back on. The game remembers the setting. Breaking a vase vibrates on supported devices.
 
 ## Code and config
 

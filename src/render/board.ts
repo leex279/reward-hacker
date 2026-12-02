@@ -1,5 +1,5 @@
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
-import type { RewardKind, SimEvent, SimState, Terrain } from '../sim/state'
+import type { Intent, RewardKind, SimEvent, SimState, Terrain } from '../sim/state'
 import { bindButton } from './button'
 
 const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
@@ -35,33 +35,59 @@ export function createBoard(
 
   const robot = document.createElement('div')
   robot.className = 'robot'
-  robot.setAttribute('aria-hidden', 'true')
   const icon = document.createElement('span')
   icon.className = 'robot-icon'
+  icon.setAttribute('aria-hidden', 'true')
   icon.textContent = '🤖'
-  robot.append(icon)
+  const bubble = document.createElement('span')
+  bubble.className = 'thought-bubble'
+  bubble.setAttribute('role', 'img')
+  robot.append(icon, bubble)
   board.append(...cells.map(({ cell }) => cell), robot)
   root.replaceChildren(board)
 
+  let movement: Animation | undefined
   let pendingImpact: (() => void) | undefined
 
-  function finishImpact(): void {
+  function finishMovement(): void {
+    if (movement?.playState === 'running') movement.finish()
     pendingImpact?.()
   }
 
-  function paint(state: SimState, overlay?: EditOverlay): void {
-    // Settle the prior impact before assigning the robot its next destination.
-    if (overlay === undefined) finishImpact()
-    else pendingImpact = undefined
+  function finishImpact(): void {
+    if (pendingImpact !== undefined) finishMovement()
+  }
+
+  function paint(state: SimState, intent: Intent, overlay?: EditOverlay): void {
+    // Visit the previous destination before starting the next move.
+    if (overlay !== undefined) pendingImpact = undefined
+    finishMovement()
     board.classList.toggle('editing', overlay !== undefined)
     const { x, y } = state.robot.pos
     robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
+    const move = robot.getAnimations()[0]
+    movement = move
 
     const broke = state.events.find((event) => event.type === 'broke')
     const breaking = broke && cellIndex(broke.pos, width)
-    const move = broke && robot.getAnimations()[0]
 
     const rewards = new Map(state.rewards.map(({ pos, kind }) => [cellIndex(pos, width), kind]))
+    const target = intent.target && cellIndex(intent.target, width)
+    bubble.hidden = target === undefined
+    if (target !== undefined) {
+      const reward = rewards.get(target)
+      const terrain = state.cells[target]!
+      bubble.textContent = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
+      bubble.setAttribute('aria-label', `Robot target: ${reward ?? terrain}`)
+    }
+
+    const path = new Map<number, string>()
+    for (const [order, pos] of intent.path.entries()) {
+      const index = cellIndex(pos, width)
+      const dot = '❶❷❸'[order] ?? String(order + 1)
+      const previous = path.get(index)
+      path.set(index, previous === undefined ? dot : `${previous} ${dot}`)
+    }
     const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
     const cursor = overlay && cellIndex(overlay.cursor, width)
     const robotIndex = cellIndex(state.robot.pos, width)
@@ -80,7 +106,6 @@ export function createBoard(
         const reveal = () => {
           if (pendingImpact !== reveal) return
           pendingImpact = undefined
-          if (move?.playState === 'running') move.finish()
           paintCell()
           onImpact?.(broke)
         }
@@ -90,6 +115,9 @@ export function createBoard(
       } else {
         paintCell()
       }
+      const dots = path.get(index) ?? ''
+      cell.dataset.intent = dots
+      cell.classList.toggle('intent', dots.length > 0)
       cell.classList.toggle('placed', placed.has(index))
       cell.classList.toggle('cursor', index === cursor)
     }

@@ -75,9 +75,9 @@
 - **2D / 3D:** 2D.
 - **Input:**
   - Pointer and touch: tap a tray tile, then tap a cell, or drag. Tap a placed tile to pick it back up.
-  - Keyboard: arrows to move the cursor, Space to place or remove, R to run, Esc to stop, Z to undo.
+  - Keyboard: arrows to move the cursor, Space to place or remove, R to run or resume, S to step, Esc to stop, Z to undo.
 - **Orientation:** responsive, portrait-first. Boards are at most 9 × 7 cells, and cells stay at least 40 px on a 375 px wide phone.
-- **Sound and haptics:** Run sounds are synthesized with Web Audio after a player gesture. Moving and eating each have a cue. The crash cue and supported vibration arrive as the broken vase appears. A win sounds with the result. Mute is remembered across visits, and vibration still works while muted.
+- **Sound and haptics:** Playback sounds are synthesized with Web Audio after a player gesture. Moving and eating each have a cue. The crash cue and supported vibration arrive as the broken vase appears. A win sounds with the result. Mute is remembered across visits, and vibration still works while muted.
 
 ## 8. Budgets
 

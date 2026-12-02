@@ -21,7 +21,7 @@ function mountBoard(width: number, height: number): HTMLElement {
 
   const level = parseLevel(boardFixture(width, height))
   const state = createState(level, [])
-  createBoard(playfield, state.grid, () => {}).paint(state)
+  createBoard(playfield, state.grid, () => {}).paint(state, { target: level.goal, path: [{ x: 1, y: 0 }] })
   return playfield.querySelector<HTMLElement>('.board')!
 }
 

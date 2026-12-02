@@ -5,7 +5,7 @@ import { cueEvents, fakeAudio } from './feedback.test-support'
 
 const { step, munch, crash, win } = cueEvents
 const { from, to } = step
-const bumped = { type: 'bumped', tick: 1, from, at: to } satisfies SimEvent
+const bumped = { type: 'bumped', tick: 1, from, at: to, target: { x: 2, y: 0 } } satisfies SimEvent
 const finished = (outcome: Outcome): SimEvent => ({ type: 'finished', tick: 1, outcome })
 
 it.each(Object.entries(cueEvents))('maps the event for %s', (cue, event) => {
