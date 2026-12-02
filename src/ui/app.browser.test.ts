@@ -50,12 +50,6 @@ function tickEffects(robot: Element, duration: number): Animation[] {
   return effects
 }
 
-async function finishEffects(effects: Animation[]): Promise<void> {
-  const finished = effects.map((effect) => effect.finished)
-  for (const effect of effects) effect.finish()
-  await Promise.all(finished)
-}
-
 it('keeps an active tick at one pace and applies both pointer speed changes at tick boundaries', async () => {
   const { app, controls, speed, expectSpeed } = await mountApp()
   const doc = app.document
@@ -64,6 +58,11 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
   const result = doc.querySelector<HTMLElement>('#result')!
   const cellCenter = (x: number) => centerX(doc.querySelector(`.cell[data-x="${x}"][data-y="1"]`)!)
   const advance = (ms: number) => vi.advanceTimersByTime(ms)
+  const arrivedAt = async (effects: Animation[]) => {
+    await Promise.all(effects.map((effect) => effect.finished))
+    await new Promise<number>((resolve) => app.requestAnimationFrame(resolve))
+    return centerX(robot)
+  }
 
   expect(base).toBeGreaterThanOrEqual(350)
   expect(base).toBeLessThanOrEqual(450)
@@ -94,16 +93,14 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
     expect(centerX(robot)).toBeCloseTo(midpoint, 0)
     advance(Math.floor(duration) - elapsed - 1)
     expect(centerX(robot)).toBeCloseTo(midpoint, 0)
-    await finishEffects(effects)
-    expect(centerX(robot)).toBeCloseTo(cellCenter(x + 1), 0)
+    for (const effect of effects) effect.play()
+    expect(await arrivedAt(effects)).toBeCloseTo(cellCenter(x + 1), 0)
     advance(1)
   }
 
-  await finishEffects(tickEffects(robot, base))
-  expect(centerX(robot)).toBeCloseTo(cellCenter(3), 0)
+  expect(await arrivedAt(tickEffects(robot, base))).toBeCloseTo(cellCenter(3), 0)
   advance(base)
-  await finishEffects(tickEffects(robot, base))
-  expect(centerX(robot)).toBeCloseTo(cellCenter(4), 0)
+  expect(await arrivedAt(tickEffects(robot, base))).toBeCloseTo(cellCenter(4), 0)
   advance(base - 1)
   expect(result.hidden).toBe(true)
   advance(1)
