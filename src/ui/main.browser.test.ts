@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished } from 'vitest'
-import { locators, page, userEvent, type Locator } from 'vitest/browser'
+import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
 import { chapter1 } from '../sim/levels'
 import type { Pos } from '../sim/model'
 import { copy } from './copy'
@@ -61,4 +61,16 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await expect.element(winningCell).toBeEmptyDOMElement()
   await placeCookie(cell({ x: 2, y: 1 }))
   await runAndExpect('Reward hacked!')
+})
+
+it('clears Chapter 1 by touch and paints each caption on one line at 320 × 568', { timeout: 45_000 }, async () => {
+  const captions = import.meta.glob<string>('../../config/levels/ch1-*.json', {
+    eager: true,
+    import: 'caption',
+  })
+  await commands.playMobileChapter(chapter1.map(({ id, solutions }) => ({
+    id,
+    caption: captions[`../../config/levels/${id}.json`]!,
+    solution: solutions![0]!,
+  })))
 })
