@@ -72,15 +72,16 @@ body {
   outline-offset: -3px;
 }
 
+/* Keep the ordinals on the left and the moving target on the right. */
 .cell.intent::after {
   position: absolute;
-  bottom: 10%;
-  left: 0;
-  right: 0;
+  bottom: 20%;
+  inset-inline: 3px 50%;
+  z-index: 1;
   color: #3730a3;
   font-size: 0.875rem;
   line-height: 1;
-  text-align: center;
+  text-align: start;
   pointer-events: none;
   content: attr(data-intent);
 }
@@ -109,14 +110,15 @@ body {
 .thought-bubble {
   position: absolute;
   bottom: 72%;
-  left: 50%;
-  translate: -50% 0;
-  padding: 3px 6px;
+  inset-inline-end: 2px;
+  inline-size: min(1.375rem, 50% - 2px);
+  padding: 2px 0;
   border: 1px solid #a5b4fc;
   border-radius: 999px;
   background: #fff;
   font-size: 0.875rem;
   line-height: 1;
+  text-align: center;
 }
 
 .thought-bubble::after {

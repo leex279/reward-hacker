@@ -17,12 +17,17 @@ function coordinates(cell: HTMLElement): [number, number] {
 }
 
 function renderedPath(app: HTMLElement) {
+  const sample = new OffscreenCanvas(1, 1).getContext('2d')!
   const dots = Array.from(app.querySelectorAll<HTMLElement>('.cell.intent')).flatMap((cell) => {
     const style = getComputedStyle(cell, '::after')
     expect(style.content).not.toBe('none')
     expect(style.display).not.toBe('none')
     expect(style.visibility).toBe('visible')
     expect(Number(style.opacity)).toBeGreaterThan(0)
+    sample.clearRect(0, 0, 1, 1)
+    sample.fillStyle = style.color
+    sample.fillRect(0, 0, 1, 1)
+    expect(sample.getImageData(0, 0, 1, 1).data[3]).toBeGreaterThan(0)
     const marks = style.content.normalize('NFKC')
       .replace(/[❶-❿]/g, (dot) => String('❶❷❸❹❺❻❼❽❾❿'.indexOf(dot) + 1))
       .match(/\d+/g) ?? []
@@ -32,6 +37,11 @@ function renderedPath(app: HTMLElement) {
 
   expect(dots.map(({ order }) => order)).toEqual(dots.map((_, order) => order + 1))
   return dots.map(({ pos }) => pos)
+}
+
+function expectTarget(bubble: Element, tile: Element): void {
+  expect(bubble).toBeVisible()
+  expect(bubble.textContent).toBe(tile.textContent)
 }
 
 async function tapAt(point: Point): Promise<void> {
@@ -73,10 +83,12 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   }
   const goal = page.getByRole('img', { name: /\b(goal|flag)\b/i })
   const cookie = page.getByRole('img', { name: /\bcookie\b/i })
+  const run = page.getByRole('button', { name: copy.actions.run })
   const step = page.getByRole('button', { name: copy.actions.step })
   const stepButton = app.querySelector<HTMLButtonElement>('#step')!
   const stop = page.getByRole('button', { name: copy.actions.stop })
   const next = page.getByRole('button', { name: copy.actions.next })
+  const edit = page.getByRole('button', { name: copy.actions.edit })
 
   await expect.element(goal).toBeVisible()
   await expect.element(goal).toHaveTextContent('🏁')
@@ -136,7 +148,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
 
     stepButton.click()
     const first = stepWhileMoving()
-    expect(goal.query()).not.toBeNull()
+    expectTarget(goal.element(), cell(4, 1))
     const second = stepWhileMoving()
     expect(editPath).toEqual([first, second, position()])
     await tapAt(center(stop.element()))
@@ -146,9 +158,20 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   expect(position()).toEqual([0, 1])
   expect(cell(1, 0).textContent).toBe('🍪')
 
+  await userEvent.keyboard('z')
+  const undoPath = renderedPath(app)
+  const afterUndo = []
+  for (let tick = 0; tick < 3; tick += 1) {
+    stepButton.click()
+    afterUndo.push(position())
+  }
+  expect(undoPath).toEqual(afterUndo)
+  await stop.click()
+  await placeCookie(1, 0)
+
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   const editBounds = step.element().getBoundingClientRect().toJSON()
-  await page.getByRole('button', { name: copy.actions.run }).click()
+  await run.click()
   expect(step.element().getBoundingClientRect().toJSON()).toEqual(editBounds)
   expect(renderedPath(app)).toEqual([[1, 1], [1, 0], [2, 0]])
   vi.advanceTimersByTime(tuning.tickMs)
@@ -157,7 +180,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   expect(cookie.query()).not.toBeNull()
   vi.advanceTimersByTime(1)
   expect(position()).toEqual([1, 0])
-  expect(goal.query()).not.toBeNull()
+  expectTarget(goal.element(), cell(4, 1))
 
   await step.click()
   expect(position()).toEqual([2, 0])
@@ -191,5 +214,36 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   await step.click()
   await userEvent.keyboard('{Enter>2/}')
   expect(position()).toEqual([6, 2])
-  await expect.element(page.getByRole('button', { name: copy.actions.edit })).toBeVisible()
+  await edit.click()
+
+  await userEvent.click(cell(5, 2))
+  await placeCookie(4, 0)
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  await run.click()
+  vi.advanceTimersByTime(4 * tuning.tickMs)
+  expect(position()).toEqual([4, 2])
+  vi.advanceTimersByTime(tuning.tickMs)
+  const move = robot().getAnimations()[0]!
+  move.currentTime = 0.7 * tuning.tickMs
+  expect(center(robot()).y).toBeGreaterThan(center(cell(4, 2)).y)
+  expect(center(robot()).y).toBeLessThan(center(cell(4, 3)).y)
+  expect(renderedPath(app)).toEqual([[4, 2], [4, 1], [4, 0]])
+  const target = cookie.element()
+  expectTarget(target, cell(4, 0))
+
+  const marker = cell(4, 2)
+  const box = marker.getBoundingClientRect()
+  const style = getComputedStyle(marker, '::after')
+  const width = parseFloat(style.width)
+  const height = parseFloat(style.height)
+  const ordinal = new DOMRect(
+    box.left + marker.clientLeft + parseFloat(style.left),
+    box.top + marker.clientTop + marker.clientHeight - parseFloat(style.bottom) - height,
+    width,
+    height,
+  )
+  const bubble = target.getBoundingClientRect()
+  expect(ordinal.left < bubble.right && ordinal.right > bubble.left &&
+    ordinal.top < bubble.bottom && ordinal.bottom > bubble.top).toBe(false)
+  await userEvent.keyboard('Escape')
 })

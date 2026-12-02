@@ -1014,3 +1014,23 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Step layout, board movement completion, simulation tick module, affected tests, and this audit log.
+
+---
+
+## Entry 39 — 2026-12-02 — Keep the moving target and path readable (#28)
+
+**Prompt**
+
+> Keep the ordinal marks and the target readable when the moving bubble crosses a forecast cell. The board stylesheet should own their placement and paint order.
+
+**Executed and verified**
+
+- Merged `main` at `5b09657` into draft PR #48. Preserved the first-minute cues and both audit histories. The 31 focused integration tests passed before the visibility fix.
+- Reproduced the Shiny crossing at 175 ms with motion enabled. Placed the ordinals on the left of each cell and the bubble on the robot's right, with the ordinals above the moving sprite.
+- Chromium checks the ordinal text alpha, compares Detour's visible target with its flag tile after the second manual and automatic ticks, and compares the preview after Undo with the next three moves. Scratch tests caught transparent text, a stale glyph in each playback mode, and a stale Undo path.
+- Ran 122 affected Vitest tests in isolated WSL scratch. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported two alternative-placement warnings, and the production JavaScript was 6.49 kB gzip.
+- Captured the Shiny crossing at 375 × 667 from the production build. The target and ordinal rectangles were separate in 1,848 sampled frames across all 30 legal Shiny cookie placements.
+
+**Files changed**
+
+- Board styles, Chromium intent checks, and this audit log.
