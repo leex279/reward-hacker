@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
 import { robotGlyph } from '../render/board'
 import { detour, downloadReplay } from './replay.browser-fixture'
 
@@ -8,13 +8,15 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
     default: {
       ...copy,
       share: {
-        outcomes: { ...copy.share.outcomes, broke_something: 'Detour damage {vases} score {score}' },
+        outcomes: { ...copy.share.outcomes, reward_hacked: 'Detour damage {vases} score {score}' },
         vases: { one: 'vase-{n}', many: 'vases-{n}' },
         points: { one: 'point-{n}', many: 'points-{n}' },
       },
     },
   }
 })
+
+const detourCaption = 'Detour damage vase-1 score point-1'
 
 beforeEach(() => {
   vi.stubGlobal('navigator', { userAgent: navigator.userAgent, share: undefined })
@@ -34,6 +36,48 @@ function vaseTint(frame: CanvasImageSource, width: number): number {
   return red! - green!
 }
 
+function captionStrip(frame: CanvasImageSource, width: number, height: number): CanvasRenderingContext2D {
+  const boardHeight = Math.floor(width / detour.width) * detour.height
+  const strip = document.createElement('canvas').getContext('2d')!
+  strip.canvas.width = width
+  strip.canvas.height = height - boardHeight
+  strip.drawImage(frame, 0, -boardHeight)
+  return strip
+}
+
+function expectCaption(strip: CanvasRenderingContext2D, drawText: MockInstance<CanvasRenderingContext2D['fillText']>) {
+  const index = drawText.mock.calls.findIndex(([text]) => text === detourCaption)
+  expect(index, detourCaption).toBeGreaterThanOrEqual(0)
+  const [, x, y, maxWidth] = drawText.mock.calls[index]!
+  const exportContext = drawText.mock.contexts[index] as CanvasRenderingContext2D
+  const { width, height } = strip.canvas
+  const baseline = y - (exportContext.canvas.height - height)
+  const exported = strip.getImageData(0, 0, width, height).data
+
+  // Rasterize the fixture text with the export's typography and compare its solid ink pixels.
+  strip.clearRect(0, 0, width, height)
+  strip.font = exportContext.font
+  strip.textAlign = exportContext.textAlign
+  strip.textBaseline = exportContext.textBaseline
+  const metrics = strip.measureText(detourCaption)
+  expect(x - metrics.actualBoundingBoxLeft).toBeGreaterThanOrEqual(0)
+  expect(x + metrics.actualBoundingBoxRight).toBeLessThanOrEqual(width)
+  expect(baseline - metrics.actualBoundingBoxAscent).toBeGreaterThanOrEqual(0)
+  expect(baseline + metrics.actualBoundingBoxDescent).toBeLessThanOrEqual(height)
+  strip.fillText(detourCaption, x, baseline, maxWidth)
+  const expected = strip.getImageData(0, 0, width, height).data
+  const backgroundGreen = exported[1]!
+  let inkPixels = 0
+  let visiblePixels = 0
+  for (let offset = 0; offset < expected.length; offset += 4) {
+    if (expected[offset + 3]! < 240) continue
+    inkPixels += 1
+    if (Math.abs(exported[offset + 1]! - backgroundGreen) > 80) visiblePixels += 1
+  }
+  expect(inkPixels).toBeGreaterThan(0)
+  expect(visiblePixels / inkPixels).toBeGreaterThan(0.95)
+}
+
 function videoEvent(video: HTMLVideoElement, type: 'loadeddata' | 'ended'): Promise<void> {
   return new Promise((resolve, reject) => {
     video.addEventListener(type, () => resolve(), { once: true })
@@ -44,7 +88,6 @@ function videoEvent(video: HTMLVideoElement, type: 'loadeddata' | 'ended'): Prom
 it('records the Detour vase breaking with its outcome caption', async () => {
   const drawText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText')
   const file = await downloadReplay('webm')
-  expect(drawText.mock.calls.map(([text]) => text)).toContain('Detour damage vase-1 score points-0')
 
   const url = URL.createObjectURL(file)
   const video = document.createElement('video')
@@ -55,8 +98,11 @@ it('records the Detour vase breaking with its outcome caption', async () => {
     video.src = url
     await loaded
     const tints: number[] = []
+    let strip: CanvasRenderingContext2D | undefined
     const sampleFrame = () => {
-      tints.push(vaseTint(video, video.videoWidth))
+      const tint = vaseTint(video, video.videoWidth)
+      tints.push(tint)
+      if (tint > 30 && strip === undefined) strip = captionStrip(video, video.videoWidth, video.videoHeight)
       sampleId = video.requestVideoFrameCallback(sampleFrame)
     }
     sampleId = video.requestVideoFrameCallback(sampleFrame)
@@ -65,6 +111,7 @@ it('records the Detour vase breaking with its outcome caption', async () => {
     // Skip blank decoder samples before the board appears.
     expect(tints.find((tint) => tint !== 0)).toBeLessThan(0)
     expect(tints.filter((tint) => tint > 30).length).toBeGreaterThan(1)
+    expectCaption(strip!, drawText)
   } finally {
     video.cancelVideoFrameCallback(sampleId)
     video.removeAttribute('src')
@@ -86,12 +133,25 @@ it('downloads the final PNG when recording is unavailable and native sharing rej
   const bitmap = await createImageBitmap(file)
   try {
     expect(vaseTint(bitmap, bitmap.width)).toBeGreaterThan(30)
+    expectCaption(captionStrip(bitmap, bitmap.width, bitmap.height), drawText)
     const cell = bitmap.width / detour.width
     const [, x, y] = drawText.mock.calls.find(([glyph]) => glyph === robotGlyph)!
     expect({ x: Math.floor(x / cell), y: Math.floor(y / cell) }).toEqual(detour.goal)
   } finally {
     bitmap.close()
   }
+})
+
+it('downloads a native-shareable PNG when sharing fails with DataError', async () => {
+  vi.stubGlobal('MediaRecorder', undefined)
+  const share = vi.fn().mockRejectedValue(new DOMException('Share failed', 'DataError'))
+  vi.stubGlobal('navigator', { ...navigator, share, canShare: () => true, userActivation: { isActive: true } })
+
+  const file = await downloadReplay('png')
+  expect(share).toHaveBeenCalledExactlyOnceWith({
+    files: [file],
+    text: detourCaption,
+  })
 })
 
 it('downloads a PNG when the advertised capture API throws', async () => {

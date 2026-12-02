@@ -8,7 +8,7 @@ export async function downloadReplay(format: 'webm' | 'png'): Promise<File> {
   const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   const createUrl = vi.spyOn(URL, 'createObjectURL')
 
-  const share = await prepareReplay(detour, [])
+  const share = await prepareReplay(detour, [{ tile: 'cookie', x: 3, y: 0 }])
   await share()
 
   expect(createUrl).toHaveBeenCalledExactlyOnceWith(expect.any(File))

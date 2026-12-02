@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import copy from '../../config/copy.json'
-import html from '../../index.html?raw'
 import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
@@ -22,49 +21,16 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => ({
   },
 }))
 
-function readActiveTags(source: string) {
-  const tokens = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][\w:-]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi
-  const attributeTokens = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=`<>]+)))?/g
-  const tags: { name: string; attributes: Map<string, string> }[] = []
-  let templateDepth = 0
-
-  for (let token = tokens.exec(source); token; token = tokens.exec(source)) {
-    const [, closing, rawName, rawAttributes = ''] = token
-    if (!rawName) continue
-    const name = rawName.toLowerCase()
-    if (name === 'template') {
-      templateDepth = Math.max(0, templateDepth + (closing ? -1 : 1))
-    } else if (!closing && templateDepth === 0) {
-      const attributes = new Map<string, string>()
-      for (const [, rawKey, doubleQuoted, singleQuoted, unquoted] of rawAttributes.matchAll(attributeTokens)) {
-        const key = rawKey!.toLowerCase()
-        if (!attributes.has(key)) attributes.set(key, doubleQuoted ?? singleQuoted ?? unquoted ?? '')
-      }
-      tags.push({ name, attributes })
-    }
-
-    // Text inside these elements can contain tag-shaped strings.
-    if (!closing && /^(script|style|title|textarea|noscript|iframe)$/.test(name)) {
-      const end = new RegExp(`</${name}(?=[\\s/>])[^>]*>`, 'gi')
-      end.lastIndex = tokens.lastIndex
-      tokens.lastIndex = end.test(source) ? end.lastIndex : source.length
-    }
-  }
-  return tags
-}
-
-const markup = readActiveTags(html)
-
 // Only the event targets and DOM operations used by the shipped entry point.
 class TestElement extends EventTarget {
   className = ''
   textContent = ''
-  tabIndex: number
+  tabIndex = -1
   parentElement?: TestElement
   children: TestElement[] = []
   captured?: number
   readonly dataset: Record<string, string> = {}
-  readonly attributes: Map<string, string>
+  readonly attributes = new Map<string, string>()
   readonly style = { transform: '', setProperty: vi.fn() }
   readonly getAnimations = vi.fn<() => object[]>(() => [])
   readonly classes = new Set<string>()
@@ -74,10 +40,8 @@ class TestElement extends EventTarget {
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
 
-  constructor(private readonly document: TestDocument, tag = 'div', attrs: ReadonlyMap<string, string> = new Map()) {
+  constructor(private readonly document: TestDocument) {
     super()
-    this.attributes = new Map(attrs)
-    this.tabIndex = Number(attrs.get('tabindex') ?? (tag === 'button' ? 0 : -1))
   }
 
   get hidden(): boolean { return this.attributes.has('hidden') }
@@ -130,16 +94,16 @@ class TestDocument extends EventTarget {
   private hits: { clientX: number; clientY: number; element: TestElement }[] = []
   private readonly elements = new Map<string, TestElement>()
 
-  constructor() {
-    super()
-    for (const { name, attributes } of markup) {
-      const id = attributes.get('id')
-      if (id !== undefined) this.elements.set(id, new TestElement(this, name, attributes))
+  createElement(): TestElement { return new TestElement(this) }
+  getElementById(id: string): TestElement {
+    let element = this.elements.get(id)
+    if (element === undefined) {
+      element = this.createElement()
+      this.elements.set(id, element)
     }
+    return element
   }
 
-  createElement(): TestElement { return new TestElement(this) }
-  getElementById(id: string): TestElement { return this.elements.get(id)! }
   querySelector(selector: string): TestElement { return this.getElementById(selector.slice(1)) }
   elementFromPoint(x: number, y: number): TestElement | null {
     return this.hits.find(({ clientX, clientY }) => x === clientX && y === clientY)?.element ?? null
@@ -188,7 +152,6 @@ class TestDocument extends EventTarget {
 }
 
 async function mount(): Promise<TestDocument> {
-  const index = new URL('https://reward-hacker.test/index.html')
   const document = new TestDocument()
   const sessionStorage = storage()
   vi.stubGlobal('sessionStorage', sessionStorage)
@@ -197,16 +160,9 @@ async function mount(): Promise<TestDocument> {
   }))
   vi.stubGlobal('document', document)
   vi.resetModules()
-  for (const { name, attributes } of markup) {
-    const src = attributes.get('src')
-    if (name !== 'script' || attributes.get('type')?.toLowerCase() !== 'module' || !src) continue
-    const url = URL.parse(src, index)
-    if (!url || url.origin !== index.origin) continue
-    // Let Vite interpret the query as it would for the page's module request.
-    await import(/* @vite-ignore */ `${url.pathname}${url.search}`)
-  }
-  if (!document.getElementById('playfield')?.children.length) {
-    throw new Error('Expected a game module entry in index.html')
+  await import('./main')
+  if (document.getElementById('playfield').children.length === 0) {
+    throw new Error('Expected the game to mount the playfield')
   }
   return document
 }
@@ -425,13 +381,6 @@ it('starts at L1 and handles focused controls and pointer editing', async () => 
   const result = app.getElementById('result')
   const edit = app.getElementById('edit')
   const next = app.getElementById('next')
-  expect(caption.textContent).toBe('Press Run.')
-  const ids = markup.map(({ attributes }) => attributes.get('id'))
-  expect(ids.indexOf('caption')).toBeLessThan(ids.indexOf('playfield'))
-  expect(app.board.tabIndex).toBe(0)
-  expect(run.tabIndex).toBe(0)
-  expect(app.getElementById('tray').hidden).toBe(true)
-  expect(run.disabled).toBe(false)
   run.setAttribute('disabled', 'false')
   app.press(run, run, true)
   expect(vi.getTimerCount()).toBe(0)

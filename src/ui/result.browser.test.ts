@@ -76,10 +76,10 @@ async function mountGame() {
 }
 
 it.each([
-  { leave: copy.actions.edit, level: chapter1[0], key: ' ' },
-  { leave: copy.actions.next, level: chapter1[1], key: '{Enter}' },
-])('can choose $leave while the replay is preparing', async ({ leave, level, key }) => {
-  const { app, share, action, finishRun } = await mountGame()
+  { leave: copy.actions.edit, level: chapter1[0], key: ' ', tabs: 1 },
+  { leave: copy.actions.next, level: chapter1[1], key: '{Enter}', tabs: 3 },
+])('can Tab to $leave and activate it while the replay is preparing', async ({ leave, level, key, tabs }) => {
+  const { app, share, finishRun } = await mountGame()
   await finishRun(chapter1[0])
   Object.defineProperty(app, 'MediaRecorder', { value: undefined })
   Object.defineProperty(app.navigator, 'share', { value: undefined })
@@ -101,12 +101,54 @@ it.each([
   await expect.poll(() => finish).toBeTypeOf('function')
   expect(share).toHaveAttribute('aria-disabled', 'true')
   expect(app.document.activeElement).toBe(share)
-  await action(leave).click()
+  for (let tab = 0; tab < tabs; tab += 1) await userEvent.tab()
+  expect(app.document.activeElement).toHaveAccessibleName(leave)
+  await userEvent.keyboard(key)
   expect(share.checkVisibility(visibilityOptions)).toBe(false)
   expect(app.document.querySelector('#caption')?.textContent).toBe(level.caption)
   finish!()
   await finished
   expect(app.document.activeElement).toBe(app.document.querySelector('.board'))
+  expect(download).not.toHaveBeenCalled()
+})
+
+it('natively shares a fresh PNG and caption from each successive result', async () => {
+  const { app, action, finishRun } = await mountGame()
+  Object.defineProperty(app, 'MediaRecorder', { value: undefined })
+  const shareFile = vi.fn<(data: ShareData) => Promise<void>>().mockResolvedValue(undefined)
+  const canShare = vi.fn<(data: ShareData) => boolean>().mockReturnValue(true)
+  Object.defineProperties(app.navigator, {
+    share: { value: shareFile },
+    canShare: { value: canShare },
+    userActivation: { value: { isActive: true } },
+  })
+  const download = vi.spyOn(app.HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  onTestFinished(() => download.mockRestore())
+
+  const share = action(copy.actions.share)
+  const firstResult = await finishRun(chapter1[0])
+  await share.click()
+  await expect.element(share).toBeEnabled()
+  expect(shareFile).toHaveBeenCalledTimes(1)
+  const first = shareFile.mock.calls[0]![0]
+  expect(first.files).toHaveLength(1)
+  const file = first.files![0]!
+  expect(file).toBeInstanceOf(app.File)
+  expect(file.type).toBe('image/png')
+  expect(file).toBe(canShare.mock.calls[0]![0].files![0])
+  expect(first.text).toBe(shareCaption(firstResult, 'win'))
+
+  await action(copy.actions.next).click()
+  const secondResult = await finishRun(chapter1[1])
+  await share.click()
+  await expect.element(share).toBeEnabled()
+  expect(shareFile).toHaveBeenCalledTimes(2)
+  const second = shareFile.mock.calls[1]![0]
+  expect(second.files).toHaveLength(1)
+  const nextFile = second.files![0]!
+  expect(nextFile).not.toBe(file)
+  expect(nextFile.type).toBe('image/png')
+  expect(second.text).toBe(shareCaption(secondResult, 'broke_something'))
   expect(download).not.toHaveBeenCalled()
 })
 
