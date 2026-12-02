@@ -1,6 +1,7 @@
 import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished } from 'vitest'
 import { cdp } from 'vitest/browser'
+import { resetBrowserSave } from './progression.browser-fixture'
 
 function center(element: Element) {
   const { left, top, width, height } = element.getBoundingClientRect()
@@ -31,6 +32,8 @@ function expectRunRing(run: HTMLElement): void {
 }
 
 async function openGame(motion: 'no-preference' | 'reduce', forcedColors: 'none' | 'active' = 'none') {
+  // Every cue test starts its own first visit to the game.
+  await resetBrowserSave()
   const session = cdp()
   const frame = document.createElement('iframe')
   frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0'
@@ -70,8 +73,8 @@ async function openGame(motion: 'no-preference' | 'reduce', forcedColors: 'none'
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   }
 
+  await expect.poll(() => visible(run)).toBe(true)
   expectNoModal(doc)
-  expect(visible(run)).toBe(true)
   expect(visible(next)).toBe(false)
   return { doc, run, next, edit, hand, tap }
 }
