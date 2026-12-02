@@ -6,5 +6,5 @@
     "stuck": "Stuck on a wall",
     "infinite_loop": "Infinite coin loop"
   },
-  "actions": { "run": "Run", "stop": "Stop", "edit": "Edit", "next": "Next level" }
+  "actions": { "run": "Run", "stop": "Stop", "step": "Step", "edit": "Edit", "next": "Next level" }
 }
