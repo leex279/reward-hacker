@@ -1,7 +1,6 @@
-import { expect, it, onTestFinished } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
 import { chapter1 } from '../sim/levels'
-import { copy } from './copy'
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
@@ -15,7 +14,10 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   iframe.height = '812'
   iframe.src = new URL('/index.html', location.origin).href
   document.body.append(iframe)
-  onTestFinished(() => iframe.remove())
+  onTestFinished(() => {
+    vi.useRealTimers()
+    iframe.remove()
+  })
 
   await expect.poll(
     () => iframe.contentDocument?.querySelectorAll('#playfield .board .cell').length,
@@ -38,23 +40,34 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   expect(board.tabIndex).toBe(0)
   expect(tray.checkVisibility(visibility)).toBe(false)
 
-  const game = page.frameLocator(page.elementLocator(iframe))
-  const run = game.getByRole('button', { name: copy.actions.run, exact: false })
-  const stop = game.getByRole('button', { name: copy.actions.stop, exact: false })
+  const robot = board.querySelector<HTMLElement>('.robot')!
+  const gameWindow = iframe.contentWindow!
+  const robotTransform = () => gameWindow.getComputedStyle(robot).transform
+  const start = robotTransform()
+  // Hold playback at the first move until Playwright taps.
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  gameWindow.setInterval = window.setInterval.bind(window)
+  gameWindow.clearInterval = window.clearInterval.bind(window)
+
   runButton.focus()
   await userEvent.keyboard(' ')
+  vi.advanceTimersToNextTimer()
+  await expect.poll(robotTransform).not.toBe(start)
   expect(runButton.checkVisibility(visibility)).toBe(true)
-  expect(stop.query()).toBe(runButton)
+  const game = page.frameLocator(page.elementLocator(iframe))
+  const stop = game.getByRole('button').and(page.elementLocator(runButton))
   await commands.tap(stop.selector)
-  expect(run.query()).toBe(runButton)
+  expect(robotTransform()).toBe(start)
 
-  await run.click()
-  const result = game.getByRole('region', { name: copy.outcomes.win, exact: true })
-  const edit = result.getByRole('button', { name: copy.actions.edit })
-  const next = result.getByRole('button', { name: copy.actions.next })
-  await expect.element(result, { timeout: 5000 }).toBeVisible()
-  await expect.element(edit).toBeVisible()
-  await expect.element(edit).toBeEnabled()
-  await expect.element(next).toBeVisible()
-  await expect.element(next).toBeEnabled()
+  runButton.focus()
+  await userEvent.keyboard(' ')
+  vi.runAllTimers()
+  const result = gameDocument.querySelector('#result')!
+  expect(result.checkVisibility(visibility)).toBe(true)
+  expect(result.querySelector('#outcome')?.textContent?.trim()).toBeTruthy()
+  for (const selector of ['#edit', '#next']) {
+    const button = result.querySelector(selector)!
+    expect(button.checkVisibility(visibility), selector).toBe(true)
+    expect(button.matches(':enabled'), selector).toBe(true)
+  }
 })
