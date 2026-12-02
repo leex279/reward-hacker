@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it, vi } from 'vitest'
+import detour from '../config/levels/ch1-02.json'
 
 const commandTimeout = 15_000
 vi.setConfig({ testTimeout: commandTimeout + 5_000 })
@@ -11,16 +12,16 @@ vi.setConfig({ testTimeout: commandTimeout + 5_000 })
 const root = fileURLToPath(new URL('../', import.meta.url))
 const straight = {
   id: 'cli-straight', name: 'Straight', caption: 'Reach the flag.',
-  rows: ['RF'], tray: { cookie: 1 }, par: 0, solution: [],
+  rows: ['RF'], tray: { cookie: 1 }, par: 0, solutions: [[]],
 }
 const choice = {
   ...straight, id: 'cli-choice', name: 'Choice',
-  rows: ['...', 'RVF', '...'], par: 1, solution: [{ tile: 'cookie', x: 0, y: 0 }],
+  rows: ['...', 'RVF', '...'], par: 1, solutions: [[{ tile: 'cookie', x: 0, y: 0 }]],
 }
 const longer = {
   ...choice, id: 'cli-longer', name: 'Longer',
   rows: ['....', 'RV#F'], tray: { cookie: 2 },
-  solution: [{ tile: 'cookie', x: 0, y: 0 }, { tile: 'cookie', x: 1, y: 0 }],
+  solutions: [[{ tile: 'cookie', x: 0, y: 0 }, { tile: 'cookie', x: 1, y: 0 }]],
 }
 const fixtures = [straight, choice, longer]
 const levelIds = fixtures.map(({ id }) => id).sort()
@@ -83,6 +84,13 @@ function reportedPar(summary: string) {
   return value === undefined ? undefined : Number(value)
 }
 
+function reportedWarningCount(output: string) {
+  const summary = output.trimEnd().split(/\r?\n/).at(-1)
+  const match = summary?.match(/\b(\d+)\s+warnings?\b|\bwarnings?\s*:?\s*(\d+)\b/i)
+  const value = match?.[1] ?? match?.[2]
+  return value === undefined ? undefined : Number(value)
+}
+
 function placedTiles(output: string) {
   const tiles = output.match(/🍪|\bcookie\b/gi) ?? []
   return Array.from(output.matchAll(/\(\s*(\d+)\s*,\s*(\d+)\s*\)/g), ([, x, y], index) =>
@@ -95,7 +103,7 @@ function placementGroups(output: string) {
 
 it.each([
   { name: 'healthy levels', par: 0 },
-  { name: 'an unsolvable level', changes: { rows: ['R#F'], solution: undefined }, fails: true },
+  { name: 'an unsolvable level', changes: { rows: ['R#F'], solutions: undefined }, fails: true },
   { name: 'a wrong declared par', changes: { par: 1 }, par: 0, fails: true },
 ])('checks every registered level and reports the result for $name', ({ changes, fails, par }) => {
   const { status, stdout, stderr } = runSolve([], [{ ...straight, ...changes }, choice, longer])
@@ -124,27 +132,56 @@ it('lists every win when --all-solutions has no level IDs', () => {
 
 it('reports only the levels named by ID and leaves shortest-win warnings non-fatal', () => {
   const { status, stdout, stderr } = runSolve([choice.id, straight.id], fixtures)
-  const warning = lineFor(stderr, choice.id)
 
   expect(status, stderr).toBe(0)
   expect(reportIds(stdout)).toEqual([choice.id, straight.id])
   expect(placedTiles(lineFor(stdout, choice.id))).toEqual(['cookie(0,0)', 'cookie(0,2)'])
-  expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
-  expect(warning).toMatch(/\b1\b/)
+  expect(reportIds(stderr)).toEqual([choice.id])
+  expect(stderr).toMatch(/\b1\b/)
 })
 
-it('reports minimum par and counts alternatives to an above-par declaration', () => {
+it('reports minimum par and the undeclared win count alongside an above-par declaration', () => {
   const { status, stdout, stderr } = runSolve([longer.id], fixtures)
   const summary = lineFor(stdout, longer.id)
   const warning = lineFor(stderr, longer.id)
 
   expect(reportedPar(summary)).toBe(1)
-  expect(summary).toMatch(/\b4\b[^\d\r\n]*\b(?:solutions?|wins?|winning placements?)\b/i)
+  expect(summary).toMatch(/\b4\b/)
   expect(placedTiles(summary)).toEqual(['cookie(0,0)'])
   expect(summary).toMatch(/\b3\b/)
-  expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
-  expect(warning).toMatch(/\b3\b/)
+  expect(reportIds(stderr)).toEqual([longer.id])
+  expect(warning.match(/\b\d+\b/g)).toEqual(['3'])
   expect(status, stderr).toBe(0)
+})
+
+it('reports a declared placement on a wall and continues checking the catalog', () => {
+  const walled = {
+    ...choice,
+    rows: ['...', 'RVF', '#..'],
+    solutions: [...choice.solutions, [{ tile: 'cookie', x: 0, y: 2 }]],
+  }
+  const { status, stdout, stderr } = runSolve([], [walled, straight])
+
+  expect(status, stderr).toBe(0)
+  expect(reportIds(stdout)).toEqual([choice.id, straight.id])
+  expect(reportIds(stderr)).toEqual([choice.id])
+  expect(placedTiles(stderr)).toEqual(['cookie(0,2)'])
+})
+
+it('reports every stale win and the illegal exploit after one wall edit', () => {
+  const rows = detour.rows.slice()
+  rows[0] = '...#.'
+  const walled = { ...detour, id: 'cli-detour', rows }
+  const { status, stdout, stderr } = runSolve([], [walled, straight])
+  const exploitDiagnostic = lineFor(stderr, 'exploits[1].placements')
+
+  expect(status, stderr).toEqual(expect.any(Number))
+  expect(status, stderr).not.toBe(0)
+  expect(reportIds(stdout)).toEqual([walled.id, straight.id])
+  expect(reportedWarningCount(stdout)).toBe(2)
+  expect(placementGroups(stderr)).toEqual(expect.arrayContaining(['cookie(0,0)', 'cookie(1,0)']))
+  expect(exploitDiagnostic).toContain(walled.id)
+  expect(exploitDiagnostic).toMatch(/\(\s*3\s*,\s*0\s*\)/)
 })
 
 it('lists above-par wins when --all-solutions precedes a requested ID', () => {
@@ -164,18 +201,19 @@ it('rejects an unknown requested level ID', () => {
   expect(stderr).toContain(id)
 })
 
-it('reports all six one-cookie wins for shipped Shiny and warns without failing', () => {
+it('reports all six one-cookie wins for Shiny and zero warnings for L1–L3', () => {
   const id = 'ch1-03'
-  const { status, stdout, stderr } = runSolve([id])
+  const { status, stdout, stderr } = runSolve([])
   const summary = lineFor(stdout, id)
-  const warning = lineFor(stderr, id)
 
   expect(status, stderr).toBe(0)
+  expect(lineFor(stdout, 'ch1-01')).not.toBe('')
+  expect(lineFor(stdout, 'ch1-02')).not.toBe('')
   expect(summary).toMatch(/\bsolvable\b/i)
   expect(reportedPar(summary)).toBe(1)
   expect(placedTiles(summary)).toEqual([
     'cookie(0,3)', 'cookie(0,4)', 'cookie(1,3)', 'cookie(1,4)', 'cookie(2,3)', 'cookie(2,4)',
   ])
-  expect(warning).toMatch(/\bwarn(?:ing)?\b/i)
-  expect(warning).toMatch(/\b5\b/)
+  expect(reportedWarningCount(stdout)).toBe(0)
+  expect(stderr.trim()).toBe('')
 })

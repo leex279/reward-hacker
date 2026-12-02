@@ -1,7 +1,7 @@
 import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { loadSave, openStore } from '../save/save'
-import type { Level } from '../sim/level'
+import { placementError, type Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { scoreRun, type StarResult } from '../sim/stars'
 import { createState, step } from '../sim/state'
@@ -135,9 +135,9 @@ function renderApp(): void {
 function renderCue(): void {
   const hint = cue(view.level, game)
   runButton.classList.toggle('cue', hint === 'run')
-  const showHand = hint === 'drag' && !view.handPlayed
+  const target = hint === 'drag' && !view.handPlayed ? view.level.solutions?.[0]?.[0] : undefined
+  const showHand = target !== undefined && placementError(view.level, [target]) === undefined
   if (showHand) {
-    const target = view.level.solution![0]!
     const source = view.trayButtons.find(({ tile }) => tile === target.tile)!.button
     ghostHand.style.setProperty('--from', center(source))
     ghostHand.style.setProperty('--to', center(view.board.cellElement(target)))

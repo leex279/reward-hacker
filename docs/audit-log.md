@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with first-minute cues on L1 and L2, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins and first-minute cues on L1 and L2, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #16 Shiny's additional shortest wins and #25 browser startup and Stop visibility tests. |
+| **Follow-ups** | #25 browser startup and Stop visibility tests. |
 | **Next** | Continue with game feel and intent preview. |
 
 ---
@@ -1016,7 +1016,108 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 39 — 2026-12-02 — Chapter 1 progression (#43)
+## Entry 39 — 2026-12-01 — Declare Chapter 1 wins (#16)
+
+**Prompt**
+
+> - The level format can declare accepted alternative solutions (or "any shortest win is fine"). The solver then stops warning when the found wins match what the level declares, and still warns about **unexpected** wins.
+> - `ch1-03` declares its six wins and `ch1-02` declares its four, so `pnpm solve` reports no warnings for the shipped levels.
+> - Update the spec §13 Shiny example to say (2,3) is one of six winning cells.
+
+**Executed and verified**
+
+- On `ede1f54`, `pnpm solve --all-solutions` confirmed Detour's four winning cells at (0,0), (1,0), (0,2), and (1,2), and Shiny's six winning cells. The baseline reported two warnings.
+- Recorded the complete accepted placements for L1–L3 in `solutions`, with each canonical win first. A losing canonical entry fails the solver check. A missing declared alternative or a newly found undeclared win produces a warning.
+- In a scratch checkout and profile, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/sim/level.test.ts src/sim/levels.test.ts tools/solve.test.ts tools/solve-cli.test.ts`, `pnpm solve`, and `pnpm build` passed. The focused run passed 76 tests. The solver reported three levels, zero failures, and zero warnings.
+- Suppressing either warning in isolation in scratch failed its corresponding test. Restored the solver after both probes.
+
+**Files changed**
+
+- `config/levels/ch1-01.json` through `ch1-03.json`, level parser and solver, their tests, README, spec, and this audit log.
+
+---
+
+## Entry 40 — 2026-12-02 — Report stale level declarations (#16)
+
+**Prompt**
+
+> Let a declared win invalidated by a layout edit (for example a wall on the declared cell) reach the solver so it can warn about the stale placement. Do not validate declared solutions as legal moves at parse time. Keep strict validation for actual player moves, and compare stale declarations against the computed wins. Add a CLI fixture with a wall on a declared cell.
+
+> Emit the missing-win warning for the first accepted entry too. A lost first entry with matching par and no other problem currently fails with a generic error and zero warnings. Make it report the stale coordinates.
+
+> Shrink the default undeclared-win warning to the level ID and the count. Keep the full placement listing for `--all-solutions`.
+
+**Executed and verified**
+
+- Share placement shape checks between declarations and moves. Compare well-formed declared placements with the current wins in the solver. Actual moves and exploit fixtures also require legal board and tray placements.
+- Warn with the placements for every stale declaration. A stale canonical entry also fails the check. Report undeclared wins by count and list every win through `--all-solutions`.
+- The revised tests exposed eight failures on `a0b9cab`. With the fix, the frozen install, `pnpm typecheck`, `pnpm build`, and all 108 focused tests passed in scratch. `pnpm solve` reported three levels, zero failures, and zero warnings.
+- A scratch wall at Shiny's (0,4) produced one coordinate warning and let the catalog finish. Moving the stale declaration to the first slot also failed the check. The 9 × 7 fixture reported 37,881 undeclared wins in 52 bytes of stderr.
+- Skipping comparison for equal counts failed the new mismatch test. Removing a win and its declaration from Detour still left the solver warning-free, and the catalog test caught the missing fourth placement. Rewording both diagnostics and the summary warning count passed all 20 solver and CLI tests.
+
+**Files changed**
+
+- The level parser, solver checks, parser, catalog and CLI tests, README, spec, and this audit log.
+
+---
+
+## Entry 41 — 2026-12-02 — Report exploit placement errors during solve (#16)
+
+**Prompt**
+
+> Move board-dependent diagnostics for exploit fixtures into the solver's authoring check. The shared parser keeps validating declaration shape only. `checkLevel` should report an illegal exploit placement as an error alongside the stale-win warnings.
+
+> Extend the default-catalog CLI test to assert the numeric warning total, accepting equivalent forms such as `0 warnings` or `warnings: 0`.
+
+**Executed and verified**
+
+- Use one placement reader for solutions and exploits. Check exploit legality in the solver with the same validator used for player moves and simulation runs.
+- The updated parser and wall regression exposed six failures on `0ec6163`. The frozen install, `pnpm typecheck`, `pnpm build`, and all 109 focused tests passed with the fix. `pnpm solve` reported three levels, zero failures, and zero warnings.
+- A scratch wall at Detour's (3,0) reported the illegal exploit placement and both stale wins at (1,0) and (0,0). The default solve reported Shiny afterward and exited 1. Selecting Hello World alone exited 0.
+- The CLI tests rejected stopping after the first stale win or failed level, omitting the exploit error, and counting empty warning arrays. All 11 CLI tests passed with the summary reworded to `warnings: <count>`.
+
+**Files changed**
+
+- The level parser, solver checks, parser and CLI tests, README, spec, and this audit log.
+
+---
+
+## Entry 42 — 2026-12-02 — Integrate declared wins with first-minute cues (#16)
+
+**Prompt**
+
+> Resolve the merge conflict with main and rerun CI.
+
+**Executed and verified**
+
+- Merged `main` at `5b09657` into the PR #42 branch. Preserved both audit histories and combined the first-minute cue metadata with the accepted solutions.
+- Connected the existing drag cue to the first canonical placement. The cue uses the placement validator before rendering, so a stale target stays available for solver diagnostics while the level remains playable.
+- A scratch Detour target at (99,0) produced the stale-coordinate warning and a failing solve. The app opened and played the level with the cue hidden. Removing the validation reproduced the out-of-bounds render error.
+- The frozen install, `pnpm typecheck`, `pnpm build`, and all 120 focused tests passed in scratch. `pnpm solve` reported three levels, zero failures, and zero warnings.
+
+**Files changed**
+
+- Reconciled the level parser and audit log. Updated the existing cue reader, its parser fixture, and the README for the canonical entry.
+
+---
+
+## Entry 43 — 2026-12-02 — Integrate the Chapter 1 browser play-through (#16)
+
+**Prompt**
+
+> Resolve the new conflict with current main, push to the existing PR branch, and rerun CI.
+
+**Executed and verified**
+
+- Merged `main` at `937d8ff` into the PR #42 branch. Preserved both audit histories and combined their Project state updates.
+- Updated the upstream browser play-through to read the first entry in `solutions` for the L1 and L2 placements. Its Shiny win and trap assertions exercise the served game.
+- The frozen install, `pnpm typecheck`, `pnpm build`, and all 84 focused unit tests passed in scratch. `pnpm solve` reported three levels, zero failures, and zero warnings.
+- `pnpm test src/ui/main.browser.test.ts --project browser` passed. Captured the Shiny trap result at 375 × 812 for the PR. [Screenshot](screenshots/16-shiny-reward-hacked.png)
+
+**Files changed**
+
+- The audit log, the canonical placement reader in the browser test, and the screenshot for the PR comment.
+\r\n---\r\n\r\n## Entry 44 — 2026-12-02 — Chapter 1 progression (#43)
 
 **Prompt**
 
@@ -1039,7 +1140,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 40 — 2026-12-02 — Preserve progress across tabs and storage changes (#43)
+## Entry 45 — 2026-12-02 — Preserve progress across tabs and storage changes (#43)
 
 **Review**
 
