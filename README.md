@@ -26,7 +26,7 @@ pnpm build
 
 `pnpm solve [level-id…]` computes par, lists the shortest wins, and counts larger wins by tile count. `pnpm solve --all-solutions [level-id…]` lists each winning placement on its own line. With no IDs, either command checks every registered level, as CI does.
 
-Unsolvable levels, par mismatches, and losing declared solutions fail the check. For a level with a declared solution, the solver warns about every other win, including wins above par. Drafts with no declared solution are checked for solvability and par.
+Unsolvable levels, par mismatches, losing canonical solutions, and illegal exploit placements fail the check. Warnings show the placements of each declared solution that stops winning and give the count of undeclared wins, including wins above par. Drafts can omit `solutions` and still get solvability and par checks.
 
 ## Play
 
@@ -38,8 +38,8 @@ Arrow keys focus the board and move the cursor. Use Space on the board to place 
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.
 
-`config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files in `src/sim/levels.ts` so the game and solver share the same catalog. Levels can also record a `solution`, `exploits` and a `bonus` of kind `collect_coin` or `no_rewards_left`.
+`config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files in `src/sim/levels.ts` so the game and solver share the same catalog. When present, `solutions` is a nonempty list of accepted placement sets, with the canonical win first. Use `[[]]` for a level whose only win uses no tiles. The catalog loads well-formed `solutions` and `exploits` after a board or tray edit so the solver can diagnose stale placements. Levels can also record a `bonus` of kind `collect_coin` or `no_rewards_left`.
 
-Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its `solution`.
+Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal.
 
 The simulation validates `maxTicks` and `tickMs` in `config/tuning.json`. Playback uses the same tick duration. `config/copy.json` defines result and action labels.
