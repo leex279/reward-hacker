@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { BOOT_GZIP_BUDGET, bootAssets, checkBudgets, formatSize, TOTAL_BUDGET } from './size-budget'
+import { BOOT_GZIP_BUDGET, bootAssets, checkBudgets, cssAssets, formatSize, TOTAL_BUDGET } from './size-budget'
 
-const directory = process.argv[2] ?? 'dist'
+const directory = 'dist'
 
 try {
   const indexPath = join(directory, 'index.html')
@@ -15,6 +15,10 @@ try {
   for (const file of bootFiles) {
     const content = file === 'index.html' ? index : readFileSync(join(directory, file))
     bootGzip += gzipSync(content, { level: 9 }).length
+    if (file.toLowerCase().endsWith('.css')) {
+      // Set iteration visits new dependencies and counts each file once.
+      for (const asset of cssAssets(content.toString('utf8'), file)) bootFiles.add(asset)
+    }
   }
 
   let total = 0

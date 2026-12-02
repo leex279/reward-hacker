@@ -29,7 +29,7 @@ pnpm size
 
 Unsolvable levels, par mismatches, and losing declared solutions fail the check. For a level with a declared solution, the solver warns about every other win, including wins above par. Drafts with no declared solution are checked for solvability and par.
 
-`pnpm size` reports the gzip size of the built `index.html` and its local script and link assets, plus the total on-disk size of `dist/`. CI runs it after the build and fails above 1 MB gzip for boot or 3 MB total.
+`pnpm size` checks `dist/` after the build. The 1 MB gzip boot budget covers `index.html`, its local scripts, stylesheets, preloads, icons and eager `img src` assets, plus local `url()` assets from boot stylesheets. The 3 MB total budget covers every build file at its on-disk size. CI fails if either budget is exceeded.
 
 ## Play
 
