@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #25 browser startup and Stop visibility tests, #58 robot intent test coverage, and #66 result-card test coverage. |
+| **Follow-ups** | #25 browser startup and Stop visibility tests, #58 robot intent test coverage, #66 result-card test coverage, and #67 progression storage and coverage. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -1465,3 +1465,91 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `ee7b114` into PR #47 after PR #54 landed. Kept the speed control and tick timing, and read the outcome and vase count from the completed run.
 - In scratch, the frozen install, 60 focused tests, typecheck, solver, and build passed. The solver verified all three levels with zero warnings.
 - At 375 × 812 in touch Chromium, Detour showed one broken vase at 1×. Shiny paused on Step at 2×, resumed with Run, and showed the reward hack with two broken vases after the final movement interval. One tap on Edit allowed a clean retry with the caption cleared.
+
+---
+
+## Entry 61 — 2026-12-02 — Chapter 1 progression (#43)
+
+**Prompt**
+
+> - An app state machine: Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → LevelSelect or next level.
+> - Up to three stars per level: one for solving, one for solving with at most the level's par tiles, and one for meeting the bonus objective declared in the level JSON (existing kinds: no_rewards_left, collect_coin).
+> - A level select screen for Chapter 1 that shows each level's best stars.
+> - A versioned local save holding progress, best stars per level and settings. It uses IndexedDB, falls back to localStorage, and falls back to memory when neither is available. It runs migrations from older versions.
+
+**Executed and verified**
+
+- Extended the existing reducer with level select and completion. Fresh saves still open on L1. The scorer uses the simulator's final state and event log. The save keeps the best count from one run and identifies the first uncleared level from the chapter order.
+- Ran a frozen pnpm install, `pnpm typecheck`, `pnpm build`, and 40 focused simulation, save, reducer and app tests. `pnpm solve` verified all three levels with two expected alternative-placement warnings. The built HTML, CSS and JavaScript total 9,500 bytes gzip.
+- In scratch, adding an unhandled bonus kind failed typecheck. Replacing a best score with a weaker replay failed both the save test and the app test that reloads the replay result.
+- Played the production build in an isolated Chromium profile. Verified IndexedDB reload, all three levels and final return to Chapter 1, legacy localStorage migration at 320 × 568, play with both storage APIs blocked, and keyboard navigation at 1280 × 800. Captured the L1 edit and completion screens and the reloaded level list at 375 × 667.
+- The first CI run caught the board layout fixture measuring a hidden game panel because it mounts the board without booting the app. The fixture now shows the game panel before measuring the shipped layout.
+
+**Files changed**
+
+- Star scorer and tests, save module and tests, UI reducer, app, copy, markup and styles, UI tests, README, spec, screenshots and this audit log.
+
+---
+
+## Entry 62 — 2026-12-02 — Preserve progress across tabs and storage changes (#43)
+
+**Review**
+
+> Preserve stars already committed by another tab. Apply the new result to the latest stored record inside the existing IndexedDB write transaction, instead of writing the page's boot snapshot.
+
+**Executed and verified**
+
+- Continued draft PR #57 and merged `main` at `937d8ff`. The save session merges the highest score per level from both browser stores and imports local progress when IndexedDB returns. Each win merges with the latest database record in one transaction. If that write fails, localStorage and then session memory carry the update. Reads work without a write probe, including when a full localStorage still has saved progress.
+- Legacy zero scores stay uncleared. Bonus stars require a configured objective. Hello World declares `no_rewards_left` and still earns three stars. Detour and Shiny earn two at par. The final result exits through Levels.
+- `pnpm typecheck`, `pnpm build`, and all 98 focused unit tests passed. `pnpm solve` verified the three levels with two expected alternative-placement warnings. The boot assets total 9,728 bytes gzip.
+- Isolated Chromium exercised native reloads and raw versioned payloads, wins from two tabs, an asynchronous `VersionError`, fallback recovery into empty and older databases, and a database connection closed before a win. It also checked visible stars, the Levels control after failure and final completion, and the absence of an active modal after reload.
+- Scratch regressions caught a stale tab overwrite, a missing local write fallback, migration of a zero into a star, a par check limited to equality, and a dropped bonus on the app's scoring path. Captured the shipped phone flow at 375 × 667 after restoring the source.
+
+**Files changed**
+
+- Save logic and tests, level bonus and scoring tests, reducer and app, Chromium progression fixtures and tests, spec, README, and PR screenshots.
+
+---
+
+## Entry 63 — 2026-12-02 — Refresh the level picker and retain a fallback copy (#43)
+
+**Review**
+
+> Make the save session the single authority for best scores. Re-read and merge the saved scores when the player enters level select (boot, Levels button, after a win), not only from the tab's cached save.data. When IndexedDB stops working, keep earlier committed wins recoverable through the localStorage fallback.
+
+**Executed and verified**
+
+- Continued draft PR #57 and merged `main` at `8e7d199`. Kept the canonical `solutions` data, its cue reader, and Hello World's bonus. The save session refreshes both backends before Levels opens. It copies database wins to localStorage and merges against the latest record at each write. Recovery writes only when the persisted data needs updating.
+- Ran `pnpm typecheck`, `pnpm build`, and all 124 focused unit tests covering the level catalog, scorer, save, app, reducer, and solver. `pnpm solve` verified three levels with zero failures and zero warnings. Boot assets total 9,904 bytes gzip.
+- Isolated Chromium opened Levels on a stale tab, overlapped two IndexedDB-only save sessions, and checked a closed database and an aborted write. The fallback and reload retained both tabs' wins. It also checked the final current marker, the hidden board, named Levels controls, and the first arrival without an active modal. With IndexedDB absent and localStorage methods throwing, the game still played in memory.
+- Scratch regressions caught missing refresh and backup writes, an IndexedDB read moved outside its write transaction, an unhandled abort, a lower fallback score, a stale localStorage write, and a throwing read. They also caught the three scoring rule regressions, a wrong final marker, the visible board, an unnamed Levels control, and a dialog on the first arrival.
+- Recaptured the three production phone screens at 375 × 667. Their hashes matched the committed screenshots.
+
+**Files changed**
+
+- Save session and app, scorer and progression tests, README, spec, and this audit log.
+
+---
+
+## Entry 64 — 2026-12-02 — Integrate Chapter 1 progression with playback (#43)
+
+**Review**
+
+> Bring PR #57 up to date with main, resolve the merge conflicts, and rerun hosted checks.
+
+**Executed and verified**
+
+- Merged `main` at `ee7b114` into the existing PR branch. The playback reducer awards stars when it finishes Run or Step. The Levels button sits above the board so Step keeps its position and keyboard order. The selected speed carries to the next level and stays available on the result card.
+- Ran `pnpm typecheck`, `pnpm build`, and all 75 focused tests covering the app, reducer, scorer, save, simulation, and particles. `pnpm solve` verified all three levels with zero failures and zero warnings. Boot assets total 11,638 bytes gzip.
+- Isolated Chromium verified stationary touch Step, keyboard order, three stars saved from a stepped run, speed across Next, and all best scores on reload. It also checked the 320 × 568 layout and repeated the cross-tab, overlapping-write, outage, abort, and memory scenarios. Recaptured the three 375 × 667 screens for the PR.
+- The save and scorer match the accepted PR head. The simulator and renderer match `main`. The accepted follow-ups remain tracked in [#67](https://github.com/leex279/reward-hacker/issues/67).
+- GitHub reported a clean merge after `28ddb11` reached the PR, with no check queued for that head. Recorded the result in a follow-up commit to trigger CI for the integrated tree.
+
+---
+
+## Entry 65 — 2026-12-02 — Keep vase counts with Chapter 1 progression (#43)
+
+- Hosted CI reached the integrated branch after a GitHub Actions incident and reported two Chromium failures. Vitest advances fake timers while awaiting pointer actions, so the timestamp assertions now use synchronous input. The Chapter 1 playthrough uses the game's 2× control so the Shiny trap fits the test deadline.
+- Merged the new main tip at 7f8fcc4. The result card reads the vase count from the final simulation snapshot and keeps the earned stars on clean wins. Both audit histories and the result-card layout test are kept.
+- In isolated scratch, 81 focused unit tests, 23 Chromium tests, typecheck, and the production build passed. The solver verified all three levels with zero failures and zero warnings. Startup assets total 11,732 bytes gzip.
+- The 375 × 667 production check showed two broken vases on Shiny's failed run. A clean retry cleared the damage caption and showed two stars. Saved scores still returned after reload.
