@@ -40,21 +40,20 @@ function centerX(element: Element): number {
   return rect.x + rect.width / 2
 }
 
-function moveAt(robot: Element, duration: number) {
+function tickEffects(robot: Element, duration: number): Animation[] {
   const travel = robot.getAnimations()[0]!
   const walk = robot.querySelector('.robot-icon')!.getAnimations()[0]!
   const effects = [travel, walk]
   for (const effect of effects) {
     expect(effect.effect?.getComputedTiming().activeDuration).toBeCloseTo(duration)
-    effect.pause()
   }
-  return (time: number) => {
-    for (const effect of effects) {
-      if (time === duration) effect.finish()
-      else effect.currentTime = time
-    }
-    return centerX(robot)
-  }
+  return effects
+}
+
+async function finishEffects(effects: Animation[]): Promise<void> {
+  const finished = effects.map((effect) => effect.finished)
+  for (const effect of effects) effect.finish()
+  await Promise.all(finished)
 }
 
 it('keeps an active tick at one pace and applies both pointer speed changes at tick boundaries', async () => {
@@ -79,25 +78,32 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
 
   for (const [x, duration] of [base, fast].entries()) {
     const midpoint = (cellCenter(x) + cellCenter(x + 1)) / 2
-    const seek = moveAt(robot, duration)
-    expect(seek(0)).toBeCloseTo(cellCenter(x), 0)
+    const effects = tickEffects(robot, duration)
+    for (const effect of effects) effect.pause()
+    await Promise.all(effects.map((effect) => effect.ready))
+    for (const effect of effects) effect.currentTime = 0
+    expect(centerX(robot)).toBeCloseTo(cellCenter(x), 0)
     const elapsed = Math.floor(duration / 2)
     advance(elapsed)
-    expect(seek(duration / 2)).toBeCloseTo(midpoint, 0)
+    for (const effect of effects) effect.currentTime = duration / 2
+    expect(centerX(robot)).toBeCloseTo(midpoint, 0)
 
     await speed.click()
     expectSpeed(x === 0 ? 2 : 1)
-    const unchanged = moveAt(robot, duration)
-    expect(unchanged(duration / 2)).toBeCloseTo(midpoint, 0)
+    tickEffects(robot, duration)
+    expect(centerX(robot)).toBeCloseTo(midpoint, 0)
     advance(Math.floor(duration) - elapsed - 1)
     expect(centerX(robot)).toBeCloseTo(midpoint, 0)
-    expect(unchanged(duration)).toBeCloseTo(cellCenter(x + 1), 0)
+    await finishEffects(effects)
+    expect(centerX(robot)).toBeCloseTo(cellCenter(x + 1), 0)
     advance(1)
   }
 
-  expect(moveAt(robot, base)(base)).toBeCloseTo(cellCenter(3), 0)
+  await finishEffects(tickEffects(robot, base))
+  expect(centerX(robot)).toBeCloseTo(cellCenter(3), 0)
   advance(base)
-  expect(moveAt(robot, base)(base)).toBeCloseTo(cellCenter(4), 0)
+  await finishEffects(tickEffects(robot, base))
+  expect(centerX(robot)).toBeCloseTo(cellCenter(4), 0)
   advance(base - 1)
   expect(result.hidden).toBe(true)
   advance(1)
