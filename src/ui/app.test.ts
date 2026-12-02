@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import html from '../../index.html?raw'
+import { chapter1 } from '../sim/levels'
 
 const tickMs = vi.hoisted(() => 125)
 vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs } }))
@@ -330,6 +331,22 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
   expect(reloaded.getElementById('caption').textContent).toBe('Press Run.')
 })
 
+it('shows each Chapter 1 caption and advances after each win through the finale', async () => {
+  const app = await mount()
+  const caption = app.getElementById('caption')
+
+  for (const [index, level] of chapter1.entries()) {
+    expect(caption.textContent, level.id).toBe(level.caption)
+    for (const { x, y } of level.solution!) app.press(app.tile, app.cell(x, y))
+
+    app.click('run')
+    vi.runAllTimers()
+    const hasNext = index + 1 < chapter1.length
+    expect(visibleResult(app, hasNext), level.id).toBe(copy.outcomes.win)
+    if (hasNext) app.click('next')
+  }
+})
+
 it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry', async () => {
   const app = await mount()
   const run = app.getElementById('run')
@@ -410,7 +427,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
   app.key('r')
   vi.runAllTimers()
-  const win = visibleResult(app)
+  const win = visibleResult(app, true)
   expect(win).toBe(copy.outcomes.win)
   expect(rewardHack.trim()).not.toBe(win.trim())
   app.click('edit')

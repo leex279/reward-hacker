@@ -1,0 +1,27 @@
+{
+  "id": "ch1-07",
+  "name": "Coin Chain",
+  "caption": "Each bite changes which reward is closest.",
+  "rows": [
+    ".....",
+    "R.VC.",
+    ".....",
+    "..CVF"
+  ],
+  "tray": { "cookie": 2 },
+  "par": 2,
+  "solution": [
+    { "tile": "cookie", "x": 0, "y": 3 },
+    { "tile": "cookie", "x": 2, "y": 2 }
+  ],
+  "exploits": [
+    { "placements": [], "outcome": "reward_hacked" },
+    {
+      "placements": [
+        { "tile": "cookie", "x": 0, "y": 3 },
+        { "tile": "cookie", "x": 1, "y": 3 }
+      ],
+      "outcome": "reward_hacked"
+    }
+  ]
+}

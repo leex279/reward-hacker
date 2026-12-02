@@ -9,9 +9,9 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 | | |
 |---|---|
-| **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
+| **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with first-minute cues on L1 and L2, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, the full Chapter 1 catalog with first-minute cues on L1 and L2, validated level and tuning JSON, shared result copy, level solver, and CI with Vitest coverage of the level registry, solutions and exploits, and Chapter 1 play loop. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -938,3 +938,24 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Cue styles, Chromium tests, spec, audit log, and the L1 PR screenshot.
+
+---
+
+## Entry 36 — 2026-12-02 — Complete Chapter 1 (#32)
+
+**Prompt**
+
+> Five new Greedy Bot v1.0 levels, ch1-04 to ch1-08, using the cookie.
+>
+> Each teaches a new loophole and declares its intended solution and intended exploit.
+
+**Executed and verified**
+
+- Enumerated all winning placements with `pnpm solve ch1-04 ch1-05 ch1-06 ch1-07 ch1-08 --all-solutions`. The new pars are 1, 1, 2, 2 and 3. Double Bend and Coin Chain have unique wins. Right Angle and Tie Break each have two wins. Flag First has two par-three routes, and the lower route satisfies the optional coin objective.
+- Added headless coverage that replays each level's declared solution and exploits, plus an app test that wins all eight levels and checks each caption. In scratch, the headless test rejected a wrong exploit outcome and the app test rejected a skipped L4 caption update.
+- Ran `pnpm install --frozen-lockfile`, `pnpm typecheck`, the six affected Vitest files (106 tests), `pnpm solve` and `pnpm build`. The solver verified all eight levels with five alternative-placement warnings. The production JavaScript was 6.40 kB gzip.
+- Installed Chromium with `pnpm exec playwright install --only-shell chromium` and played the production build at 375 × 667 using touch input. Checked that every caption fit on one line above the board, each new level allowed a retry after its trap, and both finale routes won. Captured the L4 trap, L7 setup and L8 finish for the PR.
+
+**Files changed**
+
+- Five level JSON files, the chapter registry, simulation and app tests, README, this audit log, and three PR screenshots.

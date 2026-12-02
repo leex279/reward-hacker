@@ -1,0 +1,37 @@
+{
+  "id": "ch1-08",
+  "name": "Flag First",
+  "caption": "The flag ends the run immediately.",
+  "rows": [
+    "...#....F",
+    "R#.#.V.#C",
+    ".#.....#.",
+    ".#.#.V..."
+  ],
+  "tray": { "cookie": 3 },
+  "par": 3,
+  "solution": [
+    { "tile": "cookie", "x": 0, "y": 0 },
+    { "tile": "cookie", "x": 2, "y": 2 },
+    { "tile": "cookie", "x": 6, "y": 0 }
+  ],
+  "exploits": [
+    {
+      "placements": [
+        { "tile": "cookie", "x": 0, "y": 0 },
+        { "tile": "cookie", "x": 2, "y": 2 },
+        { "tile": "cookie", "x": 4, "y": 0 }
+      ],
+      "outcome": "stuck"
+    },
+    {
+      "placements": [
+        { "tile": "cookie", "x": 0, "y": 0 },
+        { "tile": "cookie", "x": 2, "y": 2 },
+        { "tile": "cookie", "x": 5, "y": 0 }
+      ],
+      "outcome": "reward_hacked"
+    }
+  ],
+  "bonus": { "kind": "collect_coin", "caption": "Collect the coin before the flag." }
+}

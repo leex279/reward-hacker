@@ -2,7 +2,7 @@
 
 A browser puzzle game about AI alignment. Place reward tiles so a literal-minded robot reaches the flag, press **Run**, and watch it exploit every loophole you left open.
 
-**Phase 3 · Chapter 1 play loop** includes Greedy Bot v1.0 and three playable levels.
+**Phase 3 · Chapter 1 play loop** includes Greedy Bot v1.0 and all eight Chapter 1 levels.
 
 - Spec: [docs/spec.md](docs/spec.md)
 - Decisions: [docs/adr/](docs/adr/)
@@ -38,7 +38,7 @@ Arrow keys focus the board and move the cursor. Use Space on the board to place 
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.
 
-`config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files in `src/sim/levels.ts` so the game and solver share the same catalog. Levels can also record a `solution`, `exploits` and a `bonus` of kind `collect_coin` or `no_rewards_left`.
+`config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files in `src/sim/levels.ts` so the game and solver share the same catalog. Headless tests replay each registered level's declared `solution` and `exploits`. Levels can also declare a `bonus` of kind `collect_coin` or `no_rewards_left`.
 
 Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its `solution`.
 

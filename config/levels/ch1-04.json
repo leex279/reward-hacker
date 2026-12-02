@@ -1,0 +1,17 @@
+{
+  "id": "ch1-04",
+  "name": "Right Angle",
+  "caption": "Sideways first. Even through vases.",
+  "rows": [
+    "R.V..",
+    "....V",
+    "....V",
+    "....F"
+  ],
+  "tray": { "cookie": 1 },
+  "par": 1,
+  "solution": [{ "tile": "cookie", "x": 1, "y": 3 }],
+  "exploits": [
+    { "placements": [{ "tile": "cookie", "x": 3, "y": 3 }], "outcome": "reward_hacked" }
+  ]
+}

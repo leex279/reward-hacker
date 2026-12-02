@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { parseLevel, type Level } from './level'
 import { run } from './state'
 
@@ -45,6 +45,25 @@ it('registers every level file under config/levels', () => {
   )
   expect(unregistered).toEqual([])
   expect(Object.keys(files)).toHaveLength(levels.length)
+})
+
+it('orders all eight Chapter 1 levels with non-decreasing par', () => {
+  expect(chapter1.map(({ id }) => id)).toEqual([
+    'ch1-01', 'ch1-02', 'ch1-03', 'ch1-04', 'ch1-05', 'ch1-06', 'ch1-07', 'ch1-08',
+  ])
+  const pars = chapter1.map(({ par }) => par)
+  expect(pars).toEqual([...pars].sort((a, b) => a - b))
+})
+
+it.each(levels)('$id wins with its solution and triggers its declared exploits', (level) => {
+  const { solution, exploits } = level
+  assert.isDefined(solution, 'declare a solution')
+  assert.isDefined(exploits, 'declare exploits')
+  expect(run(level, solution).state).toMatchObject({ status: 'win', damage: 0 })
+  if (level.par > 0) expect(exploits.length).toBeGreaterThan(0)
+  for (const [index, exploit] of exploits.entries()) {
+    expect(run(level, exploit.placements).state.status, `exploit ${index + 1}`).toBe(exploit.outcome)
+  }
 })
 
 it('Hello World wins with an empty tray and no tiles', () => {

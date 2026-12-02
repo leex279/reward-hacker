@@ -161,7 +161,7 @@ describe('game modes', () => {
   })
 
   it('ends progression after a win on the last level', () => {
-    const result = play(initialState(chapter1, 2), { type: 'run' }, { type: 'finish', outcome: 'win' })
+    const result = play(initialState(chapter1, chapter1.length - 1), { type: 'run' }, { type: 'finish', outcome: 'win' })
 
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
