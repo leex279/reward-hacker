@@ -179,7 +179,7 @@ describe('game modes', () => {
 
   it('ends progression after a win on the last level', () => {
     const level = chapter1[2]
-    const game = { ...initialState(chapter1, 2), placements: level.solution! }
+    const game = { ...initialState(chapter1, 2), placements: level.solutions![0]! }
     const result = finishRun(chapter1, play(game, { type: 'run' }))
 
     expect(result).toMatchObject({ mode: 'result', outcome: 'win' })
@@ -188,9 +188,9 @@ describe('game modes', () => {
   })
 
   it.each([
-    { level: chapter1[0], placements: chapter1[0].solution!, outcome: 'win' },
-    { level: chapter1[1], placements: chapter1[1].solution!, outcome: 'win' },
-    { level: chapter1[2], placements: chapter1[2].solution!, outcome: 'win' },
+    { level: chapter1[0], placements: chapter1[0].solutions![0]!, outcome: 'win' },
+    { level: chapter1[1], placements: chapter1[1].solutions![0]!, outcome: 'win' },
+    { level: chapter1[2], placements: chapter1[2].solutions![0]!, outcome: 'win' },
     { level: chapter1[2], placements: [{ tile: 'cookie', x: 2, y: 1 }], outcome: 'reward_hacked' },
     { level: blocked, placements: [], outcome: 'stuck' },
   ] as const)('steps through $level.name to the same $outcome as a full run', ({ level, placements, outcome }) => {

@@ -1,9 +1,11 @@
 import { expect, it, onTestFinished } from 'vitest'
+import { commands } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
 import { createState } from '../sim/state'
 import '../ui/style.css'
 import { createBoard } from './board'
+import { boardFixture, readBoardLayout } from './board.browser-fixture'
 
 function countResolvedTracks(trackList: string): number {
   // Strip bracketed line names, including escapes, from the resolved pixel sizes.
@@ -11,46 +13,59 @@ function countResolvedTracks(trackList: string): number {
   return trackSizes.split(/\s+/).filter((size) => size.endsWith('px')).length
 }
 
-it.each([
-  [9, 7, 63],
-  [7, 5, 35],
-  [5, 3, 15],
-])('lays out a %i × %i board with %i cells', (width, height, count) => {
-  const viewportWidth = window.innerWidth
-  expect(viewportWidth).toBe(375)
-
+function mountBoard(width: number, height: number): HTMLElement {
   const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
   document.body.append(app)
   onTestFinished(() => app.remove())
   const playfield = app.querySelector<HTMLElement>('#playfield')!
 
-  const floor = '.'.repeat(width - 1)
-  const rows = [`R${floor}`, ...Array<string>(height - 2).fill('.'.repeat(width)), `${floor}F`]
-  const level = parseLevel({ id: 'grid', name: 'Grid', caption: 'Grid size.', rows, tray: {}, par: 0 })
+  const level = parseLevel(boardFixture(width, height))
   const state = createState(level, [])
   createBoard(playfield, state.grid, () => {}).paint(state, { target: level.goal, path: [{ x: 1, y: 0 }] })
+  return playfield.querySelector<HTMLElement>('.board')!
+}
 
-  const board = playfield.querySelector<HTMLElement>('.board')!
-  const cells = board.querySelectorAll('.cell')
-  expect(cells).toHaveLength(count)
-
-  const { gridTemplateColumns, gridTemplateRows } = getComputedStyle(board)
+function expectBoardLayout(
+  { gridTemplateColumns, gridTemplateRows, cellBounds }: ReturnType<typeof readBoardLayout>,
+  width: number,
+  height: number,
+  viewportWidth: number,
+) {
   expect(countResolvedTracks(gridTemplateColumns)).toBe(width)
   expect(countResolvedTracks(gridTemplateRows)).toBe(height)
 
-  const cellBounds = Array.from(cells, (cell) => cell.getBoundingClientRect())
   const columnStarts = new Set(cellBounds.map(({ left }) => left))
   const rowStarts = new Set(cellBounds.map(({ top }) => top))
   const occupiedSlots = new Set(cellBounds.map(({ left, top }) => `${left},${top}`))
   expect(columnStarts.size).toBe(width)
   expect(rowStarts.size).toBe(height)
-  expect(occupiedSlots.size).toBe(count)
+  expect(occupiedSlots.size).toBe(width * height)
 
   expect(Math.min(...columnStarts)).toBeGreaterThanOrEqual(0)
   expect(Math.max(...cellBounds.map(({ right }) => right))).toBeLessThanOrEqual(viewportWidth)
+}
 
-  for (const bounds of cellBounds) {
+it.each([
+  [9, 7, 63],
+  [7, 5, 35],
+  [5, 3, 15],
+])('lays out a %i × %i board with %i cells', (width, height, count) => {
+  expect(window.innerWidth).toBe(375)
+
+  const layout = readBoardLayout(mountBoard(width, height))
+  expectBoardLayout(layout, width, height, window.innerWidth)
+  expect(layout.cellBounds).toHaveLength(count)
+  for (const bounds of layout.cellBounds) {
     expect(bounds.width).toBeGreaterThanOrEqual(40)
     expect(bounds.height).toBeGreaterThanOrEqual(40)
   }
+})
+
+it('fits a 9 × 7 board at 320 × 568 without horizontal scroll', async () => {
+  const viewport = { width: 320, height: 568 }
+  const layout = await commands.measureMobileBoard(boardFixture(9, 7), viewport)
+  expect(layout.clientWidth).toBe(viewport.width)
+  expect(layout.visualWidth).toBe(viewport.width)
+  expect(layout.scrollWidth).toBeLessThanOrEqual(viewport.width)
+  expectBoardLayout(layout, 9, 7, viewport.width)
 })

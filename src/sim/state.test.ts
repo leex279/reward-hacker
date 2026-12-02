@@ -107,7 +107,7 @@ it.each([
 })
 
 it.each(chapter1)('previews the next three actual moves on $name', (level) => {
-  for (const placements of [[], level.solution!]) {
+  for (const placements of [[], level.solutions![0]!]) {
     const { log } = run(level, placements)
     const moves = log.filter((event) => event.type === 'moved')
     let state = createState(level, placements)
