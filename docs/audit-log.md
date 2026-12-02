@@ -1159,3 +1159,24 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Board and playback feedback timing, focused app and unit tests, spec, and audit log.
+
+---
+
+## Entry 46 — 2026-12-02 — Verify feedback samples and both mute settings (#41)
+
+**Review request**
+
+> Add a browser-project test that renders each of the four cues through a real OfflineAudioContext and checks for nonzero signal. Leave pitch, waveform, duration and volume free to change.
+
+**Executed and verified**
+
+- Continued draft PR #56 from `d380855` and merged `main` at `8e7d199` for the current Chapter 1 solution fixtures. Kept both audit histories and combined their Project state updates.
+- Replaced the active-mute assertion in the Node double with offline sample checks in Chromium. An unmuted reference locates a portion of the playing cue. Rendering pauses at audio block boundaries to toggle mute and unmute, then checks the samples before, during and after mute. [Web Audio offline suspension](https://www.w3.org/TR/webaudio/#dom-offlineaudiocontext-suspend)
+- The Node app cases now hear munch on Detour's cookie and Shiny's coin, check the crash pulse and silent output on muted Detour, and reopen with both saved mute settings. The existing Chromium play-through now checks the rendered Mute control and activates it before Run.
+- Scratch mutations caught both silent-cue regressions, a ten-second mute delay, dropped cookie munch, suppressed muted vibration, lost unmute persistence, and Mute hidden by an ancestor or CSS. All 21 affected cases passed after changing waveform, pitch, volume and duration and switching to immediate gain automation.
+- The frozen install, typecheck, production build and all 29 focused tests passed. `pnpm solve` verified all three levels with zero warnings. Boot files total 8,718 gzip bytes.
+- The production build in Chromium made one accepted vibration request at muted Detour's reveal. A third fresh session restored unmute and played audio. The crash and win timing checks passed again at 375 × 812 and under reduced motion at 375 × 667. Captured the opening muted control and both crash routes for the PR.
+
+**Files changed**
+
+- App, Chromium and offline audio tests, shared test fixtures, and this audit log.

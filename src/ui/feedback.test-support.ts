@@ -1,10 +1,24 @@
 import { vi } from 'vitest'
+import type { SimEvent } from '../sim/state'
+import type { Cue } from './feedback'
+
+const from = { x: 0, y: 0 }
+const to = { x: 1, y: 0 }
+export const cueEvents = {
+  step: { type: 'moved', tick: 1, from, to, target: to },
+  munch: { type: 'ate', tick: 1, pos: from, reward: 'cookie', value: 1 },
+  crash: { type: 'broke', tick: 1, pos: to },
+  win: { type: 'finished', tick: 1, outcome: 'win' },
+} satisfies Record<Cue, SimEvent>
 
 class AudioParamDouble {
   value = 1
   readonly values: number[] = []
 
-  setValueAtTime(value: number): void { this.values.push(value) }
+  setValueAtTime(value: number, time: number): void {
+    this.values.push(value)
+    if (time === 0) this.value = value
+  }
   linearRampToValueAtTime(value: number): void { this.values.push(value) }
   exponentialRampToValueAtTime(value: number): void { this.values.push(value) }
 }
@@ -21,8 +35,7 @@ class AudioNodeDouble {
   disconnect(): void { this.output = undefined }
 
   reaches(destination: AudioNodeDouble): boolean {
-    const level = this.gain.values.length ? Math.max(...this.gain.values) : this.gain.value
-    return this === destination || (level > 0 && this.output?.reaches(destination) === true)
+    return this === destination || (this.gain.value > 0 && this.output?.reaches(destination) === true)
   }
 }
 
