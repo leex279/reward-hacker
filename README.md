@@ -2,7 +2,7 @@
 
 A browser puzzle game about AI alignment. Place reward tiles so a literal-minded robot reaches the flag, press **Run**, and watch it exploit every loophole you left open.
 
-**Phase 3 · Chapter 1 play loop** includes Greedy Bot v1.0 and all eight Chapter 1 levels.
+**Phase 3 · Chapter 1 play loop** includes Greedy Bot v1.0, all eight Chapter 1 levels, and local progress.
 
 - Spec: [docs/spec.md](docs/spec.md)
 - Decisions: [docs/adr/](docs/adr/)
@@ -22,11 +22,14 @@ pnpm typecheck
 pnpm test
 pnpm solve
 pnpm build
+pnpm size
 ```
 
 `pnpm solve [level-id…]` computes par, lists the shortest wins, and counts larger wins by tile count. `pnpm solve --all-solutions [level-id…]` lists each winning placement on its own line. With no IDs, either command checks every registered level, as CI does.
 
 Unsolvable levels, par mismatches, losing canonical solutions, and illegal exploit placements fail the check. Warnings show the placements of each declared solution that stops winning and give the count of undeclared wins, including wins above par. Drafts can omit `solutions` and still get solvability and par checks.
+
+`pnpm size` serves `dist/` and loads it in headless Chromium without interaction. It uses a touch-enabled 375 × 812 mobile context and a 1280 × 800 desktop context. Each has a 1 MB gzip budget for the local build files requested by the time the network goes idle, including art mounted at startup by JavaScript. The 3 MB total budget covers every build file at its on-disk size, including files first loaded after a click. CI fails if either budget is exceeded.
 
 ## Play
 
@@ -36,11 +39,15 @@ The bubble shows the robot's next target. Numbered dots mark its next three move
 
 Each **Step** advances one tick, including the first press from Edit. Playback stays paused between presses, and the final tick opens the result. While paused, press **Run** to resume or **Stop** to return to Edit with your tiles in place.
 
-Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. A win unlocks **Next level** when another level is available.
+Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place.
+
+After a win, choose **Next level** to continue or **Levels** to see your best stars and pick a level. A clean solve earns one star. The run can earn one more for staying at or below par and one more for meeting a declared bonus objective. Your first visit opens on Hello World. After your first solve, reloads open Chapter 1 level select with your saved stars.
 
 ## Code and config
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.
+
+`src/save/` keeps progress, best stars and settings in a versioned save. It merges the latest scores from both browser stores at startup and when you open Levels. Wins are saved to IndexedDB and copied to localStorage when each is available. If writes fail, the current session retains the scores.
 
 `config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files in `src/sim/levels.ts` so the game and solver share the same catalog. When present, `solutions` is a nonempty list of accepted placement sets, with the canonical win first. Use `[[]]` for a level whose only win uses no tiles. The catalog loads well-formed `solutions` and `exploits` after a board or tray edit so the solver can diagnose stale placements. Levels can also record a `bonus` of kind `collect_coin` or `no_rewards_left`.
 

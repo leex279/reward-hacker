@@ -18,6 +18,7 @@ function expectVisibleSingleLine(element: HTMLElement): DOMRect {
 it('starts hidden and renders result copy on one line at 375 px', () => {
   expect(window.innerWidth).toBe(375)
   const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
+  app.querySelector<HTMLElement>('#game')!.hidden = false
   document.body.append(app)
   onTestFinished(() => app.remove())
   const result = app.querySelector<HTMLElement>('#result')!

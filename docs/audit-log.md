@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, validated level and tuning JSON, result cards with shared copy and vase counts, solver, and CI coverage for level registration, puzzle replays, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #25 browser startup and Stop visibility tests, #58 robot intent test coverage, and #66 result-card test coverage. |
+| **Follow-ups** | #25 browser startup and Stop visibility tests, #58 robot intent test coverage, #66 result-card test coverage, and #67 progression storage and coverage. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -1468,7 +1468,212 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 61 — 2026-12-02 — Complete Chapter 1 (#32)
+## Entry 61 — 2026-12-02 — Chapter 1 progression (#43)
+
+**Prompt**
+
+> - An app state machine: Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → LevelSelect or next level.
+> - Up to three stars per level: one for solving, one for solving with at most the level's par tiles, and one for meeting the bonus objective declared in the level JSON (existing kinds: no_rewards_left, collect_coin).
+> - A level select screen for Chapter 1 that shows each level's best stars.
+> - A versioned local save holding progress, best stars per level and settings. It uses IndexedDB, falls back to localStorage, and falls back to memory when neither is available. It runs migrations from older versions.
+
+**Executed and verified**
+
+- Extended the existing reducer with level select and completion. Fresh saves still open on L1. The scorer uses the simulator's final state and event log. The save keeps the best count from one run and identifies the first uncleared level from the chapter order.
+- Ran a frozen pnpm install, `pnpm typecheck`, `pnpm build`, and 40 focused simulation, save, reducer and app tests. `pnpm solve` verified all three levels with two expected alternative-placement warnings. The built HTML, CSS and JavaScript total 9,500 bytes gzip.
+- In scratch, adding an unhandled bonus kind failed typecheck. Replacing a best score with a weaker replay failed both the save test and the app test that reloads the replay result.
+- Played the production build in an isolated Chromium profile. Verified IndexedDB reload, all three levels and final return to Chapter 1, legacy localStorage migration at 320 × 568, play with both storage APIs blocked, and keyboard navigation at 1280 × 800. Captured the L1 edit and completion screens and the reloaded level list at 375 × 667.
+- The first CI run caught the board layout fixture measuring a hidden game panel because it mounts the board without booting the app. The fixture now shows the game panel before measuring the shipped layout.
+
+**Files changed**
+
+- Star scorer and tests, save module and tests, UI reducer, app, copy, markup and styles, UI tests, README, spec, screenshots and this audit log.
+
+---
+
+## Entry 62 — 2026-12-02 — Preserve progress across tabs and storage changes (#43)
+
+**Review**
+
+> Preserve stars already committed by another tab. Apply the new result to the latest stored record inside the existing IndexedDB write transaction, instead of writing the page's boot snapshot.
+
+**Executed and verified**
+
+- Continued draft PR #57 and merged `main` at `937d8ff`. The save session merges the highest score per level from both browser stores and imports local progress when IndexedDB returns. Each win merges with the latest database record in one transaction. If that write fails, localStorage and then session memory carry the update. Reads work without a write probe, including when a full localStorage still has saved progress.
+- Legacy zero scores stay uncleared. Bonus stars require a configured objective. Hello World declares `no_rewards_left` and still earns three stars. Detour and Shiny earn two at par. The final result exits through Levels.
+- `pnpm typecheck`, `pnpm build`, and all 98 focused unit tests passed. `pnpm solve` verified the three levels with two expected alternative-placement warnings. The boot assets total 9,728 bytes gzip.
+- Isolated Chromium exercised native reloads and raw versioned payloads, wins from two tabs, an asynchronous `VersionError`, fallback recovery into empty and older databases, and a database connection closed before a win. It also checked visible stars, the Levels control after failure and final completion, and the absence of an active modal after reload.
+- Scratch regressions caught a stale tab overwrite, a missing local write fallback, migration of a zero into a star, a par check limited to equality, and a dropped bonus on the app's scoring path. Captured the shipped phone flow at 375 × 667 after restoring the source.
+
+**Files changed**
+
+- Save logic and tests, level bonus and scoring tests, reducer and app, Chromium progression fixtures and tests, spec, README, and PR screenshots.
+
+---
+
+## Entry 63 — 2026-12-02 — Refresh the level picker and retain a fallback copy (#43)
+
+**Review**
+
+> Make the save session the single authority for best scores. Re-read and merge the saved scores when the player enters level select (boot, Levels button, after a win), not only from the tab's cached save.data. When IndexedDB stops working, keep earlier committed wins recoverable through the localStorage fallback.
+
+**Executed and verified**
+
+- Continued draft PR #57 and merged `main` at `8e7d199`. Kept the canonical `solutions` data, its cue reader, and Hello World's bonus. The save session refreshes both backends before Levels opens. It copies database wins to localStorage and merges against the latest record at each write. Recovery writes only when the persisted data needs updating.
+- Ran `pnpm typecheck`, `pnpm build`, and all 124 focused unit tests covering the level catalog, scorer, save, app, reducer, and solver. `pnpm solve` verified three levels with zero failures and zero warnings. Boot assets total 9,904 bytes gzip.
+- Isolated Chromium opened Levels on a stale tab, overlapped two IndexedDB-only save sessions, and checked a closed database and an aborted write. The fallback and reload retained both tabs' wins. It also checked the final current marker, the hidden board, named Levels controls, and the first arrival without an active modal. With IndexedDB absent and localStorage methods throwing, the game still played in memory.
+- Scratch regressions caught missing refresh and backup writes, an IndexedDB read moved outside its write transaction, an unhandled abort, a lower fallback score, a stale localStorage write, and a throwing read. They also caught the three scoring rule regressions, a wrong final marker, the visible board, an unnamed Levels control, and a dialog on the first arrival.
+- Recaptured the three production phone screens at 375 × 667. Their hashes matched the committed screenshots.
+
+**Files changed**
+
+- Save session and app, scorer and progression tests, README, spec, and this audit log.
+
+---
+
+## Entry 64 — 2026-12-02 — Integrate Chapter 1 progression with playback (#43)
+
+**Review**
+
+> Bring PR #57 up to date with main, resolve the merge conflicts, and rerun hosted checks.
+
+**Executed and verified**
+
+- Merged `main` at `ee7b114` into the existing PR branch. The playback reducer awards stars when it finishes Run or Step. The Levels button sits above the board so Step keeps its position and keyboard order. The selected speed carries to the next level and stays available on the result card.
+- Ran `pnpm typecheck`, `pnpm build`, and all 75 focused tests covering the app, reducer, scorer, save, simulation, and particles. `pnpm solve` verified all three levels with zero failures and zero warnings. Boot assets total 11,638 bytes gzip.
+- Isolated Chromium verified stationary touch Step, keyboard order, three stars saved from a stepped run, speed across Next, and all best scores on reload. It also checked the 320 × 568 layout and repeated the cross-tab, overlapping-write, outage, abort, and memory scenarios. Recaptured the three 375 × 667 screens for the PR.
+- The save and scorer match the accepted PR head. The simulator and renderer match `main`. The accepted follow-ups remain tracked in [#67](https://github.com/leex279/reward-hacker/issues/67).
+- GitHub reported a clean merge after `28ddb11` reached the PR, with no check queued for that head. Recorded the result in a follow-up commit to trigger CI for the integrated tree.
+
+---
+
+## Entry 65 — 2026-12-02 — Keep vase counts with Chapter 1 progression (#43)
+
+- Hosted CI reached the integrated branch after a GitHub Actions incident and reported two Chromium failures. Vitest advances fake timers while awaiting pointer actions, so the timestamp assertions now use synchronous input. The Chapter 1 playthrough uses the game's 2× control so the Shiny trap fits the test deadline.
+- Merged the new main tip at 7f8fcc4. The result card reads the vase count from the final simulation snapshot and keeps the earned stars on clean wins. Both audit histories and the result-card layout test are kept.
+- In isolated scratch, 81 focused unit tests, 23 Chromium tests, typecheck, and the production build passed. The solver verified all three levels with zero failures and zero warnings. Startup assets total 11,732 bytes gzip.
+- The 375 × 667 production check showed two broken vases on Shiny's failed run. A clean retry cleared the damage caption and showed two stars. Saved scores still returned after reload.
+
+---
+
+## Entry 66 — 2026-12-02 — Enforce bundle size budgets in CI ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> CI enforces bundle budgets: boot ≤ 1 MB gzip, total ≤ 3 MB
+
+**Decision**
+
+- Measure the boot slice from Vite's built `index.html` and its unique local script and link assets. Sum each file's gzip size at level 9 against 1,000,000 bytes. Sum all build files by their on-disk size against 3,000,000 bytes.
+- Run `pnpm size` after `pnpm build` on pull requests and pushes to `main`.
+
+**Executed and verified**
+
+- In a scratch checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed. The solver reported two expected warnings. The build measured **7.02 kB gzip** for boot and **17.27 kB** total.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests after a Windows subprocess timeout on the first attempt. The tests cover boot asset selection, the inclusive limits and the CLI's exit status and output.
+- `pnpm size` exited 1 for two separate copies of the production output. A linked asset raised boot to **1.11 MB gzip** and an unlinked nested file raised total to **3.02 MB**. The command also exited 1 and identified the missing file when `index.html` or a referenced asset was absent.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `package.json`, `.github/workflows/ci.yml`, `README.md` and this audit log.
+
+---
+
+## Entry 67 — 2026-12-02 — Follow startup asset references ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Measure the dependencies of the first playable screen: include assets reached through its stylesheet (CSS url() references) and eager HTML images, and exclude links that only declare page metadata (e.g. canonical).
+
+**Decision**
+
+- Start from Vite's HTML resource links, scripts and eager image sources. Follow local `url()` references from boot stylesheets. Resolve URLs relative to the file that names them and decode their paths before deduplicating. Use `dist/` as the fixed build directory.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The production build measured **7.02 kB gzip** for boot and **17.27 kB** total. The solver reported two expected warnings.
+- Separate Vite builds with a CSS background or eager image each exited 1 at **1.16 MB gzip** for boot and **1.17 MB** total. Both included a relative canonical link and raw and encoded URLs for the same public icon with a space in its name.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests. The command fixtures invoke `pnpm size` and check its reported quantities independently. Overruns of one byte fail for boot, total and both together.
+- Scratch regressions failed when the checker skipped stylesheet assets or preloads, mis-scaled kB, rounded before enforcing, accepted simultaneous overruns, or lost its package script. The focused tests passed with reordered assets, revised report wording and a different nonzero exit code.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `README.md` and this audit log.
+
+---
+
+## Entry 68 — 2026-12-02 — Measure startup requests in Chromium ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Boot membership = the files headless Chromium actually requests from the production build (served by Vite preview) before any interaction, at phone and desktop viewports.
+
+**Decision**
+
+- Continue draft PR #51. Replace the HTML and CSS parsers with a loopback Vite preview and fresh Chromium contexts at 375 × 812 and 1280 × 800. Each viewport gzip-sums the unique built files requested on the preview origin by network idle. The larger boot measurement determines whether boot passes.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The production build measured **7.02 kB gzip** at each viewport and **17.27 kB** total. The solver reported two expected warnings.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests. The same imported image exceeded boot when mounted at desktop startup and passed when its mount was bound to a click handler. An unrequested 3.1 MB file exceeded total, and the combined fixture exceeded both budgets.
+- The tests detected scratch changes that used only the phone viewport, charged the click-only sprite to boot, or used gzip bytes for total. The CLI exited 1 when the build or Chromium was missing.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `README.md` and this audit log.
+
+---
+
+## Entry 69 — 2026-12-02 — Carry the bundle budget onto the review branch ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Deliver the planned work on the branch being checked
+
+**Decision**
+
+- Merge PR #51's `b1d77cc` into the review branch based on `937d8ff`. Preserve both audit histories and use the same commit for the review branch and the existing draft.
+
+**Executed and verified**
+
+- The three budget tool files, package manifest and CI workflow match `b1d77cc` byte for byte. The README retains main's first-minute cue guidance, and the audit log retains both histories.
+- In a scratch archive of the merged tree, the frozen install, Chromium install, typecheck, all eight focused budget tests, solver, build and size check passed. The solver reported two expected warnings. The build measured **7.65 kB gzip** at each viewport and **19.05 kB** total.
+
+---
+
+## Entry 70 — 2026-12-02 — Exercise mobile boot and the default size command ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Measure the phone viewport with a mobile and touch context (`isMobile: true`, `hasTouch: true`, 375 × 812), as `src/render/board.browser-fixture.ts:35` does.
+
+**Decision**
+
+- Match the game's mobile test profile. Keep the desktop-only overrun and start its image request 100 ms after `load`. Use one healthy fixture to check bare `pnpm size` and deduplication of `/opening.svg` and `/opening%2Esvg`.
+- Merge `main` at `8e7d199` and retain both audit histories.
+
+**Executed and verified**
+
+- The frozen install, headless Chromium install, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The build measured **7.76 kB gzip** at each viewport and **19.57 kB** total. The solver passed all three levels with zero warnings.
+- All ten focused tests passed. The tests rejected independent phone, desktop and total overruns and accepted the click-only and default-directory fixtures.
+- Removing mobile and touch emulation or stopping at `load` let the corresponding oversized build pass and failed its test. Changing the default to `build` failed the bare command. Removing deduplication inflated the healthy boot result to **1.20 MB gzip** and failed its test.
+
+---
+
+## Entry 71 — 2026-12-02 — Integrate bundle budgets with current main (#31)
+
+**Prompt**
+
+> Resolve only the new audit-log conflict against current main, preserve both histories, push to the existing PR branch, and let CI check the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `87c187f` into PR #51. Preserved the vase-count and Chapter 1 progression histories, renumbered the five budget entries, and reconciled the Project state table.
+- In scratch, the frozen install, `pnpm typecheck`, all ten focused budget tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All three levels solved with zero warnings. The build measured **11.73 kB gzip** on each viewport and **31.54 kB** total.
+
+---
+
+## Entry 72 — 2026-12-02 — Complete Chapter 1 (#32)
 
 **Prompt**
 
@@ -1489,7 +1694,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 62 — 2026-12-02 — Verify Chapter 1 captions and puzzle lessons (#32)
+## Entry 73 — 2026-12-02 — Verify Chapter 1 captions and puzzle lessons (#32)
 
 **Prompt**
 
@@ -1511,7 +1716,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 63 — 2026-12-02 — Fit the Coin Chain caption in Linux Chromium (#32)
+## Entry 74 — 2026-12-02 — Fit the Coin Chain caption in Linux Chromium (#32)
 
 **Executed and verified**
 
@@ -1524,7 +1729,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 64 — 2026-12-02 — Verify all Chapter 1 captions and touch controls at 320 px (#32)
+## Entry 75 — 2026-12-02 — Verify all Chapter 1 captions and touch controls at 320 px (#32)
 
 **Prompt**
 
@@ -1546,7 +1751,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 65 — 2026-12-02 — Integrate Chapter 1 with Step playback (#32)
+## Entry 76 — 2026-12-02 — Integrate Chapter 1 with Step playback (#32)
 
 **Prompt**
 
@@ -1564,7 +1769,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 66 — 2026-12-02 — Integrate Chapter 1 with 1×/2× playback (#32)
+## Entry 77 — 2026-12-02 — Integrate Chapter 1 with 1×/2× playback (#32)
 
 **Prompt**
 
@@ -1583,7 +1788,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 67 — 2026-12-02 — Integrate Chapter 1 with result cards (#32)
+## Entry 78 — 2026-12-02 — Integrate Chapter 1 with result cards (#32)
 
 **Prompt**
 
@@ -1598,3 +1803,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 **Files changed**
 
 - Resolved conflicts in `src/ui/app.test.ts` and this audit log.
+
+---
+
+## Entry 79 — 2026-12-02 — Integrate complete Chapter 1 with progression and bundle budgets (#32)
+
+**Prompt**
+
+> Merge current main, resolve the conflicts while preserving both changes, and obtain passing hosted checks on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `017d9ad` after PR #51 landed. Kept both audit histories, the README guidance for local progress and size checks, and the chapter and progression browser commands.
+- Updated the progression tests for all eight entries in the level picker and for Right Angle as the next uncleared level after Shiny.
+- The new Levels button narrowed the caption area at 320 px. Shortened Coin Chain to “Eat, then chase the closest.” and refreshed its screenshot.
+- In isolated scratch, the frozen install, typecheck, 77 focused unit tests, solver, and build passed. The solver verified all eight levels with zero failures and zero warnings. The production Chromium walkthrough cleared all eight levels by touch at 320 × 568 and confirmed every caption painted on one unclipped line. The build occupied 33,314 B, and all built files together compressed to 12,127 B.
+
+**Files changed**
+
+- README, audit log, Vitest configuration, app and progression tests, and Coin Chain’s caption and screenshot.

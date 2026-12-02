@@ -7,23 +7,34 @@
   </head>
   <body>
     <main id="app">
-      <p id="caption" class="caption"></p>
-      <div id="playfield"></div>
-      <div id="tray" class="tray" role="group" aria-label="Reward tiles" hidden></div>
-      <div id="play-actions" class="play-actions">
-        <button id="run" class="action primary" type="button"></button>
-        <button id="stop" class="action" type="button" hidden></button>
-        <button id="step" class="action" type="button" aria-keyshortcuts="S"></button>
-        <button id="speed" class="action" type="button"></button>
-      </div>
-      <section id="result" class="result" aria-labelledby="outcome" hidden>
-        <p id="outcome"></p>
-        <p id="damage" hidden></p>
-        <div class="result-actions">
-          <button id="edit" class="action" type="button" aria-describedby="outcome damage"></button>
-          <button id="next" class="action primary" type="button" aria-describedby="outcome"></button>
-        </div>
+      <section id="levels" class="levels" aria-labelledby="chapter" hidden>
+        <h1 id="chapter"></h1>
+        <div id="level-list" class="level-list"></div>
       </section>
+      <div id="game" class="game" hidden>
+        <div class="game-heading">
+          <p id="caption" class="caption"></p>
+          <button id="edit-levels" class="action" type="button"></button>
+        </div>
+        <div id="playfield"></div>
+        <div id="tray" class="tray" role="group" aria-label="Reward tiles" hidden></div>
+        <div id="play-actions" class="play-actions">
+          <button id="run" class="action primary" type="button"></button>
+          <button id="stop" class="action" type="button" hidden></button>
+          <button id="step" class="action" type="button" aria-keyshortcuts="S"></button>
+          <button id="speed" class="action" type="button"></button>
+        </div>
+        <section id="result" class="result" aria-labelledby="outcome" hidden>
+          <p id="outcome"></p>
+          <p id="damage" hidden></p>
+          <p id="stars-earned" class="stars" role="img" hidden></p>
+          <div class="result-actions">
+            <button id="edit" class="action" type="button" aria-describedby="outcome damage stars-earned"></button>
+            <button id="result-levels" class="action" type="button" aria-describedby="outcome stars-earned"></button>
+            <button id="next" class="action primary" type="button" aria-describedby="outcome stars-earned"></button>
+          </div>
+        </section>
+      </div>
     </main>
     <div id="ghost-hand" class="ghost-hand" aria-hidden="true" hidden>👆</div>
     <script type="module" src="/src/ui/main.ts"></script>
