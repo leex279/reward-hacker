@@ -900,3 +900,23 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `config/copy.json`, `index.html`, `src/ui/{app.test,copy,copy.test,game,game.test,main}.ts`, and this audit log.
+
+---
+
+## Entry 34 — 2026-12-02 — Verify result-card behavior and layout (#29)
+
+**Prompt**
+
+> Assert the displayed vase number independently of damageLine in the existing app flows, and check the result card is visible.
+
+**Executed and verified**
+
+- Continued draft PR #47 and merged `main` at `81007af`. The app tests verify visible counts on Detour, Shiny, a wall hit, and a tick cutoff. They check the flag finish after the final reward and one-tap Edit with the tile still placed.
+- Tested the formatter with distinctive fixture templates and checked that every configured outcome heading is nonblank and distinct. Rewording the shipped vase templates passed the app and copy tests in scratch.
+- All 21 focused UI tests passed after restoring the source. Eleven scratch probes failed at their intended assertions, covering wrong counts, hidden results, inlined templates, blank and duplicate headings, premature finish, a rewritten wall outcome, and keyboard-only Edit.
+- The Chromium layout assertions passed at 375 px in a scratch browser run. Longer wall and vase copy measured three and two lines respectively and failed. Captured the Detour and Shiny result screens at 375 × 812 for PR #47.
+- The frozen install, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all three levels with two warnings about alternate winning placements.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, and this audit log.

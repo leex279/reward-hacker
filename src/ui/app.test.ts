@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import html from '../../index.html?raw'
-import { chapter1 } from '../sim/levels'
-import { run as simulate } from '../sim/state'
-import { damageLine } from './copy'
 
 const tickMs = vi.hoisted(() => 125)
 vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs } }))
@@ -204,6 +201,12 @@ function visibleResult(app: TestDocument, hasNext = false): string {
   return app.getElementById('outcome').textContent
 }
 
+function expectDamage(app: TestDocument, count: number): void {
+  const damage = app.getElementById('damage')
+  expect(damage.hidden).toBe(false)
+  expect(damage.textContent.match(/\d+/g)).toEqual([String(count)])
+}
+
 function pendingMove() {
   let arrive!: () => void
   const finished = new Promise<void>((resolve) => { arrive = resolve })
@@ -318,6 +321,8 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
 it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry', async () => {
   const app = await mount()
   const run = app.getElementById('run')
+  const result = app.getElementById('result')
+  const edit = app.getElementById('edit')
   app.click('run')
   vi.runAllTimers()
   app.click('next')
@@ -328,7 +333,11 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.click('run')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
-  app.click('edit')
+  expectDamage(app, 1)
+  app.press(edit, edit, true)
+  expect(result.hidden).toBe(true)
+  expect(run.hidden).toBe(false)
+  expect(cookieOnRoute.textContent).toBe('🍪')
   app.press(cookieOnRoute)
   const detour = app.cell(1, 0)
   app.press(app.tile, detour)
@@ -337,15 +346,12 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   vi.runAllTimers()
   app.click('next')
 
-  const { state: final } = simulate(chapter1[2], [])
-  expect(final.damage).toBeGreaterThan(1)
   app.press(run)
   vi.advanceTimersByTime(3 * tickMs)
-  expect(app.getElementById('result').hidden).toBe(true)
+  expect(result.hidden).toBe(true)
   vi.runAllTimers()
-  const damage = app.getElementById('damage')
-  expect(damage.hidden).toBe(false)
-  expect(damage.textContent).toBe(damageLine(final.damage))
+  expect(result.hidden).toBe(false)
+  expectDamage(app, 2)
   app.click('edit')
 
   const coin = app.cell(4, 3)
@@ -383,12 +389,12 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   vi.advanceTimersByTime(tickMs)
   expect(coin.textContent).toBe('')
   expect(icon.classes.has('bounce')).toBe(true)
+  expect(result.hidden).toBe(true)
   vi.runAllTimers()
-  const rewardHack = visibleResult(app)
-  expect(rewardHack).toBe(copy.outcomes.reward_hacked)
-  expect(rewardHack.trim()).not.toBe('')
-  expect(app.activeElement).toBe(app.getElementById('edit'))
-  app.spaceOn(app.getElementById('edit'))
+  expect(app.robot.style.transform).toBe('translate(600%, 200%)')
+  expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
+  expect(app.activeElement).toBe(edit)
+  app.spaceOn(edit)
   expect(trap.textContent).toBe('🍪')
   expect(vase.textContent).toBe('🏺')
 
@@ -406,9 +412,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
   app.key('r')
   vi.runAllTimers()
-  const win = visibleResult(app)
-  expect(win).toBe(copy.outcomes.win)
-  expect(rewardHack.trim()).not.toBe(win.trim())
+  expect(visibleResult(app)).toBe(copy.outcomes.win)
   app.click('edit')
   expect(solution.textContent).toBe('🍪')
 })
@@ -417,27 +421,29 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'terminal', name: 'Terminal', caption: 'Try the longer path.',
-      rows: ['.VR#F', '.....'], tray: { cookie: 1 }, par: 1,
+      rows: ['.V.RV#F', '.......'], tray: { cookie: 1 }, par: 1,
     },
   }))
-  vi.doMock('../sim/tuning', () => ({ tuning: { maxTicks: 1, tickMs } }))
+  vi.doMock('../sim/tuning', () => ({ tuning: { maxTicks: 2, tickMs } }))
 
   const app = await mount()
   const result = app.getElementById('result')
   const vase = app.cell(1, 0)
   expect(app.getElementById('caption').textContent).toBe('Try the longer path.')
-  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '5')
+  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '7')
   expect(app.board.style.setProperty).toHaveBeenCalledWith('--rows', '2')
-  expect(app.cell(3, 0).textContent).toBe('🧱')
-  expect(app.cell(4, 0).textContent).toBe('🏁')
+  expect(app.cell(5, 0).textContent).toBe('🧱')
+  expect(app.cell(6, 0).textContent).toBe('🏁')
   expect(app.robot.children[0]!.textContent).toBe('🤖')
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)
+  expectDamage(app, 1)
 
   app.click('edit')
   app.press(app.tile, app.cell(0, 0))
   app.key('r')
+  vi.advanceTimersByTime(tickMs)
   const move = pendingMove()
   app.robot.getAnimations.mockReturnValueOnce([move])
   vi.advanceTimersByTime(tickMs)
@@ -456,4 +462,5 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
+  expectDamage(app, 1)
 })
