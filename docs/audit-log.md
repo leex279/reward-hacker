@@ -923,3 +923,24 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - The level parser, solver checks, parser, catalog and CLI tests, README, spec, and this audit log.
+
+---
+
+## Entry 35 — 2026-12-02 — Report exploit placement errors during solve (#16)
+
+**Prompt**
+
+> Move board-dependent diagnostics for exploit fixtures into the solver's authoring check. The shared parser keeps validating declaration shape only. `checkLevel` should report an illegal exploit placement as an error alongside the stale-win warnings.
+
+> Extend the default-catalog CLI test to assert the numeric warning total, accepting equivalent forms such as `0 warnings` or `warnings: 0`.
+
+**Executed and verified**
+
+- Use one placement reader for solutions and exploits. Check exploit legality in the solver with the same validator used for player moves and simulation runs.
+- The updated parser and wall regression exposed six failures on `0ec6163`. The frozen install, `pnpm typecheck`, `pnpm build`, and all 109 focused tests passed with the fix. `pnpm solve` reported three levels, zero failures, and zero warnings.
+- A scratch wall at Detour's (3,0) reported the illegal exploit placement and both stale wins at (1,0) and (0,0). The default solve reported Shiny afterward and exited 1. Selecting Hello World alone exited 0.
+- The CLI tests rejected stopping after the first stale win or failed level, omitting the exploit error, and counting empty warning arrays. All 11 CLI tests passed with the summary reworded to `warnings: <count>`.
+
+**Files changed**
+
+- The level parser, solver checks, parser and CLI tests, README, spec, and this audit log.

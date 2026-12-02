@@ -169,7 +169,7 @@ This is the same level as the playable concept demo in jelly (`game-development:
 
 - **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` holds menus. An event bus connects sim events to render and audio (KB *Typed Event Bus*).
 - **FSM for app state** (KB *Finite State Machine*): `Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → …`.
-- **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file. It warns with the placements for every stale declaration and gives the count of undeclared wins. A losing canonical solution also fails the check.
+- **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file. It warns with the placements for every stale solution declaration and gives the count of undeclared wins. A losing canonical solution or an illegal exploit placement fails the check.
 - **Tests:**
   - Headless determinism: the same level and tiles always give the same tick log.
   - Each declared solution wins.

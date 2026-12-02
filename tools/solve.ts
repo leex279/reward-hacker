@@ -3,7 +3,7 @@
  * tiles. Simulate every distinct placement set, including larger wins, so the
  * results are exhaustive. Three cookies on an open 9 × 7 board take 37,882 runs.
  */
-import type { Level, Placement, TileKind } from '../src/sim/level'
+import { placementError, type Level, type Placement, type TileKind } from '../src/sim/level'
 import { cellPosition } from '../src/sim/model'
 import { run } from '../src/sim/state'
 
@@ -85,6 +85,11 @@ export function checkLevel({ level, par, solutions }: SolveResult): Check {
 
   if (par === undefined) errors.push('unsolvable')
   else if (level.par !== par) errors.push(`declared par ${level.par}, computed ${par}`)
+
+  for (const [index, exploit] of (level.exploits ?? []).entries()) {
+    const error = placementError(level, exploit.placements)
+    if (error !== undefined) errors.push(`exploits[${index}].placements: ${error}`)
+  }
 
   const declared = level.solutions?.map((solution) => solution.slice().sort(comparePlacements))
   if (declared !== undefined) {

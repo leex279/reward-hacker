@@ -86,8 +86,8 @@ it.each([
   ['a winning exploit', { exploits: [{ placements: [], outcome: 'win' }] }],
   ['an unknown exploit outcome', { exploits: [{ placements: [], outcome: 'lost' }] }],
   [
-    'an invalid exploit placement',
-    { exploits: [{ placements: [{ ...cookie, x: 3, y: 1 }], outcome: 'stuck' }] },
+    'a fractional exploit coordinate',
+    { exploits: [{ placements: [{ ...cookie, x: 1.5 }], outcome: 'stuck' }] },
   ],
   ['a non-array solutions list', { solutions: {} }],
   ['an empty solutions list', { solutions: [] }],
@@ -107,9 +107,11 @@ it.each([
   { kind: 'exceeding the tray count', placements: [cookie, { ...cookie, x: 2 }] },
 ])('keeps declarations $kind and rejects them as moves', ({ placements, tray = draft.tray }) => {
   const solutions = [placements]
-  const level = parseLevel({ ...draft, rows: ['R...', '.#VC', '...F'], tray, solutions })
+  const exploits = [{ placements, outcome: 'stuck' }]
+  const level = parseLevel({ ...draft, rows: ['R...', '.#VC', '...F'], tray, solutions, exploits })
 
   expect(level.solutions).toEqual(solutions)
+  expect(level.exploits).toEqual(exploits)
   expect(placementError(level, placements)).toEqual(expect.any(String))
 })
 

@@ -112,10 +112,13 @@ export function placementError(level: PlacementBoard, placements: unknown): stri
   return undefined
 }
 
-function readLegalPlacements(value: unknown, level: PlacementBoard, field: string): readonly Placement[] {
-  const error = placementError(level, value)
-  if (error !== undefined) throw new LevelError(`${field}: ${error}`)
-  return value as readonly Placement[]
+function readPlacements(value: unknown, field: string): readonly Placement[] {
+  const placements = readArray(value, field)
+  for (const [index, placement] of placements.entries()) {
+    const error = placementShapeError(placement)
+    if (error !== undefined) throw new LevelError(`${field}: placement ${index + 1} ${error}`)
+  }
+  return placements as readonly Placement[]
 }
 
 function landmark(cells: readonly LevelCell[], cell: 'start' | 'goal', width: number, id: string): Pos {
@@ -182,18 +185,10 @@ function parseBonus(value: unknown, field: string): Bonus {
 function parseSolutions(value: unknown, field: string): readonly (readonly Placement[])[] {
   const entries = readArray(value, field)
   if (entries.length === 0) throw new LevelError(`${field} must not be empty`)
-  return Array.from(entries, (entry, index) => {
-    const solutionField = `${field}[${index}]`
-    const placements = readArray(entry, solutionField)
-    for (const [placementIndex, placement] of placements.entries()) {
-      const error = placementShapeError(placement)
-      if (error !== undefined) throw new LevelError(`${solutionField}: placement ${placementIndex + 1} ${error}`)
-    }
-    return placements as readonly Placement[]
-  })
+  return Array.from(entries, (entry, index) => readPlacements(entry, `${field}[${index}]`))
 }
 
-function parseExploits(value: unknown, level: PlacementBoard, id: string): readonly Exploit[] {
+function parseExploits(value: unknown, id: string): readonly Exploit[] {
   return Array.from(readArray(value, `${id}: exploits`), (entry, index) => {
     const field = `${id}: exploits[${index}]`
     const exploit = readObject(entry, field)
@@ -202,7 +197,7 @@ function parseExploits(value: unknown, level: PlacementBoard, id: string): reado
     if (outcome === undefined || outcome === 'win') {
       throw new LevelError(`${field}.outcome must be a failure outcome`)
     }
-    return { placements: readLegalPlacements(exploit.placements, level, `${field}.placements`), outcome }
+    return { placements: readPlacements(exploit.placements, `${field}.placements`), outcome }
   })
 }
 
@@ -234,7 +229,7 @@ export function parseLevel(value: unknown): Level {
     par,
     bonus: bonus === undefined ? undefined : parseBonus(bonus, `${id}: bonus`),
     solutions: solutions === undefined ? undefined : parseSolutions(solutions, `${id}: solutions`),
-    exploits: exploits === undefined ? undefined : parseExploits(exploits, board, id),
+    exploits: exploits === undefined ? undefined : parseExploits(exploits, id),
   }
 }
 

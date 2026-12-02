@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it, vi } from 'vitest'
+import detour from '../config/levels/ch1-02.json'
 
 const commandTimeout = 15_000
 vi.setConfig({ testTimeout: commandTimeout + 5_000 })
@@ -80,6 +81,13 @@ function lineFor(output: string, id: string) {
 
 function reportedPar(summary: string) {
   const value = summary.match(/\bpar\b\s*(?:(?:is|of)\b)?\W*(\d+)\b/i)?.[1]
+  return value === undefined ? undefined : Number(value)
+}
+
+function reportedWarningCount(output: string) {
+  const summary = output.trimEnd().split(/\r?\n/).at(-1)
+  const match = summary?.match(/\b(\d+)\s+warnings?\b|\bwarnings?\s*:?\s*(\d+)\b/i)
+  const value = match?.[1] ?? match?.[2]
   return value === undefined ? undefined : Number(value)
 }
 
@@ -160,6 +168,22 @@ it('reports a declared placement on a wall and continues checking the catalog', 
   expect(placedTiles(stderr)).toEqual(['cookie(0,2)'])
 })
 
+it('reports every stale win and the illegal exploit after one wall edit', () => {
+  const rows = detour.rows.slice()
+  rows[0] = '...#.'
+  const walled = { ...detour, id: 'cli-detour', rows }
+  const { status, stdout, stderr } = runSolve([], [walled, straight])
+  const exploitDiagnostic = lineFor(stderr, 'exploits[1].placements')
+
+  expect(status, stderr).toEqual(expect.any(Number))
+  expect(status, stderr).not.toBe(0)
+  expect(reportIds(stdout)).toEqual([walled.id, straight.id])
+  expect(reportedWarningCount(stdout)).toBe(2)
+  expect(placementGroups(stderr)).toEqual(expect.arrayContaining(['cookie(0,0)', 'cookie(1,0)']))
+  expect(exploitDiagnostic).toContain(walled.id)
+  expect(exploitDiagnostic).toMatch(/\(\s*3\s*,\s*0\s*\)/)
+})
+
 it('lists above-par wins when --all-solutions precedes a requested ID', () => {
   const { status, stdout, stderr } = runSolve(['--all-solutions', longer.id], fixtures)
 
@@ -190,5 +214,6 @@ it('reports all six one-cookie wins for Shiny and zero warnings for L1–L3', ()
   expect(placedTiles(summary)).toEqual([
     'cookie(0,3)', 'cookie(0,4)', 'cookie(1,3)', 'cookie(1,4)', 'cookie(2,3)', 'cookie(2,4)',
   ])
+  expect(reportedWarningCount(stdout)).toBe(0)
   expect(stderr.trim()).toBe('')
 })
