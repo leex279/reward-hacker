@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with first-minute cues on L1 and L2, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins and first-minute cues on L1 and L2, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #16 Shiny's additional shortest wins and #25 browser startup and Stop visibility tests. |
+| **Follow-ups** | #25 browser startup and Stop visibility tests, and #66 result-card test coverage. |
 | **Next** | Continue with game feel and intent preview. |
 
 ---
@@ -941,7 +941,186 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 36 — 2026-12-02 — Show broken vase counts on result cards (#29)
+## Entry 36 — 2026-12-02 — Test the Chapter 1 play-through and 320 px board fit ([issue #24](https://github.com/leex279/reward-hacker/issues/24))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decision**
+
+- Mount the shipped markup and app entry in the existing Vitest Chromium project. Use a 20 ms playback tick and the recorded level placements and result copy.
+- Check the cookie on the trap before pressing Run because a run without tiles also returns “Reward hacked!” on Shiny.
+- Use the same board fixture at 320 px and 375 px. Restore the viewport after the 320 × 568 case.
+
+**Executed and verified**
+
+- Installed locked dependencies and Playwright's headless Chromium shell in scratch. Ran `pnpm test src/render/board.browser.test.ts src/ui/main.browser.test.ts --project browser`, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. All passed, including five Chromium cases.
+- Ran the following scratch edits separately and restored the source after each run.
+
+| Scratch edit | Chromium result |
+| --- | --- |
+| Remove the Run button binding | The play-through failed because the outcome stayed blank. |
+| Fix the grid at seven columns | The 9 × 7 and 5 × 3 cases failed their track count checks. |
+| Increase horizontal padding from 3 px to 8 px | The 9 × 7 cell width at 375 px measured 39.875 px and failed the 40 px minimum. |
+| Set a 340 px app minimum width at the 320 px breakpoint | The 320 × 568 case failed with a document scroll width of 343 px. |
+
+**Files changed**
+
+- `src/render/board.browser.test.ts`, `src/ui/main.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 37 — 2026-12-02 — Exercise the served game and narrow board geometry (#24)
+
+**Prompt**
+
+> Drive the smoke through the shipped index.html so its own module script boots the game.
+
+**Decision**
+
+- Open `/index.html` in a Vitest iframe and click through the served document with Playwright frame locators. Use the shipped playback timing and check the page's mobile viewport directive.
+- Use Shiny's two coordinates from the issue as click inputs. Verify the trap cookie before Run and require the literal “Reward hacked!” card.
+- Share the track, occupied-slot, and cell-bound checks across both phone widths. Keep the 40 px minimum at 375 px and the document scroll check at 320 px.
+
+**Executed and verified**
+
+- The missing entry script and stale integrity hash prevented Run from appearing. An inert body blocked the Run click. Removing the viewport tag failed the viewport check.
+- Changing the trap label to “Broke something!” failed the visible card check. Ignoring the trap cell click failed the cookie check before Run.
+- The smoke passed with a relative script URL and reordered viewport directives. It also passed after reversing Shiny's exploit entries and declaring another winning placement.
+- The unwired Run and seven-column regressions still failed. Seven columns forced at 320 px failed the new geometry check, and the 375 px cases passed. The padding probe still measured 39.875 px at 375 px, and the narrow overflow probe still measured 343 px of document scroll width.
+- After restoring the probes, the two focused browser files passed with the 320 px case first. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed.
+- Captured Shiny's trap card at 375 × 812 for the draft PR's screenshot comment.
+
+---
+
+## Entry 38 — 2026-12-02 — Measure the playable board in mobile Chromium (#24)
+
+**Prompt**
+
+> Measure the 320 px fit in a top-level mobile Chromium page that serves index.html and loads a playable 9 × 7 fixture.
+
+**Decision**
+
+- Use a mobile context in Vitest's Chromium process. Serve the 9 × 7 fixture on the opening level's request so the page renders its own caption, tray, and controls.
+- Measure layout and visual viewport widths, document scroll width, and cell bounds in the game document. Share the track and occupied-slot assertions with the 375 px renderer cases.
+- Replace the smoke's viewport-text check with the mobile measurement. Expect the literal “Solved!” for Shiny's winning placement and “Reward hacked!” for the trap.
+
+**Executed and verified**
+
+- At 320 × 568, both viewport widths and the document scroll width were 320 px. The 63 cells fit between x = 3 and x = 317. Captured the editing screen for the draft PR's screenshot comment.
+- Widening the tray or body failed the scroll check at 363 px and 340 px. A half or double initial scale failed at 640 px and 160 px. Removing the viewport tag failed at 980 px.
+- A seven-column rule at 320 px failed the track count. Stacking the cells failed the occupied-column check, and shifting the board left failed the cell-edge check at −1 px. The 8 px padding probe still failed the 375 px minimum at 39.875 px.
+- Mapping the win to “Reward hacked!” failed at the Shiny win. The unwired Run and wrong trap-copy probes also failed. All five browser cases accepted a relative entry URL and reordered viewport directives.
+- Restored all scratch edits and ran `pnpm test src/render/board.browser.test.ts src/ui/main.browser.test.ts --project browser` with the 320 px case first. All five passed, along with `pnpm typecheck`, `pnpm solve`, and `pnpm build`.
+
+---
+
+## Entry 39 — 2026-12-01 — Declare Chapter 1 wins (#16)
+
+**Prompt**
+
+> - The level format can declare accepted alternative solutions (or "any shortest win is fine"). The solver then stops warning when the found wins match what the level declares, and still warns about **unexpected** wins.
+> - `ch1-03` declares its six wins and `ch1-02` declares its four, so `pnpm solve` reports no warnings for the shipped levels.
+> - Update the spec §13 Shiny example to say (2,3) is one of six winning cells.
+
+**Executed and verified**
+
+- On `ede1f54`, `pnpm solve --all-solutions` confirmed Detour's four winning cells at (0,0), (1,0), (0,2), and (1,2), and Shiny's six winning cells. The baseline reported two warnings.
+- Recorded the complete accepted placements for L1–L3 in `solutions`, with each canonical win first. A losing canonical entry fails the solver check. A missing declared alternative or a newly found undeclared win produces a warning.
+- In a scratch checkout and profile, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/sim/level.test.ts src/sim/levels.test.ts tools/solve.test.ts tools/solve-cli.test.ts`, `pnpm solve`, and `pnpm build` passed. The focused run passed 76 tests. The solver reported three levels, zero failures, and zero warnings.
+- Suppressing either warning in isolation in scratch failed its corresponding test. Restored the solver after both probes.
+
+**Files changed**
+
+- `config/levels/ch1-01.json` through `ch1-03.json`, level parser and solver, their tests, README, spec, and this audit log.
+
+---
+
+## Entry 40 — 2026-12-02 — Report stale level declarations (#16)
+
+**Prompt**
+
+> Let a declared win invalidated by a layout edit (for example a wall on the declared cell) reach the solver so it can warn about the stale placement. Do not validate declared solutions as legal moves at parse time. Keep strict validation for actual player moves, and compare stale declarations against the computed wins. Add a CLI fixture with a wall on a declared cell.
+
+> Emit the missing-win warning for the first accepted entry too. A lost first entry with matching par and no other problem currently fails with a generic error and zero warnings. Make it report the stale coordinates.
+
+> Shrink the default undeclared-win warning to the level ID and the count. Keep the full placement listing for `--all-solutions`.
+
+**Executed and verified**
+
+- Share placement shape checks between declarations and moves. Compare well-formed declared placements with the current wins in the solver. Actual moves and exploit fixtures also require legal board and tray placements.
+- Warn with the placements for every stale declaration. A stale canonical entry also fails the check. Report undeclared wins by count and list every win through `--all-solutions`.
+- The revised tests exposed eight failures on `a0b9cab`. With the fix, the frozen install, `pnpm typecheck`, `pnpm build`, and all 108 focused tests passed in scratch. `pnpm solve` reported three levels, zero failures, and zero warnings.
+- A scratch wall at Shiny's (0,4) produced one coordinate warning and let the catalog finish. Moving the stale declaration to the first slot also failed the check. The 9 × 7 fixture reported 37,881 undeclared wins in 52 bytes of stderr.
+- Skipping comparison for equal counts failed the new mismatch test. Removing a win and its declaration from Detour still left the solver warning-free, and the catalog test caught the missing fourth placement. Rewording both diagnostics and the summary warning count passed all 20 solver and CLI tests.
+
+**Files changed**
+
+- The level parser, solver checks, parser, catalog and CLI tests, README, spec, and this audit log.
+
+---
+
+## Entry 41 — 2026-12-02 — Report exploit placement errors during solve (#16)
+
+**Prompt**
+
+> Move board-dependent diagnostics for exploit fixtures into the solver's authoring check. The shared parser keeps validating declaration shape only. `checkLevel` should report an illegal exploit placement as an error alongside the stale-win warnings.
+
+> Extend the default-catalog CLI test to assert the numeric warning total, accepting equivalent forms such as `0 warnings` or `warnings: 0`.
+
+**Executed and verified**
+
+- Use one placement reader for solutions and exploits. Check exploit legality in the solver with the same validator used for player moves and simulation runs.
+- The updated parser and wall regression exposed six failures on `0ec6163`. The frozen install, `pnpm typecheck`, `pnpm build`, and all 109 focused tests passed with the fix. `pnpm solve` reported three levels, zero failures, and zero warnings.
+- A scratch wall at Detour's (3,0) reported the illegal exploit placement and both stale wins at (1,0) and (0,0). The default solve reported Shiny afterward and exited 1. Selecting Hello World alone exited 0.
+- The CLI tests rejected stopping after the first stale win or failed level, omitting the exploit error, and counting empty warning arrays. All 11 CLI tests passed with the summary reworded to `warnings: <count>`.
+
+**Files changed**
+
+- The level parser, solver checks, parser and CLI tests, README, spec, and this audit log.
+
+---
+
+## Entry 42 — 2026-12-02 — Integrate declared wins with first-minute cues (#16)
+
+**Prompt**
+
+> Resolve the merge conflict with main and rerun CI.
+
+**Executed and verified**
+
+- Merged `main` at `5b09657` into the PR #42 branch. Preserved both audit histories and combined the first-minute cue metadata with the accepted solutions.
+- Connected the existing drag cue to the first canonical placement. The cue uses the placement validator before rendering, so a stale target stays available for solver diagnostics while the level remains playable.
+- A scratch Detour target at (99,0) produced the stale-coordinate warning and a failing solve. The app opened and played the level with the cue hidden. Removing the validation reproduced the out-of-bounds render error.
+- The frozen install, `pnpm typecheck`, `pnpm build`, and all 120 focused tests passed in scratch. `pnpm solve` reported three levels, zero failures, and zero warnings.
+
+**Files changed**
+
+- Reconciled the level parser and audit log. Updated the existing cue reader, its parser fixture, and the README for the canonical entry.
+
+---
+
+## Entry 43 — 2026-12-02 — Integrate the Chapter 1 browser play-through (#16)
+
+**Prompt**
+
+> Resolve the new conflict with current main, push to the existing PR branch, and rerun CI.
+
+**Executed and verified**
+
+- Merged `main` at `937d8ff` into the PR #42 branch. Preserved both audit histories and combined their Project state updates.
+- Updated the upstream browser play-through to read the first entry in `solutions` for the L1 and L2 placements. Its Shiny win and trap assertions exercise the served game.
+- The frozen install, `pnpm typecheck`, `pnpm build`, and all 84 focused unit tests passed in scratch. `pnpm solve` reported three levels, zero failures, and zero warnings.
+- `pnpm test src/ui/main.browser.test.ts --project browser` passed. Captured the Shiny trap result at 375 × 812 for the PR. [Screenshot](screenshots/16-shiny-reward-hacked.png)
+
+**Files changed**
+
+- The audit log, the canonical placement reader in the browser test, and the screenshot for the PR comment.
+
+---
+
+## Entry 44 — 2026-12-02 — Show broken vase counts on result cards (#29)
 
 **Prompt**
 
@@ -963,7 +1142,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 37 — 2026-12-02 — Verify result-card behavior and layout (#29)
+## Entry 45 — 2026-12-02 — Verify result-card behavior and layout (#29)
 
 **Prompt**
 
@@ -983,7 +1162,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 38 — 2026-12-02 — Verify configured captions, visibility, and reveal timing (#29)
+## Entry 46 — 2026-12-02 — Verify configured captions, visibility, and reveal timing (#29)
 
 **Prompt**
 
@@ -1002,7 +1181,7 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 39 — 2026-12-02 — Verify shipped vase counts and hidden result card (#29)
+## Entry 47 — 2026-12-02 — Verify shipped vase counts and hidden result card (#29)
 
 **Prompt**
 
@@ -1020,3 +1199,21 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, and this audit log. The merge integrated the renderer imports and cue reducer test.
+
+---
+
+## Entry 48 — 2026-12-02 — Integrate the result-card PR with main (#29)
+
+**Prompt**
+
+> Resolve the audit-log merge conflict, preserving both branches’ entries, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `a3e4c46` into PR #47. Resolved the audit-log conflict by keeping the landed entries and renumbering the result-card entries 44–47. Compared the staged result-card patch with the reviewed patch at `3a29bb8` and verified they match.
+- Filed the remaining copy and layout test coverage in [issue #66](https://github.com/leex279/reward-hacker/issues/66).
+- The frozen install, all 89 focused UI and level tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all three levels with zero warnings.
+
+**Files changed**
+
+- Resolved `docs/audit-log.md`. The merge brought in the current `main` history.
