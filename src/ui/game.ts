@@ -104,7 +104,7 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
   const level = levels[state.levelIndex]!
   switch (action.type) {
     case 'run':
-      return { ...state, mode: 'running', fresh: false }
+      return { ...state, mode: 'running', fresh: state.fresh && level.hint === 'drag' }
     case 'select':
       return state.selected === action.tile || remaining(level, state.placements, action.tile) === 0
         ? state

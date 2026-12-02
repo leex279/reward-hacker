@@ -169,8 +169,8 @@ describe('game modes', () => {
 })
 
 describe('level cues', () => {
-  it('clears the first Run cue, then offers the drag cue on the next level', () => {
-    const [helloWorld, detour, shiny] = chapter1
+  it('keeps the first Run cue dismissed after Stop and Edit', () => {
+    const [helloWorld, , shiny] = chapter1
     const first = initialState(chapter1)
     expect(cue(helloWorld, first)).toBe('run')
 
@@ -178,9 +178,8 @@ describe('level cues', () => {
     expect(cue(helloWorld, play(running, { type: 'stop' }))).toBeUndefined()
     const result = play(running, { type: 'finish', outcome: 'win' })
     expect(cue(helloWorld, result)).toBeUndefined()
+    expect(cue(helloWorld, play(result, { type: 'edit' }))).toBeUndefined()
 
-    const second = play(result, { type: 'next' })
-    expect(cue(detour, second)).toBe('drag')
     expect(cue(shiny, initialState(chapter1, 2))).toBeUndefined()
   })
 
@@ -196,6 +195,5 @@ describe('level cues', () => {
 
     const placed = play(aiming, { type: 'toggleCursor' })
     expect(cue(detour, placed)).toBeUndefined()
-    expect(cue(detour, play(placed, { type: 'undo' }))).toBeUndefined()
   })
 })

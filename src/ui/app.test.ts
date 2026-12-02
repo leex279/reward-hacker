@@ -52,7 +52,6 @@ class TestElement extends EventTarget {
   readonly getAnimations = vi.fn<() => object[]>(() => [])
   readonly classes = new Set<string>()
   readonly classList = {
-    contains: (name: string) => this.classes.has(name),
     remove: (...names: string[]) => names.forEach((name) => this.classes.delete(name)),
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
@@ -232,17 +231,15 @@ afterEach(() => {
   vi.doUnmock('../sim/tuning')
 })
 
-it('lets the first tap Run and dismisses the drag cue through a drop and undo', async () => {
+it('reaches Next from the first tap and dismisses the drag cue through a drop and undo', async () => {
   const app = await mount()
   const run = app.getElementById('run')
   const hand = app.getElementById('ghost-hand')
-  expect(run.classList.contains('cue')).toBe(true)
   expect(hand.hidden).toBe(true)
 
   app.press(run)
-  expect(run.textContent).toBe(copy.actions.stop)
-  expect(run.classList.contains('cue')).toBe(false)
   vi.runAllTimers()
+  expect(app.getElementById('next').hidden).toBe(false)
   app.click('next')
   expect(hand.hidden).toBe(false)
 

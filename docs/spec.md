@@ -55,7 +55,8 @@
   - 30 s (L2, "Detour"): a vase is in the way and one 🍪 sits in the tray. A ghost hand drags the cookie once. The player learns that the robot goes for the cookie first.
   - 60 s (L3, "Shiny"): a 🪙 coin is placed next to a vase. The first Run almost certainly ends in "Reward hacked!", which teaches the core joke and the rule "nearest reward wins".
 - **Tutorial form:** the levels themselves, a ghost hand on L2, and one-line captions above the board (max 8 words). No text walls, no modal tutorial.
-- With reduced motion enabled, Run has a static ring. The hand points at the drop cell until the player places a tile or starts a run.
+- The L2 cue returns when the player goes back to editing until a drag demonstration finishes or the player places a tile.
+- With reduced motion enabled, Run has a static ring and the hand points at the drop cell.
 
 ## 6. Content and config
 
