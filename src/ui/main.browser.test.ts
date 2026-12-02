@@ -26,6 +26,13 @@ it('plays through to L3 and shows its win and trap results', async () => {
   const result = game.getByCSS('#result')
   const cell = ({ x, y }: Pos) => game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
 
+  const mute = game.getByRole('button', { name: copy.actions.mute, exact: true })
+  await expect.element(mute).toBeVisible()
+  await expect.element(mute).toBeEnabled()
+  await userEvent.click(mute)
+  await expect.element(mute).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(mute)
+
   async function placeCookie(square: Locator) {
     await userEvent.click(game.getByCSS('#tray .tray-tile'))
     await userEvent.click(square)
