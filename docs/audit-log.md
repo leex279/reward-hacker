@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #25 browser startup and Stop visibility tests, #58 robot intent test coverage, #66 result-card test coverage, and #67 progression storage and coverage. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #67 progression storage and coverage. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -1767,3 +1767,216 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 - Merged `main` at `017d9ad`. Preserved both audit histories and the approved playback code.
 - Typecheck and the build passed. Chromium requested the same three boot files on phone and desktop. They total 12,627 gzip bytes at the budget check's compression level. The build is 33,851 bytes on disk.
+
+---
+
+## Entry 78 — 2026-12-02 — Check page startup in Chromium and Stop visibility ([issue #25](https://github.com/leex279/reward-hacker/issues/25))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Executed and verified**
+
+- Load the shipped `index.html` in Chromium through Vitest and check the first level against the registered level data. Check the caption order, initial control visibility, tab indices, and disabled controls in the browser DOM.
+- Import `main.ts` directly in the Node app harness and create fake elements on demand. Check that the Stop control is visible and labelled before Escape and the touch press.
+- With a scratch profile and store, `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, `pnpm typecheck`, `pnpm test src/ui/app.browser.test.ts src/ui/app.test.ts src/render/board.browser.test.ts` (seven tests), `pnpm solve`, and `pnpm build` passed. The solver reported two alternative-placement warnings.
+
+| Scratch edit | Result |
+| --- | --- |
+| Add `?v=2&amp;raw` to the entry URL | The Chromium startup test found 0 of 15 cells. |
+| Self-close the entry script | Vite reported an HTML parse error and the Chromium startup test found 0 of 15 cells. |
+| Use `./src/ui/main.ts?v=2` as the entry URL | The startup test passed. |
+| Disable the Next button in the HTML | The browser test failed on the disabled button. |
+| Hide the Run button during playback | The Node app test failed on `run.hidden` before stopping. |
+
+- All seven focused tests passed again after restoration.
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts`, `src/ui/app.test.ts`, and this audit log.
+
+---
+
+## Entry 79 — 2026-12-02 — Exercise playback controls in Chromium (#25)
+
+**Review request**
+
+> Assert Stop's rendered visibility on the real page during playback, in Chromium, right before the touch tap on Stop. Replace the fake-DOM `run.hidden` assertion with it. Keep the Node tests for timing and touch-event behavior.
+
+**Executed and verified**
+
+- Continued draft PR #50 from `5320bad`. In the existing game iframe, focus the native Run button, press Space, check the rendered Stop control, then tap it through the touch-enabled Playwright provider. Run again and check that the winning result shows enabled Edit and Next level buttons.
+- Keep the initial Run and caption order checks in Chromium. The Node tests cover caption text, playback timing, and interrupted runs.
+- Ran `pnpm install --offline --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/app.browser.test.ts src/ui/app.test.ts src/render/board.browser.test.ts`, `pnpm solve`, and `pnpm build` in an isolated copy. All seven focused tests passed after the scratch probes. The solver verified all three levels and reported two alternative-placement warnings.
+
+| Scratch edit | Result |
+| --- | --- |
+| Hide Stop with CSS `visibility` or the HTML `hidden` property during playback | Both failed the browser visibility assertion before touch. |
+| Ignore the touch release | The browser still showed Stop after the tap and failed. |
+| Rename the result panel ID | The browser failed to find a visible winning result. |
+| Replace Run with a focusable link or suppress Space activation | The browser failed the native button check or the transition from Run to Stop. |
+| Disable Edit or Next on the win screen | The corresponding browser enablement assertion failed. |
+| Disable Next only while hidden | The browser passed. |
+| Render the level ID as the caption | The browser passed and the Node caption assertions failed. |
+| Add the escaped raw query or self-close the entry script | Both left the board at 0 of 15 cells. The relative versioned entry still passed. |
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts`, `src/ui/app.test.ts`, `vitest.config.ts`, and this audit log.
+
+---
+
+## Entry 80 — 2026-12-02 — Allow Stop label capitalization in Chromium (#25)
+
+**Review request**
+
+> Remove the exact Stop label equality assertion from the starts-at-L1 test.
+
+**Executed and verified**
+
+- Fast-forwarded the assigned branch to draft PR #50 at `768a986`. That revision already moved Stop visibility to Chromium and checked the result actions on the win screen. It still failed when the rendered Stop text became `STOP`.
+- Use case-insensitive accessible names to find the same control before and after the touch tap. Keep the rendered visibility assertion immediately before the Playwright tap.
+- The winning result is named by `#outcome`. Renaming either the result or outcome ID independently failed the existing visibility assertion.
+- Ran the frozen offline install, `pnpm typecheck`, the seven focused app and board tests, `pnpm solve`, and `pnpm build` in an isolated copy. The solver verified all three levels and reported two alternative-placement warnings.
+
+| Scratch edit | Result |
+| --- | --- |
+| Render `STOP` | All four app tests passed. |
+| Hide Stop with CSS `display`, CSS `visibility`, or the HTML `hidden` property | Each failed the visibility assertion before touch. |
+| Block pointer events on the visible Stop control | Playwright reported that the app intercepted the tap and the test failed. |
+| Suppress Space or ignore touch release | The browser failed to find Stop or Run, respectively. |
+| Disable Edit and Next only while hidden | The browser passed. Each button disabled on the win screen failed the enablement check. |
+| Blank the caption | The browser passed and the Node caption assertions failed. |
+| Add the escaped raw query or self-close the entry script | Startup failed with 0 of 15 cells in each case. The relative versioned entry passed. |
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts` and this audit log.
+
+---
+
+## Entry 81 — 2026-12-02 — Integrate browser startup and Stop coverage (#25)
+
+**Prompt**
+
+> Bring the branch up to date, resolve the audit-log conflict, and obtain a green hosted check before landing.
+
+**Executed and verified**
+
+- Merged `main` at `8e7d199` into PR #50’s branch. Preserved both audit histories and reconciled the Project state table.
+- Preserved the reviewed Chromium test from `532ec53`. Registered `measureMobileBoard` and `tap` together in Vitest and retained touch emulation.
+- Ran `pnpm install --offline --frozen-lockfile`, `pnpm typecheck`, the 14 focused app and browser tests, `pnpm solve`, and `pnpm build` in an isolated copy of the merged source. All passed. The solver reported three levels verified and zero warnings.
+- Filed #59 for slower Stop fades, #60 for playback polling deadlines, and #61 for the unused tap registration.
+
+**Files changed**
+
+- Reconciled `docs/audit-log.md` and `vitest.config.ts` during the merge.
+
+---
+
+## Entry 82 — 2026-12-02 — Integrate PR #50 with robot intent and Step (#25)
+
+**Prompt**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `e970c36` into PR #50 at `9732479`. Kept both Chromium test bodies and both audit histories.
+- Confirmed the Node app harness still mounts `main.ts` directly and covers touch Step. Vitest retains touch emulation and both browser commands.
+- Ran `pnpm install --offline --frozen-lockfile`, `pnpm typecheck`, the 16 focused Node and Chromium tests, `pnpm solve`, and `pnpm build` in an isolated copy. All passed. The solver verified three levels with zero warnings.
+
+**Files changed**
+
+- Resolved conflicts in `src/ui/app.browser.test.ts` and this audit log.
+
+---
+
+## Entry 83 — 2026-12-02 — Integrate PR #50 with playback speed and feedback (#25)
+
+**Prompt**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `ee7b114` into PR #50 at `838bd46`. Kept both audit histories and the approved Chromium case.
+- PR #54 schedules playback with timeouts. The Stop tap, reset, and win checks passed on that live schedule. The older interval override targets the previous scheduler.
+- Ran `pnpm install --offline --frozen-lockfile`, `pnpm typecheck`, the full Chromium project (18 tests), the app and game unit tests (30 tests), `pnpm solve`, and `pnpm build` in an isolated copy. The solver verified all three levels with zero warnings.
+
+**Files changed**
+
+- Resolved the conflict in this audit log.
+
+---
+
+## Entry 84 — 2026-12-02 — Integrate PR #50 with result-card changes (#25)
+
+**Prompt**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- The hosted check passed on `958c511` after the Actions delay. During the wait, `main` advanced to `7f8fcc4` with the result-card changes from PR #47.
+- Merged that revision, preserved both audit histories and the approved Chromium case, and retained the result-card follow-up in the Project state table.
+- In an isolated copy, the frozen install, all 19 Chromium tests, 36 app, game, and copy unit tests, typecheck, solver, and build passed. The solver verified all three levels with zero warnings.
+
+**Files changed**
+
+- Resolved the conflict in this audit log.
+
+---
+
+## Entry 85 — 2026-12-02 — Integrate PR #50 with Chapter 1 saves (#25)
+
+**Prompt**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `87c187f` after PR #57 landed. Preserved both audit histories and combined the new progression commands with touch emulation, `measureMobileBoard`, and `tap`.
+- The startup case passed alone and failed in the full Chromium project because a preceding case saved an L1 win. The shipped page correctly opens the level picker when it finds saved stars. Reused the existing `resetBrowserSave()` fixture before loading the real page so the reviewed startup assertions exercise a first launch.
+- In an isolated copy, the frozen install, all 24 Chromium tests, 57 focused unit tests, typecheck, solver, and build passed. The solver verified all three levels with zero warnings.
+
+**Files changed**
+
+- Resolved the integration in this audit log, `vitest.config.ts`, and `src/ui/app.browser.test.ts`.
+
+---
+
+## Entry 86 — 2026-12-02 — Integrate PR #50 with bundle budgets (#25)
+
+**Prompt**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `017d9ad` into PR #50 at `44eff27`. Preserved both audit histories and retained the bundle budget in the Project state table.
+- Verified identical app test and Vitest config blobs against the approved PR head.
+- In an isolated copy, the frozen install, all 24 Chromium tests, 19 app and bundle unit tests, typecheck, solver, build, and `pnpm size` passed. The solver reported three levels with zero failures and warnings. Both startup slices measured 11.73 kB gzip and total build output measured 31.54 kB.
+
+**Files changed**
+
+- Resolved the conflict in this audit log.
+
+---
+
+## Entry 87 — 2026-12-02 — Integrate PR #50 with playback sounds (#25)
+
+**Prompt**
+
+> Resolve the app.test.ts import conflict by retaining fakeAudio without restoring the raw HTML import or parser.
+
+**Executed and verified**
+
+- Merged `main` at `f09df09` into PR #50 at `57dae39`. Preserved both audit histories and recorded the audio feedback coverage in the Project state table.
+- Retained `fakeAudio` and the fresh session storage setup from PR #56 alongside the direct `main.ts` import. Verified that the Node app test diff still removes the HTML helper and that the browser test and Vitest config match the approved PR head.
+- In an isolated copy, the frozen install, all 29 Chromium tests, 30 focused Node tests, typecheck, solver, build, and `pnpm size` passed. The solver reported three levels with zero failures and warnings. Both startup slices measured 12.63 kB gzip and total build output measured 33.85 kB.
+
+**Files changed**
+
+- Resolved conflicts in `src/ui/app.test.ts` and this audit log.
