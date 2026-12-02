@@ -908,3 +908,26 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts`, `src/ui/main.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 34 — 2026-12-02 — Exercise the served game and narrow board geometry (#24)
+
+**Prompt**
+
+> Drive the smoke through the shipped index.html so its own module script boots the game.
+
+**Decision**
+
+- Open `/index.html` in a Vitest iframe and click through the served document with Playwright frame locators. Use the shipped playback timing and check the page's mobile viewport directive.
+- Use Shiny's two coordinates from the issue as click inputs. Verify the trap cookie before Run and require the literal “Reward hacked!” card.
+- Share the track, occupied-slot, and cell-bound checks across both phone widths. Keep the 40 px minimum at 375 px and the document scroll check at 320 px.
+
+**Executed and verified**
+
+- The missing entry script and stale integrity hash prevented Run from appearing. An inert body blocked the Run click. Removing the viewport tag failed the viewport check.
+- Changing the trap label to “Broke something!” failed the visible card check. Ignoring the trap cell click failed the cookie check before Run.
+- The smoke passed with a relative script URL and reordered viewport directives. It also passed after reversing Shiny's exploit entries and declaring another winning placement.
+- The unwired Run and seven-column regressions still failed. Seven columns forced at 320 px failed the new geometry check, and the 375 px cases passed. The padding probe still measured 39.875 px at 375 px, and the narrow overflow probe still measured 343 px of document scroll width.
+- After restoring the probes, the two focused browser files passed with the 320 px case first. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed.
+- Captured Shiny's trap card at 375 × 812 for the draft PR's screenshot comment.

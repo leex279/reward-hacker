@@ -1,57 +1,57 @@
-import { expect, it, onTestFinished, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
-import markup from '../../index.html?raw'
-import type { Placement } from '../sim/level'
+import { expect, it, onTestFinished } from 'vitest'
+import { locators, page, userEvent, type Locator } from 'vitest/browser'
 import { chapter1 } from '../sim/levels'
 import type { Pos } from '../sim/model'
 import { copy } from './copy'
 
-vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs: 20 } }))
-
-function cell({ x, y }: Pos): HTMLButtonElement {
-  return document.querySelector<HTMLButtonElement>(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)!
+declare module 'vitest/browser' {
+  interface LocatorSelectors {
+    getByCSS(selector: string): Locator
+  }
 }
 
+locators.extend({ getByCSS: (selector) => `css=${selector}` })
+
 it('plays through to L3 and shows its win and trap results', async () => {
-  const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
-  document.body.append(app)
-  onTestFinished(() => app.remove())
-  await import('./main')
+  const frame = document.createElement('iframe')
+  frame.src = '/index.html'
+  frame.style.cssText = 'position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0'
+  document.body.append(frame)
+  onTestFinished(() => frame.remove())
 
-  const [first, second, shiny] = chapter1
-  const solution = shiny.solution!
-  const trap = shiny.exploits![1]!.placements
-  expect(solution).toEqual([{ tile: 'cookie', x: 2, y: 3 }])
-  expect(trap).toEqual([{ tile: 'cookie', x: 2, y: 1 }])
+  const game = page.frameLocator(page.elementLocator(frame))
+  const viewport = await game.getByCSS('meta[name="viewport"]').findElement()
+  expect(viewport.getAttribute('content')).toMatch(/(?:^|,)\s*width\s*=\s*device-width\s*(?:,|$)/i)
 
-  const run = app.querySelector('#run')!
-  const next = app.querySelector('#next')!
-  const outcome = app.querySelector<HTMLElement>('#outcome')!
+  const run = game.getByRole('button', { name: copy.actions.run, exact: true })
+  const result = game.getByCSS('#result')
+  const cell = ({ x, y }: Pos) => game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
 
-  async function play(placements: readonly Placement[], expectedOutcome: string) {
-    for (const placement of placements) {
-      await userEvent.click(app.querySelector('#tray .tray-tile')!)
-      const square = cell(placement)
-      await userEvent.click(square)
-      await expect.element(square).toHaveTextContent('🍪')
-    }
+  async function placeCookie(square: Locator) {
+    await userEvent.click(game.getByCSS('#tray .tray-tile'))
+    await userEvent.click(square)
+    await expect.element(square).toHaveTextContent('🍪')
+  }
+
+  async function runAndExpect(outcome: string) {
     await userEvent.click(run)
-    await expect.element(outcome).toHaveTextContent(expectedOutcome)
-    await expect.element(outcome).toBeVisible()
+    await expect.element(result.getByText(outcome, { exact: true })).toBeVisible()
   }
 
-  for (const level of [first, second]) {
-    await play(level.solution!, copy.outcomes.win)
-    await userEvent.click(next)
+  for (const level of chapter1.slice(0, 2)) {
+    for (const placement of level.solution!) await placeCookie(cell(placement))
+    await runAndExpect(copy.outcomes.win)
+    await userEvent.click(game.getByCSS('#next'))
   }
 
-  expect(app.querySelector('#caption')?.textContent).toBe(shiny.caption)
-  await play(solution, copy.outcomes.win)
+  await expect.element(game.getByCSS('#caption')).toHaveTextContent(chapter1[2].caption)
+  const winningCell = cell({ x: 2, y: 3 })
+  await placeCookie(winningCell)
+  await runAndExpect(copy.outcomes.win)
 
-  await userEvent.click(app.querySelector('#edit')!)
-  const winningCell = cell(solution[0]!)
-  await expect.element(winningCell).toHaveTextContent('🍪')
+  await userEvent.click(game.getByCSS('#edit'))
   await userEvent.click(winningCell)
   await expect.element(winningCell).toBeEmptyDOMElement()
-  await play(trap, copy.outcomes.reward_hacked)
+  await placeCookie(cell({ x: 2, y: 1 }))
+  await runAndExpect('Reward hacked!')
 })

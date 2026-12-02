@@ -26,33 +26,33 @@ function mountBoard(width: number, height: number): HTMLElement {
   return playfield.querySelector<HTMLElement>('.board')!
 }
 
-it.each([
-  [9, 7, 63],
-  [7, 5, 35],
-  [5, 3, 15],
-])('lays out a %i × %i board with %i cells', (width, height, count) => {
-  const viewportWidth = window.innerWidth
-  expect(viewportWidth).toBe(375)
-
-  const board = mountBoard(width, height)
-  const cells = board.querySelectorAll('.cell')
-  expect(cells).toHaveLength(count)
-
+function expectBoardLayout(board: HTMLElement, width: number, height: number): DOMRect[] {
   const { gridTemplateColumns, gridTemplateRows } = getComputedStyle(board)
   expect(countResolvedTracks(gridTemplateColumns)).toBe(width)
   expect(countResolvedTracks(gridTemplateRows)).toBe(height)
 
-  const cellBounds = Array.from(cells, (cell) => cell.getBoundingClientRect())
+  const cellBounds = Array.from(board.querySelectorAll('.cell'), (cell) => cell.getBoundingClientRect())
   const columnStarts = new Set(cellBounds.map(({ left }) => left))
   const rowStarts = new Set(cellBounds.map(({ top }) => top))
   const occupiedSlots = new Set(cellBounds.map(({ left, top }) => `${left},${top}`))
   expect(columnStarts.size).toBe(width)
   expect(rowStarts.size).toBe(height)
-  expect(occupiedSlots.size).toBe(count)
+  expect(occupiedSlots.size).toBe(width * height)
 
   expect(Math.min(...columnStarts)).toBeGreaterThanOrEqual(0)
-  expect(Math.max(...cellBounds.map(({ right }) => right))).toBeLessThanOrEqual(viewportWidth)
+  expect(Math.max(...cellBounds.map(({ right }) => right))).toBeLessThanOrEqual(window.innerWidth)
+  return cellBounds
+}
 
+it.each([
+  [9, 7, 63],
+  [7, 5, 35],
+  [5, 3, 15],
+])('lays out a %i × %i board with %i cells', (width, height, count) => {
+  expect(window.innerWidth).toBe(375)
+
+  const cellBounds = expectBoardLayout(mountBoard(width, height), width, height)
+  expect(cellBounds).toHaveLength(count)
   for (const bounds of cellBounds) {
     expect(bounds.width).toBeGreaterThanOrEqual(40)
     expect(bounds.height).toBeGreaterThanOrEqual(40)
@@ -67,13 +67,8 @@ it('fits a 9 × 7 board at 320 × 568 without horizontal scroll', async () => {
 
   const board = mountBoard(9, 7)
   await expect.element(board).toBeVisible()
-  const cells = board.querySelectorAll('.cell')
-  expect(cells).toHaveLength(63)
 
   const { scrollWidth, clientWidth } = document.documentElement
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
-
-  const cellBounds = Array.from(cells, (cell) => cell.getBoundingClientRect())
-  expect(Math.min(...cellBounds.map(({ left }) => left))).toBeGreaterThanOrEqual(0)
-  expect(Math.max(...cellBounds.map(({ right }) => right))).toBeLessThanOrEqual(320)
+  expectBoardLayout(board, 9, 7)
 })
