@@ -1202,3 +1202,22 @@ Follow-ups (mid-turn):
 
 - The three budget tool files, package manifest and CI workflow match `b1d77cc` byte for byte. The README retains main's first-minute cue guidance, and the audit log retains both histories.
 - In a scratch archive of the merged tree, the frozen install, Chromium install, typecheck, all eight focused budget tests, solver, build and size check passed. The solver reported two expected warnings. The build measured **7.65 kB gzip** at each viewport and **19.05 kB** total.
+
+---
+
+## Entry 48 — 2026-12-02 — Exercise mobile boot and the default size command ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Measure the phone viewport with a mobile and touch context (`isMobile: true`, `hasTouch: true`, 375 × 812), as `src/render/board.browser-fixture.ts:35` does.
+
+**Decision**
+
+- Match the game's mobile test profile. Keep the desktop-only overrun and start its image request 100 ms after `load`. Use one healthy fixture to check bare `pnpm size` and deduplication of `/opening.svg` and `/opening%2Esvg`.
+- Merge `main` at `8e7d199` and retain both audit histories.
+
+**Executed and verified**
+
+- The frozen install, headless Chromium install, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The build measured **7.76 kB gzip** at each viewport and **19.57 kB** total. The solver passed all three levels with zero warnings.
+- All ten focused tests passed. The tests rejected independent phone, desktop and total overruns and accepted the click-only and default-directory fixtures.
+- Removing mobile and touch emulation or stopping at `load` let the corresponding oversized build pass and failed its test. Changing the default to `build` failed the bare command. Removing deduplication inflated the healthy boot result to **1.20 MB gzip** and failed its test.

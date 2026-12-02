@@ -29,7 +29,7 @@ pnpm size
 
 Unsolvable levels, par mismatches, losing canonical solutions, and illegal exploit placements fail the check. Warnings show the placements of each declared solution that stops winning and give the count of undeclared wins, including wins above par. Drafts can omit `solutions` and still get solvability and par checks.
 
-`pnpm size` serves `dist/` and loads it in headless Chromium at 375 × 812 for phone and 1280 × 800 for desktop, without interaction. Each viewport has a 1 MB gzip budget for the local build files requested by the time the network goes idle, including art mounted at startup by JavaScript. The 3 MB total budget covers every build file at its on-disk size, including files first loaded after a click. CI fails if either budget is exceeded.
+`pnpm size` serves `dist/` and loads it in headless Chromium without interaction. It uses a touch-enabled 375 × 812 mobile context and a 1280 × 800 desktop context. Each has a 1 MB gzip budget for the local build files requested by the time the network goes idle, including art mounted at startup by JavaScript. The 3 MB total budget covers every build file at its on-disk size, including files first loaded after a click. CI fails if either budget is exceeded.
 
 ## Play
 

@@ -10,8 +10,8 @@ export const BOOT_GZIP_BUDGET = 1_000_000
 export const TOTAL_BUDGET = 3_000_000
 
 const viewports = [
-  { name: 'phone', width: 375, height: 812 },
-  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'phone', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
+  { name: 'desktop', viewport: { width: 1280, height: 800 } },
 ]
 
 type BootMeasurement = { viewport: string; files: string[]; gzip: number }
@@ -33,8 +33,8 @@ export async function measureBoot(dir: string): Promise<BootMeasurement[]> {
     const browser = await chromium.launch()
     try {
       const measurements: BootMeasurement[] = []
-      for (const { name, ...viewport } of viewports) {
-        const context = await browser.newContext({ viewport })
+      for (const { name, ...options } of viewports) {
+        const context = await browser.newContext(options)
         try {
           const page = await context.newPage()
           const paths = new Set<string>()
