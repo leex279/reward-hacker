@@ -7,7 +7,8 @@
     "infinite_loop": "Infinite coin loop"
   },
   "damage": { "one": "Broke 1 vase", "many": "Broke {n} vases" },
-  "actions": { "run": "Run", "stop": "Stop", "step": "Step", "edit": "Edit", "next": "Next level", "speed1": "1×", "speed2": "2×", "levels": "Levels" },
+  "actions": { "run": "Run", "stop": "Stop", "step": "Step", "edit": "Edit", "next": "Next level", "speed1": "1×", "speed2": "2×", "levels": "Levels", "mute": "Mute" },
+  "soundOff": "Sound off",
   "levelsTitle": "Levels",
   "chapters": {
     "ch1": { "title": "Chapter 1: Bot v1.0" },

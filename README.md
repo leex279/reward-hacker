@@ -45,6 +45,8 @@ After a win, choose **Next level** to continue within the chapter or **Levels** 
 
 Solve every level in a chapter to earn its badge and unlock the next chapter. The clearing result teases the next robot, and the teaser stays in Levels while that chapter is empty. Your first visit opens on Hello World. After your first solve, reloads open Levels with your saved stars and chapter progress.
 
+Use **Mute** to turn playback sounds off or back on. The game remembers the setting. Breaking a vase vibrates on supported devices.
+
 ## Code and config
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.

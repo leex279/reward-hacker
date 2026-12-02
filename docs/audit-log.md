@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, chapter-grouped level select with clear badges and a Pathfinder preview, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -1673,7 +1673,104 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 72 — 2026-12-02 — Unlock chapters and tease Pathfinder (#44)
+## Entry 72 — 2026-12-02 — Run sounds and crash vibration ([issue #41](https://github.com/leex279/reward-hacker/issues/41))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Executed and verified**
+
+- Started from `main` at `5b09657`. Playback uses the simulator's existing tick events. The Mute toggle keeps its accessible name and displays “Sound off” when pressed. A shared gain silences any cue already playing. [WAI-ARIA button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/)
+- In scratch, the frozen pnpm install, typecheck, production build and 18 focused Vitest cases passed. `pnpm solve` verified all three levels and printed two existing alternative-placement warnings. The boot build consists of HTML, CSS and JavaScript totaling 8,529 gzip bytes.
+- The production build in Chromium produced a measurable signal for each cue across Hello World and both Detour routes. At 375 × 812, touch unlocked audio, mute worked during a cue and after reload, and vase breaks requested 120 ms of vibration even when muted. Captured the opening screen, muted Detour result and muted reload for the PR.
+- At 1280 × 800, the R key unlocked audio through the prefixed constructor. The game also ran with audio and vibration APIs absent and storage access blocked.
+- Scratch mutations that removed tick delivery or kept the output gain open while muted failed the corresponding focused tests. Both tests passed on restoration.
+
+**Files changed**
+
+- UI feedback, mute control and labels, focused tests, README, spec, and audit log.
+
+---
+
+## Entry 73 — 2026-12-02 — Align crash and win feedback with playback (#41)
+
+**Review request**
+
+> Play the crash sound and request vibration when the vase visibly breaks, not before the robot's move finishes. Align it with the rendered impact and keep reduced-motion behaviour working. Check consecutive impacts (Shiny).
+>
+> Deliver the win cue only when playback completes the win, through the existing finish path. Stopping during the final movement must produce zero win cues.
+
+**Executed and verified**
+
+- Continued draft PR #56 from `38a73cc`. The board now delivers each crash event once when it paints the break, including when the next tick settles an earlier impact. Returning to Edit drops a pending impact. Playback hands off the finish event after displaying the result. [Web Animations finish notifications](https://www.w3.org/TR/web-animations-1/#updating-the-finished-state)
+- Three app tests failed on `38a73cc` for the early win, early Shiny crash and crash on an interrupted move. The fixed build passed all 23 focused Node and Chromium tests, typecheck and the production build. `pnpm solve` verified all three levels with two existing alternative-placement warnings. Boot files total 8,607 gzip bytes.
+- Tested the production build in Chromium at 375 × 812 with motion and at 375 × 667 with reduced motion. Detour and both consecutive Shiny vase breaks produced crash audio and one accepted vibration request within 14 ms of the first frame showing each break. Escape during Hello World's final transition produced no win cue. A retry played the cue with the result visible. Mute was available before Run and kept playback silent in a fresh browser session.
+- Scratch mutations caught dropped move, eat and finish events, a disconnected output, a reused step tone for crashes, keyboard-only unlock, session-only storage, a hidden Mute button, unbound vibration, a dropped consecutive impact and a mute that left the output open. All 16 focused Node cases accepted changed tone and vibration settings, reversed cue order and silent scheduling while muted.
+- Merged `main` at `937d8ff` after its Chapter 1 browser coverage landed. Kept both audit histories and combined their Project state updates. All 25 focused tests, typecheck, solver and build passed on the merged tree. The build files matched the Chromium timing probe build byte for byte.
+
+**Files changed**
+
+- Board and playback feedback timing, focused app and unit tests, spec, and audit log.
+
+---
+
+## Entry 74 — 2026-12-02 — Verify feedback samples and both mute settings (#41)
+
+**Review request**
+
+> Add a browser-project test that renders each of the four cues through a real OfflineAudioContext and checks for nonzero signal. Leave pitch, waveform, duration and volume free to change.
+
+**Executed and verified**
+
+- Continued draft PR #56 from `d380855` and merged `main` at `8e7d199` for the current Chapter 1 solution fixtures. Kept both audit histories and combined their Project state updates.
+- Replaced the active-mute assertion in the Node double with offline sample checks in Chromium. An unmuted reference locates a portion of the playing cue. Rendering pauses at audio block boundaries to toggle mute and unmute, then checks the samples before, during and after mute. [Web Audio offline suspension](https://www.w3.org/TR/webaudio/#dom-offlineaudiocontext-suspend)
+- The Node app cases now hear munch on Detour's cookie and Shiny's coin, check the crash pulse and silent output on muted Detour, and reopen with both saved mute settings. The existing Chromium play-through now checks the rendered Mute control and activates it before Run.
+- Scratch mutations caught both silent-cue regressions, a ten-second mute delay, dropped cookie munch, suppressed muted vibration, lost unmute persistence, and Mute hidden by an ancestor or CSS. All 21 affected cases passed after changing waveform, pitch, volume and duration and switching to immediate gain automation.
+- The frozen install, typecheck, production build and all 29 focused tests passed. `pnpm solve` verified all three levels with zero warnings. Boot files total 8,718 gzip bytes.
+- The production build in Chromium made one accepted vibration request at muted Detour's reveal. A third fresh session restored unmute and played audio. The crash and win timing checks passed again at 375 × 812 and under reduced motion at 375 × 667. Captured the opening muted control and both crash routes for the PR.
+
+**Files changed**
+
+- App, Chromium and offline audio tests, shared test fixtures, and this audit log.
+
+---
+
+## Entry 75 — 2026-12-02 — Integrate playback sounds with Step (#41)
+
+**Review request**
+
+> Update the branch against main and resolve its merge conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `e970c36` into PR #56's existing branch. Preserved both audit histories and combined their Project state updates.
+- Routed Run and Step feedback through the same simulation snapshots. Movement and eating cues play when a new snapshot is rendered. The board settles each pending impact with its move, and playback delivers the win cue with the result. Kept the blocked-target and audio assertions in the merged app test. Updated the feedback fixture with the simulator's wall-bump target.
+- The frozen install, typecheck, production build and all 52 focused tests passed. `pnpm solve` verified the three Chapter 1 levels with zero warnings. Boot files total 9,494 gzip bytes.
+- In the production build, a fresh Step tap unlocked audio. Run resumed without replaying that cue. Manual Step played one cue per move, one win cue with the result, and one crash cue and vibration when the vase broke. Automatic crashes, reduced motion, Escape during the final move and both saved mute states also passed in Chromium. Captured the paused Step and both crash routes for the PR.
+
+**Files changed**
+
+- Merge resolutions for playback, the board, action labels, affected tests, and docs.
+
+---
+
+## Entry 76 — 2026-12-02 — Integrate playback sounds with Chapter 1 progress (#41)
+
+- Merged `main` at `87c187f` into PR #56. Kept Mute on the gameplay screen, and played the win cue with the result card when the app awards stars. The mute preference still works when saved progress opens the level picker.
+- In scratch, the frozen install, typecheck, 96 focused tests, solver, and build passed. The solver verified all three levels with zero warnings. Boot files total 12,626 gzip bytes.
+- At 2× in Chromium, a win sounded with the stars, Escape cancelled the final win cue, and consecutive vase breaks in Shiny requested vibration with the crash sound. Muted Detour stayed silent and still requested vibration at the impact. The mute setting held after reopening the level from Chapter 1 level select.
+
+---
+
+## Entry 77 — 2026-12-02 — Bring the bundle budget into the audio branch (#41)
+
+- Merged `main` at `017d9ad`. Preserved both audit histories and the approved playback code.
+- Typecheck and the build passed. Chromium requested the same three boot files on phone and desktop. They total 12,627 gzip bytes at the budget check's compression level. The build is 33,851 bytes on disk.
+
+---
+
+## Entry 78 — 2026-12-02 — Unlock chapters and tease Pathfinder (#44)
 
 **Prompt**
 
@@ -1687,3 +1784,5 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Played the production build from a fresh save through Shiny and checked the badge and teaser after reload. Shortened the teaser to fit on one line at phone widths. A 320 px session restored three one-star wins from an unversioned save. A scratch Chapter 2 level was disabled while Detour was unsolved and opened after the last missing win and a reload.
 - Posted Levels before clearing Chapter 1, Shiny's clearing result, and Levels after reloading in touch Chromium at 375 × 812 to [draft PR #69](https://github.com/leex279/reward-hacker/pull/69#issuecomment-7355348839).
 - Merged `main` at `017d9ad` into the draft branch, preserved both audit histories and repeated the focused checks. The new `pnpm size` check measured **12.50 kB gzip** on each viewport and **34.04 kB** total. All three recaptured screenshots matched the images already posted.
+- Merged `main` at `f09df09` and updated the mute persistence test to open a level through the grouped picker. In scratch, the frozen install, typecheck, 99 focused unit tests, 28 Chromium tests, solver, production build and size check passed. The solver reported three solvable levels with zero warnings. Startup measured **13.41 kB gzip** on each viewport, and the build was **36.35 kB** total.
+- Replayed Chapter 1 with touch at 375 × 812 and checked the badge and teaser after reloading. At 320 × 568, unversioned and v1 saves each kept three one-star wins and unlocked Chapter 2. A scratch Chapter 2 level became playable after the missing win and a reload. The two Levels screenshots matched the earlier captures, and the Shiny result screenshot now includes Mute.
