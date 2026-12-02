@@ -10,7 +10,12 @@ const effectClasses = Object.values(robotEffects)
 
 type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
 
-export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: (pos: Pos) => void) {
+export function createBoard(
+  root: HTMLElement,
+  { width, height }: Grid,
+  onCell: (pos: Pos) => void,
+  onImpact?: (event: Extract<SimEvent, { type: 'broke' }>) => void,
+) {
   const board = document.createElement('div')
   board.className = 'board'
   board.tabIndex = 0
@@ -105,10 +110,11 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
         cell.classList.toggle('broken', terrain === 'broken')
       }
 
-      if (index === breaking) {
+      if (broke && index === breaking) {
         const shatter = () => {
           paintCell()
           particles.burst((pos.x + 0.5) / width, (pos.y + 0.5) / height)
+          onImpact?.(broke)
         }
         if (move === undefined) {
           shatter()

@@ -7,6 +7,7 @@ import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { copy, damageLine } from './copy'
+import { createFeedback } from './feedback'
 import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
 
@@ -29,12 +30,15 @@ const speedButton = document.querySelector<HTMLButtonElement>('#speed')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
 const resultLevelsButton = document.querySelector<HTMLButtonElement>('#result-levels')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
+const muteButton = document.querySelector<HTMLButtonElement>('#mute')!
 
+const feedback = createFeedback()
 document.getElementById('chapter')!.textContent = copy.chapter
 stepButton.textContent = copy.actions.step
 stopButton.textContent = copy.actions.stop
 editButton.textContent = copy.actions.edit
 nextButton.textContent = copy.actions.next
+muteButton.setAttribute('aria-label', copy.actions.mute)
 
 const levelIds = chapter1.map(({ id }) => id)
 const save = await loadSave(await openStore(), levelIds)
@@ -67,7 +71,11 @@ levelList.replaceChildren(...levelEntries.map(({ button }) => button))
 
 function mountLevel(level: Level) {
   caption.textContent = level.caption
-  const board = createBoard(playfield, level, (pos) => dispatch({ type: 'toggle', pos }))
+  const board = createBoard(
+    playfield, level,
+    (pos) => dispatch({ type: 'toggle', pos }),
+    (impact) => feedback.play([impact]),
+  )
 
   const trayButtons = trayKinds(level).map((tile) => {
     const button = document.createElement('button')
@@ -118,6 +126,9 @@ function renderApp(previous?: GameState): void {
     const snapshot = sim ?? createState(view.level, placements)
     const overlay = mode === 'edit' ? { cursor, placed: placements } : undefined
     view.board.paint(snapshot, preview(snapshot, 3), overlay)
+    if (sim !== undefined) {
+      feedback.play(sim.events.filter(({ type }) => type !== 'broke' && type !== 'finished'))
+    }
   }
   for (const { tile, button } of view.trayButtons) {
     const count = remaining(view.level, placements, tile)
@@ -163,6 +174,12 @@ function renderCue(): void {
   ghostHand.hidden = !showHand
 }
 
+function renderMute(): void {
+  const muted = feedback.muted()
+  muteButton.textContent = muted ? `${copy.actions.mute} · ${copy.soundOff}` : copy.actions.mute
+  muteButton.setAttribute('aria-pressed', String(muted))
+}
+
 function finishTick(): void {
   timer = undefined
   view.board.settle()
@@ -173,6 +190,7 @@ function dispatch(action: Action): void {
   const previous = game
   game = reduce(chapter1, game, action)
   if (game === previous) return
+  if (action.type === 'run' || action.type === 'step') feedback.unlock()
 
   if (game.mode === 'complete' && previous.mode !== 'complete' && game.stars.stars !== 0) {
     void save.recordStars(view.level.id, game.stars.stars).then(() => {
@@ -199,6 +217,7 @@ function dispatch(action: Action): void {
   if (game.mode === 'select') {
     levelEntries[progressIndex()]!.button.focus()
   } else if (game.mode === 'result' || game.mode === 'complete') {
+    feedback.play(game.sim.events.filter(({ type }) => type === 'finished'))
     if (document.activeElement === speedButton) return
     const primary = nextButton.hidden ? (game.mode === 'complete' ? resultLevelsButton : editButton) : nextButton
     primary.focus()
@@ -243,6 +262,11 @@ document.addEventListener('keydown', (event) => {
 })
 
 bindButton(runButton, () => dispatch({ type: game.auto ? 'stop' : 'run' }))
+bindButton(muteButton, () => {
+  feedback.toggleMute()
+  feedback.unlock()
+  renderMute()
+})
 // Step and Stop can rearrange the controls. Wait for the native click to activate them.
 stepButton.addEventListener('click', () => dispatch({ type: 'step' }))
 stopButton.addEventListener('click', () => dispatch({ type: 'stop' }))
@@ -262,4 +286,5 @@ ghostHand.addEventListener('animationend', () => {
 })
 window.addEventListener('resize', renderCue)
 window.addEventListener('scroll', renderCue, { passive: true })
+renderMute()
 renderApp()
