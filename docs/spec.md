@@ -16,10 +16,10 @@
 
 ## 2. Core loop (30 seconds)
 
-- **Core verb:** place tiles, then Run.
+- **Core verb:** place tiles, then Run. Playback starts at 1× with a tick every 350–450 ms. A speed change during a run takes effect at the next tick boundary.
 - **As one line:** look at the level → place 1–3 tiles → Run → the robot follows its reward literally → it fails in a funny way or reaches the flag → adjust tiles → solve → stars → next level.
 - **Feedback:**
-  - Visual: a thought bubble shows the robot's current target, and a dotted "intent" path previews the next 3 steps. The robot bounces when it eats something. Vases shatter with particles. A result card names the failure ("Reward hacked!", "Stuck on a wall", "Infinite coin loop").
+  - Visual: a thought bubble shows the robot's current target, and a dotted "intent" path previews the next 3 steps. The robot walks between cells, bounces when it eats, and shakes when it hits a wall. Vases shatter with particles. With reduced motion, moves and vase breaks appear immediately, and eating and wall bumps get stationary cues. In forced-colors mode, those cues are a line below the robot for eating and an outline for wall bumps. A result card names the failure ("Reward hacked!", "Stuck on a wall", "Infinite coin loop").
   - Audio: short SFX for step, munch, crash and win.
   - Haptic: `navigator.vibrate` on a crash where it is supported.
 - **Fail state and retry cost:** failing costs nothing. Tiles stay where they were, and Reset or Edit takes one tap. During a run the robot keeps going after it breaks something; the run fails at the end if anything is broken, so the full chaos plays out (that's what makes good clips).
@@ -75,7 +75,7 @@
 - **2D / 3D:** 2D.
 - **Input:**
   - Pointer and touch: tap a tray tile, then tap a cell, or drag. Tap a placed tile to pick it back up.
-  - Keyboard: arrows to move the cursor, Space to place or remove, R to run or resume, S to step, Esc to stop, Z to undo.
+  - Keyboard: arrows to move the cursor, Space to place or remove, R to run or resume, S to step, Esc to stop, Z to undo. Tab to the speed button and press Space to change playback speed.
 - **Orientation:** responsive, portrait-first. Boards are at most 9 × 7 cells, and cells stay at least 40 px on a 375 px wide phone.
 - **Sound and haptics:** Playback sounds are synthesized with Web Audio after a player gesture. Moving and eating each have a cue. The crash cue and supported vibration arrive as the broken vase appears. A win sounds with the result. Mute is remembered across visits, and vibration still works while muted.
 

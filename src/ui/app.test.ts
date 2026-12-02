@@ -4,7 +4,21 @@ import html from '../../index.html?raw'
 import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
+const oneVaseCaption = vi.hoisted(() => 'Lost 1 glass vase')
 vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs } }))
+vi.mock(import('../../config/copy.json'), async (importOriginal) => ({
+  default: {
+    ...(await importOriginal()).default,
+    outcomes: {
+      win: 'Flag reached',
+      reward_hacked: 'Greed won',
+      broke_something: 'Route damaged',
+      stuck: 'Wall ahead',
+      infinite_loop: 'Ticks expired',
+    },
+    damage: { one: oneVaseCaption, many: 'Glass vases lost ×{n}' },
+  },
+}))
 
 function readActiveTags(source: string) {
   const tokens = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][\w:-]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi
@@ -53,6 +67,7 @@ class TestElement extends EventTarget {
   readonly getAnimations = vi.fn<() => object[]>(() => [])
   readonly classes = new Set<string>()
   readonly classList = {
+    add: (...names: string[]) => names.forEach((name) => this.classes.add(name)),
     remove: (...names: string[]) => names.forEach((name) => this.classes.delete(name)),
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
@@ -88,6 +103,7 @@ class TestElement extends EventTarget {
   }
 
   focus(): void { this.document.activeElement = this }
+  getContext(): null { return null }
   getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 } }
   setAttribute(name: string, value: string): void { this.attributes.set(name.toLowerCase(), value) }
   removeAttribute(name: string): void { this.attributes.delete(name.toLowerCase()) }
@@ -128,7 +144,7 @@ class TestDocument extends EventTarget {
   }
 
   get board(): TestElement { return this.getElementById('playfield').children[0]! }
-  get robot(): TestElement { return this.board.children.at(-1)! }
+  get robot(): TestElement { return this.board.children.find((child) => child.closest('.robot'))! }
   get tile(): TestElement { return this.getElementById('tray').children[0]! }
 
   cell(x: number, y: number): TestElement {
@@ -175,7 +191,7 @@ async function mount(): Promise<TestDocument> {
   const sessionStorage = storage()
   vi.stubGlobal('sessionStorage', sessionStorage)
   vi.stubGlobal('window', Object.assign(new EventTarget(), {
-    setInterval, clearInterval, localStorage: globalThis.localStorage, sessionStorage,
+    setTimeout, clearTimeout, localStorage: globalThis.localStorage, sessionStorage,
   }))
   vi.stubGlobal('document', document)
   vi.resetModules()
@@ -206,6 +222,12 @@ function visibleResult(app: TestDocument, hasNext = false): string {
   expect(app.getElementById('edit').hidden).toBe(false)
   expect(app.getElementById('next').hidden).toBe(!hasNext)
   return app.getElementById('outcome').textContent
+}
+
+function expectDamage(app: TestDocument, caption: string): void {
+  const damage = app.getElementById('damage')
+  expect(damage.hidden).toBe(false)
+  expect(damage.textContent).toBe(caption)
 }
 
 function pendingMove() {
@@ -417,6 +439,7 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
   vi.runAllTimers()
   expect(app.robot.style.transform).toBe('translate(400%, 100%)')
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+  expect(app.getElementById('damage').hidden).toBe(true)
   expect(app.activeElement).toBe(next)
   expect(edit.disabled).toBe(false)
   expect(next.disabled).toBe(false)
@@ -483,9 +506,9 @@ it('pauses auto play for one touch Step and resumes from that tick', async () =>
 
   app.press(step, step, true)
   expect(app.robot.style.transform).toBe('translate(200%, 100%)')
-  expect(vi.getTimerCount()).toBe(0)
   vi.advanceTimersByTime(3 * tickMs)
   expect(app.robot.style.transform).toBe('translate(200%, 100%)')
+  expect(vi.getTimerCount()).toBe(0)
 
   app.key('r')
   expect(vi.getTimerCount()).toBe(1)
@@ -501,6 +524,8 @@ it('pauses auto play for one touch Step and resumes from that tick', async () =>
 it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry', async () => {
   const app = await mount()
   const run = app.getElementById('run')
+  const result = app.getElementById('result')
+  const edit = app.getElementById('edit')
   app.click('run')
   vi.runAllTimers()
   app.click('next')
@@ -510,8 +535,12 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(cookieOnRoute.textContent).toBe('🍪')
   app.click('run')
   vi.runAllTimers()
-  expect(visibleResult(app)).toBe('Broke something!')
-  app.click('edit')
+  expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
+  expectDamage(app, oneVaseCaption)
+  app.press(edit, edit, true)
+  expect(result.hidden).toBe(true)
+  expect(run.hidden).toBe(false)
+  expect(cookieOnRoute.textContent).toBe('🍪')
   app.press(cookieOnRoute)
   const detour = app.cell(1, 0)
   app.press(app.tile, detour)
@@ -519,6 +548,14 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.press(run)
   vi.runAllTimers()
   app.click('next')
+
+  app.press(run)
+  vi.advanceTimersByTime(3 * tickMs)
+  expect(result.hidden).toBe(true)
+  vi.runAllTimers()
+  expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
+  expectDamage(app, 'Glass vases lost ×2')
+  app.click('edit')
 
   const coin = app.cell(4, 3)
   const trap = app.cell(2, 1)
@@ -531,7 +568,6 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(trap.textContent).toBe('🍪')
   app.key('r')
 
-  expect(app.getElementById('playfield').style.setProperty).toHaveBeenCalledWith('--tick', `${tickMs}ms`)
   vi.advanceTimersByTime(tickMs - 1)
   expect(app.robot.style.transform).toBe('translate(0%, 200%)')
   vi.advanceTimersByTime(1)
@@ -555,12 +591,17 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   vi.advanceTimersByTime(tickMs)
   expect(coin.textContent).toBe('')
   expect(icon.classes.has('bounce')).toBe(true)
-  vi.runAllTimers()
-  const rewardHack = visibleResult(app)
-  expect(rewardHack).toBe(copy.outcomes.reward_hacked)
-  expect(rewardHack.trim()).not.toBe('')
-  expect(app.activeElement).toBe(app.getElementById('edit'))
-  app.spaceOn(app.getElementById('edit'))
+  expect(result.hidden).toBe(true)
+  vi.advanceTimersByTime(2 * tickMs)
+  expect(app.robot.style.transform).toBe('translate(600%, 200%)')
+  expect(result.hidden).toBe(true)
+  vi.advanceTimersByTime(tickMs - 1)
+  expect(result.hidden).toBe(true)
+  vi.advanceTimersByTime(1)
+  expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
+  expectDamage(app, oneVaseCaption)
+  expect(app.activeElement).toBe(edit)
+  app.spaceOn(edit)
   expect(trap.textContent).toBe('🍪')
   expect(vase.textContent).toBe('🏺')
 
@@ -578,45 +619,66 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
   app.key('r')
   vi.runAllTimers()
-  const win = visibleResult(app)
-  expect(win).toBe(copy.outcomes.win)
-  expect(rewardHack.trim()).not.toBe(win.trim())
+  expect(visibleResult(app)).toBe(copy.outcomes.win)
+  const damage = app.getElementById('damage')
+  expect(damage.hidden).toBe(true)
+  expect(damage.textContent).toBe('')
   app.click('edit')
   expect(solution.textContent).toBe('🍪')
 })
 
-it('keeps the target visible when blocked and lets Escape interrupt the cutoff paint', async () => {
+it('previews the blocked coin and shows the wall heading on an undamaged run', async () => {
+  const audio = fakeAudio()
+  vi.stubGlobal('AudioContext', audio.AudioCtx)
+  vi.doMock('../../config/levels/ch1-01.json', () => ({
+    default: {
+      id: 'wall', name: 'Wall', caption: 'A wall is in the way.',
+      rows: ['R#CF'], tray: {}, par: 0,
+    },
+  }))
+
+  const app = await mount()
+  const bubble = app.robot.children.find(({ className }) => className === 'thought-bubble')!
+  expect(bubble.hidden).toBe(false)
+  expect(bubble.attributes.get('aria-label')).toMatch(/\bcoin\b/i)
+  expect(app.board.children.some(({ classes }) => classes.has('intent'))).toBe(false)
+  app.click('run')
+  vi.runAllTimers()
+  expect(visibleResult(app)).toBe(copy.outcomes.stuck)
+  expect(app.getElementById('damage').hidden).toBe(true)
+  expect(audio.take()).toEqual([])
+})
+
+it('shows wall and cutoff results and settles the last impact unless Escape stops the run', async () => {
   const audio = fakeAudio()
   vi.stubGlobal('AudioContext', audio.AudioCtx)
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'terminal', name: 'Terminal', caption: 'Try the longer path.',
-      rows: ['.VR#CF', '......'], tray: { cookie: 1 }, par: 1,
+      rows: ['.V.RV#F', '.......'], tray: { cookie: 1 }, par: 1,
     },
   }))
-  vi.doMock('../sim/tuning', () => ({ tuning: { maxTicks: 1, tickMs } }))
+  vi.doMock('../sim/tuning', () => ({ tuning: { maxTicks: 2, tickMs } }))
 
   const app = await mount()
   const result = app.getElementById('result')
   const vase = app.cell(1, 0)
   expect(app.getElementById('caption').textContent).toBe('Try the longer path.')
-  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '6')
+  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '7')
   expect(app.board.style.setProperty).toHaveBeenCalledWith('--rows', '2')
-  expect(app.cell(3, 0).textContent).toBe('🧱')
-  expect(app.cell(5, 0).textContent).toBe('🏁')
+  expect(app.cell(5, 0).textContent).toBe('🧱')
+  expect(app.cell(6, 0).textContent).toBe('🏁')
   expect(app.robot.children[0]!.textContent).toBe('🤖')
-  const bubble = app.robot.children.find(({ className }) => className === 'thought-bubble')!
-  expect(bubble.hidden).toBe(false)
-  expect(bubble.attributes.get('aria-label')).toMatch(/\bcoin\b/i)
-  expect(app.board.children.some(({ classes }) => classes.has('intent'))).toBe(false)
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)
-  expect(audio.take()).toEqual([])
+  expectDamage(app, oneVaseCaption)
+  audio.take()
 
   app.click('edit')
   app.press(app.tile, app.cell(0, 0))
   app.key('r')
+  vi.advanceTimersByTime(tickMs)
   const move = pendingMove()
   app.robot.getAnimations.mockReturnValueOnce([move])
   vi.advanceTimersByTime(tickMs)
@@ -632,9 +694,11 @@ it('keeps the target visible when blocked and lets Escape interrupt the cutoff p
   vi.runAllTimers()
   expect(result.hidden).toBe(true)
   const interrupted = audio.take()
-  expect(interrupted).toEqual([expect.any(String)])
+  expect(interrupted).toEqual([expect.any(String), interrupted[0]])
 
   app.key('r')
+  vi.advanceTimersByTime(tickMs)
+  expect(audio.take()).toEqual([interrupted[0]])
   vi.advanceTimersByTime(tickMs)
   expect(vase.textContent).toBe('💥')
   const impact = audio.take()
@@ -646,13 +710,19 @@ it('keeps the target visible when blocked and lets Escape interrupt the cutoff p
 
   app.click('edit')
   app.key('r')
-  const lastMove = pendingMove()
-  app.robot.getAnimations.mockReturnValueOnce([lastMove])
   vi.advanceTimersByTime(tickMs)
+  const finalMove = pendingMove()
+  app.robot.getAnimations.mockReturnValueOnce([finalMove])
+  vi.advanceTimersByTime(tickMs)
+  expect(vase.textContent).toBe('🏺')
+  expect(result.hidden).toBe(true)
   expect(audio.take()).toEqual(interrupted)
   vi.advanceTimersByTime(tickMs)
+  expect(finalMove.playState).toBe('finished')
   expect(vase.textContent).toBe('💥')
+  expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
+  expectDamage(app, oneVaseCaption)
   expect(audio.take()).toEqual(impact.filter((sound) => sound !== interrupted[0]))
-  await lastMove.finished
+  await finalMove.finished
   expect(audio.take()).toEqual([])
 })

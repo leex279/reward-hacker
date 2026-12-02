@@ -1,9 +1,12 @@
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
 import type { Intent, RewardKind, SimEvent, SimState, Terrain } from '../sim/state'
 import { bindButton } from './button'
+import { createParticles } from './particles'
 
 const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
 export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<RewardKind, string>
+const robotEffects: Partial<Record<SimEvent['type'], string>> = { moved: 'walk', ate: 'bounce', bumped: 'shake' }
+const effectClasses = Object.values(robotEffects)
 
 type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
 
@@ -43,25 +46,30 @@ export function createBoard(
   bubble.className = 'thought-bubble'
   bubble.setAttribute('role', 'img')
   robot.append(icon, bubble)
-  board.append(...cells.map(({ cell }) => cell), robot)
+  const canvas = document.createElement('canvas')
+  canvas.className = 'particles'
+  canvas.setAttribute('aria-hidden', 'true')
+  board.append(...cells.map(({ cell }) => cell), robot, canvas)
   root.replaceChildren(board)
+  const particles = createParticles(canvas)
 
   let movement: Animation | undefined
-  let pendingImpact: (() => void) | undefined
+  let revealImpact: (() => void) | undefined
 
-  function finishMovement(): void {
+  function settle(): void {
+    icon.classList.remove(...effectClasses)
     if (movement?.playState === 'running') movement.finish()
-    pendingImpact?.()
-  }
-
-  function finishImpact(): void {
-    if (pendingImpact !== undefined) finishMovement()
+    movement = undefined
+    revealImpact?.()
   }
 
   function paint(state: SimState, intent: Intent, overlay?: EditOverlay): void {
+    if (overlay !== undefined) {
+      revealImpact = undefined
+      particles.clear()
+    }
     // Visit the previous destination before starting the next move.
-    if (overlay !== undefined) pendingImpact = undefined
-    finishMovement()
+    settle()
     board.classList.toggle('editing', overlay !== undefined)
     const { x, y } = state.robot.pos
     robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
@@ -103,15 +111,22 @@ export function createBoard(
       }
 
       if (broke && index === breaking) {
-        const reveal = () => {
-          if (pendingImpact !== reveal) return
-          pendingImpact = undefined
+        const shatter = () => {
           paintCell()
+          particles.burst((pos.x + 0.5) / width, (pos.y + 0.5) / height)
           onImpact?.(broke)
         }
-        pendingImpact = reveal
-        if (move === undefined) reveal()
-        else void move.finished.then(reveal, reveal)
+        if (move === undefined) {
+          shatter()
+        } else {
+          const reveal = () => {
+            if (revealImpact !== reveal) return
+            revealImpact = undefined
+            shatter()
+          }
+          revealImpact = reveal
+          void move.finished.then(reveal, reveal)
+        }
       } else {
         paintCell()
       }
@@ -122,13 +137,10 @@ export function createBoard(
       cell.classList.toggle('cursor', index === cursor)
     }
 
-    icon.classList.remove('bounce', 'shake')
-    const ate = state.events.some(({ type }) => type === 'ate')
-    const bumped = state.events.some(({ type }) => type === 'bumped')
-    if (ate || bumped) {
+    const effects = state.events.flatMap(({ type }) => robotEffects[type] ?? [])
+    if (effects.length > 0) {
       void icon.offsetWidth // Restart an effect on consecutive ticks.
-      icon.classList.toggle('bounce', ate)
-      icon.classList.toggle('shake', bumped)
+      icon.classList.add(...effects)
     }
   }
 
@@ -141,5 +153,5 @@ export function createBoard(
     return cells[cellIndex(pos, width)]!.cell
   }
 
-  return { paint, finishImpact, cellAt, cellElement, focus: () => board.focus() }
+  return { paint, settle, cellAt, cellElement, focus: () => board.focus() }
 }

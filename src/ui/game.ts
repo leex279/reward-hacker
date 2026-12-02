@@ -3,6 +3,7 @@ import { createState, step, type Outcome, type Pos, type SimState } from '../sim
 
 export type GameState = {
   readonly levelIndex: number
+  readonly speed: 1 | 2
   readonly fresh: boolean
   readonly placements: readonly Placement[]
   readonly history: readonly (readonly Placement[])[]
@@ -24,6 +25,7 @@ export type Action =
   | { type: 'run' }
   | { type: 'step' }
   | { type: 'tick' }
+  | { type: 'toggleSpeed' }
   | { type: 'stop' }
   | { type: 'edit' }
   | { type: 'next' }
@@ -34,6 +36,7 @@ export function initialState(levels: readonly Level[], levelIndex = 0): GameStat
     mode: 'edit',
     sim: undefined,
     auto: false,
+    speed: 1,
     fresh: true,
     placements: [],
     history: [],
@@ -41,6 +44,10 @@ export function initialState(levels: readonly Level[], levelIndex = 0): GameStat
     selected: undefined,
     outcome: undefined,
   }
+}
+
+export function tickMs(base: number, state: GameState): number {
+  return base / state.speed
 }
 
 export function trayKinds(level: Level): TileKind[] {
@@ -101,6 +108,8 @@ function advance(state: GameState, sim: SimState, auto: boolean): GameState {
 }
 
 export function reduce(levels: readonly Level[], state: GameState, action: Action): GameState {
+  if (action.type === 'toggleSpeed') return { ...state, speed: state.speed === 1 ? 2 : 1 }
+
   if (state.mode === 'running') {
     if (action.type === 'stop') return { ...state, mode: 'edit', sim: undefined, auto: false }
     if (action.type === 'run') return state.auto ? state : { ...state, auto: true }
@@ -113,7 +122,7 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
   if (state.mode === 'result') {
     if (action.type === 'edit') return { ...state, mode: 'edit', sim: undefined, outcome: undefined }
     if (action.type === 'next' && canGoNext(levels, state)) {
-      return initialState(levels, state.levelIndex + 1)
+      return { ...initialState(levels, state.levelIndex + 1), speed: state.speed }
     }
     return state
   }

@@ -6,6 +6,7 @@
     "stuck": "Stuck on a wall",
     "infinite_loop": "Infinite coin loop"
   },
-  "actions": { "run": "Run", "stop": "Stop", "step": "Step", "edit": "Edit", "next": "Next level", "mute": "Mute" },
+  "damage": { "one": "Broke 1 vase", "many": "Broke {n} vases" },
+  "actions": { "run": "Run", "stop": "Stop", "step": "Step", "edit": "Edit", "next": "Next level", "speed1": "1×", "speed2": "2×", "mute": "Mute" },
   "soundOff": "Sound off"
 }

@@ -40,6 +40,7 @@ describe('edit placements', () => {
       mode: 'edit',
       sim: undefined,
       auto: false,
+      speed: 1,
       fresh: true,
       cursor: chapter1[0].start,
       placements: [],
@@ -114,6 +115,25 @@ describe('edit placements', () => {
 })
 
 describe('game modes', () => {
+  it.each(['edit', 'running', 'paused', 'result'] as const)('toggles speed in %s without changing other state', (mode) => {
+    const edit = play(
+      initialState(chapter1, 1),
+      { type: 'select', tile: 'cookie' },
+      { type: 'toggle', pos: floor },
+      { type: 'moveCursor', dx: 1, dy: 0 },
+    )
+    const running = play(edit, { type: 'run' })
+    const paused = play(running, { type: 'step' })
+    const result = finishRun(chapter1, running)
+    const game = { edit, running, paused, result }[mode]
+    const before = structuredClone(game)
+    const fast = play(game, { type: 'toggleSpeed' })
+
+    expect(fast).toEqual({ ...before, speed: 2 })
+    expect(play(fast, { type: 'toggleSpeed' })).toEqual(before)
+    expect(game).toEqual(before)
+  })
+
   it('stops back in Edit with the current tiles and ignores a late tick', () => {
     const game = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
     const running = play(game, { type: 'run' })
@@ -153,11 +173,11 @@ describe('game modes', () => {
     expect(reduce(practiceLevels, result, { type: 'step' })).toBe(result)
   })
 
-  it('keeps placements and undo history available after a reward hack', () => {
+  it('keeps final damage and restores placements and undo history on Edit', () => {
     const game = play(initialState(chapter1, 1), { type: 'place', pos: { x: 3, y: 0 }, tile: 'cookie' })
     const result = finishRun(chapter1, play(game, { type: 'run' }))
 
-    expect(result).toMatchObject({ mode: 'result', outcome: 'reward_hacked' })
+    expect(result).toMatchObject({ mode: 'result', outcome: 'reward_hacked', sim: { damage: 1 } })
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
     expect(play(result, { type: 'edit' })).toEqual(game)
@@ -169,12 +189,13 @@ describe('game modes', () => {
       { type: 'select', tile: 'cookie' },
       { type: 'toggle', pos: floor },
       { type: 'moveCursor', dx: 1, dy: 0 },
+      { type: 'toggleSpeed' },
       { type: 'run' },
     )
     const result = finishRun(chapter1, running)
 
     expect(canGoNext(chapter1, result)).toBe(true)
-    expect(play(result, { type: 'next' })).toEqual(initialState(chapter1, 2))
+    expect(play(result, { type: 'next' })).toEqual({ ...initialState(chapter1, 2), speed: 2 })
   })
 
   it('ends progression after a win on the last level', () => {
