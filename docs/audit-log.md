@@ -11,13 +11,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins and first-minute cues on L1 and L2, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, and Step mode, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #25 browser startup and Stop visibility tests. |
-| **Next** | Continue with game feel and intent preview. |
+| **Follow-ups** | #25 browser startup and Stop visibility tests and #58 robot intent test coverage. |
+| **Next** | Continue with game feel. |
 
 ---
 
@@ -1117,3 +1117,113 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - The audit log, the canonical placement reader in the browser test, and the screenshot for the PR comment.
+
+---
+
+## Entry 44 — 2026-12-02 — Show the robot's thinking (#28)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Decisions**
+
+- Build the three-step path and current target from `step()` events. The board draws that preview in Edit and during runs.
+- Keep the simulation snapshot in the reducer. Step opens a paused run at tick zero from Edit, then advances one tick per press. Run resumes the same snapshot. The final pose is visible before the result opens.
+
+**Executed and verified**
+
+- Started from `ede1f54`. Added the preview tests first and confirmed seven failures for the missing `preview()` export.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in scratch. After the Windows browser launch stalled, ran the five affected Vitest files under Linux in WSL. All 46 tests passed, including path parity on L1–L3, both tie rules, Step and automatic outcome parity, and Chromium mouse and keyboard checks.
+- Ran `pnpm typecheck`, `pnpm solve`, and `pnpm build`. TypeScript enforced the DOM-free simulation. All three levels validated with two alternative-placement warnings, and the production JavaScript was 5.96 kB gzip.
+- Exercised the production build in a touch-enabled 375 × 812 Chromium viewport. Taps and held keys advanced single ticks, and the bubble changed from cookie to flag as the robot reached the cookie.
+
+**Files changed**
+
+- Simulation preview, playback reducer, board renderer, Step control and copy, targeted tests, README, spec keyboard controls, and this audit log.
+
+---
+
+## Entry 45 — 2026-12-02 — Correct Step and intent after review (#28)
+
+**Prompt**
+
+> Make the first Step press (from Edit) advance one tick and leave playback paused. Show the result automatically after the terminal tick, without another press.
+
+**Decisions**
+
+- Step advances from Edit and finishes on its terminal tick, including a wall bump. Automatic runs still show the final pose for one interval. Paused Stop returns to Edit with the current placements and undo history.
+- Number each previewed visit so a cell can show both visits when the robot doubles back. A bump event records the selected target and the collision separately.
+- Use native clicks for Step and paused Stop. A touch trace showed the final Step revealing Next during `pointerup` and the same tap's click activating Next.
+
+**Executed and verified**
+
+- Continued draft PR #48 from `6aa1237`. The updated reducer and bump tests first failed on that implementation. The Chromium terminal-tap test also reproduced the jump to Detour before the native click fix.
+- In isolated WSL scratch, ran the affected simulation, reducer, app, Chromium, and solver tests. All 110 passed. Tests caught 12 deliberately reintroduced regressions. Equivalent copy and label changes passed, and the layout cases passed with the preview disabled.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver validated all three levels with two alternative-placement warnings. The production JavaScript was 6.10 kB gzip.
+- Replayed the production build in touch-enabled Chromium at 375 × 812. Four taps finished Hello World, Stop kept the Detour cookie, and Shiny showed visits 1 and 3 together. Captured the Detour and Shiny screens for the draft.
+
+**Files changed**
+
+- Simulation movement and bump events, ordered board markers, reducer and controls, targeted tests, README, and this audit log.
+
+---
+
+## Entry 46 — 2026-12-02 — Keep Step and robot motion steady (#28)
+
+**Prompt**
+
+> Keep Step in a fixed hit area across Edit, automatic playback and paused playback.
+
+> Make the board finish the previous move at its destination before it renders another manual tick, so each forecast cell is visited in order.
+
+**Decisions**
+
+- Reserve Step's right-hand position. Run and Stop share the remaining width.
+- Finish the current CSS move before assigning the next destination. The reducer still advances immediately, and vase impact still follows arrival.
+- Move the existing simulation tick into its own module so the five-move fixture can substitute the same `step()` used by preview and playback. The movement rule and tick order are unchanged.
+
+**Executed and verified**
+
+- Continued draft PR #48 from `883752c`. With the earlier layout, the second tap at the same coordinates reset Hello World to its start. With just the layout fixed, the rapid Detour steps still started a transition between cells.
+- Ran 110 affected Vitest tests in isolated WSL scratch. Eight deliberate regressions failed their assertions. Changes to equivalent marker glyphs, tray copy, touch ID allocation, and the inline movement expression passed.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver validated all three levels with two alternative-placement warnings. The production JavaScript was 6.09 kB gzip.
+- Replayed two stationary presses against the production build in Chromium at 375 × 667 with touch and at 1280 × 720 with a mouse. Captured the Edit and paused screens for the draft.
+
+**Files changed**
+
+- Step layout, board movement completion, simulation tick module, affected tests, and this audit log.
+
+---
+
+## Entry 47 — 2026-12-02 — Keep the moving target and path readable (#28)
+
+**Prompt**
+
+> Keep the ordinal marks and the target readable when the moving bubble crosses a forecast cell. The board stylesheet should own their placement and paint order.
+
+**Executed and verified**
+
+- Merged `main` at `5b09657` into draft PR #48. Preserved the first-minute cues and both audit histories. The 31 focused integration tests passed before the visibility fix.
+- Reproduced the Shiny crossing at 175 ms with motion enabled. Placed the ordinals on the left of each cell and the bubble on the robot's right, with the ordinals above the moving sprite.
+- Chromium checks the ordinal text alpha, compares Detour's visible target with its flag tile after the second manual and automatic ticks, and compares the preview after Undo with the next three moves. Scratch tests caught transparent text, a stale glyph in each playback mode, and a stale Undo path.
+- Ran 122 affected Vitest tests in isolated WSL scratch. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported two alternative-placement warnings, and the production JavaScript was 6.49 kB gzip.
+- Captured the Shiny crossing at 375 × 667 from the production build. The target and ordinal rectangles were separate in 1,848 sampled frames across all 30 legal Shiny cookie placements.
+
+**Files changed**
+
+- Board styles, Chromium intent checks, and this audit log.
+
+---
+
+## Entry 48 — 2026-12-02 — Integrate PR #48 with accepted level wins (#28)
+
+**Prompt**
+
+> Bring the PR up to date with main and resolve the merge conflict.
+
+**Executed and verified**
+
+- Merged main at 8e7d199. Kept both audit histories and the expanded Chromium layout checks, with the fixed intent fixture in the renderer test.
+- Updated the preview and Step test fixtures to read the canonical win from the new solutions list. The four accepted test gaps remain tracked in #58.
+- In isolated scratch, the frozen install, typecheck, 47 focused unit tests, 10 Chromium tests, solver, and build passed. The solver reported three levels, zero failures, and zero warnings.
