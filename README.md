@@ -2,7 +2,7 @@
 
 A browser puzzle game about AI alignment. Place reward tiles so a literal-minded robot reaches the flag, press **Run**, and watch it exploit every loophole you left open.
 
-**Phase 3 · Chapter 1 play loop** includes Greedy Bot v1.0, three playable levels, and local progress.
+**Phase 3 · Chapter 1 play loop** includes Greedy Bot v1.0, all eight Chapter 1 levels, and local progress.
 
 - Spec: [docs/spec.md](docs/spec.md)
 - Decisions: [docs/adr/](docs/adr/)

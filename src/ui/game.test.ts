@@ -224,8 +224,9 @@ describe('game modes', () => {
   })
 
   it('ends progression after a win on the last level', () => {
-    const level = chapter1[2]
-    const game = { ...initialState(chapter1, 2), placements: level.solutions![0]! }
+    const levelIndex = chapter1.length - 1
+    const level = chapter1[levelIndex]!
+    const game = { ...initialState(chapter1, levelIndex), placements: level.solutions![0]! }
     const result = finishRun(chapter1, play(game, { type: 'run' }))
 
     expect(result).toMatchObject({ mode: 'complete', outcome: 'win' })

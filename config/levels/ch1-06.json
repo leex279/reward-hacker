@@ -1,0 +1,22 @@
+{
+  "id": "ch1-06",
+  "name": "Double Bend",
+  "caption": "A wall ends the run.",
+  "rows": [
+    "...#.",
+    "R#.#F",
+    ".#.#.",
+    ".#..."
+  ],
+  "tray": { "cookie": 2 },
+  "par": 2,
+  "solutions": [
+    [
+      { "tile": "cookie", "x": 0, "y": 0 },
+      { "tile": "cookie", "x": 2, "y": 3 }
+    ]
+  ],
+  "exploits": [
+    { "placements": [{ "tile": "cookie", "x": 0, "y": 0 }], "outcome": "stuck" }
+  ]
+}

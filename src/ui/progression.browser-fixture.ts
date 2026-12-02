@@ -126,10 +126,10 @@ export async function playInTwoTabs(context: BrowserCommandContext) {
     await browserSave(first)
 
     await run(second, 'Solved!', { x: 2, y: 3 })
-    const allCleared = await browserSave(second)
+    const savedAfterShiny = await browserSave(second)
     const reopened = await tapLevels(second, '#result-levels')
     await second.reload()
-    return { firstSave, firstArrival, reloaded, refreshedTab, allCleared, reopened, clearedReload: await picker(second) }
+    return { firstSave, firstArrival, reloaded, refreshedTab, savedAfterShiny, reopened, reloadedAfterShiny: await picker(second) }
   })
 }
 
