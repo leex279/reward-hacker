@@ -52,6 +52,7 @@ class TestElement extends EventTarget {
   readonly getAnimations = vi.fn<() => object[]>(() => [])
   readonly classes = new Set<string>()
   readonly classList = {
+    add: (...names: string[]) => names.forEach((name) => this.classes.add(name)),
     remove: (...names: string[]) => names.forEach((name) => this.classes.delete(name)),
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
@@ -87,6 +88,7 @@ class TestElement extends EventTarget {
   }
 
   focus(): void { this.document.activeElement = this }
+  getContext(): null { return null }
   getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 } }
   setAttribute(name: string, value: string): void { this.attributes.set(name.toLowerCase(), value) }
   removeAttribute(name: string): void { this.attributes.delete(name.toLowerCase()) }
@@ -127,7 +129,7 @@ class TestDocument extends EventTarget {
   }
 
   get board(): TestElement { return this.getElementById('playfield').children[0]! }
-  get robot(): TestElement { return this.board.children.at(-1)! }
+  get robot(): TestElement { return this.board.children.find((child) => child.closest('.robot'))! }
   get tile(): TestElement { return this.getElementById('tray').children[0]! }
 
   cell(x: number, y: number): TestElement {
@@ -218,8 +220,11 @@ function pendingMove() {
 beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('indexedDB', undefined)
-  vi.stubGlobal('localStorage', storage())
-  vi.stubGlobal('window', Object.assign(new EventTarget(), { setInterval, clearInterval }))
+  const localStorage = storage()
+  const sessionStorage = storage()
+  vi.stubGlobal('localStorage', localStorage)
+  vi.stubGlobal('sessionStorage', sessionStorage)
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout, localStorage, sessionStorage }))
 })
 
 afterEach(() => {
@@ -388,6 +393,31 @@ it('scores the configured bonus and keeps the better result of a replay', async 
   expect(reloaded.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★')
 })
 
+it('pauses auto play for one touch Step and resumes from that tick', async () => {
+  const app = await mount()
+  const step = app.getElementById('step')
+
+  app.click('run')
+  vi.advanceTimersByTime(tickMs)
+  expect(app.robot.style.transform).toBe('translate(100%, 100%)')
+
+  app.press(step, step, true)
+  expect(app.robot.style.transform).toBe('translate(200%, 100%)')
+  vi.advanceTimersByTime(3 * tickMs)
+  expect(app.robot.style.transform).toBe('translate(200%, 100%)')
+  expect(vi.getTimerCount()).toBe(0)
+
+  app.key('r')
+  expect(vi.getTimerCount()).toBe(1)
+  vi.advanceTimersByTime(tickMs)
+  expect(app.robot.style.transform).toBe('translate(300%, 100%)')
+  vi.advanceTimersByTime(tickMs)
+  expect(app.robot.style.transform).toBe('translate(400%, 100%)')
+  expect(app.getElementById('result').hidden).toBe(true)
+  vi.advanceTimersByTime(tickMs)
+  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+})
+
 it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry', async () => {
   const app = await mount()
   const run = app.getElementById('run')
@@ -421,7 +451,6 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(trap.textContent).toBe('🍪')
   app.key('r')
 
-  expect(app.getElementById('playfield').style.setProperty).toHaveBeenCalledWith('--tick', `${tickMs}ms`)
   vi.advanceTimersByTime(tickMs - 1)
   expect(app.robot.style.transform).toBe('translate(0%, 200%)')
   vi.advanceTimersByTime(1)
@@ -476,11 +505,11 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
 })
 
-it('shows wall and cutoff results and lets Escape interrupt the terminal paint', async () => {
+it('keeps the blocked target visible and settles the last impact unless Escape stops the run', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'terminal', name: 'Terminal', caption: 'Try the longer path.',
-      rows: ['.VR#F', '.....'], tray: { cookie: 1 }, par: 1,
+      rows: ['.VR#CF', '......'], tray: { cookie: 1 }, par: 1,
     },
   }))
   vi.doMock('../sim/tuning', () => ({ tuning: { maxTicks: 1, tickMs } }))
@@ -489,11 +518,15 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   const result = app.getElementById('result')
   const vase = app.cell(1, 0)
   expect(app.getElementById('caption').textContent).toBe('Try the longer path.')
-  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '5')
+  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '6')
   expect(app.board.style.setProperty).toHaveBeenCalledWith('--rows', '2')
   expect(app.cell(3, 0).textContent).toBe('🧱')
-  expect(app.cell(4, 0).textContent).toBe('🏁')
+  expect(app.cell(5, 0).textContent).toBe('🏁')
   expect(app.robot.children[0]!.textContent).toBe('🤖')
+  const bubble = app.robot.children.find(({ className }) => className === 'thought-bubble')!
+  expect(bubble.hidden).toBe(false)
+  expect(bubble.attributes.get('aria-label')).toMatch(/\bcoin\b/i)
+  expect(app.board.children.some(({ classes }) => classes.has('intent'))).toBe(false)
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)
@@ -517,6 +550,13 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   expect(result.hidden).toBe(true)
 
   app.key('r')
-  vi.runAllTimers()
+  const finalMove = pendingMove()
+  app.robot.getAnimations.mockReturnValueOnce([finalMove])
+  vi.advanceTimersByTime(tickMs)
+  expect(vase.textContent).toBe('🏺')
+  expect(result.hidden).toBe(true)
+  vi.advanceTimersByTime(tickMs)
+  expect(finalMove.playState).toBe('finished')
+  expect(vase.textContent).toBe('💥')
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
 })

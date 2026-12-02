@@ -1,18 +1,20 @@
 import { placementError, type Level, type Placement, type TileKind } from '../sim/level'
-import type { StarResult } from '../sim/stars'
-import type { Outcome, Pos } from '../sim/state'
+import { scoreRun, type StarResult } from '../sim/stars'
+import { createState, step, type Outcome, type Pos, type SimState } from '../sim/state'
 
 export type GameState = {
   readonly levelIndex: number
-  readonly mode: 'select' | 'edit' | 'running' | 'result' | 'complete'
+  readonly speed: 1 | 2
   readonly fresh: boolean
   readonly placements: readonly Placement[]
   readonly history: readonly (readonly Placement[])[]
   readonly cursor: Pos
   readonly selected: TileKind | undefined
-  readonly outcome: Outcome | undefined
-  readonly stars: StarResult | undefined
-}
+} & (
+  | { readonly mode: 'edit' | 'select'; readonly sim: undefined; readonly auto: false; readonly outcome: undefined; readonly stars: undefined }
+  | { readonly mode: 'running'; readonly sim: SimState; readonly auto: boolean; readonly outcome: undefined; readonly stars: undefined }
+  | { readonly mode: 'result' | 'complete'; readonly sim: SimState; readonly auto: false; readonly outcome: Outcome; readonly stars: StarResult }
+)
 
 export type Action =
   | { type: 'open'; levelIndex: number }
@@ -24,8 +26,10 @@ export type Action =
   | { type: 'moveCursor'; dx: number; dy: number }
   | { type: 'undo' }
   | { type: 'run' }
+  | { type: 'step' }
+  | { type: 'tick' }
+  | { type: 'toggleSpeed' }
   | { type: 'stop' }
-  | { type: 'finish'; outcome: Outcome; stars: StarResult }
   | { type: 'edit' }
   | { type: 'next' }
 
@@ -33,6 +37,9 @@ export function initialState(levels: readonly Level[], levelIndex = 0, mode: 'ed
   return {
     levelIndex,
     mode,
+    sim: undefined,
+    auto: false,
+    speed: 1,
     fresh: true,
     placements: [],
     history: [],
@@ -41,6 +48,10 @@ export function initialState(levels: readonly Level[], levelIndex = 0, mode: 'ed
     outcome: undefined,
     stars: undefined,
   }
+}
+
+export function tickMs(base: number, state: GameState): number {
+  return base / state.speed
 }
 
 export function trayKinds(level: Level): TileKind[] {
@@ -91,34 +102,57 @@ function moveCursor(level: Level, state: GameState, pos: Pos): GameState {
   return x === state.cursor.x && y === state.cursor.y ? state : { ...state, cursor: { x, y } }
 }
 
+function advance(level: Level, state: GameState, sim: SimState, auto: boolean): GameState {
+  const next = sim.status === 'running' ? step(sim) : sim
+  // Automatic playback holds the final pose for one interval.
+  if (next.status !== 'running' && (!auto || sim.status !== 'running')) {
+    const stars = scoreRun(level, state.placements)
+    return { ...state, mode: stars.solved ? 'complete' : 'result', sim: next, auto: false, outcome: next.status, stars }
+  }
+  return { ...state, mode: 'running', sim: next, auto, outcome: undefined, stars: undefined }
+}
+
 export function reduce(levels: readonly Level[], state: GameState, action: Action): GameState {
   if (state.mode === 'select') {
     return action.type === 'open' && levels[action.levelIndex] !== undefined
-      ? initialState(levels, action.levelIndex)
+      ? { ...initialState(levels, action.levelIndex), speed: state.speed }
       : state
   }
-  if (state.mode === 'running') {
-    if (action.type === 'stop') return { ...state, mode: 'edit' }
-    if (action.type === 'finish') {
-      return { ...state, mode: action.stars.solved ? 'complete' : 'result', outcome: action.outcome, stars: action.stars }
-    }
-    return state
-  }
-
-  if (action.type === 'levels') return { ...state, mode: 'select' }
-
-  if (state.mode === 'result' || state.mode === 'complete') {
-    if (action.type === 'edit') return { ...state, mode: 'edit', outcome: undefined, stars: undefined }
-    if (action.type === 'next' && canGoNext(levels, state)) {
-      return initialState(levels, state.levelIndex + 1)
-    }
-    return state
-  }
+  if (action.type === 'toggleSpeed') return { ...state, speed: state.speed === 1 ? 2 : 1 }
 
   const level = levels[state.levelIndex]!
+  if (state.mode === 'running') {
+    if (action.type === 'stop') return { ...state, mode: 'edit', sim: undefined, auto: false }
+    if (action.type === 'run') return state.auto ? state : { ...state, auto: true }
+    if (action.type === 'step' || (action.type === 'tick' && state.auto)) {
+      return advance(level, state, state.sim, action.type === 'tick')
+    }
+    return state
+  }
+
+  if (action.type === 'levels') {
+    return { ...state, mode: 'select', sim: undefined, outcome: undefined, stars: undefined }
+  }
+
+  if (state.outcome !== undefined) {
+    if (action.type === 'edit') {
+      return { ...state, mode: 'edit', sim: undefined, outcome: undefined, stars: undefined }
+    }
+    if (action.type === 'next' && canGoNext(levels, state)) {
+      return { ...initialState(levels, state.levelIndex + 1), speed: state.speed }
+    }
+    return state
+  }
+
   switch (action.type) {
     case 'run':
-      return { ...state, mode: 'running', fresh: state.fresh && level.hint === 'drag' }
+    case 'step': {
+      const sim = createState(level, state.placements)
+      const fresh = state.fresh && level.hint === 'drag'
+      return action.type === 'run'
+        ? { ...state, mode: 'running', sim, auto: true, fresh }
+        : advance(level, { ...state, fresh }, sim, false)
+    }
     case 'select':
       return state.selected === action.tile || remaining(level, state.placements, action.tile) === 0
         ? state

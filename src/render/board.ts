@@ -1,9 +1,12 @@
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
-import type { RewardKind, SimState, Terrain } from '../sim/state'
+import type { Intent, RewardKind, SimEvent, SimState, Terrain } from '../sim/state'
 import { bindButton } from './button'
+import { createParticles } from './particles'
 
 const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
 export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<RewardKind, string>
+const robotEffects: Partial<Record<SimEvent['type'], string>> = { moved: 'walk', ate: 'bounce', bumped: 'shake' }
+const effectClasses = Object.values(robotEffects)
 
 type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
 
@@ -30,29 +33,64 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
 
   const robot = document.createElement('div')
   robot.className = 'robot'
-  robot.setAttribute('aria-hidden', 'true')
   const icon = document.createElement('span')
   icon.className = 'robot-icon'
+  icon.setAttribute('aria-hidden', 'true')
   icon.textContent = '🤖'
-  robot.append(icon)
-  board.append(...cells.map(({ cell }) => cell), robot)
+  const bubble = document.createElement('span')
+  bubble.className = 'thought-bubble'
+  bubble.setAttribute('role', 'img')
+  robot.append(icon, bubble)
+  const canvas = document.createElement('canvas')
+  canvas.className = 'particles'
+  canvas.setAttribute('aria-hidden', 'true')
+  board.append(...cells.map(({ cell }) => cell), robot, canvas)
   root.replaceChildren(board)
+  const particles = createParticles(canvas)
 
-  let breakingMove: Animation | undefined
+  let movement: Animation | undefined
+  let revealImpact: (() => void) | undefined
 
-  function paint(state: SimState, overlay?: EditOverlay): void {
-    // Settle the prior impact before assigning the robot its next destination.
-    if (breakingMove?.playState === 'running') breakingMove.finish()
+  function settle(): void {
+    icon.classList.remove(...effectClasses)
+    if (movement?.playState === 'running') movement.finish()
+    movement = undefined
+    revealImpact?.()
+  }
+
+  function paint(state: SimState, intent: Intent, overlay?: EditOverlay): void {
+    if (overlay !== undefined) {
+      revealImpact = undefined
+      particles.clear()
+    }
+    // Visit the previous destination before starting the next move.
+    settle()
     board.classList.toggle('editing', overlay !== undefined)
     const { x, y } = state.robot.pos
     robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
+    const move = robot.getAnimations()[0]
+    movement = move
 
     const broke = state.events.find((event) => event.type === 'broke')
     const breaking = broke && cellIndex(broke.pos, width)
-    const move = broke && robot.getAnimations()[0]
-    breakingMove = move
 
     const rewards = new Map(state.rewards.map(({ pos, kind }) => [cellIndex(pos, width), kind]))
+    const target = intent.target && cellIndex(intent.target, width)
+    bubble.hidden = target === undefined
+    if (target !== undefined) {
+      const reward = rewards.get(target)
+      const terrain = state.cells[target]!
+      bubble.textContent = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
+      bubble.setAttribute('aria-label', `Robot target: ${reward ?? terrain}`)
+    }
+
+    const path = new Map<number, string>()
+    for (const [order, pos] of intent.path.entries()) {
+      const index = cellIndex(pos, width)
+      const dot = '❶❷❸'[order] ?? String(order + 1)
+      const previous = path.get(index)
+      path.set(index, previous === undefined ? dot : `${previous} ${dot}`)
+    }
     const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
     const cursor = overlay && cellIndex(overlay.cursor, width)
     const robotIndex = cellIndex(state.robot.pos, width)
@@ -67,25 +105,36 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
         cell.classList.toggle('broken', terrain === 'broken')
       }
 
-      if (move && index === breaking) {
-        const reveal = () => {
-          if (breakingMove === move) paintCell()
+      if (index === breaking) {
+        const shatter = () => {
+          paintCell()
+          particles.burst((pos.x + 0.5) / width, (pos.y + 0.5) / height)
         }
-        void move.finished.then(reveal, reveal)
+        if (move === undefined) {
+          shatter()
+        } else {
+          const reveal = () => {
+            if (revealImpact !== reveal) return
+            revealImpact = undefined
+            shatter()
+          }
+          revealImpact = reveal
+          void move.finished.then(reveal, reveal)
+        }
       } else {
         paintCell()
       }
+      const dots = path.get(index) ?? ''
+      cell.dataset.intent = dots
+      cell.classList.toggle('intent', dots.length > 0)
       cell.classList.toggle('placed', placed.has(index))
       cell.classList.toggle('cursor', index === cursor)
     }
 
-    icon.classList.remove('bounce', 'shake')
-    const ate = state.events.some(({ type }) => type === 'ate')
-    const bumped = state.events.some(({ type }) => type === 'bumped')
-    if (ate || bumped) {
+    const effects = state.events.flatMap(({ type }) => robotEffects[type] ?? [])
+    if (effects.length > 0) {
       void icon.offsetWidth // Restart an effect on consecutive ticks.
-      icon.classList.toggle('bounce', ate)
-      icon.classList.toggle('shake', bumped)
+      icon.classList.add(...effects)
     }
   }
 
@@ -98,5 +147,5 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
     return cells[cellIndex(pos, width)]!.cell
   }
 
-  return { paint, cellAt, cellElement, focus: () => board.focus() }
+  return { paint, settle, cellAt, cellElement, focus: () => board.focus() }
 }

@@ -32,9 +32,13 @@ Unsolvable levels, par mismatches, losing canonical solutions, and illegal explo
 
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 
-Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run, Esc to stop and Z to undo. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. After a win, choose **Next level** to continue or **Levels** to see your best stars and pick a level.
+The bubble shows the robot's next target. Numbered dots mark its next three moves while you edit and during playback. A cell can show two dots if the robot returns to it.
 
-A clean solve earns one star. The run can earn one more for staying at or below par and one more for meeting a declared bonus objective. Your first visit opens on Hello World. After your first solve, reloads open Chapter 1 level select with your saved stars.
+Each **Step** advances one tick, including the first press from Edit. Playback stays paused between presses, and the final tick opens the result. While paused, press **Run** to resume or **Stop** to return to Edit with your tiles in place.
+
+Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place.
+
+After a win, choose **Next level** to continue or **Levels** to see your best stars and pick a level. A clean solve earns one star. The run can earn one more for staying at or below par and one more for meeting a declared bonus objective. Your first visit opens on Hello World. After your first solve, reloads open Chapter 1 level select with your saved stars.
 
 ## Code and config
 
@@ -46,4 +50,4 @@ A clean solve earns one star. The run can earn one more for staying at or below 
 
 Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal.
 
-The simulation validates `maxTicks` and `tickMs` in `config/tuning.json`. Playback uses the same tick duration. `config/copy.json` defines result and action labels.
+The simulation validates `maxTicks` and `tickMs` in `config/tuning.json`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines result and action labels.
