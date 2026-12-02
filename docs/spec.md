@@ -28,7 +28,7 @@
 ## 3. Long-term loop
 
 - **Meta system:** a campaign of chapters. Each chapter is a new **robot version** with one changed rule, plus one new tile (see §13). Up to 3 stars per level. The next chapter unlocks after the current one is cleared, not by star count. v1.1 adds a **daily puzzle** that remixes rules the player has already unlocked.
-- **Stars:** a solve earns one star. A winning run earns another star for using at most par tiles and another for meeting the bonus objective. With no bonus declared, a solve earns the bonus star. Level select shows the best count from a single run on each level. It marks the first uncleared level, or the final level when the chapter is cleared.
+- **Stars:** a solve earns one star. A winning run earns another star for using at most par tiles and another for meeting a declared bonus objective. Level select shows the best count from a single run on each level. It marks the first uncleared level, or the final level when the chapter is cleared.
 - **Mechanic IDs:** `i00095` Achievement/Milestone (stars, chapter badges), `i00038` Hint System (free intent preview), `i00021` Retry (free and unlimited), `i00010` Randomization (seeded, daily only, v1.1).
 - **Economy:** no currency.
   - Sources: stars.
@@ -177,4 +177,4 @@ This is the same level as the playable concept demo in jelly (`game-development:
   - Headless determinism: the same level and tiles always give the same tick log.
   - Each level's intended solution passes.
   - Each level's intended exploit triggers.
-- **Save:** versioned local save with migrations (KB *Versioned Save System*). It holds progress, best stars and settings. It uses IndexedDB when available, falls back to localStorage and keeps progress in memory when both are unavailable.
+- **Save:** versioned local save with migrations (KB *Versioned Save System*). It holds progress, best stars and settings. It recovers the best scores from both browser stores and saves into IndexedDB when available. localStorage and session memory carry wins when a preferred write fails.

@@ -3,6 +3,7 @@ import { locators, page, userEvent, type Locator } from 'vitest/browser'
 import { chapter1 } from '../sim/levels'
 import type { Pos } from '../sim/model'
 import { copy } from './copy'
+import { resetBrowserSave } from './progression.browser-fixture'
 
 declare module 'vitest/browser' {
   interface LocatorSelectors {
@@ -13,6 +14,7 @@ declare module 'vitest/browser' {
 locators.extend({ getByCSS: (selector) => `css=${selector}` })
 
 it('plays through to L3 and shows its win and trap results', async () => {
+  await resetBrowserSave()
   const frame = document.createElement('iframe')
   frame.src = '/index.html'
   frame.style.cssText = 'position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0'

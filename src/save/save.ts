@@ -33,7 +33,7 @@ const migrations: readonly ((raw: JsonRecord, levelIds: readonly string[]) => Js
   (raw, levelIds) => {
     const stars = Object.fromEntries(
       Object.entries(isRecord(raw.stars) ? raw.stars : {}).flatMap(([id, count]) => {
-        if (typeof count !== 'number' || !Number.isFinite(count)) return []
+        if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) return []
         const clamped = Math.max(1, Math.min(3, Math.floor(count))) as EarnedStars
         return [[id, clamped] as const]
       }),
@@ -68,22 +68,33 @@ export function migrate(raw: unknown, levelIds: readonly string[]): SaveData {
 export function recordStars(
   save: SaveData, levelId: string, earned: EarnedStars, levelIds: readonly string[],
 ): SaveData {
-  if ((save.stars[levelId] ?? 0) >= earned) return save
-  const stars = { ...save.stars, [levelId]: earned }
+  return withStars(save, { [levelId]: earned }, levelIds)
+}
+
+function withStars(save: SaveData, earned: SaveData['stars'], levelIds: readonly string[]): SaveData {
+  const updates = Object.entries(earned).map(([id, count]) => {
+    const best = Object.hasOwn(save.stars, id) ? save.stars[id]! : 0
+    return [id, Math.max(best, count) as EarnedStars] as const
+  })
+  const stars = Object.fromEntries([...Object.entries(save.stars), ...updates])
   return { ...save, stars, progress: { ...save.progress, current: currentLevel(levelIds, stars) } }
 }
 
-export function totalStars(save: SaveData): number {
-  return Object.values(save.stars).reduce((total, count) => total + count, 0)
+function mergeSaves(preferred: SaveData, other: SaveData, levelIds: readonly string[]): SaveData {
+  const save = other.version > preferred.version ? other : preferred
+  return withStars({ ...save, settings: { ...other.settings, ...preferred.settings } },
+    save === preferred ? other.stars : preferred.stars, levelIds)
 }
 
 export interface SaveStore {
-  load(): Promise<unknown>
-  save(data: SaveData): Promise<void>
+  readonly data: SaveData
+  recordStars(levelId: string, earned: EarnedStars): Promise<void>
 }
 
-type Backend = { data: unknown; write(data: SaveData): Promise<void> }
-type LocalStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+type Update = (raw: unknown) => SaveData | undefined
+type Backend = { read(): Promise<unknown>; update(change: Update): Promise<void> }
+type Backends = { indexed: Backend | undefined; local: Backend | undefined }
+type LocalStorage = Pick<Storage, 'getItem' | 'setItem'>
 type IndexedDB = Pick<IDBFactory, 'open'>
 type StorageEnvironment = { indexedDB?: IndexedDB; localStorage?: LocalStorage }
 
@@ -104,65 +115,94 @@ async function idbStore(factory: IndexedDB): Promise<Backend> {
   })
   db.onversionchange = () => db.close()
 
-  function transact<T>(operation: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readwrite')
+  function transact(change?: Update): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, change === undefined ? 'readonly' : 'readwrite')
       tx.onabort = () => reject(tx.error)
-      const request = operation(tx.objectStore(STORE))
+      const table = tx.objectStore(STORE)
+      const request = table.get(SAVE_KEY)
+      if (change !== undefined) {
+        request.onsuccess = () => {
+          try {
+            // Read and apply the update under the same write transaction's lock.
+            const next = change(request.result)
+            if (next !== undefined) table.put(next, SAVE_KEY)
+          } catch (error) {
+            reject(error)
+            tx.abort()
+          }
+        }
+      }
       tx.oncomplete = () => resolve(request.result)
-    }).catch((error: unknown) => {
-      db.close()
-      throw error
     })
   }
 
-  const data: unknown = await transact((store) => {
-    store.put(null, 'probe')
-    store.delete('probe')
-    return store.get(SAVE_KEY)
-  })
-  return { data, async write(save) { await transact((store) => store.put(save, SAVE_KEY)) } }
+  return { read: () => transact(), async update(change) { await transact(change) } }
 }
 
 function localStore(storage: LocalStorage): Backend {
-  const probe = `${LOCAL_KEY}:probe`
-  storage.setItem(probe, '1')
-  storage.removeItem(probe)
-  const json = storage.getItem(LOCAL_KEY)
-  let data: unknown
-  if (json !== null) {
-    try { data = JSON.parse(json) } catch { /* Start fresh if the stored JSON is unreadable. */ }
+  function read(): unknown {
+    const json = storage.getItem(LOCAL_KEY)
+    if (json === null) return undefined
+    try { return JSON.parse(json) } catch { return undefined }
   }
-  return { data, async write(save) { storage.setItem(LOCAL_KEY, JSON.stringify(save)) } }
-}
-
-export async function openStore(env: StorageEnvironment = globalThis): Promise<SaveStore> {
-  let backend: Backend | undefined
-  try {
-    const factory = env.indexedDB
-    if (factory !== undefined) backend = await idbStore(factory)
-  } catch { /* Try localStorage. */ }
-
-  if (backend === undefined) {
-    try {
-      const storage = env.localStorage
-      if (storage !== undefined) backend = localStore(storage)
-    } catch { /* Keep the save in memory. */ }
-  }
-
-  let data = backend?.data
-  // Even an incompatible future save stays intact on disk.
-  if (isRecord(data) && (versionOf(data) ?? 0) > SAVE_VERSION) backend = undefined
-
   return {
-    async load() { return data },
-    async save(next) {
-      data = next
-      try { await backend?.write(next) } catch { backend = undefined }
+    async read() { return read() },
+    async update(change) {
+      const next = change(read())
+      if (next !== undefined) storage.setItem(LOCAL_KEY, JSON.stringify(next))
     },
   }
 }
 
-export async function loadSave(store: SaveStore, levelIds: readonly string[]): Promise<SaveData> {
-  return migrate(await store.load(), levelIds)
+export async function openStore(env: StorageEnvironment = globalThis): Promise<Backends> {
+  let indexed: Backend | undefined
+  let local: Backend | undefined
+  try {
+    const factory = env.indexedDB
+    if (factory !== undefined) indexed = await idbStore(factory)
+  } catch { /* An unavailable database includes asynchronous open errors. */ }
+  try {
+    const storage = env.localStorage
+    if (storage !== undefined) local = localStore(storage)
+  } catch { /* The property itself may be blocked. */ }
+  return { indexed, local }
+}
+
+async function read(backend: Backend | undefined): Promise<unknown> {
+  try { return await backend?.read() } catch { return undefined }
+}
+
+export async function loadSave({ indexed, local }: Backends, levelIds: readonly string[]): Promise<SaveStore> {
+  const [indexedRaw, localRaw] = await Promise.all([read(indexed), read(local)])
+  const fallback = migrate(localRaw, levelIds)
+  let data = mergeSaves(migrate(indexedRaw, levelIds), fallback, levelIds)
+
+  async function persist(backend: Backend): Promise<boolean> {
+    try {
+      await backend.update((raw) => {
+        data = mergeSaves(migrate(raw, levelIds), data, levelIds)
+        // Keep future payloads intact, including ones whose structure we cannot read.
+        if (data.version > SAVE_VERSION || (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION)) return
+        return data
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // Recover fallback data into the preferred database once it becomes available.
+  if (indexed !== undefined && (Object.keys(fallback.stars).length || Object.keys(fallback.settings).length)) {
+    await persist(indexed)
+  }
+
+  return {
+    get data() { return data },
+    async recordStars(levelId, earned) {
+      data = recordStars(data, levelId, earned, levelIds)
+      if (indexed !== undefined && await persist(indexed)) return
+      if (local !== undefined) await persist(local)
+    },
+  }
 }

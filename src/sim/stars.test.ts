@@ -18,9 +18,11 @@ it('gives Hello World three stars at zero par and scores deterministically', () 
   expect(scoreRun(chapter1[0], [])).toEqual(first)
 })
 
-it('withholds the par star above par', () => {
+it('awards the par star below par and withholds it above par', () => {
+  expect(scoreRun(fixture('R..F', 1), []))
+    .toEqual({ solved: true, par: true, bonus: false, stars: 2 })
   expect(scoreRun(fixture('R..F', 0), [cookie]))
-    .toEqual({ solved: true, par: false, bonus: true, stars: 2 })
+    .toEqual({ solved: true, par: false, bonus: false, stars: 1 })
 })
 
 it('awards only the solve star when the run uses too many tiles and skips the coin', () => {
@@ -35,10 +37,14 @@ it('requires an eaten coin for collect_coin and accepts equality at par', () => 
     .toEqual({ solved: true, par: true, bonus: false, stars: 2 })
 })
 
-it('checks remaining rewards at the flag for no_rewards_left', () => {
-  expect(scoreRun(fixture('RC.F', 0, 'no_rewards_left'), []))
+it('checks for cookies left at the flag when a no_rewards_left objective is declared', () => {
+  const beyondFlag = { ...cookie, x: 6 }
+  const level = fixture('R.C.F..', 1, 'no_rewards_left')
+  expect(scoreRun(level, []))
     .toEqual({ solved: true, par: true, bonus: true, stars: 3 })
-  expect(scoreRun(fixture('R.F.C', 0, 'no_rewards_left'), []))
+  expect(scoreRun(level, [beyondFlag]))
+    .toEqual({ solved: true, par: true, bonus: false, stars: 2 })
+  expect(scoreRun(fixture('R.C.F..', 1), [beyondFlag]))
     .toEqual({ solved: true, par: true, bonus: false, stars: 2 })
 })
 

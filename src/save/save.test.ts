@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { emptySave, loadSave, migrate, openStore, recordStars, SAVE_VERSION, totalStars } from './save'
+import { emptySave, loadSave, migrate, openStore, recordStars, SAVE_VERSION } from './save'
 
 const levelIds = ['first', 'second', 'last'] as const
 const key = 'reward-hacker:save'
@@ -9,20 +9,22 @@ function stubStorage() {
   return {
     getItem: (id: string) => items.get(id) ?? null,
     setItem: vi.fn((id: string, value: string) => { items.set(id, value) }),
-    removeItem: (id: string) => { items.delete(id) },
   }
 }
 
-it('migrates an unversioned save with all its stars and settings intact', () => {
+it('loads legacy stars and settings, leaving zero scores uncleared', async () => {
+  const localStorage = stubStorage()
   const settings = { sound: false }
-  const legacy = { stars: { first: 3, last: 2, retired: 9 }, settings }
+  const legacy = { stars: { first: 3, second: 0, last: 2, retired: 9 }, settings }
+  localStorage.setItem(key, JSON.stringify(legacy))
+  const save = await loadSave(await openStore({ localStorage }), levelIds)
 
-  expect(migrate(legacy, levelIds)).toEqual({
+  expect(save.data).toEqual({
     version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 3, last: 2, retired: 3 }, settings,
   })
 })
 
-it.each([undefined, '{', { version: 1, progress: null, stars: {}, settings: {} }])(
+it.each([undefined, { version: 1, progress: null, stars: {}, settings: {} }])(
   'starts fresh with an unreadable save %j', (raw) => {
     expect(migrate(raw, levelIds)).toEqual(emptySave('first'))
   },
@@ -38,65 +40,52 @@ it('keeps the best stars and advances to the first uncleared level', () => {
   expect(replayed).toEqual({
     version: SAVE_VERSION, progress: { current: 'last' }, stars: { first: 3, second: 2 }, settings: {},
   })
-  expect(totalStars(replayed)).toBe(5)
 })
 
 it('round-trips the current save through localStorage when opening IndexedDB throws', async () => {
   const open = vi.fn(() => { throw new Error('IndexedDB disabled') })
   const localStorage = stubStorage()
   const env = { indexedDB: { open }, localStorage }
-  const save = {
-    ...recordStars(emptySave('first'), 'first', 2, levelIds),
-    settings: { sound: true, playback: { speed: 2 } },
-  }
+  const settings = { sound: true, playback: { speed: 2 } }
+  localStorage.setItem(key, JSON.stringify({ ...emptySave('first'), settings }))
 
-  await (await openStore(env)).save(save)
-  const reloaded = await openStore(env)
-  expect(open).toHaveBeenCalledTimes(2)
-  expect(await loadSave(reloaded, levelIds)).toEqual(save)
+  const save = await loadSave(await openStore(env), levelIds)
+  await save.recordStars('first', 2)
+  const stored = JSON.parse(localStorage.getItem(key)!)
+  expect(stored).toEqual({ version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 }, settings })
+  const reloaded = await loadSave(await openStore(env), levelIds)
+  expect(reloaded.data).toEqual(stored)
 })
 
 it('uses memory when accessing localStorage throws', async () => {
   const store = await openStore({
     get localStorage(): Storage { throw new Error('localStorage disabled') },
   })
-  const save = recordStars(emptySave('first'), 'first', 1, levelIds)
-  await store.save(save)
-  expect(await loadSave(store, levelIds)).toEqual(save)
+  const save = await loadSave(store, levelIds)
+  await save.recordStars('first', 1)
+  expect(save.data.stars).toEqual({ first: 1 })
 })
 
-it('skips localStorage if the write probe fails', async () => {
+it('reads a full localStorage and keeps later wins in memory', async () => {
   const localStorage = stubStorage()
-  localStorage.setItem.mockImplementationOnce(() => { throw new Error('Storage quota reached') })
-  const store = await openStore({ localStorage })
-  const save = recordStars(emptySave('first'), 'first', 2, levelIds)
+  const saved = recordStars(emptySave('first'), 'first', 2, levelIds)
+  localStorage.setItem(key, JSON.stringify(saved))
+  localStorage.setItem.mockImplementation(() => { throw new DOMException('Storage full', 'QuotaExceededError') })
 
-  await store.save(save)
-  expect(await store.load()).toEqual(save)
-  expect(localStorage.getItem(key)).toBeNull()
-})
-
-it('keeps the latest save in memory after a later write fails', async () => {
-  const localStorage = stubStorage()
-  const store = await openStore({ localStorage })
-  const save = recordStars(emptySave('first'), 'first', 2, levelIds)
-  localStorage.setItem.mockImplementationOnce(() => { throw new Error('Storage stopped accepting writes') })
-  await store.save(save)
-  const later = recordStars(save, 'second', 3, levelIds)
-  await store.save(later)
-
-  expect(await store.load()).toEqual(later)
-  expect(localStorage.getItem(key)).toBeNull()
+  const save = await loadSave(await openStore({ localStorage }), levelIds)
+  expect(save.data).toEqual(saved)
+  await save.recordStars('second', 3)
+  await save.recordStars('last', 1)
+  expect(save.data.stars).toEqual({ first: 2, second: 3, last: 1 })
 })
 
 it('reads a compatible future version and preserves future data on disk', async () => {
   const localStorage = stubStorage()
   const future = { ...emptySave('first'), version: SAVE_VERSION + 1, chapters: { unlocked: 2 } }
   localStorage.setItem(key, JSON.stringify(future))
-  const store = await openStore({ localStorage })
-  const save = await loadSave(store, levelIds)
+  const save = await loadSave(await openStore({ localStorage }), levelIds)
 
-  expect(save).toEqual(future)
-  await store.save(recordStars(save, 'first', 3, levelIds))
+  expect(save.data).toEqual(future)
+  await save.recordStars('first', 3)
   expect(localStorage.getItem(key)).toBe(JSON.stringify(future))
 })

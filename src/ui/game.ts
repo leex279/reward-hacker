@@ -109,8 +109,8 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
 
   if (state.mode === 'result' || state.mode === 'complete') {
     if (action.type === 'edit') return { ...state, mode: 'edit', outcome: undefined, stars: undefined }
-    if (action.type === 'next' && state.mode === 'complete') {
-      return canGoNext(levels, state) ? initialState(levels, state.levelIndex + 1) : { ...state, mode: 'select' }
+    if (action.type === 'next' && canGoNext(levels, state)) {
+      return initialState(levels, state.levelIndex + 1)
     }
     return state
   }

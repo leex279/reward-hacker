@@ -1036,3 +1036,23 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Star scorer and tests, save module and tests, UI reducer, app, copy, markup and styles, UI tests, README, spec, screenshots and this audit log.
+
+---
+
+## Entry 40 — 2026-12-02 — Preserve progress across tabs and storage changes (#43)
+
+**Review**
+
+> Preserve stars already committed by another tab. Apply the new result to the latest stored record inside the existing IndexedDB write transaction, instead of writing the page's boot snapshot.
+
+**Executed and verified**
+
+- Continued draft PR #57 and merged `main` at `937d8ff`. The save session merges the highest score per level from both browser stores and imports local progress when IndexedDB returns. Each win merges with the latest database record in one transaction. If that write fails, localStorage and then session memory carry the update. Reads work without a write probe, including when a full localStorage still has saved progress.
+- Legacy zero scores stay uncleared. Bonus stars require a configured objective. Hello World declares `no_rewards_left` and still earns three stars. Detour and Shiny earn two at par. The final result exits through Levels.
+- `pnpm typecheck`, `pnpm build`, and all 98 focused unit tests passed. `pnpm solve` verified the three levels with two expected alternative-placement warnings. The boot assets total 9,728 bytes gzip.
+- Isolated Chromium exercised native reloads and raw versioned payloads, wins from two tabs, an asynchronous `VersionError`, fallback recovery into empty and older databases, and a database connection closed before a win. It also checked visible stars, the Levels control after failure and final completion, and the absence of an active modal after reload.
+- Scratch regressions caught a stale tab overwrite, a missing local write fallback, migration of a zero into a star, a par check limited to equality, and a dropped bonus on the app's scoring path. Captured the shipped phone flow at 375 × 667 after restoring the source.
+
+**Files changed**
+
+- Save logic and tests, level bonus and scoring tests, reducer and app, Chromium progression fixtures and tests, spec, README, and PR screenshots.

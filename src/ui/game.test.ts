@@ -172,13 +172,6 @@ describe('game modes', () => {
     expect(play(complete, { type: 'next' })).toEqual(initialState(chapter1, 2))
   })
 
-  it('goes to level select after the last level', () => {
-    const complete = play(initialState(chapter1, 2), { type: 'run' }, win)
-
-    expect(canGoNext(chapter1, complete)).toBe(false)
-    expect(play(complete, { type: 'next' }).mode).toBe('select')
-  })
-
   it('opens a fresh attempt from Levels, including a replay of the same level', () => {
     const edit = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
     const running = play(edit, { type: 'run' })

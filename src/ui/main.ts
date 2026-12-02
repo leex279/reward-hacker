@@ -1,6 +1,6 @@
 import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
-import { loadSave, openStore, recordStars } from '../save/save'
+import { loadSave, openStore } from '../save/save'
 import type { Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { scoreRun, type StarResult } from '../sim/stars'
@@ -33,15 +33,14 @@ editButton.textContent = copy.actions.edit
 nextButton.textContent = copy.actions.next
 
 const levelIds = chapter1.map(({ id }) => id)
-const store = await openStore()
-let save = await loadSave(store, levelIds)
+const save = await loadSave(await openStore(), levelIds)
 
 function progressIndex(): number {
-  return Math.max(0, levelIds.indexOf(save.progress.current))
+  return Math.max(0, levelIds.indexOf(save.data.progress.current))
 }
 
 // First launch opens directly on L1 so the first Run takes one tap (spec §5).
-const hasProgress = Object.keys(save.stars).length > 0
+const hasProgress = Object.keys(save.data.stars).length > 0
 let game = initialState(chapter1, progressIndex(), hasProgress ? 'select' : 'edit')
 let view = mountLevel(chapter1[game.levelIndex]!)
 let timer: number | undefined
@@ -92,17 +91,19 @@ function renderStars(element: HTMLElement, stars: StarResult['stars']): void {
   element.setAttribute('aria-label', copy.stars.replace('{n}', String(stars)))
 }
 
+function renderLevels(): void {
+  const current = progressIndex()
+  for (const [index, { button, stars, level }] of levelEntries.entries()) {
+    button.setAttribute('aria-current', String(index === current))
+    renderStars(stars, save.data.stars[level.id] ?? 0)
+  }
+}
+
 function renderApp(): void {
   const { mode, placements, cursor, selected } = game
   levelsPanel.hidden = mode !== 'select'
   gamePanel.hidden = mode === 'select'
-  if (mode === 'select') {
-    const current = progressIndex()
-    for (const [index, { button, stars, level }] of levelEntries.entries()) {
-      button.setAttribute('aria-current', String(index === current))
-      renderStars(stars, save.stars[level.id] ?? 0)
-    }
-  }
+  if (mode === 'select') renderLevels()
   if (mode === 'edit') {
     view.board.paint(createState(view.level, placements), { cursor, placed: placements })
   }
@@ -166,11 +167,9 @@ function dispatch(action: Action): void {
 
   if (previous.mode === 'running') window.clearInterval(timer)
   if (action.type === 'finish' && action.stars.stars !== 0) {
-    const updated = recordStars(save, view.level.id, action.stars.stars, levelIds)
-    if (updated !== save) {
-      save = updated
-      void store.save(save)
-    }
+    void save.recordStars(view.level.id, action.stars.stars).then(() => {
+      if (game.mode === 'select') renderLevels()
+    })
   }
   if (previous.mode === 'select' || game.levelIndex !== previous.levelIndex) {
     view = mountLevel(chapter1[game.levelIndex]!)

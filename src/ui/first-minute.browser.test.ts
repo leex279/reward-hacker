@@ -1,6 +1,7 @@
 import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished } from 'vitest'
 import { cdp } from 'vitest/browser'
+import { resetBrowserSave } from './progression.browser-fixture'
 
 function center(element: Element) {
   const { left, top, width, height } = element.getBoundingClientRect()
@@ -32,13 +33,7 @@ function expectRunRing(run: HTMLElement): void {
 
 async function openGame(motion: 'no-preference' | 'reduce', forcedColors: 'none' | 'active' = 'none') {
   // Every cue test starts its own first visit to the game.
-  localStorage.removeItem('reward-hacker:save')
-  await new Promise<void>((resolve, reject) => {
-    const request = indexedDB.deleteDatabase('reward-hacker')
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-    request.onblocked = () => reject(new Error('Could not reset the test save'))
-  })
+  await resetBrowserSave()
   const session = cdp()
   const frame = document.createElement('iframe')
   frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0'

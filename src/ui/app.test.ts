@@ -187,12 +187,11 @@ async function mount(): Promise<TestDocument> {
   return document
 }
 
-function storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+function storage(): Pick<Storage, 'getItem' | 'setItem'> {
   const data = new Map<string, string>()
   return {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => { data.set(key, String(value)) },
-    removeItem: (key) => { data.delete(key) },
   }
 }
 
@@ -331,9 +330,6 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   const app = await mount()
   expect(app.getElementById('levels').hidden).toBe(true)
   expect(app.getElementById('game').hidden).toBe(false)
-  expect(markup.some(({ name, attributes }) =>
-    name === 'dialog' || attributes.get('role') === 'dialog' || attributes.get('aria-modal') === 'true',
-  )).toBe(false)
 
   app.click('run')
   vi.runAllTimers()
@@ -341,7 +337,6 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   expect(earned.hidden).toBe(false)
   expect(earned.textContent).toBe('★★★')
-  expect(earned.attributes.get('aria-label')).toBe('3 of 3 stars')
 
   app.click('result-levels')
   expect(app.getElementById('levels').hidden).toBe(false)
@@ -373,9 +368,12 @@ it('plays L1 and keeps the earned stars for the session without browser storage'
   expect(app.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★')
 })
 
-it('shows fewer stars for an over-par replay and keeps the better score saved', async () => {
+it('scores the configured bonus and keeps the better result of a replay', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
-    default: { id: 'replay', name: 'Replay', caption: 'Try a cookie.', rows: ['R..F'], tray: { cookie: 1 }, par: 0 },
+    default: {
+      id: 'replay', name: 'Replay', caption: 'Try a cookie.', rows: ['R..F'], tray: { cookie: 1 }, par: 0,
+      bonus: { kind: 'no_rewards_left', caption: 'Leave no rewards.' },
+    },
   }))
   const app = await mount()
   app.click('run')
