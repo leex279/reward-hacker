@@ -2017,3 +2017,18 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - The frozen install, typecheck, 90 focused unit tests, 13 Chromium tests, solver, production build and size check passed in scratch. The solver reported three solvable levels with zero warnings. Production assets matched the prior draft byte for byte. Startup measured **13.41 kB gzip** on each viewport and the build was **36.35 kB** total.
 - The hosted Chromium run wrapped the teaser to two lines at 320 px. Shortened the shared teaser copy and updated its example in the spec. The same 320 px test and the other 12 focused Chromium tests passed again locally, along with typecheck and all 90 focused unit tests. The solver, build and size check passed again at **13.40 kB gzip** per viewport and **36.34 kB** total. [First hosted run](https://github.com/leex279/reward-hacker/actions/runs/46976985719/job/143807130849)
 - Replayed the shipped build at both phone widths and refreshed the Shiny result and unlocked picker captures in the draft.
+
+---
+
+## Entry 90 — 2026-12-03 — Verify locked touches and teaser visibility (#44)
+
+**Review request**
+
+> In the playable-chapter flow, reload with Chapter 1 still incomplete and attempt to activate the locked Chapter 2 entry.
+
+**Executed and verified**
+
+- The existing Chromium flow uses the Chapter 1 boards with one-star wins and checks the saved scores. It reloads with Detour unsolved, taps the locked Chapter 2 button by touchscreen coordinates, and confirms Levels stays open. It locates each group by chapter ID and accessible name.
+- The clearing result check measures opacity, line count and text bounds at 320 px. The two-tab flow checks the empty chapter's Locked label before the clear and its preview after reload.
+- The three-chapter case checks Chapter 3 with Chapter 2 cleared and Chapter 1 incomplete. The legacy migration case preserves a one-star win alongside its progress, zero-score and settings checks.
+- All nine reported mutations failed the targeted tests in scratch. The frozen install, typecheck, 97 focused unit tests, 13 Chromium tests, solver, build and size check passed. The solver reported three solvable levels with zero warnings. Production assets matched the prior head byte for byte at **13.40 kB gzip** per viewport and **36.34 kB** total. The shipped play-through and both older one-star save formats passed in touch Chromium.

@@ -15,12 +15,12 @@ function stubStorage() {
 it('loads legacy stars and settings, leaving zero scores uncleared', async () => {
   const localStorage = stubStorage()
   const settings = { sound: false }
-  const legacy = { stars: { first: 3, second: 0, last: 2, retired: 9 }, settings }
+  const legacy = { stars: { first: 1, second: 0, last: 2, retired: 9 }, settings }
   localStorage.setItem(key, JSON.stringify(legacy))
   const save = await loadSave(await openStore({ localStorage }), levelIds)
 
   expect(save.data).toEqual({
-    version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 3, last: 2, retired: 3 }, settings,
+    version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 1, last: 2, retired: 3 }, settings,
   })
 })
 

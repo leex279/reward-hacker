@@ -32,7 +32,7 @@ it.each([
 
 it('unlocks Chapter 3 when Chapter 2 clears', () => {
   expect(isUnlocked(campaign, 2, oneStarEach)).toBe(false)
-  expect(isUnlocked(campaign, 2, { ...oneStarEach, bridge: 1 })).toBe(true)
+  expect(isUnlocked(campaign, 2, { intro: 1, bridge: 1 })).toBe(true)
 })
 
 it('leaves the empty chapter uncleared', () => {

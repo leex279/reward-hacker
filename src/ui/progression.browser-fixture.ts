@@ -103,6 +103,7 @@ function openLevel(page: Page, name: RegExp): Promise<void> {
 
 function chapterGroup(page: Page, id: Chapter['id']) {
   return page.locator(`[data-chapter="${id}"]`)
+    .and(page.getByRole('region', { name: copy.chapters[id].title, exact: true }))
 }
 
 export async function playChapterProgression(context: BrowserCommandContext) {
@@ -111,14 +112,19 @@ export async function playChapterProgression(context: BrowserCommandContext) {
       id: 'ch2-01', name: 'Pathfinder test level', caption: 'Find the flag, Pathfinder.',
       rows: ['RF'], tray: {}, par: 0,
     }
-    // Replace Chapter 2 in this browser context and load the rest of the catalog as shipped.
+    // Keep the Chapter 1 boards and make each one-cookie win earn one star in this context.
     await phone.route(
       (url) => url.origin === app.origin && url.pathname === '/src/sim/levels.ts' && !url.searchParams.has('original'),
       (route) => route.fulfill({ contentType: 'text/javascript', body: `
         import { parseLevel } from './level.ts'
         import { chapters as catalog } from './levels.ts?original'
         const level = parseLevel(${JSON.stringify(level)})
-        export const chapters = catalog.map((chapter) => chapter.id === 'ch2' ? { ...chapter, levels: [level] } : chapter)
+        export const chapters = catalog.map((chapter) => ({
+          ...chapter,
+          levels: chapter.id === 'ch2' ? [level] : chapter.levels.map((entry) => ({
+            ...entry, tray: { cookie: 1 }, par: 0, bonus: undefined,
+          })),
+        }))
         export const levels = chapters.flatMap((chapter) => chapter.levels)
       ` }),
     )
@@ -135,12 +141,18 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     })
 
     await game.goto(app.href)
-    await run(game, copy.outcomes.win)
+    await run(game, copy.outcomes.win, { x: 1, y: 1 })
     await tapLevels(game, '#result-levels')
     await openLevel(game, /^Shiny/)
     await run(game, copy.outcomes.win, { x: 2, y: 3 })
     const nextFromShiny = await game.locator('#next').isVisible()
     await tapLevels(game, '#result-levels')
+    await game.reload()
+    // A locator tap would also block aria-disabled. Use the same coordinates a player taps.
+    await nextLevel.scrollIntoViewIfNeeded()
+    const { x, y, width, height } = (await nextLevel.boundingBox())!
+    await game.touchscreen.tap(x + width / 2, y + height / 2)
+    await picker(game)
     const locked = await pickerStatus()
 
     await openLevel(game, /^Detour/)
@@ -150,9 +162,18 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     const clearingTeaser = await teaser.evaluate((element) => {
       const range = document.createRange()
       range.selectNodeContents(element)
-      return { text: element.textContent, lines: range.getClientRects().length, width: window.innerWidth }
+      const box = element.getBoundingClientRect()
+      const text = range.getBoundingClientRect()
+      return {
+        text: element.textContent,
+        lines: range.getClientRects().length,
+        width: window.innerWidth,
+        visible: element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        fits: text.left >= box.left && text.right <= box.right && text.top >= box.top && text.bottom <= box.bottom,
+      }
     })
     await tapLevels(game, '#result-levels')
+    const chapter1Save = await browserSave(game)
     const unlocked = await pickerStatus()
     await game.reload()
     await game.locator('#levels').waitFor({ state: 'visible' })
@@ -161,7 +182,9 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     const openedFixture = await game.locator('#caption').getByText(level.caption, { exact: true }).isVisible()
     await run(game, copy.outcomes.win)
     await tapLevels(game, '#result-levels')
-    return { nextFromShiny, locked, clearingTeaser, unlocked, reloaded, openedFixture, chapter2Badge: await hasBadge('ch2') }
+    return {
+      nextFromShiny, locked, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge: await hasBadge('ch2'),
+    }
   }, { width: 320, height: 568 })
 }
 
@@ -175,6 +198,7 @@ export async function playInTwoTabs(context: BrowserCommandContext) {
     await run(first, 'Solved!')
     const firstSave = await browserSave(first)
     const firstArrival = await tapLevels(first, '#result-levels')
+    const lockedBeforeClear = await chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }).isVisible()
     await first.reload()
     const reloaded = await picker(first)
 
@@ -203,7 +227,7 @@ export async function playInTwoTabs(context: BrowserCommandContext) {
       .getByText(copy.chapters.ch2.teaser, { exact: true }).isVisible()
     return {
       firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser,
-      reopened, clearedReload, previewAfterReload,
+      reopened, clearedReload, lockedBeforeClear, previewAfterReload,
     }
   })
 }
