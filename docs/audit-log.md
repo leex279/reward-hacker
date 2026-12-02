@@ -1822,3 +1822,13 @@ Review also found that the stationary eat and bump cues blended into idle with f
 **Files changed**
 
 - README, audit log, Vitest configuration, app and progression tests, and Coin Chain’s caption and screenshot.
+
+---
+
+## Entry 80 — 2026-12-02 — Fit Chapter 1 captions beside Levels in Linux Chromium (#32)
+
+**Executed and verified**
+
+- Hosted CI on `a18c8a2` passed the progression tests and found Right Angle wrapping at 320 × 568. With a wider font in scratch, Right Angle, Tie Break, Coin Chain, and Flag First wrapped beside Levels.
+- Shortened those four captions and refreshed the affected screenshots. All eight captions fit on one line in the wide-font check at 320 × 568.
+- The production Chromium walkthrough cleared all eight levels by touch and checked their captions against the JSON. The build, 77 focused unit tests, and the solver passed in scratch. The solver reported zero failures and zero warnings.

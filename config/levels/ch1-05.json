@@ -1,7 +1,7 @@
 {
   "id": "ch1-05",
   "name": "Tie Break",
-  "caption": "The higher reward wins ties.",
+  "caption": "Higher wins ties.",
   "rows": [
     ".....F",
     "......",
