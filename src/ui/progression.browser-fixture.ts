@@ -1,6 +1,8 @@
 import type {} from '@vitest/browser-playwright'
 import type { BrowserContext, Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
+import copy from '../../config/copy.json' with { type: 'json' }
+import type { Chapter } from '../sim/levels'
 import type { Pos } from '../sim/model'
 
 export function deleteSaveDatabase(name = 'reward-hacker'): Promise<void> {
@@ -20,9 +22,10 @@ export async function resetBrowserSave(): Promise<void> {
 async function inGame<T>(
   { context, page }: BrowserCommandContext,
   play: (phone: BrowserContext, app: URL) => Promise<T>,
+  viewport = { width: 375, height: 812 },
 ): Promise<T> {
   const phone = await context.browser()!.newContext({
-    isMobile: true, hasTouch: true, viewport: { width: 375, height: 812 },
+    isMobile: true, hasTouch: true, viewport,
   })
   try {
     phone.setDefaultTimeout(4000)
@@ -98,6 +101,70 @@ function openLevel(page: Page, name: RegExp): Promise<void> {
   return page.locator('#levels').getByRole('button', { name }).tap()
 }
 
+function chapterGroup(page: Page, id: Chapter['id']) {
+  return page.locator(`[data-chapter="${id}"]`)
+}
+
+export async function playChapterProgression(context: BrowserCommandContext) {
+  return inGame(context, async (phone, app) => {
+    const level = {
+      id: 'ch2-01', name: 'Pathfinder test level', caption: 'Find the flag, Pathfinder.',
+      rows: ['RF'], tray: {}, par: 0,
+    }
+    // Replace Chapter 2 in this browser context and load the rest of the catalog as shipped.
+    await phone.route(
+      (url) => url.origin === app.origin && url.pathname === '/src/sim/levels.ts' && !url.searchParams.has('original'),
+      (route) => route.fulfill({ contentType: 'text/javascript', body: `
+        import { parseLevel } from './level.ts'
+        import { chapters as catalog } from './levels.ts?original'
+        const level = parseLevel(${JSON.stringify(level)})
+        export const chapters = catalog.map((chapter) => chapter.id === 'ch2' ? { ...chapter, levels: [level] } : chapter)
+        export const levels = chapters.flatMap((chapter) => chapter.levels)
+      ` }),
+    )
+    const game = await phone.newPage()
+    const nextChapter = chapterGroup(game, 'ch2')
+    const nextLevel = nextChapter.getByRole('button', { name: level.name })
+    const hasBadge = (id: Chapter['id']) =>
+      chapterGroup(game, id).getByText(copy.chapterCleared).filter({ visible: true }).isVisible()
+    const pickerStatus = async () => ({
+      chapter1Badge: await hasBadge('ch1'),
+      chapter2Badge: await hasBadge('ch2'),
+      locked: await nextChapter.getByText(copy.locked, { exact: true }).isVisible(),
+      disabled: await nextLevel.isDisabled(),
+    })
+
+    await game.goto(app.href)
+    await run(game, copy.outcomes.win)
+    await tapLevels(game, '#result-levels')
+    await openLevel(game, /^Shiny/)
+    await run(game, copy.outcomes.win, { x: 2, y: 3 })
+    const nextFromShiny = await game.locator('#next').isVisible()
+    await tapLevels(game, '#result-levels')
+    const locked = await pickerStatus()
+
+    await openLevel(game, /^Detour/)
+    await run(game, copy.outcomes.win, { x: 1, y: 0 })
+    const teaser = game.locator('#teaser')
+    await teaser.waitFor({ state: 'visible' })
+    const clearingTeaser = await teaser.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return { text: element.textContent, lines: range.getClientRects().length, width: window.innerWidth }
+    })
+    await tapLevels(game, '#result-levels')
+    const unlocked = await pickerStatus()
+    await game.reload()
+    await game.locator('#levels').waitFor({ state: 'visible' })
+    const reloaded = await pickerStatus()
+    await nextLevel.tap()
+    const openedFixture = await game.locator('#caption').getByText(level.caption, { exact: true }).isVisible()
+    await run(game, copy.outcomes.win)
+    await tapLevels(game, '#result-levels')
+    return { nextFromShiny, locked, clearingTeaser, unlocked, reloaded, openedFixture, chapter2Badge: await hasBadge('ch2') }
+  }, { width: 320, height: 568 })
+}
+
 export async function playInTwoTabs(context: BrowserCommandContext) {
   return inGame(context, async (phone, app) => {
     const first = await phone.newPage()
@@ -131,9 +198,12 @@ export async function playInTwoTabs(context: BrowserCommandContext) {
     const replayTeaser = await teaser.isVisible()
     const reopened = await tapLevels(second, '#result-levels')
     await second.reload()
+    const clearedReload = await picker(second)
+    const previewAfterReload = await chapterGroup(second, 'ch2')
+      .getByText(copy.chapters.ch2.teaser, { exact: true }).isVisible()
     return {
       firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser,
-      reopened, clearedReload: await picker(second),
+      reopened, clearedReload, previewAfterReload,
     }
   })
 }
@@ -201,6 +271,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
+    playChapterProgression(): ReturnType<typeof playChapterProgression>
     playInTwoTabs(): ReturnType<typeof playInTwoTabs>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>
     recoverAfterWriteFailure(failure: WriteFailure): ReturnType<typeof recoverAfterWriteFailure>

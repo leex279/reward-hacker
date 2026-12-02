@@ -57,8 +57,6 @@ it('plays through to L3 and shows its win and trap results', async () => {
   const winningCell = cell({ x: 2, y: 3 })
   await placeCookie(winningCell)
   await runAndExpect('Solved!')
-  await expect.element(teaser).toBeVisible()
-  await expect.element(teaser).toHaveTextContent(copy.chapters.ch2.teaser!)
 
   await userEvent.click(game.getByCSS('#edit'))
   await userEvent.click(winningCell)

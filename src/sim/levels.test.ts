@@ -35,7 +35,7 @@ for (const [path, load] of Object.entries(files)) {
   }
 }
 
-const { chapter1, chapters, levels } = await import('./levels')
+const { chapter1, levels } = await import('./levels')
 const [helloWorld, detour, shiny] = chapter1
 
 it('registers every level file under config/levels', () => {
@@ -47,9 +47,8 @@ it('registers every level file under config/levels', () => {
   expect(Object.keys(files)).toHaveLength(levels.length)
 })
 
-it('lists unique level IDs in chapter order', () => {
+it('registers unique level IDs', () => {
   const ids = levels.map(({ id }) => id)
-  expect(ids).toEqual(chapters.flatMap((chapter) => chapter.levels.map(({ id }) => id)))
   expect(new Set(ids).size).toBe(ids.length)
 })
 

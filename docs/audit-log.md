@@ -1999,3 +1999,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `017d9ad` into the draft branch, preserved both audit histories and repeated the focused checks. The new `pnpm size` check measured **12.50 kB gzip** on each viewport and **34.04 kB** total. All three recaptured screenshots matched the images already posted.
 - Merged `main` at `f09df09` and updated the mute persistence test to open a level through the grouped picker. In scratch, the frozen install, typecheck, 99 focused unit tests, 28 Chromium tests, solver, production build and size check passed. The solver reported three solvable levels with zero warnings. Startup measured **13.41 kB gzip** on each viewport, and the build was **36.35 kB** total.
 - Replayed Chapter 1 with touch at 375 × 812 and checked the badge and teaser after reloading. At 320 × 568, unversioned and v1 saves each kept three one-star wins and unlocked Chapter 2. A scratch Chapter 2 level became playable after the missing win and a reload. The two Levels screenshots matched the earlier captures, and the Shiny result screenshot now includes Mute.
+
+---
+
+## Entry 89 — 2026-12-02 — Test chapter entry and live unlock (#44)
+
+**Review request**
+
+> Also check Chapter 2 group membership and the badge earned by clearing it.
+
+**Executed and verified**
+
+- Continued draft PR #69 and merged `main` at `f91b50d`, preserving both audit histories.
+- Added a two-cell Chapter 2 fixture to the Chromium play-through. It checks the locked picker entry and the end of Chapter 1 at Shiny. It solves the missing level, checks the one-line clearing teaser at 320 px, and returns to Levels to check the live badge and unlock. After reload it opens and clears the fixture. The picker assertions find each chapter by ID.
+- Exercised one-star and mixed scores with an independent three-chapter unit fixture. The tests rejected all eight reported regressions in scratch. The hidden-span and added-level controls passed.
+- Removed the duplicate save and teaser assertions and the catalog assertion that repeated the flattening code. The two-tab test still checks the clearing result, replay, and the teaser in Levels after reload.
+- The frozen install, typecheck, 90 focused unit tests, 13 Chromium tests, solver, production build and size check passed in scratch. The solver reported three solvable levels with zero warnings. Production assets matched the prior draft byte for byte. Startup measured **13.41 kB gzip** on each viewport and the build was **36.35 kB** total.

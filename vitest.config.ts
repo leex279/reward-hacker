@@ -1,7 +1,9 @@
 import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { measureMobileBoard } from './src/render/board.browser-fixture.ts'
-import { playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress } from './src/ui/progression.browser-fixture.ts'
+import {
+  playChapterProgression, playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress,
+} from './src/ui/progression.browser-fixture.ts'
 
 export default defineConfig({
   test: {
@@ -24,6 +26,7 @@ export default defineConfig({
             viewport: { width: 375, height: 812 },
             commands: {
               measureMobileBoard,
+              playChapterProgression,
               playInTwoTabs,
               recoverAfterWriteFailure,
               recoverLocalProgress,

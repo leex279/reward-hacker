@@ -482,31 +482,6 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   await vi.waitFor(() => expect(reloaded.activeElement).toBe(detour))
 })
 
-it('shows the next chapter locked before play and restores its unlock from one-star wins', async () => {
-  const app = await mount()
-  app.click('edit-levels')
-  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
-  const [first, next] = app.getElementById('chapter-list').children
-  expect(first!.children[0]!.children[1]!.hidden).toBe(true)
-  expect(next!.attributes.has('data-locked')).toBe(true)
-  expect(next!.children.at(-1)!.textContent).toBe(copy.locked)
-
-  localStorage.setItem('reward-hacker:save', JSON.stringify({
-    version: 1, progress: { current: 'ch1-03' },
-    stars: { 'ch1-01': 1, 'ch1-02': 1, 'ch1-03': 1 }, settings: {},
-  }))
-  const reloaded = await mount()
-  expect(reloaded.getElementById('levels').hidden).toBe(false)
-  const [cleared, unlocked] = reloaded.getElementById('chapter-list').children
-  const badge = cleared!.children[0]!.children[1]!
-  expect(badge.hidden).toBe(false)
-  expect(badge.textContent).toContain(copy.chapterCleared)
-  expect(unlocked!.attributes.has('data-locked')).toBe(false)
-  const note = unlocked!.children.at(-1)!
-  expect(note.hidden).toBe(false)
-  expect(note.textContent).toBe(copy.chapters.ch2.teaser)
-})
-
 it('plays L1 and keeps the earned stars for the session without browser storage', async () => {
   vi.stubGlobal('localStorage', undefined)
   const app = await mount()

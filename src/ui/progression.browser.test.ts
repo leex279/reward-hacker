@@ -10,9 +10,22 @@ function saved(current: string, stars: Record<string, number>, settings = {}) {
   return { version: 1, progress: { current }, stars, settings }
 }
 
+it('locks a playable chapter until the previous chapter is solved', { timeout: 10_000 }, async () => {
+  const { nextFromShiny, locked, clearingTeaser, unlocked, reloaded, openedFixture, chapter2Badge } =
+    await commands.playChapterProgression()
+  expect(nextFromShiny).toBe(false)
+  expect(locked).toEqual({ chapter1Badge: false, chapter2Badge: false, locked: true, disabled: true })
+  expect(clearingTeaser).toEqual({ text: copy.chapters.ch2.teaser, lines: 1, width: 320 })
+  expect(unlocked).toEqual({ chapter1Badge: true, chapter2Badge: false, locked: false, disabled: false })
+  expect(reloaded).toEqual(unlocked)
+  expect(openedFixture).toBe(true)
+  expect(chapter2Badge).toBe(true)
+})
+
 it('persists native wins across reload and preserves wins from another tab', async () => {
   const {
     firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
+    previewAfterReload,
   } = await commands.playInTwoTabs()
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: ['★★★', '☆☆☆', '☆☆☆'], current: 1, modal: false })
@@ -23,6 +36,7 @@ it('persists native wins across reload and preserves wins from another tab', asy
   expect(replayTeaser).toBe(false)
   expect(reopened).toEqual({ stars: ['★★★', '★★☆', '★★☆'], current: 2, modal: false })
   expect(clearedReload).toEqual(reopened)
+  expect(previewAfterReload).toBe(true)
 })
 
 it('keeps both overlapping wins in native IndexedDB', async () => {
