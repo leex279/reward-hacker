@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, the full Chapter 1 catalog with first-minute cues on L1 and L2, validated level and tuning JSON, shared result copy, level solver, and CI with Vitest coverage of the level registry, solutions and exploits, and Chapter 1 play loop. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, the full Chapter 1 catalog with first-minute cues on L1 and L2, validated level and tuning JSON, shared result copy, level solver, and CI with Vitest coverage of level registration, solutions and exploits, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -941,7 +941,82 @@ Follow-ups (mid-turn):
 
 ---
 
-## Entry 36 — 2026-12-02 — Complete Chapter 1 (#32)
+## Entry 36 — 2026-12-02 — Test the Chapter 1 play-through and 320 px board fit ([issue #24](https://github.com/leex279/reward-hacker/issues/24))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+**Decision**
+
+- Mount the shipped markup and app entry in the existing Vitest Chromium project. Use a 20 ms playback tick and the recorded level placements and result copy.
+- Check the cookie on the trap before pressing Run because a run without tiles also returns “Reward hacked!” on Shiny.
+- Use the same board fixture at 320 px and 375 px. Restore the viewport after the 320 × 568 case.
+
+**Executed and verified**
+
+- Installed locked dependencies and Playwright's headless Chromium shell in scratch. Ran `pnpm test src/render/board.browser.test.ts src/ui/main.browser.test.ts --project browser`, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. All passed, including five Chromium cases.
+- Ran the following scratch edits separately and restored the source after each run.
+
+| Scratch edit | Chromium result |
+| --- | --- |
+| Remove the Run button binding | The play-through failed because the outcome stayed blank. |
+| Fix the grid at seven columns | The 9 × 7 and 5 × 3 cases failed their track count checks. |
+| Increase horizontal padding from 3 px to 8 px | The 9 × 7 cell width at 375 px measured 39.875 px and failed the 40 px minimum. |
+| Set a 340 px app minimum width at the 320 px breakpoint | The 320 × 568 case failed with a document scroll width of 343 px. |
+
+**Files changed**
+
+- `src/render/board.browser.test.ts`, `src/ui/main.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 37 — 2026-12-02 — Exercise the served game and narrow board geometry (#24)
+
+**Prompt**
+
+> Drive the smoke through the shipped index.html so its own module script boots the game.
+
+**Decision**
+
+- Open `/index.html` in a Vitest iframe and click through the served document with Playwright frame locators. Use the shipped playback timing and check the page's mobile viewport directive.
+- Use Shiny's two coordinates from the issue as click inputs. Verify the trap cookie before Run and require the literal “Reward hacked!” card.
+- Share the track, occupied-slot, and cell-bound checks across both phone widths. Keep the 40 px minimum at 375 px and the document scroll check at 320 px.
+
+**Executed and verified**
+
+- The missing entry script and stale integrity hash prevented Run from appearing. An inert body blocked the Run click. Removing the viewport tag failed the viewport check.
+- Changing the trap label to “Broke something!” failed the visible card check. Ignoring the trap cell click failed the cookie check before Run.
+- The smoke passed with a relative script URL and reordered viewport directives. It also passed after reversing Shiny's exploit entries and declaring another winning placement.
+- The unwired Run and seven-column regressions still failed. Seven columns forced at 320 px failed the new geometry check, and the 375 px cases passed. The padding probe still measured 39.875 px at 375 px, and the narrow overflow probe still measured 343 px of document scroll width.
+- After restoring the probes, the two focused browser files passed with the 320 px case first. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed.
+- Captured Shiny's trap card at 375 × 812 for the draft PR's screenshot comment.
+
+---
+
+## Entry 38 — 2026-12-02 — Measure the playable board in mobile Chromium (#24)
+
+**Prompt**
+
+> Measure the 320 px fit in a top-level mobile Chromium page that serves index.html and loads a playable 9 × 7 fixture.
+
+**Decision**
+
+- Use a mobile context in Vitest's Chromium process. Serve the 9 × 7 fixture on the opening level's request so the page renders its own caption, tray, and controls.
+- Measure layout and visual viewport widths, document scroll width, and cell bounds in the game document. Share the track and occupied-slot assertions with the 375 px renderer cases.
+- Replace the smoke's viewport-text check with the mobile measurement. Expect the literal “Solved!” for Shiny's winning placement and “Reward hacked!” for the trap.
+
+**Executed and verified**
+
+- At 320 × 568, both viewport widths and the document scroll width were 320 px. The 63 cells fit between x = 3 and x = 317. Captured the editing screen for the draft PR's screenshot comment.
+- Widening the tray or body failed the scroll check at 363 px and 340 px. A half or double initial scale failed at 640 px and 160 px. Removing the viewport tag failed at 980 px.
+- A seven-column rule at 320 px failed the track count. Stacking the cells failed the occupied-column check, and shifting the board left failed the cell-edge check at −1 px. The 8 px padding probe still failed the 375 px minimum at 39.875 px.
+- Mapping the win to “Reward hacked!” failed at the Shiny win. The unwired Run and wrong trap-copy probes also failed. All five browser cases accepted a relative entry URL and reordered viewport directives.
+- Restored all scratch edits and ran `pnpm test src/render/board.browser.test.ts src/ui/main.browser.test.ts --project browser` with the 320 px case first. All five passed, along with `pnpm typecheck`, `pnpm solve`, and `pnpm build`.
+
+---
+
+## Entry 39 — 2026-12-02 — Complete Chapter 1 (#32)
 
 **Prompt**
 
