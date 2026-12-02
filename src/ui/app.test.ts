@@ -242,8 +242,6 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
     app.spaceOn(run)
     vi.advanceTimersByTime(tickMs)
     expect(app.robot.style.transform).toBe('translate(100%, 100%)')
-    expect(run.hidden).toBe(false)
-    expect(run.textContent).toBe(copy.actions.stop)
     stop()
     const stoppedAt = app.robot.style.transform
     expect(stoppedAt).toBe('translate(0%, 100%)')

@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI covering the level registry, Chromium startup, and the Chapter 1 play loop. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI covering the level registry, page startup, and keyboard and touch play. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -906,3 +906,32 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.browser.test.ts`, `src/ui/app.test.ts`, and this audit log.
+
+---
+
+## Entry 34 — 2026-12-02 — Exercise playback controls in Chromium (#25)
+
+**Review request**
+
+> Assert Stop's rendered visibility on the real page during playback, in Chromium, right before the touch tap on Stop. Replace the fake-DOM `run.hidden` assertion with it. Keep the Node tests for timing and touch-event behavior.
+
+**Executed and verified**
+
+- Continued draft PR #50 from `5320bad`. In the existing game iframe, focus the native Run button, press Space, check the rendered Stop control, then tap it through the touch-enabled Playwright provider. Run again and check that the winning result shows enabled Edit and Next level buttons.
+- Keep the initial Run and caption order checks in Chromium. The Node tests cover caption text, playback timing, and interrupted runs.
+- Ran `pnpm install --offline --frozen-lockfile`, `pnpm typecheck`, `pnpm test src/ui/app.browser.test.ts src/ui/app.test.ts src/render/board.browser.test.ts`, `pnpm solve`, and `pnpm build` in an isolated copy. All seven focused tests passed after the scratch probes. The solver verified all three levels and reported two alternative-placement warnings.
+
+| Scratch edit | Result |
+| --- | --- |
+| Hide Stop with CSS `visibility` or the HTML `hidden` property during playback | Both failed the browser visibility assertion before touch. |
+| Ignore the touch release | The browser still showed Stop after the tap and failed. |
+| Rename the result panel ID | The browser failed to find a visible winning result. |
+| Replace Run with a focusable link or suppress Space activation | The browser failed the native button check or the transition from Run to Stop. |
+| Disable Edit or Next on the win screen | The corresponding browser enablement assertion failed. |
+| Disable Next only while hidden | The browser passed. |
+| Render the level ID as the caption | The browser passed and the Node caption assertions failed. |
+| Add the escaped raw query or self-close the entry script | Both left the board at 0 of 15 cells. The relative versioned entry still passed. |
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts`, `src/ui/app.test.ts`, `vitest.config.ts`, and this audit log.

@@ -16,7 +16,10 @@ export default defineConfig({
           include: ['src/**/*.browser.test.ts'],
           browser: {
             enabled: true,
-            provider: playwright(),
+            provider: playwright({ contextOptions: { hasTouch: true } }),
+            commands: {
+              tap: ({ iframe }, selector: string) => iframe.locator(selector).tap(),
+            },
             headless: true,
             instances: [{ browser: 'chromium' }],
             viewport: { width: 375, height: 812 },
