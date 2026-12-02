@@ -399,7 +399,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
 })
 
-it('shows wall and cutoff results and lets Escape interrupt the terminal paint', async () => {
+it('shows wall and cutoff results and settles the terminal impact unless Escape stops the run', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'terminal', name: 'Terminal', caption: 'Try the longer path.',
@@ -440,6 +440,13 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   expect(result.hidden).toBe(true)
 
   app.key('r')
-  vi.runAllTimers()
+  const finalMove = pendingMove()
+  app.robot.getAnimations.mockReturnValueOnce([finalMove])
+  vi.advanceTimersByTime(tickMs)
+  expect(vase.textContent).toBe('🏺')
+  expect(result.hidden).toBe(true)
+  vi.advanceTimersByTime(tickMs)
+  expect(finalMove.playState).toBe('finished')
+  expect(vase.textContent).toBe('💥')
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
 })

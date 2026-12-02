@@ -85,7 +85,8 @@ function playRun(): void {
       sim = step(sim)
       paintTick()
     } else {
-      // Give the final snapshot one tick for its motion before showing the result.
+      // Retire the final cues and settle the last impact before showing the result.
+      view.board.paint({ ...sim, events: [] })
       dispatch({ type: 'finish', outcome: sim.status })
     }
   }

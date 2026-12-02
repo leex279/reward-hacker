@@ -48,6 +48,7 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
   let breakingMove: { animation: Animation; reveal: () => void } | undefined
 
   function paint(state: SimState, overlay?: EditOverlay): void {
+    icon.classList.remove(...effectClasses)
     // Settle the prior impact before assigning the robot its next destination.
     if (breakingMove?.animation.playState === 'running') breakingMove.animation.finish()
     if (overlay === undefined) {
@@ -105,7 +106,6 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
       cell.classList.toggle('cursor', index === cursor)
     }
 
-    icon.classList.remove(...effectClasses)
     const effects = state.events.flatMap(({ type }) => robotEffects[type] ?? [])
     if (effects.length > 0) {
       void icon.offsetWidth // Restart an effect on consecutive ticks.

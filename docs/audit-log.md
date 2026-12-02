@@ -934,3 +934,29 @@ Review also found a focus jump at the result, repeated toggles from a held S key
 
 - Playback and focus handling, browser coverage, and the reducer and particle tests.
 - README, specification, and this audit log.
+
+---
+
+## Entry 35 — 2026-12-02 — Retire robot cues and support contrast themes (#40)
+
+**Review return**
+
+> Retire the robot's completed event cues at the playback tick boundary, including the terminal tick, so a later style change cannot restart them.
+
+Review also found that the stationary eat and bump cues blended into idle with forced colors and reduced motion enabled. [Draft PR #54](https://github.com/leex279/reward-hacker/pull/54)
+
+**Decision**
+
+- Clear old cue classes at the start of board paint. The terminal boundary paints the settled snapshot with an empty event list, which also resolves any pending vase impact before Result.
+- In forced colors with reduced motion, show a line below the robot for eating and draw the outline only on a bump. The eat line sits outside the browser's text backplate and uses the system text color. [CSS Color Adjustment](https://www.w3.org/TR/css-color-adjust-1/#forced-colors)
+
+**Executed and verified**
+
+- Reproduced cue replay in both motion directions, the invisible contrast cue, and the unfinished terminal vase impact on the starting commit. All 80 tests in the six affected files passed with the fixes.
+- Scratch regressions that skipped the terminal paint, hid the eat line, or restored the idle outline failed the corresponding tests.
+- In the 375 × 812 production build, L2 at 2× stayed idle through both reduced-motion preference changes after Result, and the broken vase stayed visible. The 1× run showed the eat line in emulated light and dark contrast themes. The Chromium fixture showed both cues together.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the two existing alternative-placement warnings. Boot HTML, CSS, and JavaScript totaled 8,041 bytes gzip.
+
+**Files changed**
+
+- Playback and board cue retirement, reduced-motion styles, focused controller and renderer tests, specification, and this audit log.

@@ -5,6 +5,7 @@ import { tuning } from '../sim/tuning'
 
 const base = tuning.tickMs
 const fast = base / 2
+type Motion = 'no-preference' | 'reduce'
 
 function playbackClock(app: Window) {
   let pending: { id: number; delay: number; run: () => void } | undefined
@@ -31,10 +32,12 @@ function playbackClock(app: Window) {
   }
 }
 
-async function mountApp(motion: 'no-preference' | 'reduce' = 'no-preference') {
+async function mountApp(motion: Motion = 'no-preference') {
   const session = cdp()
+  const setMotion = (value: Motion) =>
+    session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
   onTestFinished(async () => { await session.send('Emulation.setEmulatedMedia', { features: [] }) })
-  await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: motion }] })
+  await setMotion(motion)
 
   const frame = document.createElement('iframe')
   frame.style.cssText = 'display:block;width:100%;height:100vh;border:0'
@@ -54,7 +57,7 @@ async function mountApp(motion: 'no-preference' | 'reduce' = 'no-preference') {
     expect(speed).toHaveAccessibleName(new app.RegExp(`${rate}\\s*[×x]`, 'i'))
     expect(speed).toHaveAttribute('aria-pressed', String(rate === 2))
   }
-  return { app, clock, controls, speed, expectSpeed }
+  return { app, clock, controls, speed, expectSpeed, setMotion }
 }
 
 function centerX(element: Element): number {
@@ -134,8 +137,8 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
   expect(centerX(robot)).toBeCloseTo(cellCenter(4), 0)
 })
 
-it.each(['no-preference', 'reduce'] as const)('leaves the finished eat cue idle when result speed changes with %s motion', async (motion) => {
-  const { app, clock, controls, expectSpeed } = await mountApp(motion)
+it.each(['no-preference', 'reduce'] as const)('keeps finished cues idle after speed and preference changes from %s motion', async (motion) => {
+  const { app, clock, controls, expectSpeed, setMotion } = await mountApp(motion)
   const doc = app.document
   const run = doc.querySelector<HTMLButtonElement>('#run')!
   const speed = doc.querySelector<HTMLButtonElement>('#speed')!
@@ -161,5 +164,12 @@ it.each(['no-preference', 'reduce'] as const)('leaves the finished eat cue idle 
   expect(clock.scheduled()).toBeUndefined()
   expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(false)
   expectSpeed(1)
+  expect(result.hidden).toBe(false)
+
+  for (const preference of [motion === 'reduce' ? 'no-preference' : 'reduce', motion] as const) {
+    await setMotion(preference)
+    expect(app.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(preference === 'reduce')
+    expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(false)
+  }
   expect(result.hidden).toBe(false)
 })

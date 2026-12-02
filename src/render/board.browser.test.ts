@@ -73,10 +73,12 @@ const reachCoin = step(secondBreak)
 const eatAndBump = step(reachCoin)
 const effectTick = 1000
 
-async function setReducedMotion(value: 'no-preference' | 'reduce'): Promise<void> {
+async function setReducedMotion(value: 'no-preference' | 'reduce', forcedColors: 'none' | 'active' = 'none'): Promise<void> {
   const session = cdp()
   onTestFinished(async () => { await session.send('Emulation.setEmulatedMedia', { features: [] }) })
-  await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
+  await session.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value }, { name: 'forced-colors', value: forcedColors }],
+  })
 }
 
 function mountEffectsBoard() {
@@ -212,28 +214,45 @@ it('bounces on eat, shakes on a bump, and shows both motions together', async ()
   expectSameGeometry(sample(0.5), idle)
 })
 
-it('shows snapped moves, broken vases, and color cues with reduced motion', async () => {
-  await setReducedMotion('reduce')
+it.each(['none', 'active'] as const)('shows visible stationary feedback with reduced motion and forced colors %s', async (forcedColors) => {
+  await setReducedMotion('reduce', forcedColors)
+  expect(window.matchMedia('(forced-colors: active)').matches).toBe(forcedColors === 'active')
   const { view, robot, icon, vases: [vase] } = mountEffectsBoard()
+  const coinCell = robot.parentElement!.querySelector('.cell[data-x="4"][data-y="0"]')!
 
   view.paint(start)
-  const { backgroundColor, outlineColor } = getComputedStyle(icon)
+  const { backgroundColor, outlineColor, outlineStyle, outlineWidth } = getComputedStyle(icon)
+  if (forcedColors === 'active') expect(getComputedStyle(icon, '::after').display).toBe('none')
   const intactColor = getComputedStyle(vase!).backgroundColor
   const idle = iconGeometry(icon, robot)
   view.paint(firstBreak)
   expect(robot.getBoundingClientRect().x).toBeCloseTo(vase!.getBoundingClientRect().x, 1)
   expect(vase!.textContent).toBe('💥')
-  expect(getComputedStyle(vase!).backgroundColor).not.toBe(intactColor)
+  if (forcedColors === 'none') expect(getComputedStyle(vase!).backgroundColor).not.toBe(intactColor)
   seek(icon, 0.25)
   expectSameGeometry(iconGeometry(icon, robot), idle)
 
   view.paint(eatAndBump)
+  const cellColor = getComputedStyle(coinCell).backgroundColor
   for (const phase of [0, 0.25, 0.5, 0.75]) {
     seek(icon, phase)
     expectSameGeometry(iconGeometry(icon, robot), idle)
     const cue = getComputedStyle(icon)
-    expect(cue.backgroundColor).not.toBe(backgroundColor)
-    expect(cue.outlineColor).not.toBe(outlineColor)
+    if (forcedColors === 'active') {
+      const marker = getComputedStyle(icon, '::after')
+      expect(marker.display).not.toBe('none')
+      expect(marker.content).not.toBe('none')
+      expect(marker.visibility).toBe('visible')
+      expect(marker.borderBottomStyle).not.toBe('none')
+      expect(marker.borderBottomColor).not.toBe(cellColor)
+      expect(Number.parseFloat(marker.borderBottomWidth)).toBeGreaterThan(0)
+    } else {
+      expect(cue.backgroundColor).not.toBe(backgroundColor)
+      expect(cue.backgroundColor).not.toBe(cellColor)
+    }
+    expect(cue.outlineColor).not.toBe(cellColor)
+    expect(cue.outlineStyle).not.toBe('none')
     expect(Number.parseFloat(cue.outlineWidth)).toBeGreaterThan(0)
+    expect([cue.outlineColor, cue.outlineStyle, cue.outlineWidth]).not.toEqual([outlineColor, outlineStyle, outlineWidth])
   }
 })

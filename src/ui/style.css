@@ -224,8 +224,7 @@ body {
 
   .robot-icon {
     border-radius: 4px;
-    outline: 3px solid transparent;
-    outline-offset: 2px;
+    outline-offset: 4px;
   }
 
   .walk {
@@ -243,12 +242,27 @@ body {
   @keyframes eat-flash {
     from {
       background-color: #bef264;
+      --eat-marker: block;
     }
   }
 
   @keyframes bump-flash {
     from {
-      outline-color: #b91c1c;
+      outline: 3px solid #b91c1c;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .robot-icon {
+      position: relative;
+    }
+
+    .robot-icon::after {
+      content: '';
+      display: var(--eat-marker, none);
+      position: absolute;
+      inset: auto 2px -3px;
+      border-bottom: 3px solid CanvasText;
     }
   }
 }
