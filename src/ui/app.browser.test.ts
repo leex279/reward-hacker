@@ -1,10 +1,35 @@
 import type {} from '@vitest/browser-playwright'
-import { expect, it, onTestFinished, vi } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import { cdp, page, userEvent } from 'vitest/browser'
 import { tuning } from '../sim/tuning'
 
 const base = tuning.tickMs
 const fast = base / 2
+
+function playbackClock(app: Window) {
+  let pending: { id: number; delay: number; run: () => void } | undefined
+  let id = 0
+  app.setTimeout = (handler, delay = 0, ...args) => {
+    if (typeof handler !== 'function') throw new Error('Expected a playback callback')
+    expect(pending).toBeUndefined()
+    pending = { id: ++id, delay, run: () => handler(...args) }
+    return id
+  }
+  app.clearTimeout = (timerId) => {
+    if (pending?.id === timerId) pending = undefined
+  }
+  return {
+    scheduled: () => pending,
+    advance(count = 1) {
+      for (let step = 0; step < count; step++) {
+        const tick = pending
+        if (tick === undefined) throw new Error('Expected a scheduled playback tick')
+        pending = undefined
+        tick.run()
+      }
+    },
+  }
+}
 
 async function mountApp(motion: 'no-preference' | 'reduce' = 'no-preference') {
   const session = cdp()
@@ -19,12 +44,9 @@ async function mountApp(motion: 'no-preference' | 'reduce' = 'no-preference') {
   onTestFinished(() => { frame.remove() })
   await loaded
 
-  // Keep the app clock controllable across real Playwright interactions.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => { vi.useRealTimers() })
+  // Advance the game's timeout independently of the browser and input clocks.
   const app = frame.contentWindow! as Window & typeof globalThis
-  app.setTimeout = window.setTimeout.bind(window)
-  app.clearTimeout = window.clearTimeout.bind(window)
+  const clock = playbackClock(app)
 
   const controls = page.frameLocator(page.elementLocator(frame))
   const speed = controls.getByRole('button', { name: /speed/i })
@@ -32,7 +54,7 @@ async function mountApp(motion: 'no-preference' | 'reduce' = 'no-preference') {
     expect(speed).toHaveAccessibleName(new app.RegExp(`${rate}\\s*[×x]`, 'i'))
     expect(speed).toHaveAttribute('aria-pressed', String(rate === 2))
   }
-  return { app, controls, speed, expectSpeed }
+  return { app, clock, controls, speed, expectSpeed }
 }
 
 function centerX(element: Element): number {
@@ -51,13 +73,12 @@ function tickEffects(robot: Element, duration: number): Animation[] {
 }
 
 it('keeps an active tick at one pace and applies both pointer speed changes at tick boundaries', async () => {
-  const { app, controls, speed, expectSpeed } = await mountApp()
+  const { app, clock, controls, speed, expectSpeed } = await mountApp()
   const doc = app.document
   const robot = doc.querySelector('.robot')!
   const speedButton = doc.querySelector('#speed')!
   const result = doc.querySelector<HTMLElement>('#result')!
   const cellCenter = (x: number) => centerX(doc.querySelector(`.cell[data-x="${x}"][data-y="1"]`)!)
-  const advance = (ms: number) => vi.advanceTimersByTime(ms)
   const arrivedAt = async (effects: Animation[]) => {
     await Promise.all(effects.map((effect) => effect.finished))
     await new Promise<number>((resolve) => app.requestAnimationFrame(resolve))
@@ -71,19 +92,19 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
   await controls.getByRole('button', { name: /run/i }).click()
   await userEvent.tab()
   expect(doc.activeElement).toBe(speedButton)
-  advance(base - 1)
+  expect(clock.scheduled()?.delay).toBe(base)
   expect(centerX(robot)).toBeCloseTo(cellCenter(0), 0)
-  advance(1)
+  clock.advance()
 
   for (const [x, duration] of [base, fast].entries()) {
+    const pending = clock.scheduled()
+    expect(pending?.delay).toBe(duration)
     const midpoint = (cellCenter(x) + cellCenter(x + 1)) / 2
     const effects = tickEffects(robot, duration)
     for (const effect of effects) effect.pause()
     await Promise.all(effects.map((effect) => effect.ready))
     for (const effect of effects) effect.currentTime = 0
     expect(centerX(robot)).toBeCloseTo(cellCenter(x), 0)
-    const elapsed = Math.floor(duration / 2)
-    advance(elapsed)
     for (const effect of effects) effect.currentTime = duration / 2
     expect(centerX(robot)).toBeCloseTo(midpoint, 0)
 
@@ -91,19 +112,20 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
     expectSpeed(x === 0 ? 2 : 1)
     tickEffects(robot, duration)
     expect(centerX(robot)).toBeCloseTo(midpoint, 0)
-    advance(Math.floor(duration) - elapsed - 1)
-    expect(centerX(robot)).toBeCloseTo(midpoint, 0)
     for (const effect of effects) effect.play()
-    expect(await arrivedAt(effects)).toBeCloseTo(cellCenter(x + 1), 0)
-    advance(1)
+    const arrival = await arrivedAt(effects)
+    expect(clock.scheduled()).toBe(pending)
+    expect(arrival).toBeCloseTo(cellCenter(x + 1), 0)
+    clock.advance()
   }
 
+  expect(clock.scheduled()?.delay).toBe(base)
   expect(await arrivedAt(tickEffects(robot, base))).toBeCloseTo(cellCenter(3), 0)
-  advance(base)
+  clock.advance()
+  expect(clock.scheduled()?.delay).toBe(base)
   expect(await arrivedAt(tickEffects(robot, base))).toBeCloseTo(cellCenter(4), 0)
-  advance(base - 1)
   expect(result.hidden).toBe(true)
-  advance(1)
+  clock.advance()
   expect(result.hidden).toBe(false)
   expect(doc.activeElement).toBe(speedButton)
   await userEvent.keyboard(' ')
@@ -113,14 +135,14 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
 })
 
 it.each(['no-preference', 'reduce'] as const)('leaves the finished eat cue idle when result speed changes with %s motion', async (motion) => {
-  const { app, controls, expectSpeed } = await mountApp(motion)
+  const { app, clock, controls, expectSpeed } = await mountApp(motion)
   const doc = app.document
   const run = doc.querySelector<HTMLButtonElement>('#run')!
   const speed = doc.querySelector<HTMLButtonElement>('#speed')!
   const result = doc.querySelector<HTMLElement>('#result')!
   speed.click()
   run.click()
-  vi.advanceTimersByTime(5 * Math.floor(fast))
+  clock.advance(5)
   await controls.getByRole('button', { name: /next/i }).click()
 
   const robot = doc.querySelector('.robot')!
@@ -128,14 +150,15 @@ it.each(['no-preference', 'reduce'] as const)('leaves the finished eat cue idle 
   doc.querySelector<HTMLButtonElement>('.tray-tile')!.click()
   doc.querySelector<HTMLButtonElement>('.cell[data-x="3"][data-y="1"]')!.click()
   run.click()
-  vi.advanceTimersByTime(4 * Math.floor(fast))
+  clock.advance(4)
   expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(true)
   for (const effect of robot.getAnimations({ subtree: true })) effect.finish()
-  vi.advanceTimersByTime(Math.floor(fast))
+  clock.advance()
   expect(result.hidden).toBe(false)
   expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(false)
 
   speed.click()
+  expect(clock.scheduled()).toBeUndefined()
   expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(false)
   expectSpeed(1)
   expect(result.hidden).toBe(false)

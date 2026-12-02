@@ -928,7 +928,7 @@ Review also found a focus jump at the result, repeated toggles from a held S key
 - Sixteen scratch regression probes failed on the intended checks, including early timing writes, replayed result cues under both motion settings, focus loss, missing motion, and placement loss. Equivalent accessible copy, CSS seconds, renamed keyframes, a different shard count, and eager canvas sizing passed together.
 - Played the production build at 375 × 812. L1 measured 401–409 ms at 1× and 202–203 ms at 2×. Tab reached Speed, Solved preserved focus, and Space changed speed while the result stayed open. L2 showed shards on impact and kept its reduced-motion cues visible. Captured both L1 states and the L2 eat cue for review.
 - `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver reported the two existing alternative-placement warnings. The built HTML, CSS and JavaScript totaled 7,957 bytes gzip.
-- Hosted Chromium exposed a stale end-position sample with forced animation completion. The playback test now resumes the animation after the midpoint check and waits for its finish and a rendered frame before checking arrival. All 79 focused tests passed with that change.
+- Hosted Chromium exposed stale end-position samples. The playback test now captures the app's scheduled callback in the game iframe and holds that callback while Chromium renders the current motion. It checks the original delay and position before advancing the app to the next tick.
 
 **Files changed**
 
