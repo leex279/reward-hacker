@@ -5,13 +5,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-01)
+## Project state (updated 2026-12-02)
 
 | | |
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry and Chapter 1 play loop coverage. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI with level registry checks, Chapter 1 play loop coverage, and bundle size budgets. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -878,3 +878,49 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/render/board.browser.test.ts` and this audit log.
+
+---
+
+## Entry 33 — 2026-12-02 — Enforce bundle size budgets in CI ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> CI enforces bundle budgets: boot ≤ 1 MB gzip, total ≤ 3 MB
+
+**Decision**
+
+- Measure the boot slice from Vite's built `index.html` and its unique local script and link assets. Sum each file's gzip size at level 9 against 1,000,000 bytes. Sum all build files by their on-disk size against 3,000,000 bytes.
+- Run `pnpm size` after `pnpm build` on pull requests and pushes to `main`.
+
+**Executed and verified**
+
+- In a scratch checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed. The solver reported two expected warnings. The build measured **7.02 kB gzip** for boot and **17.27 kB** total.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests after a Windows subprocess timeout on the first attempt. The tests cover boot asset selection, the inclusive limits and the CLI's exit status and output.
+- `pnpm size` exited 1 for two separate copies of the production output. A linked asset raised boot to **1.11 MB gzip** and an unlinked nested file raised total to **3.02 MB**. The command also exited 1 and identified the missing file when `index.html` or a referenced asset was absent.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `package.json`, `.github/workflows/ci.yml`, `README.md` and this audit log.
+
+---
+
+## Entry 34 — 2026-12-02 — Follow startup asset references ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Measure the dependencies of the first playable screen: include assets reached through its stylesheet (CSS url() references) and eager HTML images, and exclude links that only declare page metadata (e.g. canonical).
+
+**Decision**
+
+- Start from Vite's HTML resource links, scripts and eager image sources. Follow local `url()` references from boot stylesheets. Resolve URLs relative to the file that names them and decode their paths before deduplicating. Use `dist/` as the fixed build directory.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The production build measured **7.02 kB gzip** for boot and **17.27 kB** total. The solver reported two expected warnings.
+- Separate Vite builds with a CSS background or eager image each exited 1 at **1.16 MB gzip** for boot and **1.17 MB** total. Both included a relative canonical link and raw and encoded URLs for the same public icon with a space in its name.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests. The command fixtures invoke `pnpm size` and check its reported quantities independently. Overruns of one byte fail for boot, total and both together.
+- Scratch regressions failed when the checker skipped stylesheet assets or preloads, mis-scaled kB, rounded before enforcing, accepted simultaneous overruns, or lost its package script. The focused tests passed with reordered assets, revised report wording and a different nonzero exit code.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `README.md` and this audit log.

@@ -22,11 +22,14 @@ pnpm typecheck
 pnpm test
 pnpm solve
 pnpm build
+pnpm size
 ```
 
 `pnpm solve [level-id…]` computes par, lists the shortest wins, and counts larger wins by tile count. `pnpm solve --all-solutions [level-id…]` lists each winning placement on its own line. With no IDs, either command checks every registered level, as CI does.
 
 Unsolvable levels, par mismatches, and losing declared solutions fail the check. For a level with a declared solution, the solver warns about every other win, including wins above par. Drafts with no declared solution are checked for solvability and par.
+
+`pnpm size` checks `dist/` after the build. The 1 MB gzip boot budget covers `index.html`, its local scripts, stylesheets, preloads, icons and eager `img src` assets, plus local `url()` assets from boot stylesheets. The 3 MB total budget covers every build file at its on-disk size. CI fails if either budget is exceeded.
 
 ## Play
 
