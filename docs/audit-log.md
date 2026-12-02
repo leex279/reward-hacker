@@ -912,6 +912,7 @@ Follow-ups (mid-turn):
 - Continued draft PR #52 from `a7774cc` and merged `main` at `81007af` for the screenshot requirement. Kept the pending drag cue in the existing reducer state during a run. The same completion handler clears the animated cue after a full demonstration.
 - Added Chromium tests that load the game page, tap the real controls, and check drag geometry, retry, reduced motion, pointer hit testing, and the absence of a tutorial modal. The app test uses the visible Next control to prove Run started. The reducer test checks that Edit keeps the L1 pulse dismissed.
 - Both new browser cases failed against the original reducer and passed against the fixed production build in scratch Chromium. Captured the L1 pulse, L2 mid-drag, and L2 reduced-motion retry at 375 × 667 for the PR.
+- The first CI run showed that Vitest Browser Mode owns `/`. Pointed the game frame at `/index.html` so the same assertions exercise the game in CI.
 - Scratch probes caught drag destinations on the tray and flag, a missing cookie glyph, a repeated drag, blocked touch controls, incorrect motion preferences, a single Run pulse, modals on either level, and the L1 pulse returning on Edit. Renaming the pulse class and uppercasing Stop still passed.
 - The frozen install, `pnpm typecheck`, `pnpm build`, and all 20 focused app and reducer tests passed. `pnpm solve` verified three levels with two expected alternative-placement warnings.
 

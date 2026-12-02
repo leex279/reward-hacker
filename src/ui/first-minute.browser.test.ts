@@ -35,7 +35,8 @@ async function openGame(motion: 'no-preference' | 'reduce') {
   await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: motion }] })
 
   const loaded = new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), { once: true }))
-  frame.src = '/'
+  // Vitest serves its own tester at the root URL.
+  frame.src = '/index.html'
   document.body.append(frame)
   await loaded
   const doc = frame.contentDocument!
