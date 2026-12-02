@@ -422,13 +422,16 @@ const chapterSolutions = chapter1.flatMap((level, levelIndex) =>
   level.solutions?.map((placements) => ({ level, levelIndex, placements })) ?? [],
 )
 
-it.each(chapterSolutions)('keeps the $level.name run and score for $placements with every skin', async ({ level, levelIndex, placements }) => {
+it.each(chapterSolutions)('keeps the $level.name run and score for $placements with every skin', async ({
+  level, levelIndex, placements,
+}) => {
   const { log } = run(level, placements)
   const route = log.flatMap((event) => event.type === 'moved'
     ? [`translate(${event.to.x * 100}%, ${event.to.y * 100}%)`]
     : [])
   const { stars } = scoreRun(level, placements)
-  const priorStars = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`prior-${index}`, 3]))
+  const priorLevels = skins.at(-1)!.requiredStars / 3
+  const priorStars = Object.fromEntries(Array.from({ length: priorLevels }, (_, index) => [`prior-${index}`, 3]))
   for (const { id, glyph } of skins) {
     localStorage.setItem('reward-hacker:save', JSON.stringify({
       version: 1, progress: { current: 'ch1-01' }, stars: priorStars, settings: { skin: id },
