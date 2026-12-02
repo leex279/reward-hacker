@@ -57,6 +57,23 @@ it('round-trips the current save through localStorage when opening IndexedDB thr
   expect(reloaded.data).toEqual(stored)
 })
 
+it.each([0, SAVE_VERSION])('replaces a stored skin while retaining v%i save data', async (version) => {
+  const localStorage = stubStorage()
+  const previous = {
+    version, progress: { current: 'second' }, stars: { first: 3 },
+    settings: { skin: 'alien', playback: { speed: 2 } },
+  }
+  localStorage.setItem(key, JSON.stringify(previous))
+
+  const open = async () => loadSave(await openStore({ localStorage }), levelIds)
+  const save = await open()
+  await save.setSkin('classic')
+
+  expect((await open()).data).toEqual({
+    ...previous, version: SAVE_VERSION, settings: { ...previous.settings, skin: 'classic' },
+  })
+})
+
 it('keeps the better score when a stale localStorage session replays the same level', async () => {
   const env = { localStorage: stubStorage() }
   const first = await loadSave(await openStore(env), levelIds)

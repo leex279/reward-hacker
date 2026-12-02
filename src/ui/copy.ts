@@ -7,6 +7,7 @@ export const copy = data satisfies {
   actions: Record<'run' | 'stop' | 'step' | 'edit' | 'next' | 'speed1' | 'speed2' | 'levels', string>
   chapter: string
   stars: string
+  skins: Record<'label' | 'cost' | 'locked', string>
 }
 
 export function damageLine(damage: number): string {

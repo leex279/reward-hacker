@@ -98,6 +98,43 @@ function openLevel(page: Page, name: RegExp): Promise<void> {
   return page.locator('#levels').getByRole('button', { name }).tap()
 }
 
+export async function chooseRobotSkin(context: BrowserCommandContext) {
+  return inGame(context, async (phone, app) => {
+    const game = await phone.newPage()
+    await game.goto(app.href)
+    await game.locator('#run').waitFor({ state: 'visible' })
+    await browserSave(game, 1, {
+      version: 1, progress: { current: 'ch1-02' },
+      stars: { 'ch1-01': 3, 'prior-1': 3, 'prior-2': 3, 'prior-3': 3, 'prior-4': 3 },
+      settings: { skin: 'classic' },
+    })
+    await game.reload()
+
+    const picker = game.locator('#skins')
+    const alien = picker.getByRole('button', { name: 'Alien', exact: true })
+    await alien.waitFor({ state: 'visible' })
+    const enabled = await picker.locator('button:enabled').evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute('aria-label')),
+    )
+    const ghost = picker.getByRole('button', { name: 'Locked, 30 stars', exact: true })
+    const locked = await ghost.isDisabled()
+    const costVisible = await ghost.getByText('30 stars', { exact: true }).evaluate((cost) =>
+      cost.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    )
+
+    const selected = alien.and(picker.locator('[aria-pressed="true"]'))
+    await alien.tap()
+    await selected.waitFor({ state: 'visible' })
+    await game.reload()
+    await selected.waitFor({ state: 'visible' })
+    await openLevel(game, /^Shiny/)
+    const glyph = await game.locator('.robot-icon').evaluate((icon) =>
+      icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? icon.textContent : null,
+    )
+    return { enabled, locked, costVisible, glyph }
+  })
+}
+
 export async function playInTwoTabs(context: BrowserCommandContext) {
   return inGame(context, async (phone, app) => {
     const first = await phone.newPage()
@@ -192,6 +229,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
+    chooseRobotSkin(): ReturnType<typeof chooseRobotSkin>
     playInTwoTabs(): ReturnType<typeof playInTwoTabs>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>
     recoverAfterWriteFailure(failure: WriteFailure): ReturnType<typeof recoverAfterWriteFailure>

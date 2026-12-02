@@ -43,6 +43,8 @@ Arrow keys focus the board and move the cursor. Use Space on the board to place 
 
 After a win, choose **Next level** to continue or **Levels** to see your best stars and pick a level. A clean solve earns one star. The run can earn one more for staying at or below par and one more for meeting a declared bonus objective. Your first visit opens on Hello World. After your first solve, reloads open Chapter 1 level select with your saved stars.
 
+Every 15 total stars unlocks a robot skin. Pick an unlocked skin under **Robot look** in Levels. The game remembers your choice after a reload. The three shipped levels award up to seven stars.
+
 ## Code and config
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.

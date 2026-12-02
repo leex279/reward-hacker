@@ -1,7 +1,7 @@
 import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { measureMobileBoard } from './src/render/board.browser-fixture.ts'
-import { playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress } from './src/ui/progression.browser-fixture.ts'
+import { chooseRobotSkin, playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress } from './src/ui/progression.browser-fixture.ts'
 
 export default defineConfig({
   test: {
@@ -22,7 +22,7 @@ export default defineConfig({
             headless: true,
             instances: [{ browser: 'chromium' }],
             viewport: { width: 375, height: 812 },
-            commands: { measureMobileBoard, playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress },
+            commands: { measureMobileBoard, chooseRobotSkin, playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress },
           },
         },
       },

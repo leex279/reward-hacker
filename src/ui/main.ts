@@ -1,6 +1,7 @@
 import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { loadSave, openStore } from '../save/save'
+import { activeSkin, skins, totalStars, unlockedSkins } from '../save/skins'
 import { placementError, type Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
@@ -12,6 +13,7 @@ import './style.css'
 
 const levelsPanel = document.getElementById('levels')!
 const levelList = document.getElementById('level-list')!
+const skinPicker = document.getElementById('skins')!
 const gamePanel = document.getElementById('game')!
 const caption = document.getElementById('caption')!
 const playfield = document.getElementById('playfield')!
@@ -31,6 +33,7 @@ const resultLevelsButton = document.querySelector<HTMLButtonElement>('#result-le
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
 
 document.getElementById('chapter')!.textContent = copy.chapter
+document.getElementById('skin-label')!.textContent = copy.skins.label
 stepButton.textContent = copy.actions.step
 stopButton.textContent = copy.actions.stop
 editButton.textContent = copy.actions.edit
@@ -65,9 +68,29 @@ const levelEntries = chapter1.map((level, levelIndex) => {
 })
 levelList.replaceChildren(...levelEntries.map(({ button }) => button))
 
+const skinEntries = skins.map((skin) => {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'action skin-option'
+  button.addEventListener('click', async () => {
+    await save.setSkin(skin.id)
+    renderLevels()
+  })
+
+  const glyph = document.createElement('span')
+  glyph.textContent = skin.glyph
+  const cost = document.createElement('small')
+  const required = String(skin.requiredStars)
+  const lockedLabel = copy.skins.locked.replace('{n}', required)
+  cost.textContent = copy.skins.cost.replace('{n}', required)
+  button.append(glyph, cost)
+  return { button, cost, lockedLabel, skin }
+})
+skinPicker.replaceChildren(...skinEntries.map(({ button }) => button))
+
 function mountLevel(level: Level) {
   caption.textContent = level.caption
-  const board = createBoard(playfield, level, (pos) => dispatch({ type: 'toggle', pos }))
+  const board = createBoard(playfield, level, (pos) => dispatch({ type: 'toggle', pos }), activeSkin(save.data).glyph)
 
   const trayButtons = trayKinds(level).map((tile) => {
     const button = document.createElement('button')
@@ -100,6 +123,15 @@ function renderLevels(): void {
   for (const [index, { button, stars, level }] of levelEntries.entries()) {
     button.setAttribute('aria-current', String(index === current))
     renderStars(stars, save.data.stars[level.id] ?? 0)
+  }
+  const available = unlockedSkins(totalStars(save.data.stars))
+  const active = activeSkin(save.data)
+  for (const { button, cost, lockedLabel, skin } of skinEntries) {
+    const locked = !available.includes(skin)
+    button.disabled = locked
+    button.setAttribute('aria-pressed', String(skin === active))
+    button.setAttribute('aria-label', locked ? lockedLabel : skin.name)
+    cost.hidden = !locked
   }
 }
 

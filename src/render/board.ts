@@ -1,3 +1,4 @@
+import { defaultSkin } from '../save/skins'
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
 import type { Intent, RewardKind, SimEvent, SimState, Terrain } from '../sim/state'
 import { bindButton } from './button'
@@ -10,7 +11,9 @@ const effectClasses = Object.values(robotEffects)
 
 type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
 
-export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: (pos: Pos) => void) {
+export function createBoard(
+  root: HTMLElement, { width, height }: Grid, onCell: (pos: Pos) => void, robotGlyph = defaultSkin.glyph,
+) {
   const board = document.createElement('div')
   board.className = 'board'
   board.tabIndex = 0
@@ -36,7 +39,7 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
   const icon = document.createElement('span')
   icon.className = 'robot-icon'
   icon.setAttribute('aria-hidden', 'true')
-  icon.textContent = '🤖'
+  icon.textContent = robotGlyph
   const bubble = document.createElement('span')
   bubble.className = 'thought-bubble'
   bubble.setAttribute('role', 'img')

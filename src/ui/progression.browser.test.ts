@@ -9,6 +9,12 @@ function saved(current: string, stars: Record<string, number>, settings = {}) {
   return { version: 1, progress: { current }, stars, settings }
 }
 
+it('picks the 15-star skin on a phone and uses it on the board after reload', async () => {
+  expect(await commands.chooseRobotSkin()).toEqual({
+    enabled: ['Classic', 'Alien'], locked: true, costVisible: true, glyph: '👾',
+  })
+})
+
 it('persists native wins across reload and preserves wins from another tab', async () => {
   const { firstSave, firstArrival, reloaded, refreshedTab, allCleared, reopened, clearedReload } = await commands.playInTwoTabs()
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))

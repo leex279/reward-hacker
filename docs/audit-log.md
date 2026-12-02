@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, Chapter 1 level select, best stars, cosmetic robot skins and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -1670,3 +1670,25 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 - Merged `main` at `87c187f` into PR #51. Preserved the vase-count and Chapter 1 progression histories, renumbered the five budget entries, and reconciled the Project state table.
 - In scratch, the frozen install, `pnpm typecheck`, all ten focused budget tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All three levels solved with zero warnings. The build measured **11.73 kB gzip** on each viewport and **31.54 kB** total.
+
+---
+
+## Entry 72 — 2026-12-02 — Unlock cosmetic robot skins (#45)
+
+**Prompt**
+
+> - One robot skin unlocks for every 15 total stars earned.
+> - The player can pick an unlocked skin. The choice is stored in the versioned save's settings and survives a reload.
+> - Skins change only how the robot looks.
+
+**Executed and verified**
+
+- Fast-forwarded the assigned branch to `main` at `017d9ad`. Added the Robot look picker to Levels. Classic is available from the start, Alien unlocks at 15 total stars, and Ghost at 30. The catalog supplies the thresholds used by the picker and the unlock check.
+- Stored the selection in v1 `settings.skin`. An explicit choice replaces the key after merging progress in each store. The board receives the chosen glyph when a level opens.
+- Installed frozen pnpm dependencies and Chromium's headless shell in scratch. `pnpm typecheck`, 47 focused unit tests, 24 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All three levels solved with zero warnings. The boot measured **12.25 kB gzip** at both viewports and **33.29 kB** total.
+- The app matched the simulator's route and star score for all 11 declared wins under all three skins. Scratch mutations failed the targeted tests when the previous stored skin won, boards ignored the selected glyph, or the simulation imported skins.
+- Played the production picker at 14, 15, and 30 seeded stars. Selected Alien at 15, reloaded, and opened Shiny with the selected glyph visible. The three shipped levels yield up to seven stars. Captured the [picker](screenshots/45-robot-look-picker.png) and [Shiny board](screenshots/45-shiny-alien.png) at 375 × 667.
+
+**Files changed**
+
+- Save store and skin catalog, level-select copy, markup and styles, board and app, unit and Chromium tests, README, spec, screenshots and this audit log.

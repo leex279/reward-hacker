@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import html from '../../index.html?raw'
+import { skins } from '../save/skins'
+import { chapter1 } from '../sim/levels'
+import { scoreRun } from '../sim/stars'
+import { run } from '../sim/state'
 
 const tickMs = vi.hoisted(() => 125)
 const oneVaseCaption = vi.hoisted(() => 'Lost 1 glass vase')
@@ -412,6 +416,37 @@ it('scores the configured bonus and keeps the better result of a replay', async 
   expect(app.getElementById('stars-earned').textContent).toBe('★★☆')
   const reloaded = await mount()
   expect(reloaded.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★')
+})
+
+const chapterSolutions = chapter1.flatMap((level, levelIndex) =>
+  level.solutions?.map((placements) => ({ level, levelIndex, placements })) ?? [],
+)
+
+it.each(chapterSolutions)('keeps the $level.name run and score for $placements with every skin', async ({ level, levelIndex, placements }) => {
+  const { log } = run(level, placements)
+  const route = log.flatMap((event) => event.type === 'moved'
+    ? [`translate(${event.to.x * 100}%, ${event.to.y * 100}%)`]
+    : [])
+  const { stars } = scoreRun(level, placements)
+  const priorStars = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`prior-${index}`, 3]))
+  for (const { id, glyph } of skins) {
+    localStorage.setItem('reward-hacker:save', JSON.stringify({
+      version: 1, progress: { current: 'ch1-01' }, stars: priorStars, settings: { skin: id },
+    }))
+    const app = await mount()
+    app.spaceOn(app.getElementById('level-list').children[levelIndex]!)
+    expect(app.robot.children[0]!.textContent).toBe(glyph)
+    for (const { x, y } of placements) app.press(app.tile, app.cell(x, y))
+    app.click('run')
+    const played = route.map(() => {
+      vi.advanceTimersByTime(tickMs)
+      return app.robot.style.transform
+    })
+    expect(played).toEqual(route)
+    vi.runAllTimers()
+    expect(visibleResult(app, levelIndex < chapter1.length - 1)).toBe(copy.outcomes.win)
+    expect(app.getElementById('stars-earned').textContent).toBe('★'.repeat(stars) + '☆'.repeat(3 - stars))
+  }
 })
 
 it('pauses auto play for one touch Step and resumes from that tick', async () => {

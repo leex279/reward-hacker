@@ -32,7 +32,7 @@
 - **Mechanic IDs:** `i00095` Achievement/Milestone (stars, chapter badges), `i00038` Hint System (free intent preview), `i00021` Retry (free and unlimited), `i00010` Randomization (seeded, daily only, v1.1).
 - **Economy:** no currency.
   - Sources: stars.
-  - Sinks: none. Stars only unlock cosmetic robot skins every 15 stars, with no gameplay effect.
+  - Sinks: none. Every 15 total stars unlocks a cosmetic robot skin. Players can choose an unlocked skin on level select. Skins only change the robot's appearance.
   - Expected per session: 3–8 levels, 6–20 stars.
 - **Session and return hooks:** the next level is always one tap away. A chapter teaser ("Bot v2.0 is coming: it can path-find… what could go wrong?"). Daily puzzle and streak in v1.1. No push notifications, no timers.
 
@@ -177,4 +177,4 @@ This is the same level as the playable concept demo in jelly (`game-development:
   - Headless determinism: the same level and tiles always give the same tick log.
   - Each declared solution wins.
   - Each level's intended exploit triggers.
-- **Save:** versioned local save with migrations (KB *Versioned Save System*). It holds progress, best stars and settings. Startup and level select merge the latest scores from both browser stores. IndexedDB saves wins in a transaction and localStorage keeps a fallback copy. If writes fail, the current session retains the scores.
+- **Save:** versioned local save with migrations (KB *Versioned Save System*). It holds progress, best stars and settings, including the selected robot skin. Startup and level select merge the latest scores from both browser stores. IndexedDB saves wins and skin changes in a transaction and localStorage keeps a fallback copy. If writes fail, the current session retains the scores.

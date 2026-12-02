@@ -321,6 +321,11 @@ body {
   font-size: 1.25rem;
 }
 
+.levels h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
 .level-entry {
   display: flex;
   align-items: center;
@@ -331,6 +336,23 @@ body {
 
 .level-entry[aria-current='true'] {
   border-color: #4338ca;
+}
+
+.skin-picker {
+  display: flex;
+  gap: 8px;
+}
+
+.skin-option {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  font-size: 1.25rem;
+}
+
+.skin-option small {
+  font-size: 0.75rem;
 }
 
 .stars {

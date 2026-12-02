@@ -93,6 +93,7 @@ export interface SaveStore {
   readonly data: SaveData
   refresh(): Promise<void>
   recordStars(levelId: string, earned: EarnedStars): Promise<void>
+  setSkin(id: string): Promise<void>
 }
 
 type Update = (raw: unknown) => SaveData | undefined
@@ -180,10 +181,12 @@ async function read(backend: Backend | undefined): Promise<unknown> {
 export async function loadSave({ indexed, local }: Backends, levelIds: readonly string[]): Promise<SaveStore> {
   let data = emptySave(levelIds[0]!)
 
-  async function persist(backend: Backend | undefined): Promise<void> {
+  async function persist(backend: Backend | undefined, patch?: JsonRecord): Promise<void> {
     try {
       await backend?.update((raw) => {
-        data = mergeSaves(migrate(raw, levelIds), data, levelIds)
+        const merged = mergeSaves(migrate(raw, levelIds), data, levelIds)
+        // An explicit choice replaces the stored setting after merging progress.
+        data = patch === undefined ? merged : { ...merged, settings: { ...merged.settings, ...patch } }
         // Keep future payloads intact, including ones whose structure we cannot read.
         if (data.version > SAVE_VERSION || (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION)) return
         if (data !== raw) return data
@@ -191,10 +194,10 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
     } catch { /* The other backend and the in-memory scores remain usable. */ }
   }
 
-  async function commit(): Promise<void> {
-    await persist(indexed)
+  async function commit(patch?: JsonRecord): Promise<void> {
+    await persist(indexed, patch)
     // Keep a copy that can still be read when the database closes in another tab.
-    await persist(local)
+    await persist(local, patch)
   }
 
   async function refresh(): Promise<void> {
@@ -212,6 +215,11 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
     async recordStars(levelId, earned) {
       data = recordStars(data, levelId, earned, levelIds)
       await commit()
+    },
+    async setSkin(id) {
+      const patch = { skin: id }
+      data = { ...data, settings: { ...data.settings, ...patch } }
+      await commit(patch)
     },
   }
 }
