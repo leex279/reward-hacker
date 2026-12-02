@@ -5,12 +5,13 @@ import { chapter1 } from '../sim/levels'
 import { createState, step } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { copy, damageLine } from './copy'
-import { canGoNext, initialState, reduce, remaining, trayKinds, type Action } from './game'
+import { canGoNext, cue, initialState, reduce, remaining, trayKinds, type Action } from './game'
 import './style.css'
 
 const caption = document.getElementById('caption')!
 const playfield = document.getElementById('playfield')!
 const tray = document.getElementById('tray')!
+const ghostHand = document.getElementById('ghost-hand')!
 const result = document.getElementById('result')!
 const outcome = document.getElementById('outcome')!
 const damage = document.getElementById('damage')!
@@ -43,7 +44,12 @@ function mountLevel(level: Level) {
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
   tray.hidden = trayButtons.length === 0
-  return { level, board, trayButtons }
+  return { level, board, trayButtons, handPlayed: false }
+}
+
+function center(element: HTMLElement): string {
+  const { left, top, width, height } = element.getBoundingClientRect()
+  return `${left + width / 2}px ${top + height / 2}px`
 }
 
 function renderApp(): void {
@@ -66,6 +72,21 @@ function renderApp(): void {
   damage.textContent = damageLine(game.damage)
   damage.hidden = game.damage === 0
   nextButton.hidden = !canGoNext(chapter1, game)
+  renderCue()
+}
+
+function renderCue(): void {
+  const hint = cue(view.level, game)
+  runButton.classList.toggle('cue', hint === 'run')
+  const showHand = hint === 'drag' && !view.handPlayed
+  if (showHand) {
+    const target = view.level.solution![0]!
+    const source = view.trayButtons.find(({ tile }) => tile === target.tile)!.button
+    ghostHand.style.setProperty('--from', center(source))
+    ghostHand.style.setProperty('--to', center(view.board.cellElement(target)))
+    ghostHand.style.setProperty('--tile-glyph', `"${rewardGlyph[target.tile]}"`)
+  }
+  ghostHand.hidden = !showHand
 }
 
 function playRun(): void {
@@ -131,4 +152,10 @@ document.addEventListener('keydown', (event) => {
 bindButton(runButton, () => dispatch({ type: game.mode === 'running' ? 'stop' : 'run' }))
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
+ghostHand.addEventListener('animationend', () => {
+  view.handPlayed = true
+  renderCue()
+})
+window.addEventListener('resize', renderCue)
+window.addEventListener('scroll', renderCue, { passive: true })
 renderApp()
