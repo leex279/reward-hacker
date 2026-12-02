@@ -5,6 +5,7 @@ export type GameState = {
   readonly levelIndex: number
   readonly mode: 'edit' | 'running' | 'result'
   readonly speed: 1 | 2
+  readonly fresh: boolean
   readonly placements: readonly Placement[]
   readonly history: readonly (readonly Placement[])[]
   readonly cursor: Pos
@@ -31,6 +32,7 @@ export function initialState(levels: readonly Level[], levelIndex = 0): GameStat
     levelIndex,
     mode: 'edit',
     speed: 1,
+    fresh: true,
     placements: [],
     history: [],
     cursor: levels[levelIndex]!.start,
@@ -62,8 +64,12 @@ export function canGoNext(levels: readonly Level[], state: GameState): boolean {
   return state.mode === 'result' && state.outcome === 'win' && state.levelIndex + 1 < levels.length
 }
 
+export function cue(level: Level, state: GameState): Level['hint'] {
+  return state.fresh && state.mode === 'edit' ? level.hint : undefined
+}
+
 function changePlacements(state: GameState, placements: readonly Placement[]): GameState {
-  return { ...state, placements, history: [...state.history, state.placements] }
+  return { ...state, fresh: false, placements, history: [...state.history, state.placements] }
 }
 
 function place(level: Level, state: GameState, pos: Pos, tile: TileKind): GameState {
@@ -107,7 +113,7 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
   const level = levels[state.levelIndex]!
   switch (action.type) {
     case 'run':
-      return { ...state, mode: 'running' }
+      return { ...state, mode: 'running', fresh: state.fresh && level.hint === 'drag' }
     case 'select':
       return state.selected === action.tile || remaining(level, state.placements, action.tile) === 0
         ? state

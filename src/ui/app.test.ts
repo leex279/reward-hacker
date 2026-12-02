@@ -89,6 +89,7 @@ class TestElement extends EventTarget {
 
   focus(): void { this.document.activeElement = this }
   getContext(): null { return null }
+  getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 } }
   setAttribute(name: string, value: string): void { this.attributes.set(name.toLowerCase(), value) }
   removeAttribute(name: string): void { this.attributes.delete(name.toLowerCase()) }
   setPointerCapture(id: number): void { this.captured = id }
@@ -222,7 +223,7 @@ beforeEach(() => {
   const sessionStorage = storage()
   vi.stubGlobal('localStorage', localStorage)
   vi.stubGlobal('sessionStorage', sessionStorage)
-  vi.stubGlobal('window', { setTimeout, clearTimeout, localStorage, sessionStorage })
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout, localStorage, sessionStorage }))
 })
 
 afterEach(() => {
@@ -230,6 +231,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.doUnmock('../../config/levels/ch1-01.json')
   vi.doUnmock('../sim/tuning')
+})
+
+it('reaches Next from the first tap and dismisses the drag cue through a drop and undo', async () => {
+  const app = await mount()
+  const run = app.getElementById('run')
+  const hand = app.getElementById('ghost-hand')
+  expect(hand.hidden).toBe(true)
+
+  app.press(run)
+  vi.runAllTimers()
+  expect(app.getElementById('next').hidden).toBe(false)
+  app.click('next')
+  expect(hand.hidden).toBe(false)
+
+  app.press(app.tile, app.cell(1, 0))
+  expect(hand.hidden).toBe(true)
+  app.key('z')
+  expect(hand.hidden).toBe(true)
 })
 
 it('starts at L1, handles focused controls and pointer editing, and resets progress on remount', async () => {

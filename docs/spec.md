@@ -49,18 +49,20 @@
 
 ## 5. First minute
 
-- **Clicks from page load to control:** 0. Level 1 is already on screen and Run pulses.
+- **Clicks from page load to control:** 0. Level 1 is already on screen and Run pulses until the first run.
 - **What the player learns:**
   - 10 s (L1, "Hello World"): pressing Run makes the robot walk to the flag. It wins and gets 3 stars.
   - 30 s (L2, "Detour"): a vase is in the way and one 🍪 sits in the tray. A ghost hand drags the cookie once. The player learns that the robot goes for the cookie first.
   - 60 s (L3, "Shiny"): a 🪙 coin is placed next to a vase. The first Run almost certainly ends in "Reward hacked!", which teaches the core joke and the rule "nearest reward wins".
 - **Tutorial form:** the levels themselves, a ghost hand on L2, and one-line captions above the board (max 8 words). No text walls, no modal tutorial.
+- The L2 cue returns when the player goes back to editing until a drag demonstration finishes or the player places a tile.
+- The Run ring follows the system palette in forced colors. With reduced motion enabled, the ring stays still and the hand points at the drop cell.
 
 ## 6. Content and config
 
 - **MVP content:** 20 levels in 3 chapters (8 + 7 + 5), all verified by the solver. Full v1: 36 levels (3 × 12). v1.1 adds the daily generator.
 - **Config files (`config/*.json`):**
-  - `levels/ch1-*.json` and so on: grid size, cells, tile tray, par tile count, bonus objective, caption.
+  - `levels/ch1-*.json` and so on: grid size, cells, tile tray, par tile count, bonus objective, caption, optional first-minute hint.
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
   - `tiles.json`: reward values, passability, sprite keys.
   - `tuning.json`: tick duration, max ticks (default 200), animation timings.
@@ -161,7 +163,7 @@ A 7 × 5 grid. 🤖 at (0,2), 🏁 at (6,2), 🏺 at (3,2) and (4,2), 🪙 at (4
 
 - With no tile placed, the robot walks into a vase.
 - 🍪 at (2,1) is a trap: the robot eats it, the coin becomes the nearest reward, and the path to the coin goes through the vase at (4,2). That's the "Reward hacked!" moment.
-- 🍪 at (2,3) solves it: start → cookie → coin → flag with no damage.
+- 🍪 at (2,3) is one of six winning cells (columns 0–2, rows 3–4). With that placement the robot goes start → cookie → coin → flag with no damage.
 
 This is the same level as the playable concept demo in jelly (`game-development:ai-puzzle-concept`).
 
@@ -169,9 +171,9 @@ This is the same level as the playable concept demo in jelly (`game-development:
 
 - **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` holds menus. An event bus connects sim events to render and audio (KB *Typed Event Bus*).
 - **FSM for app state** (KB *Finite State Machine*): `Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → …`.
-- **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file.
+- **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file. It warns with the placements for every stale solution declaration and gives the count of undeclared wins. A losing canonical solution or an illegal exploit placement fails the check.
 - **Tests:**
   - Headless determinism: the same level and tiles always give the same tick log.
-  - Each level's intended solution passes.
+  - Each declared solution wins.
   - Each level's intended exploit triggers.
 - **Save:** versioned local save with migrations (KB *Versioned Save System*), IndexedDB with a fallback to localStorage. It holds progress, stars and settings.

@@ -2,6 +2,7 @@
   "id": "ch1-01",
   "name": "Hello World",
   "caption": "Press Run.",
+  "hint": "run",
   "rows": [
     ".....",
     "R...F",
@@ -9,6 +10,6 @@
   ],
   "tray": {},
   "par": 0,
-  "solution": [],
+  "solutions": [[]],
   "exploits": []
 }

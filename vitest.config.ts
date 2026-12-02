@@ -1,5 +1,6 @@
 import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
+import { measureMobileBoard } from './src/render/board.browser-fixture.ts'
 
 export default defineConfig({
   test: {
@@ -20,6 +21,7 @@ export default defineConfig({
             headless: true,
             instances: [{ browser: 'chromium' }],
             viewport: { width: 375, height: 812 },
+            commands: { measureMobileBoard },
           },
         },
       },

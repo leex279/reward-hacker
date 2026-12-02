@@ -1,16 +1,17 @@
 import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
-import type { Level } from '../sim/level'
+import { placementError, type Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { createState, step } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
-import { canGoNext, initialState, reduce, remaining, tickMs, trayKinds, type Action } from './game'
+import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action } from './game'
 import './style.css'
 
 const caption = document.getElementById('caption')!
 const playfield = document.getElementById('playfield')!
 const tray = document.getElementById('tray')!
+const ghostHand = document.getElementById('ghost-hand')!
 const result = document.getElementById('result')!
 const outcome = document.getElementById('outcome')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
@@ -42,7 +43,12 @@ function mountLevel(level: Level) {
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
   tray.hidden = trayButtons.length === 0
-  return { level, board, trayButtons }
+  return { level, board, trayButtons, handPlayed: false }
+}
+
+function center(element: HTMLElement): string {
+  const { left, top, width, height } = element.getBoundingClientRect()
+  return `${left + width / 2}px ${top + height / 2}px`
 }
 
 function renderApp(): void {
@@ -68,6 +74,21 @@ function renderApp(): void {
   result.hidden = mode !== 'result'
   outcome.textContent = game.outcome === undefined ? '' : copy.outcomes[game.outcome]
   nextButton.hidden = !canGoNext(chapter1, game)
+  renderCue()
+}
+
+function renderCue(): void {
+  const hint = cue(view.level, game)
+  runButton.classList.toggle('cue', hint === 'run')
+  const target = hint === 'drag' && !view.handPlayed ? view.level.solutions?.[0]?.[0] : undefined
+  const showHand = target !== undefined && placementError(view.level, [target]) === undefined
+  if (showHand) {
+    const source = view.trayButtons.find(({ tile }) => tile === target.tile)!.button
+    ghostHand.style.setProperty('--from', center(source))
+    ghostHand.style.setProperty('--to', center(view.board.cellElement(target)))
+    ghostHand.style.setProperty('--tile-glyph', `"${rewardGlyph[target.tile]}"`)
+  }
+  ghostHand.hidden = !showHand
 }
 
 function playRun(): void {
@@ -146,4 +167,10 @@ bindButton(runButton, () => dispatch({ type: game.mode === 'running' ? 'stop' : 
 bindButton(speedButton, () => dispatch({ type: 'toggleSpeed' }))
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
+ghostHand.addEventListener('animationend', () => {
+  view.handPlayed = true
+  renderCue()
+})
+window.addEventListener('resize', renderCue)
+window.addEventListener('scroll', renderCue, { passive: true })
 renderApp()
