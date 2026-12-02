@@ -927,3 +927,30 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - Simulation movement and bump events, ordered board markers, reducer and controls, targeted tests, README, and this audit log.
+
+---
+
+## Entry 35 — 2026-12-02 — Keep Step and robot motion steady (#28)
+
+**Prompt**
+
+> Keep Step in a fixed hit area across Edit, automatic playback and paused playback.
+
+> Make the board finish the previous move at its destination before it renders another manual tick, so each forecast cell is visited in order.
+
+**Decisions**
+
+- Reserve Step's right-hand position. Run and Stop share the remaining width.
+- Finish the current CSS move before assigning the next destination. The reducer still advances immediately, and vase impact still follows arrival.
+- Move the existing simulation tick into its own module so the five-move fixture can substitute the same `step()` used by preview and playback. The movement rule and tick order are unchanged.
+
+**Executed and verified**
+
+- Continued draft PR #48 from `883752c`. With the earlier layout, the second tap at the same coordinates reset Hello World to its start. With just the layout fixed, the rapid Detour steps still started a transition between cells.
+- Ran 110 affected Vitest tests in isolated WSL scratch. Eight deliberate regressions failed their assertions. Changes to equivalent marker glyphs, tray copy, touch ID allocation, and the inline movement expression passed.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver validated all three levels with two alternative-placement warnings. The production JavaScript was 6.09 kB gzip.
+- Replayed two stationary presses against the production build in Chromium at 375 × 667 with touch and at 1280 × 720 with a mouse. Captured the Edit and paused screens for the draft.
+
+**Files changed**
+
+- Step layout, board movement completion, simulation tick module, affected tests, and this audit log.

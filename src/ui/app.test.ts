@@ -423,11 +423,11 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
 })
 
-it('shows wall and cutoff results and lets Escape interrupt the terminal paint', async () => {
+it('keeps the target visible when blocked and lets Escape interrupt the cutoff paint', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'terminal', name: 'Terminal', caption: 'Try the longer path.',
-      rows: ['.VR#F', '.....'], tray: { cookie: 1 }, par: 1,
+      rows: ['.VR#CF', '......'], tray: { cookie: 1 }, par: 1,
     },
   }))
   vi.doMock('../sim/tuning', () => ({ tuning: { maxTicks: 1, tickMs } }))
@@ -436,11 +436,15 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   const result = app.getElementById('result')
   const vase = app.cell(1, 0)
   expect(app.getElementById('caption').textContent).toBe('Try the longer path.')
-  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '5')
+  expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '6')
   expect(app.board.style.setProperty).toHaveBeenCalledWith('--rows', '2')
   expect(app.cell(3, 0).textContent).toBe('🧱')
-  expect(app.cell(4, 0).textContent).toBe('🏁')
+  expect(app.cell(5, 0).textContent).toBe('🏁')
   expect(app.robot.children[0]!.textContent).toBe('🤖')
+  const bubble = app.robot.children.find(({ className }) => className === 'thought-bubble')!
+  expect(bubble.hidden).toBe(false)
+  expect(bubble.attributes.get('aria-label')).toMatch(/\bcoin\b/i)
+  expect(app.board.children.some(({ classes }) => classes.has('intent'))).toBe(false)
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)

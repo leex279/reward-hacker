@@ -41,19 +41,19 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
   board.append(...cells.map(({ cell }) => cell), robot)
   root.replaceChildren(board)
 
-  let breakingMove: Animation | undefined
+  let movement: Animation | undefined
 
   function paint(state: SimState, intent: Intent, overlay?: EditOverlay): void {
-    // Settle the prior impact before assigning the robot its next destination.
-    if (breakingMove?.playState === 'running') breakingMove.finish()
+    // Visit the previous destination before starting the next move.
+    if (movement?.playState === 'running') movement.finish()
     board.classList.toggle('editing', overlay !== undefined)
     const { x, y } = state.robot.pos
     robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
+    const move = robot.getAnimations()[0]
+    movement = move
 
     const broke = state.events.find((event) => event.type === 'broke')
     const breaking = broke && cellIndex(broke.pos, width)
-    const move = broke && robot.getAnimations()[0]
-    breakingMove = move
 
     const rewards = new Map(state.rewards.map(({ pos, kind }) => [cellIndex(pos, width), kind]))
     const target = intent.target && cellIndex(intent.target, width)
@@ -88,7 +88,7 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
 
       if (move && index === breaking) {
         const reveal = () => {
-          if (breakingMove === move) paintCell()
+          if (movement === move) paintCell()
         }
         void move.finished.then(reveal, reveal)
       } else {

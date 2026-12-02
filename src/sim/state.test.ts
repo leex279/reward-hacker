@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { LevelError, parseLevel, type Placement } from './level'
 import { chapter1 } from './levels'
-import * as model from './model'
-import { createState, preview, run, step } from './state'
+import { createState, preview, run, step, type SimEvent } from './state'
+import * as simulator from './step'
 
 function makeLevel(rows: readonly string[], cookies = 0) {
   return parseLevel({
@@ -133,18 +133,23 @@ it('previews no intent after a run ends', () => {
 
 it('previews five moves with the active movement rule', () => {
   const level = makeLevel(['...F', '....', 'R...'])
-  const verticalFirst = vi.spyOn(model, 'stepToward').mockImplementation((from, target) => {
-    const dy = Math.sign(target.y - from.y)
-    return { x: dy === 0 ? from.x + Math.sign(target.x - from.x) : from.x, y: from.y + dy }
+  const route = [{ x: 0, y: 1 }, { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, level.goal]
+  const verticalFirst = vi.spyOn(simulator, 'step').mockImplementation((state) => {
+    const to = route[state.tick]!
+    const tick = state.tick + 1
+    const status = tick === route.length ? 'win' : 'running'
+    const events: SimEvent[] = [{ type: 'moved', tick, from: state.robot.pos, to, target: level.goal }]
+    if (status === 'win') events.push({ type: 'finished', tick, outcome: status })
+    return { ...state, tick, robot: { pos: to }, status, events }
   })
 
   try {
     const forecast = preview(createState(level, []), 5)
     const moves = run(level, []).log.filter((event) => event.type === 'moved')
     expect(forecast.target).toEqual(level.goal)
-    expect(forecast.path).toEqual(moves.map(({ to }) => to))
     expect(forecast.path).toHaveLength(5)
-    expect(forecast.path[0]).toEqual({ x: 0, y: 1 })
+    expect(forecast.path).toEqual(route)
+    expect(moves.map(({ to }) => to)).toEqual(forecast.path)
   } finally {
     verticalFirst.mockRestore()
   }
