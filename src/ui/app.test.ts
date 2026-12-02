@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import html from '../../index.html?raw'
+import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
 vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs } }))
@@ -171,6 +172,11 @@ class TestDocument extends EventTarget {
 async function mount(): Promise<TestDocument> {
   const index = new URL('https://reward-hacker.test/index.html')
   const document = new TestDocument()
+  const sessionStorage = storage()
+  vi.stubGlobal('sessionStorage', sessionStorage)
+  vi.stubGlobal('window', Object.assign(new EventTarget(), {
+    setInterval, clearInterval, localStorage: globalThis.localStorage, sessionStorage,
+  }))
   vi.stubGlobal('document', document)
   vi.resetModules()
   for (const { name, attributes } of markup) {
@@ -217,11 +223,7 @@ function pendingMove() {
 
 beforeEach(() => {
   vi.useFakeTimers()
-  const localStorage = storage()
-  const sessionStorage = storage()
-  vi.stubGlobal('localStorage', localStorage)
-  vi.stubGlobal('sessionStorage', sessionStorage)
-  vi.stubGlobal('window', Object.assign(new EventTarget(), { setInterval, clearInterval, localStorage, sessionStorage }))
+  vi.stubGlobal('localStorage', storage())
 })
 
 afterEach(() => {
@@ -249,35 +251,129 @@ it('reaches Next from the first tap and dismisses the drag cue through a drop an
   expect(hand.hidden).toBe(true)
 })
 
-it('unlocks on Run, sends the vase impact during playback and restores the mute control', async () => {
-  const construct = vi.fn(function AudioCtx() { throw new Error('Audio blocked') })
-  const vibrate = vi.fn()
-  vi.stubGlobal('AudioContext', construct)
-  vi.stubGlobal('navigator', { vibrate })
+it('plays steps after the first Run tap and plays a win only when playback finishes', async () => {
+  const audio = fakeAudio()
+  vi.stubGlobal('AudioContext', audio.AudioCtx)
   const app = await mount()
-  const mute = app.getElementById('mute')
-  expect(construct).not.toHaveBeenCalled()
-  expect(mute.attributes.get('aria-pressed')).toBe('false')
+  const run = app.getElementById('run')
+  const result = app.getElementById('result')
+  expect(audio.construct).not.toHaveBeenCalled()
 
-  app.key('r')
-  expect(construct).toHaveBeenCalledOnce()
+  app.press(run)
+  expect(audio.construct).toHaveBeenCalledOnce()
+  vi.advanceTimersByTime(tickMs)
+  const firstStep = audio.take()
+  expect(firstStep).toEqual([expect.any(String)])
+  const [step] = firstStep
+  vi.advanceTimersByTime(3 * tickMs)
+  expect(audio.take()).toEqual([step, step, step])
+  expect(result.hidden).toBe(true)
+  app.key('Escape')
   vi.runAllTimers()
-  expect(vibrate).not.toHaveBeenCalled()
+  expect(audio.take()).toEqual([])
+  expect(result.hidden).toBe(true)
+
+  app.press(run)
+  vi.advanceTimersByTime(4 * tickMs)
+  expect(audio.take()).toEqual([step, step, step, step])
+  vi.advanceTimersByTime(tickMs)
+  const win = audio.take()
+  expect(win).toEqual([expect.any(String)])
+  expect(win).not.toEqual(firstStep)
+  expect(result.hidden).toBe(false)
+})
+
+it('delivers both Shiny impacts at the vase reveals and munch when the coin is eaten', async () => {
+  const audio = fakeAudio()
+  const breaksAtPulse: number[] = []
+  const haptics = {
+    vibrate(duration: number): boolean {
+      if (this !== haptics || !(duration > 0)) return false
+      breaksAtPulse.push(app.board.children.filter((cell) => cell.classes.has('broken')).length)
+      return true
+    },
+  }
+  vi.stubGlobal('AudioContext', audio.AudioCtx)
+  vi.stubGlobal('navigator', haptics)
+  const app = await mount()
+  const run = app.getElementById('run')
+
+  app.press(run)
+  vi.runAllTimers()
+  const opening = audio.take()
+  const step = opening[0]
+  const win = opening.at(-1)
   app.click('next')
-  app.press(mute)
+  app.press(app.tile, app.cell(1, 0))
+  app.press(run)
+  vi.runAllTimers()
+  audio.take()
+  app.click('next')
+
+  app.press(run)
+  vi.advanceTimersByTime(2 * tickMs)
+  expect(audio.take()).toEqual([step, step])
+  const firstMove = pendingMove()
+  app.robot.getAnimations.mockReturnValueOnce([firstMove])
+  vi.advanceTimersByTime(tickMs)
+  expect(audio.take()).toEqual([step])
+  expect(breaksAtPulse).toEqual([])
+
+  const secondMove = pendingMove()
+  app.robot.getAnimations.mockReturnValueOnce([secondMove])
+  vi.advanceTimersByTime(tickMs)
+  const firstImpact = audio.take()
+  expect(firstImpact).toHaveLength(2)
+  expect(firstImpact).toContain(step)
+  const crash = firstImpact.find((sound) => sound !== step)
+  expect(crash).toEqual(expect.any(String))
+  expect(app.cell(3, 2).textContent).toBe('💥')
+  expect(app.cell(4, 2).textContent).toBe('🏺')
+  expect(breaksAtPulse).toEqual([1])
+  await firstMove.finished
+  expect(audio.take()).toEqual([])
+
+  secondMove.finish()
+  await secondMove.finished
+  expect(audio.take()).toEqual([crash])
+  expect(app.cell(4, 2).textContent).toBe('💥')
+  expect(breaksAtPulse).toEqual([1, 2])
+  vi.advanceTimersByTime(tickMs)
+  expect(audio.take()).toEqual([step])
+  vi.advanceTimersByTime(tickMs)
+  const bite = audio.take()
+  expect(bite).toHaveLength(2)
+  expect(bite).toContain(step)
+  const munch = bite.find((sound) => sound !== step)
+  expect(munch).toEqual(expect.any(String))
+  expect(new Set([step, munch, crash, win]).size).toBe(4)
+  vi.runAllTimers()
+  expect(audio.take()).toEqual([step, step])
+  expect(breaksAtPulse).toEqual([1, 2])
+})
+
+it('offers Mute before Run and restores silent playback in a fresh session', async () => {
+  const audio = fakeAudio()
+  vi.stubGlobal('AudioContext', audio.AudioCtx)
+  const first = await mount()
+  const mute = first.getElementById('mute')
+  expect(mute.hidden).toBe(false)
+  expect(mute.disabled).toBe(false)
+  expect(mute.attributes.get('aria-pressed')).toBe('false')
+  first.press(mute)
   expect(mute.attributes.get('aria-pressed')).toBe('true')
 
-  app.press(app.getElementById('run'))
-  vi.advanceTimersByTime(tickMs)
-  expect(vibrate).not.toHaveBeenCalled()
-  vi.advanceTimersByTime(tickMs)
-  expect(vibrate.mock.calls).toEqual([[120]])
-  vi.runAllTimers()
-  expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
-
-  const reloadedMute = (await mount()).getElementById('mute')
+  const reloaded = await mount()
+  const reloadedMute = reloaded.getElementById('mute')
   expect(reloadedMute.attributes.get('aria-pressed')).toBe('true')
   expect(reloadedMute.textContent).toContain(copy.soundOff)
+  reloaded.press(reloaded.getElementById('run'))
+  vi.advanceTimersByTime(tickMs)
+  expect(audio.take()).toEqual([])
+  reloaded.press(reloadedMute)
+  vi.advanceTimersByTime(tickMs)
+  expect(audio.take()).toEqual([expect.any(String)])
+  vi.runAllTimers()
 })
 
 it('starts at L1, handles focused controls and pointer editing, and resets progress on remount', async () => {
@@ -449,6 +545,8 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
 })
 
 it('shows wall and cutoff results and lets Escape interrupt the terminal paint', async () => {
+  const audio = fakeAudio()
+  vi.stubGlobal('AudioContext', audio.AudioCtx)
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'terminal', name: 'Terminal', caption: 'Try the longer path.',
@@ -469,6 +567,7 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)
+  expect(audio.take()).toEqual([])
 
   app.click('edit')
   app.press(app.tile, app.cell(0, 0))
@@ -487,8 +586,28 @@ it('shows wall and cutoff results and lets Escape interrupt the terminal paint',
   expect(vase.textContent).toBe('🏺')
   vi.runAllTimers()
   expect(result.hidden).toBe(true)
+  const interrupted = audio.take()
+  expect(interrupted).toEqual([expect.any(String)])
 
   app.key('r')
+  vi.advanceTimersByTime(tickMs)
+  expect(vase.textContent).toBe('💥')
+  const impact = audio.take()
+  expect(impact).toHaveLength(2)
+  expect(impact).toContain(interrupted[0])
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
+  expect(audio.take()).toEqual([])
+
+  app.click('edit')
+  app.key('r')
+  const lastMove = pendingMove()
+  app.robot.getAnimations.mockReturnValueOnce([lastMove])
+  vi.advanceTimersByTime(tickMs)
+  expect(audio.take()).toEqual(interrupted)
+  vi.advanceTimersByTime(tickMs)
+  expect(vase.textContent).toBe('💥')
+  expect(audio.take()).toEqual(impact.filter((sound) => sound !== interrupted[0]))
+  await lastMove.finished
+  expect(audio.take()).toEqual([])
 })

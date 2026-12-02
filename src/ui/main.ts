@@ -32,7 +32,11 @@ let timer: number | undefined
 
 function mountLevel(level: Level) {
   caption.textContent = level.caption
-  const board = createBoard(playfield, level, (pos) => dispatch({ type: 'toggle', pos }))
+  const board = createBoard(
+    playfield, level,
+    (pos) => dispatch({ type: 'toggle', pos }),
+    (impact) => feedback.play([impact]),
+  )
 
   const trayButtons = trayKinds(level).map((tile) => {
     const button = document.createElement('button')
@@ -102,11 +106,13 @@ function playRun(): void {
   timer = window.setInterval(() => {
     if (sim.status === 'running') {
       sim = step(sim)
-      feedback.play(sim.events)
       view.board.paint(sim)
+      feedback.play(sim.events.filter(({ type }) => type !== 'broke' && type !== 'finished'))
     } else {
       // Give the final snapshot one tick for its motion before showing the result.
+      view.board.finishImpact()
       dispatch({ type: 'finish', outcome: sim.status })
+      feedback.play(sim.events.filter(({ type }) => type === 'finished'))
     }
   }, tuning.tickMs)
 }

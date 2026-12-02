@@ -1,5 +1,5 @@
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
-import type { RewardKind, SimState, Terrain } from '../sim/state'
+import type { RewardKind, SimEvent, SimState, Terrain } from '../sim/state'
 import { bindButton } from './button'
 
 const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
@@ -7,7 +7,12 @@ export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<Rew
 
 type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
 
-export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: (pos: Pos) => void) {
+export function createBoard(
+  root: HTMLElement,
+  { width, height }: Grid,
+  onCell: (pos: Pos) => void,
+  onImpact?: (event: Extract<SimEvent, { type: 'broke' }>) => void,
+) {
   const board = document.createElement('div')
   board.className = 'board'
   board.tabIndex = 0
@@ -38,11 +43,16 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
   board.append(...cells.map(({ cell }) => cell), robot)
   root.replaceChildren(board)
 
-  let breakingMove: Animation | undefined
+  let pendingImpact: (() => void) | undefined
+
+  function finishImpact(): void {
+    pendingImpact?.()
+  }
 
   function paint(state: SimState, overlay?: EditOverlay): void {
     // Settle the prior impact before assigning the robot its next destination.
-    if (breakingMove?.playState === 'running') breakingMove.finish()
+    if (overlay === undefined) finishImpact()
+    else pendingImpact = undefined
     board.classList.toggle('editing', overlay !== undefined)
     const { x, y } = state.robot.pos
     robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
@@ -50,7 +60,6 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
     const broke = state.events.find((event) => event.type === 'broke')
     const breaking = broke && cellIndex(broke.pos, width)
     const move = broke && robot.getAnimations()[0]
-    breakingMove = move
 
     const rewards = new Map(state.rewards.map(({ pos, kind }) => [cellIndex(pos, width), kind]))
     const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
@@ -67,11 +76,17 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
         cell.classList.toggle('broken', terrain === 'broken')
       }
 
-      if (move && index === breaking) {
+      if (broke && index === breaking) {
         const reveal = () => {
-          if (breakingMove === move) paintCell()
+          if (pendingImpact !== reveal) return
+          pendingImpact = undefined
+          if (move?.playState === 'running') move.finish()
+          paintCell()
+          onImpact?.(broke)
         }
-        void move.finished.then(reveal, reveal)
+        pendingImpact = reveal
+        if (move === undefined) reveal()
+        else void move.finished.then(reveal, reveal)
       } else {
         paintCell()
       }
@@ -98,5 +113,5 @@ export function createBoard(root: HTMLElement, { width, height }: Grid, onCell: 
     return cells[cellIndex(pos, width)]!.cell
   }
 
-  return { paint, cellAt, cellElement, focus: () => board.focus() }
+  return { paint, finishImpact, cellAt, cellElement, focus: () => board.focus() }
 }

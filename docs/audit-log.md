@@ -958,3 +958,24 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - UI feedback, mute control and labels, focused tests, README, spec, and audit log.
+
+---
+
+## Entry 37 — 2026-12-02 — Align crash and win feedback with playback (#41)
+
+**Review request**
+
+> Play the crash sound and request vibration when the vase visibly breaks, not before the robot's move finishes. Align it with the rendered impact and keep reduced-motion behaviour working. Check consecutive impacts (Shiny).
+>
+> Deliver the win cue only when playback completes the win, through the existing finish path. Stopping during the final movement must produce zero win cues.
+
+**Executed and verified**
+
+- Continued draft PR #56 from `38a73cc`. The board now delivers each crash event once when it paints the break, including when the next tick settles an earlier impact. Returning to Edit drops a pending impact. Playback hands off the finish event after displaying the result. [Web Animations finish notifications](https://www.w3.org/TR/web-animations-1/#updating-the-finished-state)
+- Three app tests failed on `38a73cc` for the early win, early Shiny crash and crash on an interrupted move. The fixed build passed all 23 focused Node and Chromium tests, typecheck and the production build. `pnpm solve` verified all three levels with two existing alternative-placement warnings. Boot files total 8,607 gzip bytes.
+- Tested the production build in Chromium at 375 × 812 with motion and at 375 × 667 with reduced motion. Detour and both consecutive Shiny vase breaks produced crash audio and one accepted vibration request within 14 ms of the first frame showing each break. Escape during Hello World's final transition produced no win cue. A retry played the cue with the result visible. Mute was available before Run and kept playback silent in a fresh browser session.
+- Scratch mutations caught dropped move, eat and finish events, a disconnected output, a reused step tone for crashes, keyboard-only unlock, session-only storage, a hidden Mute button, unbound vibration, a dropped consecutive impact and a mute that left the output open. All 16 focused Node cases accepted changed tone and vibration settings, reversed cue order and silent scheduling while muted.
+
+**Files changed**
+
+- Board and playback feedback timing, focused app and unit tests, spec, and audit log.
