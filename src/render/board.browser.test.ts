@@ -10,6 +10,8 @@ import { boardFixture, readBoardLayout } from './board.browser-fixture'
 
 function mountPlayfield(): HTMLElement {
   const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
+  // The board fixtures skip the application startup that shows this panel.
+  app.querySelector<HTMLElement>('#game')!.hidden = false
   document.body.append(app)
   onTestFinished(() => app.remove())
   return app.querySelector<HTMLElement>('#playfield')!

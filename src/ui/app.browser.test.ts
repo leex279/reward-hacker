@@ -4,6 +4,7 @@ import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
+import { resetBrowserSave } from './progression.browser-fixture'
 
 const base = tuning.tickMs
 const fast = base / 2
@@ -35,6 +36,7 @@ function playbackClock(app: Window) {
 }
 
 async function mountApp(motion: Motion = 'no-preference') {
+  await resetBrowserSave()
   const session = cdp()
   const setMotion = (value: Motion) =>
     session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
@@ -51,9 +53,9 @@ async function mountApp(motion: Motion = 'no-preference') {
 
   // Advance the game's timeout independently of the browser and input clocks.
   const app = frame.contentWindow! as Window & typeof globalThis
-  const clock = playbackClock(app)
-
   const controls = page.frameLocator(page.elementLocator(frame))
+  await expect.element(controls.getByRole('button', { name: copy.actions.run, exact: true })).toBeVisible()
+  const clock = playbackClock(app)
   const speed = controls.getByRole('button', { name: /speed/i })
   const expectSpeed = (rate: 1 | 2) => {
     expect(speed).toHaveAccessibleName(new app.RegExp(`${rate}\\s*[×x]`, 'i'))
@@ -225,6 +227,7 @@ async function tapAt(point: Point): Promise<void> {
 }
 
 it('shows ordered intent and advances one tick by keyboard, mouse, and touch', async () => {
+  await resetBrowserSave()
   const session = cdp()
   await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
   onTestFinished(async () => { await session.send('Emulation.setEmulatedMedia', { features: [] }) })
@@ -259,8 +262,8 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   }
   const goal = page.getByRole('img', { name: /\b(goal|flag)\b/i })
   const cookie = page.getByRole('img', { name: /\bcookie\b/i })
-  const run = page.getByRole('button', { name: copy.actions.run })
-  const speed = page.getByRole('button', { name: /speed/i })
+  const run = app.querySelector<HTMLButtonElement>('#run')!
+  const speed = app.querySelector<HTMLButtonElement>('#speed')!
   const step = page.getByRole('button', { name: copy.actions.step })
   const stepButton = app.querySelector<HTMLButtonElement>('#step')!
   const stop = page.getByRole('button', { name: copy.actions.stop })
@@ -346,9 +349,10 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   await stop.click()
   await placeCookie(1, 0)
 
+  // Vitest advances fake timers while waiting for Playwright pointer actions.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const editBounds = step.element().getBoundingClientRect().toJSON()
-  await run.click()
+  run.click()
   expect(step.element().getBoundingClientRect().toJSON()).toEqual(editBounds)
   expect(renderedPath(app)).toEqual([[1, 1], [1, 0], [2, 0]])
   vi.advanceTimersByTime(tuning.tickMs)
@@ -359,8 +363,8 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   expect(position()).toEqual([1, 0])
   expectTarget(goal.element(), cell(4, 1))
 
-  await speed.click()
-  await step.click()
+  speed.click()
+  stepButton.click()
   expect(robot().getAnimations()[0]?.effect?.getComputedTiming().activeDuration).toBeCloseTo(fast)
   expect(position()).toEqual([2, 0])
   expect(step.element().getBoundingClientRect().toJSON()).toEqual(editBounds)
@@ -374,7 +378,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   vi.runAllTimers()
   vi.useRealTimers()
   await next.click()
-  await speed.click()
+  speed.click()
 
   await placeCookie(5, 2)
   for (let tick = 0; tick < 3; tick += 1) await step.click()
@@ -403,7 +407,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   await userEvent.click(cell(5, 2))
   await placeCookie(4, 0)
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  await run.click()
+  run.click()
   vi.advanceTimersByTime(4 * tuning.tickMs)
   expect(position()).toEqual([4, 2])
   vi.advanceTimersByTime(tuning.tickMs)

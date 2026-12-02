@@ -21,6 +21,11 @@ body {
 
 #app {
   width: min(100%, 480px);
+}
+
+.game,
+.levels,
+.level-list {
   display: grid;
   gap: 12px;
 }
@@ -29,6 +34,17 @@ body {
   margin: 0;
   text-align: center;
   font-weight: 650;
+}
+
+.game-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.game-heading .caption {
+  flex: 1;
 }
 
 .board {
@@ -302,6 +318,33 @@ body {
   margin: 0 0 8px;
   font-size: 1.125rem;
   font-weight: 700;
+}
+
+.levels h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.level-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+
+.level-entry[aria-current='true'] {
+  border-color: #4338ca;
+}
+
+.stars {
+  color: #854d0e;
+  white-space: nowrap;
+}
+
+#stars-earned {
+  margin: 0 0 12px;
+  font-size: 1.5rem;
 }
 
 [hidden] {
