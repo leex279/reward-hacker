@@ -1,12 +1,7 @@
+import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { commands, page, userEvent } from 'vitest/browser'
+import { cdp, userEvent } from 'vitest/browser'
 import { chapter1 } from '../sim/levels'
-
-declare module 'vitest/browser' {
-  interface BrowserCommands {
-    tap(selector: string): Promise<void>
-  }
-}
 
 it('boots the first level and plays it with keyboard and touch', async () => {
   const iframe = document.createElement('iframe')
@@ -14,10 +9,7 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   iframe.height = '812'
   iframe.src = new URL('/index.html', location.origin).href
   document.body.append(iframe)
-  onTestFinished(() => {
-    vi.useRealTimers()
-    iframe.remove()
-  })
+  onTestFinished(() => iframe.remove())
 
   await expect.poll(
     () => iframe.contentDocument?.querySelectorAll('#playfield .board .cell').length,
@@ -44,30 +36,37 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   const gameWindow = iframe.contentWindow!
   const robotTransform = () => gameWindow.getComputedStyle(robot).transform
   const start = robotTransform()
-  // Hold playback at the first move until Playwright taps.
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-  gameWindow.setInterval = window.setInterval.bind(window)
-  gameWindow.clearInterval = window.clearInterval.bind(window)
+  const setInterval = gameWindow.setInterval
+  // Give the first tick its normal delay and hold playback there for the tap.
+  gameWindow.setInterval = gameWindow.setTimeout
 
   runButton.focus()
   await userEvent.keyboard(' ')
-  vi.advanceTimersToNextTimer()
   await expect.poll(robotTransform).not.toBe(start)
   expect(runButton.checkVisibility(visibility)).toBe(true)
-  const game = page.frameLocator(page.elementLocator(iframe))
-  const stop = game.getByRole('button').and(page.elementLocator(runButton))
-  await commands.tap(stop.selector)
-  expect(robotTransform()).toBe(start)
+  // Chromium takes touch coordinates in the top-level viewport.
+  const { left, top, width, height } = runButton.getBoundingClientRect()
+  const runner = window.frameElement!
+  const gameFrame = iframe.getBoundingClientRect()
+  const testerFrame = runner.getBoundingClientRect()
+  const x = testerFrame.left + runner.clientLeft + gameFrame.left + iframe.clientLeft + left + width / 2
+  const y = testerFrame.top + runner.clientTop + gameFrame.top + iframe.clientTop + top + height / 2
+  const session = cdp()
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect.poll(robotTransform).toBe(start)
 
+  gameWindow.setInterval = setInterval
   runButton.focus()
   await userEvent.keyboard(' ')
-  vi.runAllTimers()
   const result = gameDocument.querySelector('#result')!
-  expect(result.checkVisibility(visibility)).toBe(true)
-  expect(result.querySelector('#outcome')?.textContent?.trim()).toBeTruthy()
-  for (const selector of ['#edit', '#next']) {
-    const button = result.querySelector(selector)!
-    expect(button.checkVisibility(visibility), selector).toBe(true)
-    expect(button.matches(':enabled'), selector).toBe(true)
-  }
+  await vi.waitFor(() => {
+    expect(result.checkVisibility(visibility)).toBe(true)
+    expect(result.querySelector('#outcome')?.textContent?.trim()).toBeTruthy()
+    for (const selector of ['#edit', '#next']) {
+      const button = result.querySelector(selector)!
+      expect(button.checkVisibility(visibility), selector).toBe(true)
+      expect(button.matches(':enabled'), selector).toBe(true)
+    }
+  }, { timeout: 5000 })
 })
