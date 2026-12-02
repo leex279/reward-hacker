@@ -41,6 +41,7 @@ body {
 }
 
 .cell {
+  position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
@@ -71,6 +72,20 @@ body {
   outline-offset: -3px;
 }
 
+/* Keep the ordinals on the left and the moving target on the right. */
+.cell.intent::after {
+  position: absolute;
+  bottom: 20%;
+  inset-inline: 3px 50%;
+  z-index: 1;
+  color: #3730a3;
+  font-size: 0.875rem;
+  line-height: 1;
+  text-align: start;
+  pointer-events: none;
+  content: attr(data-intent);
+}
+
 .robot {
   position: absolute;
   top: 0;
@@ -89,7 +104,37 @@ body {
 
 .robot-icon {
   line-height: 1;
-  animation: var(--bounce, none), var(--shake, none);
+  animation: var(--walk, none), var(--bounce, none), var(--shake, none);
+}
+
+.walk {
+  --walk: walk var(--tick) ease-in-out;
+}
+
+.thought-bubble {
+  position: absolute;
+  bottom: 72%;
+  inset-inline-end: 2px;
+  inline-size: min(1.375rem, 50% - 2px);
+  padding: 2px 0;
+  border: 1px solid #a5b4fc;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.875rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.thought-bubble::after {
+  position: absolute;
+  top: 100%;
+  left: 42%;
+  width: 5px;
+  height: 5px;
+  border: 1px solid #a5b4fc;
+  border-radius: 50%;
+  background: #fff;
+  content: '';
 }
 
 .bounce {
@@ -98,6 +143,12 @@ body {
 
 .shake {
   --shake: shake var(--tick) ease-out;
+}
+
+@keyframes walk {
+  25%, 75% {
+    transform: translateY(-8%);
+  }
 }
 
 @keyframes bounce {
@@ -117,12 +168,39 @@ body {
   }
 }
 
+.particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .tray,
 .result-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+}
+
+.play-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  touch-action: manipulation;
+}
+
+.play-actions .action {
+  flex: 1;
+}
+
+.play-actions #step {
+  flex: 0 0 calc(100% / 3);
+}
+
+.play-actions #speed {
+  flex: none;
 }
 
 .action {
@@ -175,7 +253,7 @@ body {
   cursor: grabbing;
 }
 
-.tray-tile[aria-pressed='true'] {
+.action[aria-pressed='true'] {
   border-color: #4338ca;
   background: #e0e7ff;
 }
@@ -231,7 +309,55 @@ body {
     transition: none;
   }
 
-  .robot-icon,
+  .robot-icon {
+    border-radius: 4px;
+    outline-offset: 4px;
+  }
+
+  .walk {
+    --walk: none;
+  }
+
+  .bounce {
+    --bounce: eat-flash var(--tick) step-end;
+  }
+
+  .shake {
+    --shake: bump-flash var(--tick) step-end;
+  }
+
+  @keyframes eat-flash {
+    from {
+      background-color: #bef264;
+      --eat-marker: block;
+    }
+  }
+
+  @keyframes bump-flash {
+    from {
+      outline: 3px solid #b91c1c;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .cell.broken {
+      outline: 2px dashed CanvasText;
+      outline-offset: -4px;
+    }
+
+    .robot-icon {
+      position: relative;
+    }
+
+    .robot-icon::after {
+      content: '';
+      display: var(--eat-marker, none);
+      position: absolute;
+      inset: auto 2px -3px;
+      border-bottom: 3px solid CanvasText;
+    }
+  }
+
   :where(#run).cue,
   .ghost-hand {
     animation: none;

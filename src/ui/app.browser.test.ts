@@ -1,0 +1,433 @@
+import type {} from '@vitest/browser-playwright'
+import { expect, it, onTestFinished, vi } from 'vitest'
+import { cdp, page, userEvent } from 'vitest/browser'
+import markup from '../../index.html?raw'
+import { tuning } from '../sim/tuning'
+import { copy } from './copy'
+
+const base = tuning.tickMs
+const fast = base / 2
+type Motion = 'no-preference' | 'reduce'
+
+function playbackClock(app: Window) {
+  let pending: { id: number; delay: number; run: () => void } | undefined
+  let id = 0
+  app.setTimeout = (handler, delay = 0, ...args) => {
+    if (typeof handler !== 'function') throw new Error('Expected a playback callback')
+    expect(pending).toBeUndefined()
+    pending = { id: ++id, delay, run: () => handler(...args) }
+    return id
+  }
+  app.clearTimeout = (timerId) => {
+    if (pending?.id === timerId) pending = undefined
+  }
+  return {
+    scheduled: () => pending,
+    advance(count = 1) {
+      for (let step = 0; step < count; step++) {
+        const tick = pending
+        if (tick === undefined) throw new Error('Expected a scheduled playback tick')
+        pending = undefined
+        tick.run()
+      }
+    },
+  }
+}
+
+async function mountApp(motion: Motion = 'no-preference') {
+  const session = cdp()
+  const setMotion = (value: Motion) =>
+    session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
+  onTestFinished(async () => { await session.send('Emulation.setEmulatedMedia', { features: [] }) })
+  await setMotion(motion)
+
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'display:block;width:100%;height:100vh;border:0'
+  const loaded = new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), { once: true }))
+  frame.src = '/index.html'
+  document.body.append(frame)
+  onTestFinished(() => { frame.remove() })
+  await loaded
+
+  // Advance the game's timeout independently of the browser and input clocks.
+  const app = frame.contentWindow! as Window & typeof globalThis
+  const clock = playbackClock(app)
+
+  const controls = page.frameLocator(page.elementLocator(frame))
+  const speed = controls.getByRole('button', { name: /speed/i })
+  const expectSpeed = (rate: 1 | 2) => {
+    expect(speed).toHaveAccessibleName(new app.RegExp(`${rate}\\s*[×x]`, 'i'))
+    expect(speed).toHaveAttribute('aria-pressed', String(rate === 2))
+  }
+  return { app, clock, controls, speed, expectSpeed, setMotion }
+}
+
+function centerX(element: Element): number {
+  const rect = element.getBoundingClientRect()
+  return rect.x + rect.width / 2
+}
+
+function tickEffects(robot: Element, duration: number): Animation[] {
+  const travel = robot.getAnimations()[0]!
+  const walk = robot.querySelector('.robot-icon')!.getAnimations()[0]!
+  const effects = [travel, walk]
+  for (const effect of effects) {
+    expect(effect.effect?.getComputedTiming().activeDuration).toBeCloseTo(duration)
+  }
+  return effects
+}
+
+it('keeps an active tick at one pace and applies both pointer speed changes at tick boundaries', async () => {
+  const { app, clock, controls, speed, expectSpeed } = await mountApp()
+  const doc = app.document
+  const robot = doc.querySelector('.robot')!
+  const speedButton = doc.querySelector('#speed')!
+  const result = doc.querySelector<HTMLElement>('#result')!
+  const cellCenter = (x: number) => centerX(doc.querySelector(`.cell[data-x="${x}"][data-y="1"]`)!)
+  const arrivedAt = async (effects: Animation[]) => {
+    await Promise.all(effects.map((effect) => effect.finished))
+    await new Promise<number>((resolve) => app.requestAnimationFrame(resolve))
+    return centerX(robot)
+  }
+
+  expect(base).toBeGreaterThanOrEqual(350)
+  expect(base).toBeLessThanOrEqual(450)
+  expectSpeed(1)
+  expect(centerX(robot)).toBeCloseTo(cellCenter(0), 0)
+  await controls.getByRole('button', { name: /run/i }).click()
+  await userEvent.tab()
+  await userEvent.tab()
+  expect(doc.activeElement).toBe(speedButton)
+  expect(clock.scheduled()?.delay).toBe(base)
+  expect(centerX(robot)).toBeCloseTo(cellCenter(0), 0)
+  clock.advance()
+
+  for (const [x, duration] of [base, fast].entries()) {
+    const pending = clock.scheduled()
+    expect(pending?.delay).toBe(duration)
+    const midpoint = (cellCenter(x) + cellCenter(x + 1)) / 2
+    const effects = tickEffects(robot, duration)
+    for (const effect of effects) effect.pause()
+    await Promise.all(effects.map((effect) => effect.ready))
+    for (const effect of effects) effect.currentTime = 0
+    expect(centerX(robot)).toBeCloseTo(cellCenter(x), 0)
+    for (const effect of effects) effect.currentTime = duration / 2
+    expect(centerX(robot)).toBeCloseTo(midpoint, 0)
+
+    await speed.click()
+    expectSpeed(x === 0 ? 2 : 1)
+    tickEffects(robot, duration)
+    expect(centerX(robot)).toBeCloseTo(midpoint, 0)
+    for (const effect of effects) effect.play()
+    const arrival = await arrivedAt(effects)
+    expect(clock.scheduled()).toBe(pending)
+    expect(arrival).toBeCloseTo(cellCenter(x + 1), 0)
+    clock.advance()
+  }
+
+  expect(clock.scheduled()?.delay).toBe(base)
+  expect(await arrivedAt(tickEffects(robot, base))).toBeCloseTo(cellCenter(3), 0)
+  clock.advance()
+  expect(clock.scheduled()?.delay).toBe(base)
+  expect(await arrivedAt(tickEffects(robot, base))).toBeCloseTo(cellCenter(4), 0)
+  expect(result.hidden).toBe(true)
+  clock.advance()
+  expect(result.hidden).toBe(false)
+  expect(doc.activeElement).toBe(speedButton)
+  await userEvent.keyboard(' ')
+  expectSpeed(2)
+  expect(result.hidden).toBe(false)
+  expect(centerX(robot)).toBeCloseTo(cellCenter(4), 0)
+})
+
+it.each(['no-preference', 'reduce'] as const)('keeps finished cues idle after speed and preference changes from %s motion', async (motion) => {
+  const { app, clock, controls, expectSpeed, setMotion } = await mountApp(motion)
+  const doc = app.document
+  const run = doc.querySelector<HTMLButtonElement>('#run')!
+  const speed = doc.querySelector<HTMLButtonElement>('#speed')!
+  const result = doc.querySelector<HTMLElement>('#result')!
+  speed.click()
+  run.click()
+  clock.advance(5)
+  await controls.getByRole('button', { name: /next/i }).click()
+
+  const robot = doc.querySelector('.robot')!
+  const icon = robot.querySelector('.robot-icon')!
+  doc.querySelector<HTMLButtonElement>('.tray-tile')!.click()
+  doc.querySelector<HTMLButtonElement>('.cell[data-x="3"][data-y="1"]')!.click()
+  run.click()
+  clock.advance(4)
+  expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(true)
+  for (const effect of robot.getAnimations({ subtree: true })) effect.finish()
+  clock.advance()
+  expect(result.hidden).toBe(false)
+  expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(false)
+
+  speed.click()
+  expect(clock.scheduled()).toBeUndefined()
+  expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(false)
+  expectSpeed(1)
+  expect(result.hidden).toBe(false)
+
+  for (const preference of [motion === 'reduce' ? 'no-preference' : 'reduce', motion] as const) {
+    await setMotion(preference)
+    expect(app.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(preference === 'reduce')
+    expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(false)
+  }
+  expect(result.hidden).toBe(false)
+})
+
+type Point = { x: number; y: number }
+
+function center(element: Element): Point {
+  const { x, y, width, height } = element.getBoundingClientRect()
+  return { x: x + width / 2, y: y + height / 2 }
+}
+
+function coordinates(cell: HTMLElement): [number, number] {
+  return [Number(cell.dataset.x), Number(cell.dataset.y)]
+}
+
+function renderedPath(app: HTMLElement) {
+  const sample = new OffscreenCanvas(1, 1).getContext('2d')!
+  const dots = Array.from(app.querySelectorAll<HTMLElement>('.cell.intent')).flatMap((cell) => {
+    const style = getComputedStyle(cell, '::after')
+    expect(style.content).not.toBe('none')
+    expect(style.display).not.toBe('none')
+    expect(style.visibility).toBe('visible')
+    expect(Number(style.opacity)).toBeGreaterThan(0)
+    sample.clearRect(0, 0, 1, 1)
+    sample.fillStyle = style.color
+    sample.fillRect(0, 0, 1, 1)
+    expect(sample.getImageData(0, 0, 1, 1).data[3]).toBeGreaterThan(0)
+    const marks = style.content.normalize('NFKC')
+      .replace(/[❶-❿]/g, (dot) => String('❶❷❸❹❺❻❼❽❾❿'.indexOf(dot) + 1))
+      .match(/\d+/g) ?? []
+    expect(marks.length).toBeGreaterThan(0)
+    return marks.map((mark) => ({ order: Number(mark), pos: coordinates(cell) }))
+  }).sort((a, b) => a.order - b.order)
+
+  expect(dots.map(({ order }) => order)).toEqual(dots.map((_, order) => order + 1))
+  return dots.map(({ pos }) => pos)
+}
+
+function expectTarget(bubble: Element, tile: Element): void {
+  expect(bubble).toBeVisible()
+  expect(bubble.textContent).toBe(tile.textContent)
+}
+
+async function tapAt(point: Point): Promise<void> {
+  const frame = window.frameElement?.getBoundingClientRect()
+  const x = (frame?.x ?? 0) + point.x
+  const y = (frame?.y ?? 0) + point.y
+  await cdp().send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
+it('shows ordered intent and advances one tick by keyboard, mouse, and touch', async () => {
+  const session = cdp()
+  await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+  onTestFinished(async () => { await session.send('Emulation.setEmulatedMedia', { features: [] }) })
+
+  const parsed = new DOMParser().parseFromString(markup, 'text/html')
+  const app = parsed.getElementById('app')!
+  const elements = parsed.querySelectorAll('body > :not(script)')
+  document.body.append(...elements)
+  onTestFinished(() => {
+    vi.useRealTimers()
+    elements.forEach((element) => element.remove())
+  })
+  await import('./main')
+
+  const robot = () => app.querySelector<HTMLElement>('.robot')!
+  const pose = () => {
+    const { x, y } = center(robot())
+    const cell = document.elementFromPoint(x, y)!.closest<HTMLElement>('.cell')!
+    const destination = center(cell)
+    expect(x).toBeCloseTo(destination.x, 0)
+    expect(y).toBeCloseTo(destination.y, 0)
+    return coordinates(cell)
+  }
+  const position = () => {
+    for (const move of robot().getAnimations()) move.finish()
+    return pose()
+  }
+  const cell = (x: number, y: number) => app.querySelector<HTMLElement>(`.cell[data-x="${x}"][data-y="${y}"]`)!
+  const placeCookie = async (x: number, y: number) => {
+    await page.getByRole('button', { name: /\bcookie\b/i, disabled: false }).click()
+    await userEvent.click(cell(x, y))
+  }
+  const goal = page.getByRole('img', { name: /\b(goal|flag)\b/i })
+  const cookie = page.getByRole('img', { name: /\bcookie\b/i })
+  const run = page.getByRole('button', { name: copy.actions.run })
+  const speed = page.getByRole('button', { name: /speed/i })
+  const step = page.getByRole('button', { name: copy.actions.step })
+  const stepButton = app.querySelector<HTMLButtonElement>('#step')!
+  const stop = page.getByRole('button', { name: copy.actions.stop })
+  const next = page.getByRole('button', { name: copy.actions.next })
+  const edit = page.getByRole('button', { name: copy.actions.edit })
+
+  await expect.element(goal).toBeVisible()
+  await expect.element(goal).toHaveTextContent('🏁')
+  expect(renderedPath(app)).toEqual([[1, 1], [2, 1], [3, 1]])
+  expect(goal.element().getBoundingClientRect().bottom)
+    .toBeLessThan(robot().querySelector('.robot-icon')!.getBoundingClientRect().top)
+
+  app.querySelector<HTMLElement>('.board')!.focus()
+  await userEvent.tab()
+  await userEvent.tab()
+  await expect.element(step).toHaveFocus()
+  await userEvent.keyboard(' ')
+  expect(position()).toEqual([1, 1])
+  expect(renderedPath(app)).toEqual([[2, 1], [3, 1], [4, 1]])
+  await stop.click()
+
+  const touchIds: number[] = []
+  stepButton.addEventListener('pointerdown', (event) => {
+    if (event.isTrusted && event.pointerType === 'touch') touchIds.push(event.pointerId)
+  })
+  await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  try {
+    const fixedPoint = center(step.element())
+    const editBounds = step.element().getBoundingClientRect().toJSON()
+    await tapAt(fixedPoint)
+    expect(position()).toEqual([1, 1])
+    const pausedBounds = step.element().getBoundingClientRect().toJSON()
+    await tapAt(fixedPoint)
+    expect(position()).toEqual([2, 1])
+    expect(pausedBounds).toEqual(editBounds)
+    expect(touchIds).toHaveLength(2)
+    expect(new Set(touchIds).size).toBe(2)
+    expect(touchIds.every((id) => id > 1)).toBe(true)
+
+    await userEvent.keyboard('{s>3/}')
+    expect(position()).toEqual([3, 1])
+    await tapAt(fixedPoint)
+    expect(position()).toEqual([4, 1])
+    expect(renderedPath(app)).toEqual([])
+    await expect.element(goal).not.toBeInTheDocument()
+    await expect.element(next).toBeVisible()
+    await next.click()
+
+    await placeCookie(1, 0)
+    await expect.element(cookie).toBeVisible()
+    await expect.element(cookie).toHaveTextContent('🍪')
+    const editPath = renderedPath(app)
+
+    // Sample the start of each new transition while the previous move would still be in flight.
+    const stepWhileMoving = () => {
+      const previous = robot().getAnimations()[0]!
+      previous.currentTime = tuning.tickMs / 3
+      stepButton.click()
+      robot().getAnimations()[0]!.currentTime = 0
+      return pose()
+    }
+
+    stepButton.click()
+    const first = stepWhileMoving()
+    expectTarget(goal.element(), cell(4, 1))
+    const second = stepWhileMoving()
+    expect(editPath).toEqual([first, second, position()])
+    await tapAt(center(stop.element()))
+  } finally {
+    await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: false })
+  }
+  expect(position()).toEqual([0, 1])
+  expect(cell(1, 0).textContent).toBe('🍪')
+
+  await userEvent.keyboard('z')
+  const undoPath = renderedPath(app)
+  const afterUndo = []
+  for (let tick = 0; tick < 3; tick += 1) {
+    stepButton.click()
+    afterUndo.push(position())
+  }
+  expect(undoPath).toEqual(afterUndo)
+  await stop.click()
+  await placeCookie(1, 0)
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const editBounds = step.element().getBoundingClientRect().toJSON()
+  await run.click()
+  expect(step.element().getBoundingClientRect().toJSON()).toEqual(editBounds)
+  expect(renderedPath(app)).toEqual([[1, 1], [1, 0], [2, 0]])
+  vi.advanceTimersByTime(tuning.tickMs)
+  expect(renderedPath(app)).toEqual([[1, 0], [2, 0], [3, 0]])
+  vi.advanceTimersByTime(tuning.tickMs - 1)
+  expect(cookie.query()).not.toBeNull()
+  vi.advanceTimersByTime(1)
+  expect(position()).toEqual([1, 0])
+  expectTarget(goal.element(), cell(4, 1))
+
+  await speed.click()
+  await step.click()
+  expect(robot().getAnimations()[0]?.effect?.getComputedTiming().activeDuration).toBeCloseTo(fast)
+  expect(position()).toEqual([2, 0])
+  expect(step.element().getBoundingClientRect().toJSON()).toEqual(editBounds)
+  vi.advanceTimersByTime(tuning.tickMs)
+  expect(position()).toEqual([2, 0])
+  await userEvent.keyboard('r')
+  vi.advanceTimersByTime(fast - 1)
+  expect(position()).toEqual([2, 0])
+  vi.advanceTimersByTime(1)
+  expect(position()).toEqual([3, 0])
+  vi.runAllTimers()
+  vi.useRealTimers()
+  await next.click()
+  await speed.click()
+
+  await placeCookie(5, 2)
+  for (let tick = 0; tick < 3; tick += 1) await step.click()
+  expect(position()).toEqual([3, 2])
+  const returnPath = renderedPath(app)
+  await step.click()
+  const first = position()
+  const tiePath = renderedPath(app)
+  await expect.element(cookie).toBeVisible()
+
+  const actual = []
+  for (let tick = 0; tick < 3; tick += 1) {
+    await step.click()
+    actual.push(position())
+  }
+  expect(actual).toEqual([[5, 2], [4, 2], [4, 3]])
+  expect(returnPath).toEqual([first, ...actual.slice(0, 2)])
+  expect(tiePath).toEqual(actual)
+
+  await step.click()
+  await step.click()
+  await userEvent.keyboard('{Enter>2/}')
+  expect(position()).toEqual([6, 2])
+  await edit.click()
+
+  await userEvent.click(cell(5, 2))
+  await placeCookie(4, 0)
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  await run.click()
+  vi.advanceTimersByTime(4 * tuning.tickMs)
+  expect(position()).toEqual([4, 2])
+  vi.advanceTimersByTime(tuning.tickMs)
+  const move = robot().getAnimations()[0]!
+  move.currentTime = 0.7 * tuning.tickMs
+  expect(center(robot()).y).toBeGreaterThan(center(cell(4, 2)).y)
+  expect(center(robot()).y).toBeLessThan(center(cell(4, 3)).y)
+  expect(renderedPath(app)).toEqual([[4, 2], [4, 1], [4, 0]])
+  const target = cookie.element()
+  expectTarget(target, cell(4, 0))
+
+  const marker = cell(4, 2)
+  const box = marker.getBoundingClientRect()
+  const style = getComputedStyle(marker, '::after')
+  const width = parseFloat(style.width)
+  const height = parseFloat(style.height)
+  const ordinal = new DOMRect(
+    box.left + marker.clientLeft + parseFloat(style.left),
+    box.top + marker.clientTop + marker.clientHeight - parseFloat(style.bottom) - height,
+    width,
+    height,
+  )
+  const bubble = target.getBoundingClientRect()
+  expect(ordinal.left < bubble.right && ordinal.right > bubble.left &&
+    ordinal.top < bubble.bottom && ordinal.bottom > bubble.top).toBe(false)
+  await userEvent.keyboard('Escape')
+})
