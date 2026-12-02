@@ -5,7 +5,7 @@ import { chapter1 } from '../sim/levels'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
-import { canGoNext, cue, initialState, reduce, remaining, trayKinds, type Action, type GameState } from './game'
+import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
 
 const caption = document.getElementById('caption')!
@@ -14,14 +14,13 @@ const tray = document.getElementById('tray')!
 const ghostHand = document.getElementById('ghost-hand')!
 const result = document.getElementById('result')!
 const outcome = document.getElementById('outcome')!
-const playActions = document.getElementById('play-actions')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
 const stepButton = document.querySelector<HTMLButtonElement>('#step')!
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
+const speedButton = document.querySelector<HTMLButtonElement>('#speed')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
 
-playfield.style.setProperty('--tick', `${tuning.tickMs}ms`)
 stepButton.textContent = copy.actions.step
 stopButton.textContent = copy.actions.stop
 editButton.textContent = copy.actions.edit
@@ -57,7 +56,12 @@ function center(element: HTMLElement): string {
 }
 
 function renderApp(previous?: GameState): void {
-  const { mode, placements, cursor, selected, sim, auto } = game
+  const { mode, speed, placements, cursor, selected, sim, auto } = game
+  const speedLabel = copy.actions[`speed${speed}`]
+  speedButton.textContent = speedLabel
+  speedButton.setAttribute('aria-label', `Speed ${speedLabel}`)
+  speedButton.setAttribute('aria-pressed', String(speed === 2))
+
   if (mode === 'edit' || sim !== previous?.sim) {
     const snapshot = sim ?? createState(view.level, placements)
     const overlay = mode === 'edit' ? { cursor, placed: placements } : undefined
@@ -72,8 +76,9 @@ function renderApp(previous?: GameState): void {
   }
 
   runButton.textContent = auto ? copy.actions.stop : copy.actions.run
+  runButton.hidden = mode === 'result'
+  stepButton.hidden = mode === 'result'
   stopButton.hidden = mode !== 'running' || auto
-  playActions.hidden = mode === 'result'
   result.hidden = mode !== 'result'
   outcome.textContent = game.outcome === undefined ? '' : copy.outcomes[game.outcome]
   nextButton.hidden = !canGoNext(chapter1, game)
@@ -94,20 +99,34 @@ function renderCue(): void {
   ghostHand.hidden = !showHand
 }
 
+function finishTick(): void {
+  timer = undefined
+  view.board.settle()
+  if (game.auto) dispatch({ type: 'tick' })
+}
+
 function dispatch(action: Action): void {
   const previous = game
   game = reduce(chapter1, game, action)
   if (game === previous) return
 
-  if (game.auto !== previous.auto) {
-    window.clearInterval(timer)
-    timer = game.auto ? window.setInterval(() => dispatch({ type: 'tick' }), tuning.tickMs) : undefined
+  const newSnapshot = game.sim !== previous.sim
+  if (newSnapshot) {
+    window.clearTimeout(timer)
+    timer = undefined
+  }
+  // A paused step settles at the same boundary a Run would advance from.
+  if (timer === undefined && (game.auto || (newSnapshot && game.sim !== undefined))) {
+    const duration = tickMs(tuning.tickMs, game)
+    playfield.style.setProperty('--tick', `${duration}ms`)
+    timer = window.setTimeout(finishTick, duration)
   }
   if (game.levelIndex !== previous.levelIndex) view = mountLevel(chapter1[game.levelIndex]!)
   renderApp(previous)
 
   if (game.mode === previous.mode) return
   if (game.mode === 'result') {
+    if (document.activeElement === speedButton) return
     const primary = nextButton.hidden ? editButton : nextButton
     primary.focus()
   } else if (previous.mode !== 'edit') {
@@ -154,6 +173,7 @@ bindButton(runButton, () => dispatch({ type: game.auto ? 'stop' : 'run' }))
 // Step and Stop can rearrange the controls. Wait for the native click to activate them.
 stepButton.addEventListener('click', () => dispatch({ type: 'step' }))
 stopButton.addEventListener('click', () => dispatch({ type: 'stop' }))
+bindButton(speedButton, () => dispatch({ type: 'toggleSpeed' }))
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
 ghostHand.addEventListener('animationend', () => {

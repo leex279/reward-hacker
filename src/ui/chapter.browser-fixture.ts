@@ -71,7 +71,7 @@ export async function playMobileChapter({ context, page }: BrowserCommandContext
         assert.equal(await cell.textContent(), '🍪', `${level.id} placement at (${x}, ${y})`)
       }
       await run.tap({ timeout: 3000 })
-      await win.waitFor({ timeout: 6000 })
+      await win.waitFor({ timeout: 8000 })
       if (index < chapter.length - 1) await next.tap({ timeout: 3000 })
     }
 
