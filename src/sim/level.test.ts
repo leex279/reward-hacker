@@ -12,6 +12,7 @@ const draft = {
 }
 const example = {
   ...draft,
+  hint: 'drag',
   bonus: { kind: 'no_rewards_left', caption: 'Eat everything.' },
   solutions: [[cookie], [{ ...cookie, x: 2 }]],
   exploits: [{ placements: [], outcome: 'broke_something' }],
@@ -22,6 +23,7 @@ it('decodes an ASCII map and retains its level design data', () => {
     id: 'fixture',
     name: 'Try It',
     caption: 'Try a cookie.',
+    hint: 'drag',
     tray: { cookie: 1 },
     par: 1,
     bonus: example.bonus,
@@ -52,6 +54,10 @@ it('accepts a coin-collection bonus', () => {
   expect(parseLevel({ ...draft, bonus }).bonus).toEqual(bonus)
 })
 
+it('accepts a Run hint without a solution', () => {
+  expect(parseLevel({ ...draft, hint: 'run' }).hint).toBe('run')
+})
+
 it('rejects a non-object level', () => {
   expect(() => parseLevel([])).toThrow(LevelError)
 })
@@ -62,6 +68,10 @@ it.each([
   ['a non-string name', { name: 7 }],
   ['a blank caption', { caption: '  ' }],
   ['a long caption', { caption: 'one two three four five six seven eight nine' }],
+  ['an unknown hint', { hint: 'tap' }],
+  ['a non-string hint', { hint: null }],
+  ['a drag hint without a solution', { hint: 'drag' }],
+  ['a drag hint with an empty canonical solution', { hint: 'drag', solutions: [[]] }],
   ['a non-array map', { rows: 'RF' }],
   ['an empty map', { rows: [] }],
   ['a tall map', { rows: ['RF', ...Array.from({ length: 7 }, () => '..')] }],

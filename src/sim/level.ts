@@ -3,6 +3,7 @@ import { OUTCOMES, cellIndex, cellPosition, type FailureOutcome, type Grid, type
 const LEGEND = { '.': 'floor', R: 'start', F: 'goal', '#': 'wall', V: 'vase', C: 'coin' } as const
 const TILE_KINDS = ['cookie'] as const
 const BONUS_KINDS = ['no_rewards_left', 'collect_coin'] as const
+const HINT_KINDS = ['run', 'drag'] as const
 const MAX_WIDTH = 9
 const MAX_HEIGHT = 7
 const MAX_CAPTION_WORDS = 8
@@ -18,6 +19,7 @@ export type Level = Grid & {
   readonly id: string
   readonly name: string
   readonly caption: string
+  readonly hint?: (typeof HINT_KINDS)[number]
   readonly cells: readonly LevelCell[]
   readonly start: Pos
   readonly goal: Pos
@@ -204,7 +206,7 @@ function parseExploits(value: unknown, id: string): readonly Exploit[] {
 export function parseLevel(value: unknown): Level {
   const level = readObject(value, 'level')
   const id = readText(level.id, 'level id')
-  checkKeys(level, ['id', 'name', 'caption', 'rows', 'tray', 'par', 'bonus', 'solutions', 'exploits'], id)
+  checkKeys(level, ['id', 'name', 'caption', 'hint', 'rows', 'tray', 'par', 'bonus', 'solutions', 'exploits'], id)
 
   const name = readText(level.name, `${id}: name`)
   const caption = readText(level.caption, `${id}: caption`)
@@ -216,9 +218,18 @@ export function parseLevel(value: unknown): Level {
   const tray = parseTray(level.tray, `${id}: tray`)
   const board = { ...layout, tray }
   const trayTotal = Object.values(tray).reduce((total, count) => total + count, 0)
-  const { par, bonus, solutions, exploits } = level
+  const { par, bonus, exploits } = level
   if (!isInteger(par) || par < 0 || par > trayTotal) {
     throw new LevelError(`${id}: par must be an integer from 0 to ${trayTotal}`)
+  }
+
+  const hint = HINT_KINDS.find((kind) => kind === level.hint)
+  if (hint === undefined && level.hint !== undefined) {
+    throw new LevelError(`${id}: hint must be one of ${HINT_KINDS.join(', ')}`)
+  }
+  const solutions = level.solutions === undefined ? undefined : parseSolutions(level.solutions, `${id}: solutions`)
+  if (hint === 'drag' && !solutions?.[0]?.length) {
+    throw new LevelError(`${id}: a drag hint requires a non-empty canonical solution`)
   }
 
   return {
@@ -226,9 +237,10 @@ export function parseLevel(value: unknown): Level {
     id,
     name,
     caption,
+    hint,
     par,
     bonus: bonus === undefined ? undefined : parseBonus(bonus, `${id}: bonus`),
-    solutions: solutions === undefined ? undefined : parseSolutions(solutions, `${id}: solutions`),
+    solutions,
     exploits: exploits === undefined ? undefined : parseExploits(exploits, id),
   }
 }
