@@ -935,3 +935,32 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.browser.test.ts`, `src/ui/app.test.ts`, `vitest.config.ts`, and this audit log.
+
+---
+
+## Entry 35 — 2026-12-02 — Allow Stop label capitalization in Chromium (#25)
+
+**Review request**
+
+> Remove the exact Stop label equality assertion from the starts-at-L1 test.
+
+**Executed and verified**
+
+- Fast-forwarded the assigned branch to draft PR #50 at `768a986`. That revision already moved Stop visibility to Chromium and checked the result actions on the win screen. It still failed when the rendered Stop text became `STOP`.
+- Use case-insensitive accessible names to find the same control before and after the touch tap. Keep the rendered visibility assertion immediately before the Playwright tap.
+- The winning result is named by `#outcome`. Renaming either the result or outcome ID independently failed the existing visibility assertion.
+- Ran the frozen offline install, `pnpm typecheck`, the seven focused app and board tests, `pnpm solve`, and `pnpm build` in an isolated copy. The solver verified all three levels and reported two alternative-placement warnings.
+
+| Scratch edit | Result |
+| --- | --- |
+| Render `STOP` | All four app tests passed. |
+| Hide Stop with CSS `display`, CSS `visibility`, or the HTML `hidden` property | Each failed the visibility assertion before touch. |
+| Block pointer events on the visible Stop control | Playwright reported that the app intercepted the tap and the test failed. |
+| Suppress Space or ignore touch release | The browser failed to find Stop or Run, respectively. |
+| Disable Edit and Next only while hidden | The browser passed. Each button disabled on the win screen failed the enablement check. |
+| Blank the caption | The browser passed and the Node caption assertions failed. |
+| Add the escaped raw query or self-close the entry script | Startup failed with 0 of 15 cells in each case. The relative versioned entry passed. |
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts` and this audit log.
