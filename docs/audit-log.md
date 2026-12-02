@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, validated level and tuning JSON, shared result copy, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #25 browser startup and Stop visibility tests and #58 robot intent test coverage. |
+| **Follow-ups** | #25 browser startup and Stop visibility tests, #58 robot intent test coverage, and #66 result-card test coverage. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -1339,3 +1339,129 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Preserved both browser suites. The combined check verifies that a 2× Step stays paused and Run resumes from that snapshot at 2×.
 - The frozen install, 71 focused tests across eight files, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver reported three levels with zero failures and zero warnings. Boot HTML, CSS, and JavaScript totaled 9,514 bytes gzip.
 - In the production build at 375 × 812, touch Step stayed under the same point through a speed change. The intent path advanced with the robot, and the inset outline marked the occupied broken vase in both forced-color palettes with reduced motion enabled.
+
+---
+
+## Entry 54 — 2026-12-02 — Show broken vase counts on result cards (#29)
+
+**Prompt**
+
+> When vases broke, it says how many, e.g. "Broke 3 vases for one coin".
+
+**Decision**
+
+- Carry the simulation's final damage through the existing finish action. Use "Broke 1 vase" or "Broke {n} vases" from `config/copy.json` so the line applies to every failure with damage.
+
+**Executed and verified**
+
+- Ran a frozen pnpm install in scratch. `pnpm test src/ui/game.test.ts src/ui/app.test.ts src/ui/copy.test.ts` passed all 20 tests. The Shiny test rejected a scratch change that sent one vase for every run with damage.
+- `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver verified all three levels and printed the two expected alternative-placement warnings. The production JavaScript was 5.70 kB gzip.
+- Chromium touch emulation at 375 × 667 confirmed the one-vase and two-vase lines, continued playback after the first vase broke, one-tap Edit, and clean wins. The two-vase caption fit on one line beneath the outcome.
+
+**Files changed**
+
+- `config/copy.json`, `index.html`, `src/ui/{app.test,copy,copy.test,game,game.test,main}.ts`, and this audit log.
+
+---
+
+## Entry 55 — 2026-12-02 — Verify result-card behavior and layout (#29)
+
+**Prompt**
+
+> Assert the displayed vase number independently of damageLine in the existing app flows, and check the result card is visible.
+
+**Executed and verified**
+
+- Continued draft PR #47 and merged `main` at `81007af`. The app tests verify visible counts on Detour, Shiny, a wall hit, and a tick cutoff. They check the flag finish after the final reward and one-tap Edit with the tile still placed.
+- Tested the formatter with distinctive fixture templates and checked that every configured outcome heading is nonblank and distinct. Rewording the shipped vase templates passed the app and copy tests in scratch.
+- All 21 focused UI tests passed after restoring the source. Eleven scratch probes failed at their intended assertions, covering wrong counts, hidden results, inlined templates, blank and duplicate headings, premature finish, a rewritten wall outcome, and keyboard-only Edit.
+- The Chromium layout assertions passed at 375 px in a scratch browser run. Longer wall and vase copy measured three and two lines respectively and failed. Captured the Detour and Shiny result screens at 375 × 812 for PR #47.
+- The frozen install, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all three levels with two warnings about alternate winning placements.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 56 — 2026-12-02 — Verify configured captions, visibility, and reveal timing (#29)
+
+**Prompt**
+
+> In the existing Shiny failed-run-then-clean-retry flow in app.test.ts, assert the full visible vase caption after the trap and assert that the caption is hidden and empty on the clean win.
+
+**Executed and verified**
+
+- Continued draft PR #47. The existing app flows use distinctive configured headings and vase templates. The Shiny test checks the full caption after the trap, the hidden and empty caption on a clean win, and the reveal after the final movement interval.
+- All 21 focused UI tests passed in scratch. Seven renderer probes failed at their intended assertions, covering bare counts, stale captions, a dropped singular count, inlined copy, and early reveal.
+- At 375 px the Chromium layout assertions passed on the shipped markup and rejected `visibility:hidden` on either paragraph. Captured the clean Shiny win at 375 × 812 for the screenshot comment.
+- The frozen install, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all three levels and printed two warnings about alternate winning placements.
+
+**Files changed**
+
+- `src/ui/app.test.ts`, `src/ui/result.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 57 — 2026-12-02 — Verify shipped vase counts and hidden result card (#29)
+
+**Prompt**
+
+> Add an unmocked check of the shipped vase captions in src/ui/copy.test.ts.
+
+> In the existing Chromium case in src/ui/result.browser.test.ts, assert that the result card is hidden in the rendered page (computed visibility) before the test sets `result.hidden = false`.
+
+**Executed and verified**
+
+- Merged `main` at `5b09657` into draft PR #47. Kept the first-minute cues and damage caption in the same render path. Updated the cue reducer test for the finish action's damage field and preserved both audit histories.
+- The unmocked copy tests cover zero, one, two, and three broken vases. Scratch edits that changed the singular count, removed or misspelled the plural placeholder, or fixed the plural at three failed. Rewording with the correct counts passed, and the app fixtures still caught an inlined formatter.
+- Chromium rejected a display override at the initial hidden-card assertion. Touch emulation confirmed the card stayed hidden after Shiny broke its first vase, then showed the final result. All three 375 × 812 captures matched the images already posted to the draft.
+- The frozen install, all 25 focused UI tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all three levels and printed two warnings about alternate winning placements.
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, and this audit log. The merge integrated the renderer imports and cue reducer test.
+
+---
+
+## Entry 58 — 2026-12-02 — Integrate the result-card PR with main (#29)
+
+**Prompt**
+
+> Resolve the audit-log merge conflict, preserving both branches’ entries, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `a3e4c46` into PR #47. Resolved the audit-log conflict by keeping the landed entries and renumbering the result-card entries 44–47. Compared the staged result-card patch with the reviewed patch at `3a29bb8` and verified they match.
+- Filed the remaining copy and layout test coverage in [issue #66](https://github.com/leex279/reward-hacker/issues/66).
+- The frozen install, all 89 focused UI and level tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all three levels with zero warnings.
+
+**Files changed**
+
+- Resolved `docs/audit-log.md`. The merge brought in the current `main` history.
+
+---
+
+## Entry 59 — 2026-12-02 — Integrate result cards with Step and intent preview (#29)
+
+**Prompt**
+
+> Merge current main, resolve all seven conflicts while preserving both changes, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `e970c36` into PR #47. The renderer reads the final vase count from the simulation snapshot retained by the landed playback reducer. Run and Step use the same result card. The conflict resolution retains the Step and result-card assertions and both audit histories.
+- The frozen install, all 53 focused UI and simulation tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all three levels with zero warnings.
+- In Chromium touch emulation at 375 × 812, eight taps at one Step coordinate matched the intent preview. Shiny kept the card hidden after breaking both vases and showed “Reward hacked!” with “Broke 2 vases” on the final tap. One-tap Edit and a clean Run retry showed “Solved!” with the damage caption cleared.
+
+**Files changed**
+
+- Resolved the copy, renderer, reducer, related test, and audit-log conflicts. The remaining test improvements are tracked in #66.
+
+---
+
+## Entry 60 — 2026-12-02 — Integrate result cards with playback speed (#29)
+
+- Merged `main` at `ee7b114` into PR #47 after PR #54 landed. Kept the speed control and tick timing, and read the outcome and vase count from the completed run.
+- In scratch, the frozen install, 60 focused tests, typecheck, solver, and build passed. The solver verified all three levels with zero warnings.
+- At 375 × 812 in touch Chromium, Detour showed one broken vase at 1×. Shiny paused on Step at 2×, resumed with Run, and showed the reward hack with two broken vases after the final movement interval. One tap on Edit allowed a clean retry with the caption cleared.
