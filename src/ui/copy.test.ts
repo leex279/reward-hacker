@@ -1,20 +1,19 @@
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { OUTCOMES } from '../sim/model'
 import { copy, damageLine } from './copy'
 
-vi.mock(import('../../config/copy.json'), async (importOriginal) => {
-  const { default: data } = await importOriginal()
-  return {
-    default: { ...data, damage: { one: 'One chipped vase', many: '{n} chipped vases in the run' } },
-  }
+it('omits the damage caption for zero broken vases', () => {
+  expect(damageLine(0)).toBe('')
 })
 
 it.each([
-  [0, ''],
-  [1, 'One chipped vase'],
-  [3, '3 chipped vases in the run'],
-])('formats the damage line for %i broken vases', (damage, line) => {
-  expect(damageLine(damage)).toBe(line)
+  [1, /\bvase\b/i],
+  [2, /\bvases\b/i],
+  [3, /\bvases\b/i],
+])('renders the shipped caption for %i broken vases', (damage, noun) => {
+  const caption = damageLine(damage)
+  expect(caption.match(/-?\d+/g)).toEqual([String(damage)])
+  expect(caption).toMatch(noun)
 })
 
 it('configures a distinct nonblank heading for every simulation outcome', () => {

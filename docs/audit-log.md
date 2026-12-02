@@ -999,3 +999,24 @@ Follow-ups (mid-turn):
 **Files changed**
 
 - `src/ui/app.test.ts`, `src/ui/result.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 39 — 2026-12-02 — Verify shipped vase counts and hidden result card (#29)
+
+**Prompt**
+
+> Add an unmocked check of the shipped vase captions in src/ui/copy.test.ts.
+
+> In the existing Chromium case in src/ui/result.browser.test.ts, assert that the result card is hidden in the rendered page (computed visibility) before the test sets `result.hidden = false`.
+
+**Executed and verified**
+
+- Merged `main` at `5b09657` into draft PR #47. Kept the first-minute cues and damage caption in the same render path. Updated the cue reducer test for the finish action's damage field and preserved both audit histories.
+- The unmocked copy tests cover zero, one, two, and three broken vases. Scratch edits that changed the singular count, removed or misspelled the plural placeholder, or fixed the plural at three failed. Rewording with the correct counts passed, and the app fixtures still caught an inlined formatter.
+- Chromium rejected a display override at the initial hidden-card assertion. Touch emulation confirmed the card stayed hidden after Shiny broke its first vase, then showed the final result. All three 375 × 812 captures matched the images already posted to the draft.
+- The frozen install, all 25 focused UI tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all three levels and printed two warnings about alternate winning placements.
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, and this audit log. The merge integrated the renderer imports and cue reducer test.

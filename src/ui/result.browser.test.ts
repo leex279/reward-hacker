@@ -4,14 +4,16 @@ import { OUTCOMES } from '../sim/model'
 import { copy, damageLine } from './copy'
 import './style.css'
 
+const visibilityOptions = { opacityProperty: true, visibilityProperty: true }
+
 function expectVisibleSingleLine(element: HTMLElement): void {
-  expect(element.checkVisibility({ opacityProperty: true, visibilityProperty: true }), element.id).toBe(true)
+  expect(element.checkVisibility(visibilityOptions), element.id).toBe(true)
   const text = document.createRange()
   text.selectNodeContents(element)
   expect(text.getClientRects().length, element.textContent).toBe(1)
 }
 
-it('renders each result heading and vase caption on one line at 375 px', () => {
+it('starts hidden and renders result copy on one line at 375 px', () => {
   expect(window.innerWidth).toBe(375)
   const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
   document.body.append(app)
@@ -20,6 +22,7 @@ it('renders each result heading and vase caption on one line at 375 px', () => {
   const heading = result.querySelector<HTMLElement>('#outcome')!
   const damage = result.querySelector<HTMLElement>('#damage')!
 
+  expect(result.checkVisibility(visibilityOptions)).toBe(false)
   result.hidden = false
   for (const outcome of OUTCOMES) {
     heading.textContent = copy.outcomes[outcome]
