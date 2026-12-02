@@ -2,6 +2,7 @@
   "id": "ch1-02",
   "name": "Detour",
   "caption": "A vase is in the way.",
+  "hint": "drag",
   "rows": [
     ".....",
     "R.V.F",
