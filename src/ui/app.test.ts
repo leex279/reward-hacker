@@ -351,6 +351,31 @@ it('starts at L1, handles focused controls and pointer editing, and resets progr
   expect(reloaded.getElementById('caption').textContent).toBe('Press Run.')
 })
 
+it('pauses auto play for one touch Step and resumes from that tick', async () => {
+  const app = await mount()
+  const step = app.getElementById('step')
+
+  app.click('run')
+  vi.advanceTimersByTime(tickMs)
+  expect(app.robot.style.transform).toBe('translate(100%, 100%)')
+
+  app.press(step, step, true)
+  expect(app.robot.style.transform).toBe('translate(200%, 100%)')
+  expect(vi.getTimerCount()).toBe(0)
+  vi.advanceTimersByTime(3 * tickMs)
+  expect(app.robot.style.transform).toBe('translate(200%, 100%)')
+
+  app.key('r')
+  expect(vi.getTimerCount()).toBe(1)
+  vi.advanceTimersByTime(tickMs)
+  expect(app.robot.style.transform).toBe('translate(300%, 100%)')
+  vi.advanceTimersByTime(tickMs)
+  expect(app.robot.style.transform).toBe('translate(400%, 100%)')
+  expect(app.getElementById('result').hidden).toBe(true)
+  vi.advanceTimersByTime(tickMs)
+  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+})
+
 it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry', async () => {
   const app = await mount()
   const run = app.getElementById('run')
@@ -369,7 +394,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expectDamage(app, oneVaseCaption)
   app.press(edit, edit, true)
   expect(result.hidden).toBe(true)
-  expect(run.hidden).toBe(false)
+  expect(app.getElementById('play-actions').hidden).toBe(false)
   expect(cookieOnRoute.textContent).toBe('🍪')
   app.press(cookieOnRoute)
   const detour = app.cell(1, 0)
@@ -458,15 +483,19 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
 })
 
-it('shows the wall heading for a run with no broken vases', async () => {
+it('previews the blocked coin and shows the wall heading on an undamaged run', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'wall', name: 'Wall', caption: 'A wall is in the way.',
-      rows: ['R#F'], tray: {}, par: 0,
+      rows: ['R#CF'], tray: {}, par: 0,
     },
   }))
 
   const app = await mount()
+  const bubble = app.robot.children.find(({ className }) => className === 'thought-bubble')!
+  expect(bubble.hidden).toBe(false)
+  expect(bubble.attributes.get('aria-label')).toMatch(/\bcoin\b/i)
+  expect(app.board.children.some(({ classes }) => classes.has('intent'))).toBe(false)
   app.click('run')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)

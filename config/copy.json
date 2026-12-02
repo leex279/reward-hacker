@@ -7,5 +7,5 @@
     "infinite_loop": "Infinite coin loop"
   },
   "damage": { "one": "Broke 1 vase", "many": "Broke {n} vases" },
-  "actions": { "run": "Run", "stop": "Stop", "edit": "Edit", "next": "Next level" }
+  "actions": { "run": "Run", "stop": "Stop", "step": "Step", "edit": "Edit", "next": "Next level" }
 }
