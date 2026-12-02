@@ -26,9 +26,14 @@
     "next": "Next level",
     "speed1": "1×",
     "speed2": "2×",
+    "levels": "Levels",
+    "mute": "Mute",
     "share": "Share replay",
     "sharePreparing": "Preparing…",
     "shareReady": "Share file",
     "shareRetry": "Retry share"
-  }
+  },
+  "soundOff": "Sound off",
+  "chapter": "Chapter 1",
+  "stars": "{n} of 3 stars"
 }

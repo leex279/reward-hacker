@@ -21,6 +21,11 @@ body {
 
 #app {
   width: min(100%, 480px);
+}
+
+.game,
+.levels,
+.level-list {
   display: grid;
   gap: 12px;
 }
@@ -29,6 +34,17 @@ body {
   margin: 0;
   text-align: center;
   font-weight: 650;
+}
+
+.game-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.game-heading .caption {
+  flex: 1;
 }
 
 .board {
@@ -221,6 +237,10 @@ body {
   color: #fff;
 }
 
+#mute {
+  justify-self: center;
+}
+
 :where(#run).cue {
   outline: 3px solid #a5b4fc;
   animation: run-pulse 1.4s ease-in-out infinite;
@@ -230,7 +250,8 @@ body {
   50% { outline-offset: 3px; }
 }
 
-.action:disabled {
+.action:disabled,
+.action[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
 }
@@ -300,8 +321,44 @@ body {
   font-weight: 700;
 }
 
+.levels h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.level-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+
+.level-entry[aria-current='true'] {
+  border-color: #4338ca;
+}
+
+.stars {
+  color: #854d0e;
+  white-space: nowrap;
+}
+
+#stars-earned {
+  margin: 0 0 12px;
+  font-size: 1.5rem;
+}
+
 [hidden] {
   display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

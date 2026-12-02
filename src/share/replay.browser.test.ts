@@ -1,36 +1,103 @@
-import { afterEach, expect, it, vi } from 'vitest'
-import { chapter1 } from '../sim/levels'
-import { run } from '../sim/state'
-import { shareCaption } from '../ui/copy'
-import { prepareReplay } from './replay'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { robotGlyph } from '../render/board'
+import { detour, downloadReplay } from './replay.browser-fixture'
 
-const detour = chapter1[1]
+vi.mock(import('../../config/copy.json'), async (importOriginal) => {
+  const { default: copy } = await importOriginal()
+  return {
+    default: {
+      ...copy,
+      share: {
+        outcomes: { ...copy.share.outcomes, broke_something: 'Detour damage {vases} score {score}' },
+        vases: { one: 'vase-{n}', many: 'vases-{n}' },
+        points: { one: 'point-{n}', many: 'points-{n}' },
+      },
+    },
+  }
+})
+
+beforeEach(() => {
+  vi.stubGlobal('navigator', { userAgent: navigator.userAgent, share: undefined })
+})
 
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
-it.each([
-  { reason: 'recording is supported', supported: true, options: undefined, kind: 'webm' },
-  { reason: 'MediaRecorder is missing', supported: false, options: undefined, kind: 'png' },
-  { reason: 'the video exceeds the budget', supported: true, options: { maxBytes: 1 }, kind: 'png' },
-] as const)('downloads $kind when $reason', async ({ supported, options, kind }) => {
-  if (!supported) vi.stubGlobal('MediaRecorder', undefined)
-  vi.stubGlobal('navigator', { userAgent: navigator.userAgent, share: undefined })
-  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-  const createUrl = vi.spyOn(URL, 'createObjectURL')
+function vaseTint(frame: CanvasImageSource, width: number): number {
+  const ctx = document.createElement('canvas').getContext('2d')!
+  const cell = width / detour.width
+  // Sample the corner of the vase cell away from its glyph.
+  ctx.drawImage(frame, Math.floor(2.15 * cell), Math.floor(1.15 * cell), 1, 1, 0, 0, 1, 1)
+  const [red, green] = ctx.getImageData(0, 0, 1, 1).data
+  return red! - green!
+}
 
-  const { state } = run(detour, [])
-  const replay = await prepareReplay(detour, [], options)
-  expect(replay.kind).toBe(kind)
-  expect(replay.caption).toBe(shareCaption(state, 'broke_something'))
-  await replay.deliver()
+function videoEvent(video: HTMLVideoElement, type: 'loadeddata' | 'ended'): Promise<void> {
+  return new Promise((resolve, reject) => {
+    video.addEventListener(type, () => resolve(), { once: true })
+    video.addEventListener('error', () => reject(video.error), { once: true })
+  })
+}
 
-  expect(download).toHaveBeenCalledTimes(1)
-  const file = createUrl.mock.calls[0]![0] as File
-  expect(file.type).toBe(kind === 'webm' ? 'video/webm' : 'image/png')
-  expect((download.mock.contexts[0] as HTMLAnchorElement).download).toBe(`reward-hacker-ch1-02.${kind}`)
-  const header = new Uint8Array(await file.slice(0, 4).arrayBuffer())
-  expect(Array.from(header)).toEqual(kind === 'webm' ? [0x1a, 0x45, 0xdf, 0xa3] : [0x89, 0x50, 0x4e, 0x47])
+it('records the Detour vase breaking with its outcome caption', async () => {
+  const drawText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText')
+  const file = await downloadReplay('webm')
+  expect(drawText.mock.calls.map(([text]) => text)).toContain('Detour damage vase-1 score points-0')
+
+  const url = URL.createObjectURL(file)
+  const video = document.createElement('video')
+  video.muted = true
+  let sampleId = 0
+  try {
+    const loaded = videoEvent(video, 'loadeddata')
+    video.src = url
+    await loaded
+    const tints: number[] = []
+    const sampleFrame = () => {
+      tints.push(vaseTint(video, video.videoWidth))
+      sampleId = video.requestVideoFrameCallback(sampleFrame)
+    }
+    sampleId = video.requestVideoFrameCallback(sampleFrame)
+    video.playbackRate = 2
+    await Promise.all([videoEvent(video, 'ended'), video.play()])
+    // Skip blank decoder samples before the board appears.
+    expect(tints.find((tint) => tint !== 0)).toBeLessThan(0)
+    expect(tints.filter((tint) => tint > 30).length).toBeGreaterThan(1)
+  } finally {
+    video.cancelVideoFrameCallback(sampleId)
+    video.removeAttribute('src')
+    video.load()
+    URL.revokeObjectURL(url)
+  }
+})
+
+it('downloads the final PNG when recording is unavailable and native sharing rejects the file', async () => {
+  vi.stubGlobal('MediaRecorder', undefined)
+  const share = vi.fn()
+  const canShare = vi.fn().mockReturnValue(false)
+  vi.stubGlobal('navigator', { ...navigator, share, canShare, userActivation: { isActive: false } })
+  const drawText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText')
+
+  const file = await downloadReplay('png')
+  expect(canShare).toHaveBeenCalledExactlyOnceWith({ files: [file] })
+  expect(share).not.toHaveBeenCalled()
+  const bitmap = await createImageBitmap(file)
+  try {
+    expect(vaseTint(bitmap, bitmap.width)).toBeGreaterThan(30)
+    const cell = bitmap.width / detour.width
+    const [, x, y] = drawText.mock.calls.find(([glyph]) => glyph === robotGlyph)!
+    expect({ x: Math.floor(x / cell), y: Math.floor(y / cell) }).toEqual(detour.goal)
+  } finally {
+    bitmap.close()
+  }
+})
+
+it('downloads a PNG when the advertised capture API throws', async () => {
+  const capture = vi.spyOn(HTMLCanvasElement.prototype, 'captureStream').mockImplementation(() => {
+    throw new DOMException('Cannot capture', 'NotSupportedError')
+  })
+  await downloadReplay('png')
+  expect(capture).toHaveBeenCalledTimes(1)
 })

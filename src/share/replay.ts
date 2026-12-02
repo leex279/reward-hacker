@@ -115,7 +115,6 @@ async function deliver(file: File, caption: string): Promise<boolean> {
 export async function prepareReplay(
   level: Level,
   placements: readonly Placement[],
-  { maxBytes = tuning.shareMaxBytes } = {},
 ) {
   let final = createState(level, placements)
   const frames = [final]
@@ -131,13 +130,8 @@ export async function prepareReplay(
   if (ctx === null) throw new Error('Replay needs a 2D canvas')
   const paint = (state: SimState) => drawFrame(ctx, state, caption)
 
-  const video = await recordWebM(canvas, frames, paint).catch(() => undefined)
-  let blob: Blob
-  let kind: 'webm' | 'png'
-  if (video !== undefined && video.size > 0 && video.size <= maxBytes) {
-    blob = video
-    kind = 'webm'
-  } else {
+  let blob = await recordWebM(canvas, frames, paint).catch(() => undefined)
+  if (blob === undefined || blob.size === 0 || blob.size > tuning.shareMaxBytes) {
     paint(final)
     blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((image) => {
@@ -145,9 +139,9 @@ export async function prepareReplay(
         else resolve(image)
       }, PNG)
     })
-    kind = 'png'
   }
 
-  const file = new File([blob], `reward-hacker-${level.id}.${kind}`, { type: blob.type })
-  return { kind, caption, deliver: () => deliver(file, caption) }
+  const extension = blob.type === WEBM ? 'webm' : 'png'
+  const file = new File([blob], `reward-hacker-${level.id}.${extension}`, { type: blob.type })
+  return () => deliver(file, caption)
 }

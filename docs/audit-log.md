@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, and reduced-motion feedback, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, the Chapter 1 play-through, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #25 browser startup and Stop visibility tests, #58 robot intent test coverage, and #66 result-card test coverage. |
+| **Follow-ups** | #25 browser startup and Stop visibility tests, #58 robot intent test coverage, #66 result-card test coverage, and #67 progression storage and coverage. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -1468,7 +1468,309 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 61 — 2026-12-02 — Share the result replay (#38)
+## Entry 61 — 2026-12-02 — Chapter 1 progression (#43)
+
+**Prompt**
+
+> - An app state machine: Boot → LevelSelect → Edit ⇄ Running → Result → (Edit | LevelComplete) → LevelSelect or next level.
+> - Up to three stars per level: one for solving, one for solving with at most the level's par tiles, and one for meeting the bonus objective declared in the level JSON (existing kinds: no_rewards_left, collect_coin).
+> - A level select screen for Chapter 1 that shows each level's best stars.
+> - A versioned local save holding progress, best stars per level and settings. It uses IndexedDB, falls back to localStorage, and falls back to memory when neither is available. It runs migrations from older versions.
+
+**Executed and verified**
+
+- Extended the existing reducer with level select and completion. Fresh saves still open on L1. The scorer uses the simulator's final state and event log. The save keeps the best count from one run and identifies the first uncleared level from the chapter order.
+- Ran a frozen pnpm install, `pnpm typecheck`, `pnpm build`, and 40 focused simulation, save, reducer and app tests. `pnpm solve` verified all three levels with two expected alternative-placement warnings. The built HTML, CSS and JavaScript total 9,500 bytes gzip.
+- In scratch, adding an unhandled bonus kind failed typecheck. Replacing a best score with a weaker replay failed both the save test and the app test that reloads the replay result.
+- Played the production build in an isolated Chromium profile. Verified IndexedDB reload, all three levels and final return to Chapter 1, legacy localStorage migration at 320 × 568, play with both storage APIs blocked, and keyboard navigation at 1280 × 800. Captured the L1 edit and completion screens and the reloaded level list at 375 × 667.
+- The first CI run caught the board layout fixture measuring a hidden game panel because it mounts the board without booting the app. The fixture now shows the game panel before measuring the shipped layout.
+
+**Files changed**
+
+- Star scorer and tests, save module and tests, UI reducer, app, copy, markup and styles, UI tests, README, spec, screenshots and this audit log.
+
+---
+
+## Entry 62 — 2026-12-02 — Preserve progress across tabs and storage changes (#43)
+
+**Review**
+
+> Preserve stars already committed by another tab. Apply the new result to the latest stored record inside the existing IndexedDB write transaction, instead of writing the page's boot snapshot.
+
+**Executed and verified**
+
+- Continued draft PR #57 and merged `main` at `937d8ff`. The save session merges the highest score per level from both browser stores and imports local progress when IndexedDB returns. Each win merges with the latest database record in one transaction. If that write fails, localStorage and then session memory carry the update. Reads work without a write probe, including when a full localStorage still has saved progress.
+- Legacy zero scores stay uncleared. Bonus stars require a configured objective. Hello World declares `no_rewards_left` and still earns three stars. Detour and Shiny earn two at par. The final result exits through Levels.
+- `pnpm typecheck`, `pnpm build`, and all 98 focused unit tests passed. `pnpm solve` verified the three levels with two expected alternative-placement warnings. The boot assets total 9,728 bytes gzip.
+- Isolated Chromium exercised native reloads and raw versioned payloads, wins from two tabs, an asynchronous `VersionError`, fallback recovery into empty and older databases, and a database connection closed before a win. It also checked visible stars, the Levels control after failure and final completion, and the absence of an active modal after reload.
+- Scratch regressions caught a stale tab overwrite, a missing local write fallback, migration of a zero into a star, a par check limited to equality, and a dropped bonus on the app's scoring path. Captured the shipped phone flow at 375 × 667 after restoring the source.
+
+**Files changed**
+
+- Save logic and tests, level bonus and scoring tests, reducer and app, Chromium progression fixtures and tests, spec, README, and PR screenshots.
+
+---
+
+## Entry 63 — 2026-12-02 — Refresh the level picker and retain a fallback copy (#43)
+
+**Review**
+
+> Make the save session the single authority for best scores. Re-read and merge the saved scores when the player enters level select (boot, Levels button, after a win), not only from the tab's cached save.data. When IndexedDB stops working, keep earlier committed wins recoverable through the localStorage fallback.
+
+**Executed and verified**
+
+- Continued draft PR #57 and merged `main` at `8e7d199`. Kept the canonical `solutions` data, its cue reader, and Hello World's bonus. The save session refreshes both backends before Levels opens. It copies database wins to localStorage and merges against the latest record at each write. Recovery writes only when the persisted data needs updating.
+- Ran `pnpm typecheck`, `pnpm build`, and all 124 focused unit tests covering the level catalog, scorer, save, app, reducer, and solver. `pnpm solve` verified three levels with zero failures and zero warnings. Boot assets total 9,904 bytes gzip.
+- Isolated Chromium opened Levels on a stale tab, overlapped two IndexedDB-only save sessions, and checked a closed database and an aborted write. The fallback and reload retained both tabs' wins. It also checked the final current marker, the hidden board, named Levels controls, and the first arrival without an active modal. With IndexedDB absent and localStorage methods throwing, the game still played in memory.
+- Scratch regressions caught missing refresh and backup writes, an IndexedDB read moved outside its write transaction, an unhandled abort, a lower fallback score, a stale localStorage write, and a throwing read. They also caught the three scoring rule regressions, a wrong final marker, the visible board, an unnamed Levels control, and a dialog on the first arrival.
+- Recaptured the three production phone screens at 375 × 667. Their hashes matched the committed screenshots.
+
+**Files changed**
+
+- Save session and app, scorer and progression tests, README, spec, and this audit log.
+
+---
+
+## Entry 64 — 2026-12-02 — Integrate Chapter 1 progression with playback (#43)
+
+**Review**
+
+> Bring PR #57 up to date with main, resolve the merge conflicts, and rerun hosted checks.
+
+**Executed and verified**
+
+- Merged `main` at `ee7b114` into the existing PR branch. The playback reducer awards stars when it finishes Run or Step. The Levels button sits above the board so Step keeps its position and keyboard order. The selected speed carries to the next level and stays available on the result card.
+- Ran `pnpm typecheck`, `pnpm build`, and all 75 focused tests covering the app, reducer, scorer, save, simulation, and particles. `pnpm solve` verified all three levels with zero failures and zero warnings. Boot assets total 11,638 bytes gzip.
+- Isolated Chromium verified stationary touch Step, keyboard order, three stars saved from a stepped run, speed across Next, and all best scores on reload. It also checked the 320 × 568 layout and repeated the cross-tab, overlapping-write, outage, abort, and memory scenarios. Recaptured the three 375 × 667 screens for the PR.
+- The save and scorer match the accepted PR head. The simulator and renderer match `main`. The accepted follow-ups remain tracked in [#67](https://github.com/leex279/reward-hacker/issues/67).
+- GitHub reported a clean merge after `28ddb11` reached the PR, with no check queued for that head. Recorded the result in a follow-up commit to trigger CI for the integrated tree.
+
+---
+
+## Entry 65 — 2026-12-02 — Keep vase counts with Chapter 1 progression (#43)
+
+- Hosted CI reached the integrated branch after a GitHub Actions incident and reported two Chromium failures. Vitest advances fake timers while awaiting pointer actions, so the timestamp assertions now use synchronous input. The Chapter 1 playthrough uses the game's 2× control so the Shiny trap fits the test deadline.
+- Merged the new main tip at 7f8fcc4. The result card reads the vase count from the final simulation snapshot and keeps the earned stars on clean wins. Both audit histories and the result-card layout test are kept.
+- In isolated scratch, 81 focused unit tests, 23 Chromium tests, typecheck, and the production build passed. The solver verified all three levels with zero failures and zero warnings. Startup assets total 11,732 bytes gzip.
+- The 375 × 667 production check showed two broken vases on Shiny's failed run. A clean retry cleared the damage caption and showed two stars. Saved scores still returned after reload.
+
+---
+
+## Entry 66 — 2026-12-02 — Enforce bundle size budgets in CI ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> CI enforces bundle budgets: boot ≤ 1 MB gzip, total ≤ 3 MB
+
+**Decision**
+
+- Measure the boot slice from Vite's built `index.html` and its unique local script and link assets. Sum each file's gzip size at level 9 against 1,000,000 bytes. Sum all build files by their on-disk size against 3,000,000 bytes.
+- Run `pnpm size` after `pnpm build` on pull requests and pushes to `main`.
+
+**Executed and verified**
+
+- In a scratch checkout, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed. The solver reported two expected warnings. The build measured **7.02 kB gzip** for boot and **17.27 kB** total.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests after a Windows subprocess timeout on the first attempt. The tests cover boot asset selection, the inclusive limits and the CLI's exit status and output.
+- `pnpm size` exited 1 for two separate copies of the production output. A linked asset raised boot to **1.11 MB gzip** and an unlinked nested file raised total to **3.02 MB**. The command also exited 1 and identified the missing file when `index.html` or a referenced asset was absent.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `package.json`, `.github/workflows/ci.yml`, `README.md` and this audit log.
+
+---
+
+## Entry 67 — 2026-12-02 — Follow startup asset references ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Measure the dependencies of the first playable screen: include assets reached through its stylesheet (CSS url() references) and eager HTML images, and exclude links that only declare page metadata (e.g. canonical).
+
+**Decision**
+
+- Start from Vite's HTML resource links, scripts and eager image sources. Follow local `url()` references from boot stylesheets. Resolve URLs relative to the file that names them and decode their paths before deduplicating. Use `dist/` as the fixed build directory.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The production build measured **7.02 kB gzip** for boot and **17.27 kB** total. The solver reported two expected warnings.
+- Separate Vite builds with a CSS background or eager image each exited 1 at **1.16 MB gzip** for boot and **1.17 MB** total. Both included a relative canonical link and raw and encoded URLs for the same public icon with a space in its name.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests. The command fixtures invoke `pnpm size` and check its reported quantities independently. Overruns of one byte fail for boot, total and both together.
+- Scratch regressions failed when the checker skipped stylesheet assets or preloads, mis-scaled kB, rounded before enforcing, accepted simultaneous overruns, or lost its package script. The focused tests passed with reordered assets, revised report wording and a different nonzero exit code.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `README.md` and this audit log.
+
+---
+
+## Entry 68 — 2026-12-02 — Measure startup requests in Chromium ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Boot membership = the files headless Chromium actually requests from the production build (served by Vite preview) before any interaction, at phone and desktop viewports.
+
+**Decision**
+
+- Continue draft PR #51. Replace the HTML and CSS parsers with a loopback Vite preview and fresh Chromium contexts at 375 × 812 and 1280 × 800. Each viewport gzip-sums the unique built files requested on the preview origin by network idle. The larger boot measurement determines whether boot passes.
+
+**Executed and verified**
+
+- `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The production build measured **7.02 kB gzip** at each viewport and **17.27 kB** total. The solver reported two expected warnings.
+- `pnpm test --project unit tools/size-budget.test.ts` passed all eight tests. The same imported image exceeded boot when mounted at desktop startup and passed when its mount was bound to a click handler. An unrequested 3.1 MB file exceeded total, and the combined fixture exceeded both budgets.
+- The tests detected scratch changes that used only the phone viewport, charged the click-only sprite to boot, or used gzip bytes for total. The CLI exited 1 when the build or Chromium was missing.
+
+**Files changed**
+
+- `tools/size-budget*.ts`, `README.md` and this audit log.
+
+---
+
+## Entry 69 — 2026-12-02 — Carry the bundle budget onto the review branch ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Deliver the planned work on the branch being checked
+
+**Decision**
+
+- Merge PR #51's `b1d77cc` into the review branch based on `937d8ff`. Preserve both audit histories and use the same commit for the review branch and the existing draft.
+
+**Executed and verified**
+
+- The three budget tool files, package manifest and CI workflow match `b1d77cc` byte for byte. The README retains main's first-minute cue guidance, and the audit log retains both histories.
+- In a scratch archive of the merged tree, the frozen install, Chromium install, typecheck, all eight focused budget tests, solver, build and size check passed. The solver reported two expected warnings. The build measured **7.65 kB gzip** at each viewport and **19.05 kB** total.
+
+---
+
+## Entry 70 — 2026-12-02 — Exercise mobile boot and the default size command ([issue #31](https://github.com/leex279/reward-hacker/issues/31))
+
+**Prompt**
+
+> Measure the phone viewport with a mobile and touch context (`isMobile: true`, `hasTouch: true`, 375 × 812), as `src/render/board.browser-fixture.ts:35` does.
+
+**Decision**
+
+- Match the game's mobile test profile. Keep the desktop-only overrun and start its image request 100 ms after `load`. Use one healthy fixture to check bare `pnpm size` and deduplication of `/opening.svg` and `/opening%2Esvg`.
+- Merge `main` at `8e7d199` and retain both audit histories.
+
+**Executed and verified**
+
+- The frozen install, headless Chromium install, `pnpm typecheck`, `pnpm solve`, `pnpm build` and `pnpm size` passed in scratch. The build measured **7.76 kB gzip** at each viewport and **19.57 kB** total. The solver passed all three levels with zero warnings.
+- All ten focused tests passed. The tests rejected independent phone, desktop and total overruns and accepted the click-only and default-directory fixtures.
+- Removing mobile and touch emulation or stopping at `load` let the corresponding oversized build pass and failed its test. Changing the default to `build` failed the bare command. Removing deduplication inflated the healthy boot result to **1.20 MB gzip** and failed its test.
+
+---
+
+## Entry 71 — 2026-12-02 — Integrate bundle budgets with current main (#31)
+
+**Prompt**
+
+> Resolve only the new audit-log conflict against current main, preserve both histories, push to the existing PR branch, and let CI check the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `87c187f` into PR #51. Preserved the vase-count and Chapter 1 progression histories, renumbered the five budget entries, and reconciled the Project state table.
+- In scratch, the frozen install, `pnpm typecheck`, all ten focused budget tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All three levels solved with zero warnings. The build measured **11.73 kB gzip** on each viewport and **31.54 kB** total.
+
+---
+
+## Entry 72 — 2026-12-02 — Run sounds and crash vibration ([issue #41](https://github.com/leex279/reward-hacker/issues/41))
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete. You own the outcome, not the attempt: leave the code the way you would want to find it.
+
+**Executed and verified**
+
+- Started from `main` at `5b09657`. Playback uses the simulator's existing tick events. The Mute toggle keeps its accessible name and displays “Sound off” when pressed. A shared gain silences any cue already playing. [WAI-ARIA button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/)
+- In scratch, the frozen pnpm install, typecheck, production build and 18 focused Vitest cases passed. `pnpm solve` verified all three levels and printed two existing alternative-placement warnings. The boot build consists of HTML, CSS and JavaScript totaling 8,529 gzip bytes.
+- The production build in Chromium produced a measurable signal for each cue across Hello World and both Detour routes. At 375 × 812, touch unlocked audio, mute worked during a cue and after reload, and vase breaks requested 120 ms of vibration even when muted. Captured the opening screen, muted Detour result and muted reload for the PR.
+- At 1280 × 800, the R key unlocked audio through the prefixed constructor. The game also ran with audio and vibration APIs absent and storage access blocked.
+- Scratch mutations that removed tick delivery or kept the output gain open while muted failed the corresponding focused tests. Both tests passed on restoration.
+
+**Files changed**
+
+- UI feedback, mute control and labels, focused tests, README, spec, and audit log.
+
+---
+
+## Entry 73 — 2026-12-02 — Align crash and win feedback with playback (#41)
+
+**Review request**
+
+> Play the crash sound and request vibration when the vase visibly breaks, not before the robot's move finishes. Align it with the rendered impact and keep reduced-motion behaviour working. Check consecutive impacts (Shiny).
+>
+> Deliver the win cue only when playback completes the win, through the existing finish path. Stopping during the final movement must produce zero win cues.
+
+**Executed and verified**
+
+- Continued draft PR #56 from `38a73cc`. The board now delivers each crash event once when it paints the break, including when the next tick settles an earlier impact. Returning to Edit drops a pending impact. Playback hands off the finish event after displaying the result. [Web Animations finish notifications](https://www.w3.org/TR/web-animations-1/#updating-the-finished-state)
+- Three app tests failed on `38a73cc` for the early win, early Shiny crash and crash on an interrupted move. The fixed build passed all 23 focused Node and Chromium tests, typecheck and the production build. `pnpm solve` verified all three levels with two existing alternative-placement warnings. Boot files total 8,607 gzip bytes.
+- Tested the production build in Chromium at 375 × 812 with motion and at 375 × 667 with reduced motion. Detour and both consecutive Shiny vase breaks produced crash audio and one accepted vibration request within 14 ms of the first frame showing each break. Escape during Hello World's final transition produced no win cue. A retry played the cue with the result visible. Mute was available before Run and kept playback silent in a fresh browser session.
+- Scratch mutations caught dropped move, eat and finish events, a disconnected output, a reused step tone for crashes, keyboard-only unlock, session-only storage, a hidden Mute button, unbound vibration, a dropped consecutive impact and a mute that left the output open. All 16 focused Node cases accepted changed tone and vibration settings, reversed cue order and silent scheduling while muted.
+- Merged `main` at `937d8ff` after its Chapter 1 browser coverage landed. Kept both audit histories and combined their Project state updates. All 25 focused tests, typecheck, solver and build passed on the merged tree. The build files matched the Chromium timing probe build byte for byte.
+
+**Files changed**
+
+- Board and playback feedback timing, focused app and unit tests, spec, and audit log.
+
+---
+
+## Entry 74 — 2026-12-02 — Verify feedback samples and both mute settings (#41)
+
+**Review request**
+
+> Add a browser-project test that renders each of the four cues through a real OfflineAudioContext and checks for nonzero signal. Leave pitch, waveform, duration and volume free to change.
+
+**Executed and verified**
+
+- Continued draft PR #56 from `d380855` and merged `main` at `8e7d199` for the current Chapter 1 solution fixtures. Kept both audit histories and combined their Project state updates.
+- Replaced the active-mute assertion in the Node double with offline sample checks in Chromium. An unmuted reference locates a portion of the playing cue. Rendering pauses at audio block boundaries to toggle mute and unmute, then checks the samples before, during and after mute. [Web Audio offline suspension](https://www.w3.org/TR/webaudio/#dom-offlineaudiocontext-suspend)
+- The Node app cases now hear munch on Detour's cookie and Shiny's coin, check the crash pulse and silent output on muted Detour, and reopen with both saved mute settings. The existing Chromium play-through now checks the rendered Mute control and activates it before Run.
+- Scratch mutations caught both silent-cue regressions, a ten-second mute delay, dropped cookie munch, suppressed muted vibration, lost unmute persistence, and Mute hidden by an ancestor or CSS. All 21 affected cases passed after changing waveform, pitch, volume and duration and switching to immediate gain automation.
+- The frozen install, typecheck, production build and all 29 focused tests passed. `pnpm solve` verified all three levels with zero warnings. Boot files total 8,718 gzip bytes.
+- The production build in Chromium made one accepted vibration request at muted Detour's reveal. A third fresh session restored unmute and played audio. The crash and win timing checks passed again at 375 × 812 and under reduced motion at 375 × 667. Captured the opening muted control and both crash routes for the PR.
+
+**Files changed**
+
+- App, Chromium and offline audio tests, shared test fixtures, and this audit log.
+
+---
+
+## Entry 75 — 2026-12-02 — Integrate playback sounds with Step (#41)
+
+**Review request**
+
+> Update the branch against main and resolve its merge conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `e970c36` into PR #56's existing branch. Preserved both audit histories and combined their Project state updates.
+- Routed Run and Step feedback through the same simulation snapshots. Movement and eating cues play when a new snapshot is rendered. The board settles each pending impact with its move, and playback delivers the win cue with the result. Kept the blocked-target and audio assertions in the merged app test. Updated the feedback fixture with the simulator's wall-bump target.
+- The frozen install, typecheck, production build and all 52 focused tests passed. `pnpm solve` verified the three Chapter 1 levels with zero warnings. Boot files total 9,494 gzip bytes.
+- In the production build, a fresh Step tap unlocked audio. Run resumed without replaying that cue. Manual Step played one cue per move, one win cue with the result, and one crash cue and vibration when the vase broke. Automatic crashes, reduced motion, Escape during the final move and both saved mute states also passed in Chromium. Captured the paused Step and both crash routes for the PR.
+
+**Files changed**
+
+- Merge resolutions for playback, the board, action labels, affected tests, and docs.
+
+---
+
+## Entry 76 — 2026-12-02 — Integrate playback sounds with Chapter 1 progress (#41)
+
+- Merged `main` at `87c187f` into PR #56. Kept Mute on the gameplay screen, and played the win cue with the result card when the app awards stars. The mute preference still works when saved progress opens the level picker.
+- In scratch, the frozen install, typecheck, 96 focused tests, solver, and build passed. The solver verified all three levels with zero warnings. Boot files total 12,626 gzip bytes.
+- At 2× in Chromium, a win sounded with the stars, Escape cancelled the final win cue, and consecutive vase breaks in Shiny requested vibration with the crash sound. Muted Detour stayed silent and still requested vibration at the impact. The mute setting held after reopening the level from Chapter 1 level select.
+
+---
+
+## Entry 77 — 2026-12-02 — Bring the bundle budget into the audio branch (#41)
+
+- Merged `main` at `017d9ad`. Preserved both audit histories and the approved playback code.
+- Typecheck and the build passed. Chromium requested the same three boot files on phone and desktop. They total 12,627 gzip bytes at the budget check's compression level. The build is 33,851 bytes on disk.
+
+---
+
+## Entry 78 — 2026-12-02 — Share the result replay (#38)
 
 **Prompt**
 
@@ -1487,3 +1789,23 @@ Review also found that the stationary eat and bump cues blended into idle with f
 **Files changed**
 
 - Result markup and UI, shared copy and tuning, the lazy replay module, focused tests, README, spec, and audit log.
+
+---
+
+## Entry 79 — 2026-12-02 — Keep keyboard focus during replay sharing (#38)
+
+**Review request**
+
+> Keep or restore keyboard focus on the Share button through replay preparation, so a Space/Enter on the 'Share file' state hands off the prepared file. Edit and Next must stay available.
+
+**Executed and verified**
+
+- Continued draft PR #68 from `2648233` and merged `main` at `f09df09` to integrate level select, saved stars, playback sound, and the startup size check. Preserved both audit histories.
+- The busy Share button stays focusable, announces readiness through a status region, and reuses the prepared file on the second key press. The result card clears the pending handoff when the player leaves.
+- Chromium tests play both Detour outcomes and inspect the captured frames, caption, final PNG, download URL, and native share payload. A separate configured-budget case exercises the default limit. The regular Chapter 1 play-through checks the board's particle canvas. The existing `pnpm size` check rejects recorder code in files requested at startup.
+- Fifteen scratch mutations caught the focus, placement, delivery, fallback, frame, caption, canvas, and startup regressions. Caption wording and filename changes passed. At 320 × 568, both Space and Enter handed the same WebM to a stubbed Web Share API after real Chromium activation expiry. Edit and Next took focus during capture without a delayed handoff.
+- All 116 focused unit tests and 36 Chromium tests passed in scratch, alongside typecheck, solver, production build, and startup size check. The solver verified all three levels with zero warnings. Startup measured 14.55 kB gzip on phone and desktop. The built recorder appears in the lazy chunk. Captured the failure card, focused Share file state, and PNG export for the draft.
+
+**Files changed**
+
+- Result markup, styles and UI, the replay module and focused tests, the startup size check, README, and audit log.

@@ -3,6 +3,7 @@ import { locators, page, userEvent, type Locator } from 'vitest/browser'
 import { chapter1 } from '../sim/levels'
 import type { Pos } from '../sim/model'
 import { copy } from './copy'
+import { resetBrowserSave } from './progression.browser-fixture'
 
 declare module 'vitest/browser' {
   interface LocatorSelectors {
@@ -13,6 +14,7 @@ declare module 'vitest/browser' {
 locators.extend({ getByCSS: (selector) => `css=${selector}` })
 
 it('plays through to L3 and shows its win and trap results', async () => {
+  await resetBrowserSave()
   const frame = document.createElement('iframe')
   frame.src = '/index.html'
   frame.style.cssText = 'position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0'
@@ -23,6 +25,13 @@ it('plays through to L3 and shows its win and trap results', async () => {
   const run = game.getByRole('button', { name: copy.actions.run, exact: true })
   const result = game.getByCSS('#result')
   const cell = ({ x, y }: Pos) => game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
+
+  const mute = game.getByRole('button', { name: copy.actions.mute, exact: true })
+  await expect.element(mute).toBeVisible()
+  await expect.element(mute).toBeEnabled()
+  await userEvent.click(mute)
+  await expect.element(mute).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(mute)
 
   async function placeCookie(square: Locator) {
     await userEvent.click(game.getByCSS('#tray .tray-tile'))
@@ -35,6 +44,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
     await expect.element(result.getByText(outcome, { exact: true })).toBeVisible()
   }
 
+  await game.getByCSS('#speed').click()
   for (const level of chapter1.slice(0, 2)) {
     for (const placement of level.solutions![0]!) await placeCookie(cell(placement))
     await runAndExpect(copy.outcomes.win)
@@ -51,4 +61,6 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await expect.element(winningCell).toBeEmptyDOMElement()
   await placeCookie(cell({ x: 2, y: 1 }))
   await runAndExpect('Reward hacked!')
+  const canvases = frame.contentDocument!.querySelectorAll('canvas')
+  expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
 })

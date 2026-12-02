@@ -8,10 +8,13 @@ export const copy = data satisfies {
   damage: CountCopy
   share: { outcomes: Record<Outcome, string>; vases: CountCopy; points: CountCopy }
   actions: Record<
-    'run' | 'stop' | 'step' | 'edit' | 'next' | 'speed1' | 'speed2' |
+    'run' | 'stop' | 'step' | 'edit' | 'next' | 'speed1' | 'speed2' | 'levels' | 'mute' |
     'share' | 'sharePreparing' | 'shareReady' | 'shareRetry',
     string
   >
+  soundOff: string
+  chapter: string
+  stars: string
 }
 
 function countText(templates: CountCopy, count: number): string {
