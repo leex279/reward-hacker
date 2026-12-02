@@ -45,6 +45,8 @@ After a win, choose **Next level** to continue or **Levels** to see your best st
 
 Every 15 total stars unlocks a robot skin. Pick an unlocked skin under **Robot look** in Levels. The game remembers your choice after a reload. The three shipped levels award up to seven stars.
 
+Use **Mute** to turn playback sounds off or back on. The game remembers the setting. Breaking a vase vibrates on supported devices.
+
 ## Code and config
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.

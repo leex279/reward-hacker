@@ -78,13 +78,14 @@
   - Pointer and touch: tap a tray tile, then tap a cell, or drag. Tap a placed tile to pick it back up.
   - Keyboard: arrows to move the cursor, Space to place or remove, R to run or resume, S to step, Esc to stop, Z to undo. Tab to the speed button and press Space to change playback speed.
 - **Orientation:** responsive, portrait-first. Boards are at most 9 × 7 cells, and cells stay at least 40 px on a 375 px wide phone.
+- **Sound and haptics:** Playback sounds are synthesized with Web Audio after a player gesture. Moving and eating each have a cue. The crash cue and supported vibration arrive as the broken vase appears. A win sounds with the result. Mute is remembered across visits, and vibration still works while muted.
 
 ## 8. Budgets
 
 | Budget | Target | Note |
 | --- | --- | --- |
 | Boot slice (gzip) | ≤ 1 MB | Well under the KB default of 5 MB (D9) |
-| Total size | ≤ 3 MB | Including SFX (MP3) and sprites (SVG/WebP) |
+| Total size | ≤ 3 MB | Including shipped assets such as sprites (SVG/WebP) |
 | Time to first playable (throttled mobile) | < 3 s | |
 | FPS | 60 | iPhone 11-class / mid-range Android 2021 as minimum |
 | Memory ceiling on iPhone | < 150 MB | |
@@ -170,7 +171,7 @@ This is the same level as the playable concept demo in jelly (`game-development:
 
 ## 14. Architecture notes (for Phase 3)
 
-- **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` holds menus. An event bus connects sim events to render and audio (KB *Typed Event Bus*).
+- **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` manages playback and menus. Playback passes each tick's snapshot to the board and its events to sound and haptics.
 - **FSM for app state** (KB *Finite State Machine*): `Boot` loads progress and opens `LevelSelect` for returning players. A new player enters `Edit` on L1. From `LevelSelect`, picking a level enters `Edit`. `Edit ⇄ Running` supports Stop. A failed run opens `Result` and a solve opens `LevelComplete` on the same result card. Both offer Edit and Levels. A solve also offers Next level when the chapter has another level.
 - **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file. It warns with the placements for every stale solution declaration and gives the count of undeclared wins. A losing canonical solution or an illegal exploit placement fails the check.
 - **Tests:**

@@ -237,6 +237,10 @@ body {
   color: #fff;
 }
 
+#mute {
+  justify-self: center;
+}
+
 :where(#run).cue {
   outline: 3px solid #a5b4fc;
   animation: run-pulse 1.4s ease-in-out infinite;

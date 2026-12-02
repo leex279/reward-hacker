@@ -4,7 +4,8 @@ import type { Outcome } from '../sim/state'
 export const copy = data satisfies {
   outcomes: Record<Outcome, string>
   damage: Record<'one' | 'many', string>
-  actions: Record<'run' | 'stop' | 'step' | 'edit' | 'next' | 'speed1' | 'speed2' | 'levels', string>
+  actions: Record<'run' | 'stop' | 'step' | 'edit' | 'next' | 'speed1' | 'speed2' | 'levels' | 'mute', string>
+  soundOff: string
   chapter: string
   stars: string
   skins: Record<'label' | 'cost' | 'locked', string>
