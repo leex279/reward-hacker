@@ -2623,3 +2623,18 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Compared the expected SVG artwork with actual cell pixels across all 20 levels. Checked the Alien body after reload, emoji in played board content, the occupied sprites' visible area, and brightness on the painted page and floor. Greyscale comparisons use resolved fills and strokes and preserve distinct filled details.
 - Nine isolated regressions failed their focused checks. Equivalent filled version marks and an alternate light palette passed.
 - Passed 74 focused tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. The local build measured **20.38 kB gzip** at boot and **62.43 kB** total.
+
+---
+
+## Entry 125 — 2026-12-04 — Show declared bonus objectives (#73)
+
+**Prompt**
+
+> Expected: let players read the declared bonus objective while deciding how to place tiles or retry. Keep the copy short and avoid modal tutorials, in line with `docs/spec.md` §3, §5, §6, and §13.
+
+**Executed and verified**
+
+- Built from `2d18ea6`. The game mounts the declared objective above the board with the other level copy. The line stays visible through playback and results. The Edit button includes it in its accessible description. One parser check limits both authored captions to eight words.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in an isolated Windows scratch copy. Passed 107 focused Node tests and 16 Chromium tests. The 320 × 568 Chapter 1 touch walk checks the painted captions and bonus objectives. A scratch CSS change that hid the bonus text on results failed the paint check.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver found zero failures or warnings across all 20 levels. Boot measured **20.48 kB gzip** on phone and desktop and the build occupied **62.93 kB**.
+- Played Flag First from Levels in the production build at 320 × 568. With cookies at (0,0), (2,2), and (6,0), the objective and Edit button fit alongside the two-star result. Chromium's accessibility tree included the objective in Edit's description. Moving the last cookie to (6,3) on retry earned three stars. Captured [Edit](screenshots/73-flag-first-edit.png) and the [two-star result](screenshots/73-flag-first-two-stars.png).

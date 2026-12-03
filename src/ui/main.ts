@@ -10,7 +10,7 @@ import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { copy, damageLine, outcomeLine } from './copy'
+import { bonusLine, copy, damageLine, outcomeLine } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
@@ -20,6 +20,7 @@ const chapterList = document.getElementById('chapter-list')!
 const skinPicker = document.getElementById('skins')!
 const gamePanel = document.getElementById('game')!
 const caption = document.getElementById('caption')!
+const bonus = document.getElementById('bonus')!
 const playfield = document.getElementById('playfield')!
 const tray = document.getElementById('tray')!
 const ghostHand = document.getElementById('ghost-hand')!
@@ -140,6 +141,8 @@ function spriteSpan(id: string): HTMLSpanElement {
 
 function mountLevel(level: Level) {
   caption.textContent = level.caption
+  bonus.textContent = level.bonus === undefined ? '' : bonusLine(level.bonus.caption)
+  bonus.hidden = bonus.textContent === ''
   const skin = activeSkin(save.data).glyph
   const board = createBoard(
     playfield, level,

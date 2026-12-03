@@ -37,6 +37,12 @@ body {
   font-weight: 650;
 }
 
+.bonus {
+  margin: 0;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
 .game-heading {
   display: flex;
   align-items: center;

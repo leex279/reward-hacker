@@ -51,5 +51,6 @@
   "chapterCleared": "Chapter cleared",
   "locked": "Locked",
   "stars": "{n} of 3 stars",
+  "bonus": "Bonus: {caption}",
   "skins": { "label": "Robot look", "cost": "{n} stars", "locked": "Locked, {n} stars" }
 }
