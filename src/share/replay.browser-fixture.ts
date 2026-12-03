@@ -11,11 +11,12 @@ export async function downloadReplay(format: 'webm' | 'png'): Promise<File> {
   const share = await prepareReplay(detour, [{ tile: 'cookie', x: 3, y: 0 }])
   await share()
 
-  expect(createUrl).toHaveBeenCalledExactlyOnceWith(expect.any(File))
   expect(download).toHaveBeenCalledTimes(1)
-  const file = createUrl.mock.calls[0]![0] as File
   const anchor = download.mock.contexts[0] as HTMLAnchorElement
-  expect(anchor.href).toBe(createUrl.mock.results[0]!.value)
+  const index = createUrl.mock.results.findIndex(({ value }) => value === anchor.href)
+  expect(index).toBeGreaterThanOrEqual(0)
+  const file = createUrl.mock.calls[index]![0] as File
+  expect(file).toBeInstanceOf(File)
   expect(anchor.download.split('.').at(-1)).toBe(format)
   expect(file.type).toBe(format === 'webm' ? 'video/webm' : 'image/png')
   const header = new Uint8Array(await file.slice(0, 4).arrayBuffer())

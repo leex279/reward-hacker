@@ -3,11 +3,10 @@ import type {} from '@vitest/browser-playwright'
 import type { Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
-import { changedScreenshotPixels } from '../render/sprite.browser-fixture'
 import type { Placement } from '../sim/level'
 
 type ChapterLevel = { id: string; caption: string; solution: readonly Placement[] }
-type CampaignLevel = { id: string; name: string; artCells: readonly number[] }
+type CampaignLevel = { id: string; name: string; cells: readonly { sprite: string; badge: string }[] }
 type CampaignChapter = { levels: readonly CampaignLevel[]; mark: string }
 
 const viewport = { width: 320, height: 568 }
@@ -89,31 +88,42 @@ export async function playMobileChapter({ context, page }: BrowserCommandContext
 }
 
 async function assertSprites(game: Page, level: CampaignLevel) {
-  const text = await game.locator('#playfield, #playfield *, #tray, #tray *, #ghost-hand').evaluateAll((elements) =>
-    elements.flatMap((element) => [
-      element.textContent, getComputedStyle(element, '::before').content, getComputedStyle(element, '::after').content,
-    ]).join(' '),
-  )
-  assert.doesNotMatch(text, /\p{Extended_Pictographic}/u, `${level.id} contains an emoji`)
-
   const board = game.locator('#playfield .board')
-  const regions = await board.locator('.cell').evaluateAll((cells, indices) => {
+  const regions = await board.locator('.cell').evaluateAll((cells) => {
     const board = cells[0]!.parentElement!.getBoundingClientRect()
     // Sample within each cell to account for rounding when the browser crops the board.
-    return indices.map((index) => {
-      const { left, top, width, height } = cells[index]!.getBoundingClientRect()
+    return cells.map((cell) => {
+      const { left, top, width, height } = cell.getBoundingClientRect()
       return { x: Math.ceil(left - board.left) + 1, y: Math.ceil(top - board.top) + 1,
         width: Math.floor(width) - 3, height: Math.floor(height) - 3 }
     })
-  }, level.artCells)
-  const before = await board.screenshot({ scale: 'css' })
-  const after = await board.screenshot({ scale: 'css', style: '.cell { background-image: none !important }' })
-  const painted = await game.evaluate(changedScreenshotPixels, {
-    before: before.toString('base64'), after: after.toString('base64'), regions,
   })
-  for (const [index, pixels] of painted.entries()) {
-    assert.ok(pixels > 0, `${level.id} cell ${level.artCells[index]} must paint its sprite`)
-  }
+  const background = (url: string) => `{ background-image: ${url ? `url("${url}")` : 'none'} !important }`
+  const references = level.cells.map(({ sprite, badge }, index) => {
+    const cell = `.cell:nth-child(${index + 1})`
+    return `${cell} ${background(sprite)} ${cell}::before ${background(badge)}`
+  }).join('\n')
+  const capture = async (style?: string) => (await board.screenshot({ scale: 'css', style })).toString('base64')
+  const before = await capture()
+  const reference = await capture(references)
+  const blank = await capture('.cell, .cell::before { background-image: none !important }')
+  const { emoji, different, painted } = await game.evaluate(async ({ before, reference, blank, regions }) => {
+    const fixture = '/src/render/sprite.browser-fixture.ts'
+    const { changedScreenshotPixels, boardEmoji, renderedBoardText } =
+      await import(fixture) as typeof import('../render/sprite.browser-fixture')
+    return {
+      emoji: renderedBoardText().match(boardEmoji)?.[0],
+      different: await changedScreenshotPixels({ before, after: reference, regions }),
+      painted: await changedScreenshotPixels({ before, after: blank, regions }),
+    }
+  }, { before, reference, blank, regions })
+  assert.equal(emoji, undefined, `${level.id} contains an emoji`)
+  assert.equal(regions.length, level.cells.length, level.id)
+  level.cells.forEach(({ sprite, badge }, index) => {
+    if (!sprite && !badge) return
+    assert.equal(different[index], 0, `${level.id} cell ${index} must paint the expected sprite artwork`)
+    assert.ok(painted[index]! > 0, `${level.id} cell ${index} must paint its sprite`)
+  })
 }
 
 async function assertRobot(game: Page, mark: string, skin: string, id: string) {

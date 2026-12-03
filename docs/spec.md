@@ -39,7 +39,7 @@
 ## 4. Share / social hook
 
 - **What players share:**
-  1. The result replay. "Share replay" exports a WebM with an outcome caption such as "My robot broke 3 vases for 1 point". If recording is unavailable or the video exceeds the size limit, it exports a captioned PNG of the final board. Both formats use the board's SVG tiles and the played robot's skin and version mark. The browser shares the file or downloads it.
+  1. The result replay. "Share replay" exports a WebM with an outcome caption such as "My robot broke 3 vases for 1 point". If recording is unavailable, produces no decodable frame, or exceeds the size limit, it exports a captioned PNG of the final board. Both formats use the board's SVG tiles and the played robot's skin and version mark. The browser shares the file or downloads it.
   2. The v1.1 daily share card as emoji text:
      ```
      Reward Hacker #142 🤖

@@ -6,13 +6,32 @@ import { loadSpriteImages, robotSprites } from './sprites'
 
 async function neutralPaint(image: HTMLImageElement): Promise<HTMLImageElement> {
   const source = await (await fetch(image.src)).text()
-  const document = new DOMParser().parseFromString(source, 'image/svg+xml')
-  for (const [attribute, ink] of [['fill', '#fff'], ['stroke', '#172554']] as const) {
-    for (const element of document.querySelectorAll(`[${attribute}]:not([${attribute}="none"])`)) {
-      element.setAttribute(attribute, ink)
-    }
+  const parsed = new DOMParser().parseFromString(source, 'image/svg+xml')
+  const svg = document.importNode(parsed.documentElement, true)
+  const host = document.createElement('div')
+  host.hidden = true
+  host.append(svg)
+  document.body.append(host)
+  const paints = Array.from(svg.querySelectorAll<SVGElement>('path, rect, circle, ellipse, polygon, polyline, line'), (shape) => {
+    const { fill, stroke } = getComputedStyle(shape)
+    return { shape, fill, stroke }
+  })
+  host.remove()
+
+  // Keep the boundaries between different inks, including filled details.
+  const shades = ['#fff', '#111', '#888', '#555', '#bbb']
+  const palette = new Map<string, string>()
+  function shade(paint: string) {
+    if (paint === 'none') return paint
+    const value = palette.get(paint) ?? shades[palette.size % shades.length]!
+    palette.set(paint, value)
+    return value
   }
-  const sourceWithNeutralPaint = new XMLSerializer().serializeToString(document.documentElement)
+  for (const { shape, fill, stroke } of paints) {
+    shape.style.setProperty('fill', shade(fill), 'important')
+    shape.style.setProperty('stroke', shade(stroke), 'important')
+  }
+  const sourceWithNeutralPaint = new XMLSerializer().serializeToString(svg)
   const url = URL.createObjectURL(new Blob([sourceWithNeutralPaint], { type: 'image/svg+xml' }))
   try {
     const neutral = new Image()

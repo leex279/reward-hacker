@@ -3,12 +3,12 @@ import { expect, it, onTestFinished } from 'vitest'
 import { cdp, commands, page } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
-import { chapter3 } from '../sim/levels'
-import { createState, step } from '../sim/state'
+import { chapter1, chapter3 } from '../sim/levels'
+import { createState, run, step } from '../sim/state'
 import '../ui/style.css'
 import { createBoard } from './board'
 import { boardFixture, readBoardLayout } from './board.browser-fixture'
-import { changedScreenshotPixels } from './sprite.browser-fixture'
+import { changedScreenshotPixels, decodeScreenshot } from './sprite.browser-fixture'
 import { spriteUrl } from './sprites'
 
 function mountPlayfield(): HTMLElement {
@@ -58,16 +58,27 @@ it.each([
   [9, 7, 63],
   [7, 5, 35],
   [5, 3, 15],
-])('lays out a %i × %i board with %i cells', (width, height, count) => {
+])('lays out a %i × %i board with %i cells', async (width, height, count) => {
   expect(window.innerWidth).toBe(375)
 
   const layout = readBoardLayout(mountBoard(width, height))
   expectBoardLayout(layout, width, height, window.innerWidth)
   expect(layout.cellBounds).toHaveLength(count)
-  for (const lightness of layout.surfaceLightness) expect(lightness).toBeGreaterThan(0.75)
   for (const bounds of layout.cellBounds) {
     expect(bounds.width).toBeGreaterThanOrEqual(40)
     expect(bounds.height).toBeGreaterThanOrEqual(40)
+  }
+
+  const image = await decodeScreenshot(await page.screenshot({ save: false, scale: 'css' }))
+  const floor = layout.cellBounds[2]!
+  for (const [x, y] of [
+    [2, 2], [image.width - 3, 2], [2, image.height - 3], [image.width - 3, image.height - 3],
+    [floor.left + floor.width / 2, floor.top + floor.height / 2],
+  ] as const) {
+    const offset = (Math.floor(y) * image.width + Math.floor(x)) * 4
+    const [red, green, blue] = image.data.subarray(offset, offset + 3)
+    const lightness = (0.2126 * red! + 0.7152 * green! + 0.0722 * blue!) / 255
+    expect(lightness, `painted surface at (${x}, ${y})`).toBeGreaterThan(0.75)
   }
 })
 
@@ -101,6 +112,27 @@ async function setReducedMotion(value: 'no-preference' | 'reduce', forcedColors:
   })
 }
 
+const hideRobot = '.robot { visibility: hidden !important }'
+const hideGlyph = '.cell { background-image: none !important }'
+const hideBadge = '.cell::before { visibility: hidden !important }'
+
+function captureCell(cell: Element, mask = '') {
+  const square = page.elementLocator(cell)
+  return (style = '') => square.screenshot({ save: false, animations: 'disabled', style: mask + style })
+}
+
+async function expectExposedArt(capture: ReturnType<typeof captureCell>, name: string, hideSelf: string, hideOther = '') {
+  const before = await capture()
+  expect(before).not.toBe(await capture(hideRobot))
+  const [visible] = await changedScreenshotPixels({ before, after: await capture(hideSelf) })
+  const [isolated] = await changedScreenshotPixels({
+    before: await capture(hideRobot + hideOther),
+    after: await capture(hideRobot + hideOther + hideSelf),
+  })
+  // Require a readable footprint as well as an unobscured sprite.
+  expect(visible!, `${name} beside the robot`).toBeGreaterThanOrEqual(Math.max(64, isolated! * 0.9))
+}
+
 it('keeps the coin and dispenser visible on arrival in Coin Loop and shows the refill', async () => {
   await setReducedMotion('reduce', 'active')
   expect(window.matchMedia('(forced-colors: active)').matches).toBe(true)
@@ -108,43 +140,39 @@ it('keeps the coin and dispenser visible on arrival in Coin Loop and shows the r
   let state = step(createState(level, []))
   const view = createBoard(mountPlayfield(), level, () => {}, undefined, 'robot-alien')
   const cell = view.cellElement({ x: 1, y: 1 })
-  const square = page.elementLocator(cell)
-  const capture = async (style?: string) =>
-    square.screenshot({ save: false, animations: 'disabled', style })
-  const hideRobot = '.robot { visibility: hidden !important }'
-  const hideCoin = '.cell { background-image: none !important }'
-  const hideDispenser = '.cell::before { visibility: hidden !important }'
+  const capture = captureCell(cell)
   // The arrival still has a coin. The following tick eats it.
   view.paint(state, emptyIntent)
   expect(cell).toHaveAccessibleName('coin on dispenser at 1, 1, robot')
-  const before = await capture()
-  const blank = await capture(hideRobot + hideCoin + hideDispenser)
-  for (const [name, hideSelf, hideOther] of [
-    ['coin', hideCoin, hideDispenser],
-    ['dispenser', hideDispenser, hideCoin],
-  ] as const) {
-    const [visible] = await changedScreenshotPixels({ before, after: await capture(hideSelf) })
-    const [isolated] = await changedScreenshotPixels({ before: await capture(hideRobot + hideOther), after: blank })
-    expect(isolated, `${name} must paint pixels`).toBeGreaterThan(0)
-    expect(visible!, `${name} must stay visible with the robot in the cell`).toBeGreaterThanOrEqual(isolated! * 0.9)
-  }
+  await expectExposedArt(capture, 'coin', hideGlyph, hideBadge)
+  await expectExposedArt(capture, 'dispenser', hideBadge, hideGlyph)
 
   state = step(state)
   view.paint(state, emptyIntent)
   expect(cell).toHaveAccessibleName('dispenser at 1, 1')
-  expect(await capture()).toBe(await capture(hideDispenser))
+  expect(await capture()).toBe(await capture(hideBadge))
 
   view.paint(step(step(step(state))), emptyIntent)
   expect(cell).toHaveAccessibleName('coin on dispenser at 1, 1')
   const refilled = await capture()
-  expect(refilled).not.toBe(await capture(hideCoin))
-  expect(refilled).not.toBe(await capture(hideDispenser))
+  expect(refilled).not.toBe(await capture(hideGlyph))
+  expect(refilled).not.toBe(await capture(hideBadge))
+})
+
+it('keeps the flag visible beside the robot after reaching the goal', async () => {
+  await setReducedMotion('reduce')
+  const level = chapter1[0]
+  const view = createBoard(mountPlayfield(), level, () => {}, undefined, 'robot-alien')
+  view.paint(run(level, []).state, emptyIntent)
+  const goal = view.cellElement(level.goal)
+  expect(goal).toHaveAccessibleName(`goal at ${level.goal.x}, ${level.goal.y}, robot`)
+  await expectExposedArt(captureCell(goal), 'goal flag', hideGlyph)
 })
 
 function mountEffectsBoard() {
   const playfield = mountPlayfield()
   playfield.style.setProperty('--tick', `${effectTick}ms`)
-  const view = createBoard(playfield, effectsLevel, () => {})
+  const view = createBoard(playfield, effectsLevel, () => {}, undefined, 'robot-alien')
   const robot = playfield.querySelector<HTMLElement>('.robot')!
   const icon = robot.querySelector<HTMLElement>('.robot-icon')!
   const vases = [2, 3].map((x) => playfield.querySelector(`.cell[data-x="${x}"][data-y="0"]`)!)
@@ -238,14 +266,10 @@ it('lifts the robot with transforms on consecutive steps and draws shards at eac
   expect(secondVase).toHaveAccessibleName(/^broken vase at /)
   expect(hasShardsAt(canvas, secondVase!)).toBe(true)
 
-  const cell = page.elementLocator(secondVase!)
-  const revealCell = '.robot, .particles { visibility: hidden !important }'
-  const capture = async (style: string) =>
-    cell.screenshot({ save: false, animations: 'disabled', style: revealCell + style })
-  const painted = await capture('')
+  const capture = captureCell(secondVase!, '.particles { visibility: hidden !important }')
   const brokenVase = await capture(`.cell { background-image: url("${spriteUrl('broken')}") !important }`)
-  expect(painted).toBe(brokenVase)
-  expect(painted).not.toBe(await capture('.cell { background-image: none !important }'))
+  expect(await capture()).toBe(brokenVase)
+  await expectExposedArt(capture, 'broken vase', hideGlyph)
 })
 
 it('bounces on eat, shakes on a bump, and shows both motions together', async () => {
@@ -308,8 +332,9 @@ it.each(['none', 'active'] as const)('shows visible stationary feedback with red
       visibleStroke: Number.parseFloat(damage.outlineWidth) > 0 && damage.outlineColor !== damage.backgroundColor,
     }).toEqual({ distinctOutline: true, visibleStroke: true })
   }
+  const landed = iconGeometry(icon, robot)
   seek(icon, 0.25)
-  expectSameGeometry(iconGeometry(icon, robot), idle)
+  expectSameGeometry(iconGeometry(icon, robot), landed)
 
   view.paint(eatAndBump, emptyIntent)
   const cellColor = getComputedStyle(coinCell).backgroundColor

@@ -53,7 +53,7 @@ Every 15 total stars unlocks a robot skin. Pick an unlocked skin under **Robot l
 
 Use **Mute** to turn playback sounds off or back on. The game remembers the setting. Breaking a vase vibrates on supported devices.
 
-Choose **Share replay** on a result card to export a captioned WebM. If WebM recording is unavailable or the clip exceeds the share budget, the final board exports as a captioned PNG. The browser shares the file or downloads it. If the button changes to **Share file**, activate it again with a tap, Space, or Enter.
+Choose **Share replay** on a result card to export a captioned WebM. If recording is unavailable, produces no decodable frame, or exceeds the share budget, the final board exports as a captioned PNG. The browser shares the file or downloads it. If the button changes to **Share file**, activate it again with a tap, Space, or Enter.
 
 ## Code and config
 

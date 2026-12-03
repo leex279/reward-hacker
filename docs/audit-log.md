@@ -2605,3 +2605,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Ran 11 isolated test variants. Nine regressions failed their focused checks, including the original overlap, a same-art recolour, hidden or wrong artwork, generated emoji, dark surfaces, and a displaced replay robot. Equivalent SVG encoding, attribute quotes, moved plates, and translated canvas draws passed.
 - Passed 72 focused tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels passed the solver with zero warnings. Boot measured **20.36 kB gzip** on phone and desktop and the build occupied **62.06 kB**.
 - Stepped onto the stocked dispenser in the production build with Alien at 375 × 812. The visible share of the coin's painted pixels rose from 14% to 100%. The following Step showed the spent dispenser.
+
+---
+
+## Entry 124 — 2026-12-03 — Keep occupied sprites readable and reject empty video exports (#39)
+
+**Review request**
+
+> Use one occupied-cell rule that makes room for artwork whenever the robot shares its cell with a visible glyph, for single sprites and stocked terrain alike.
+>
+> Make the export fall back to the captioned PNG when recording encodes no frames, or produce a playable clip.
+
+**Executed and verified**
+
+- Continued draft PR #83 from `0f0ebde`. The board applies its shared-cell layout whenever the occupied cell has a sprite. In Detour with Alien at 375 × 812, the broken vase and the flag each stayed visible at their settled steps.
+- Reproduced the 110-byte WebM with zero frames in full Windows Chromium 158.0.8127.18 with GPU canvas enabled. The exporter now waits for the browser to decode a frame within the existing WebM or PNG path. FFprobe decoded the captioned PNG handed off by that browser and six WebM frames handed off by Chromium Headless Shell.
+- Compared the expected SVG artwork with actual cell pixels across all 20 levels. Checked the Alien body after reload, emoji in played board content, the occupied sprites' visible area, and brightness on the painted page and floor. Greyscale comparisons use resolved fills and strokes and preserve distinct filled details.
+- Nine isolated regressions failed their focused checks. Equivalent filled version marks and an alternate light palette passed.
+- Passed 74 focused tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. The local build measured **20.38 kB gzip** at boot and **62.43 kB** total.

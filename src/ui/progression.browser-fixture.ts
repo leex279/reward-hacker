@@ -145,7 +145,7 @@ function chapterGroup(page: Page, id: Chapter['id']) {
     .and(page.getByRole('region', { name: copy.chapters[id].title, exact: true }))
 }
 
-export async function chooseRobotSkin(context: BrowserCommandContext) {
+export async function chooseRobotSkin(context: BrowserCommandContext, mark: string, body: string) {
   return inGame(context, async (phone, app) => {
     const game = await phone.newPage()
     await game.addInitScript(() => {
@@ -193,7 +193,15 @@ export async function chooseRobotSkin(context: BrowserCommandContext) {
     const restored = await selected.isVisible()
     const reloadedImage = await alienImage()
 
-    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored }
+    await openLevel(game, /^Shiny/)
+    const robot = game.locator('.robot-icon')
+    const played = await robot.screenshot({ animations: 'disabled' })
+    const capture = (bodyLayer: string) => robot.screenshot({
+      animations: 'disabled',
+      style: `.robot-icon { background-image: url("${mark}"), ${bodyLayer} !important }`,
+    })
+    const paintedAlien = played.equals(await capture(`url("${body}")`)) && !played.equals(await capture('none'))
+    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien }
   })
 }
 
@@ -439,7 +447,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    chooseRobotSkin(): ReturnType<typeof chooseRobotSkin>
+    chooseRobotSkin(mark: string, body: string): ReturnType<typeof chooseRobotSkin>
     playChapterProgression(): ReturnType<typeof playChapterProgression>
     playInTwoTabs(laterWins: SaveData['stars']): ReturnType<typeof playInTwoTabs>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>

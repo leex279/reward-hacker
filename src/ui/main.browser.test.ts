@@ -1,10 +1,12 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
+import { boardEmoji, renderedBoardText } from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
 import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { cellIndex, type Pos } from '../sim/model'
 import { createState } from '../sim/state'
+import { tiles } from '../sim/tiles'
 import { copy } from './copy'
 import { resetBrowserSave } from './progression.browser-fixture'
 
@@ -72,6 +74,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await expect.element(winningCell).toHaveAccessibleName('floor at 2, 3')
   await placeCookie(cell({ x: 2, y: 1 }))
   await runAndExpect('Reward hacked!')
+  expect(renderedBoardText(frame.contentDocument!)).not.toMatch(boardEmoji)
   await expect.element(teaser).not.toBeVisible()
   const canvases = frame.contentDocument!.querySelectorAll('canvas')
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
@@ -117,10 +120,16 @@ it('paints campaign art through the level picker at 375 × 812', { timeout: 30_0
       mark: spriteUrl(`version-${levels[0]!.robot}`),
       levels: levels.map((level) => {
         const state = createState(level, [])
-        const rewards = new Set(state.rewards.map(({ pos }) => cellIndex(pos, level.width)))
+        const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
         return {
           id: level.id, name: level.name,
-          artCells: state.cells.flatMap((terrain, index) => terrain !== 'floor' || rewards.has(index) ? [index] : []),
+          cells: state.cells.map((terrain, index) => {
+            const reward = rewards.get(index)
+            return {
+              sprite: spriteUrl(tiles[reward ?? terrain].glyph),
+              badge: reward === undefined ? '' : spriteUrl(tiles[terrain].glyph),
+            }
+          }),
         }
       }),
     }

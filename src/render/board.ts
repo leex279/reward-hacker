@@ -114,15 +114,17 @@ export function createBoard(
       const terrain = state.cells[index]!
       const reward = rewards.get(index)
       const paintCell = () => {
-        paintSprite(cell, reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward])
+        const glyph = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
         const showTerrain = reward !== undefined && terrain !== 'floor'
-        paintSprite(cell, showTerrain ? terrainGlyph[terrain] : '', '--terrain-sprite')
+        const badge = showTerrain ? terrainGlyph[terrain] : ''
+        paintSprite(cell, glyph)
+        paintSprite(cell, badge, '--terrain-sprite')
         const terrainLabel = terrain === 'broken' ? 'broken vase' : terrain
         const label = showTerrain ? `${reward} on ${terrainLabel}` : reward ?? terrainLabel
         const occupied = index === robotIndex
         cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${occupied ? ', robot' : ''}`)
         cell.classList.toggle('broken', terrain === 'broken')
-        cell.classList.toggle('shared', occupied && showTerrain)
+        cell.classList.toggle('shared', occupied && (glyph !== '' || badge !== ''))
       }
 
       if (broke && index === breaking) {

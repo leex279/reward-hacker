@@ -184,6 +184,25 @@ it('downloads the final PNG when recording is unavailable and native sharing rej
     .toEqual(new Set([`${detour.goal.x},${detour.goal.y}`]))
 })
 
+it('downloads a PNG when the recorder returns a WebM header without frames', async () => {
+  class HeaderOnlyRecorder extends EventTarget {
+    static isTypeSupported = () => true
+    state = 'inactive'
+
+    start() { this.state = 'recording' }
+
+    stop() {
+      this.state = 'inactive'
+      const header = Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3, 0x87, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d)
+      const data = new Blob([header], { type: 'video/webm' })
+      this.dispatchEvent(new BlobEvent('dataavailable', { data }))
+      this.dispatchEvent(new Event('stop'))
+    }
+  }
+  vi.stubGlobal('MediaRecorder', HeaderOnlyRecorder)
+  await downloadReplay('png')
+})
+
 it('paints the dispenser beside its coin in the PNG replay', async () => {
   vi.stubGlobal('MediaRecorder', undefined)
   const level = chapter3[2]

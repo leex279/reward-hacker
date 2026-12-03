@@ -14,15 +14,6 @@ export function readBoardLayout(board: Element) {
     return { left, top, right, width, height }
   })
   const { clientWidth, scrollWidth } = document.documentElement
-  const swatch = new OffscreenCanvas(1, 1).getContext('2d')!
-  swatch.fillStyle = '#fff'
-  swatch.fillRect(0, 0, 1, 1)
-  const surfaceLightness = [document.body, board, board.querySelector('.cell')!].map((surface) => {
-    swatch.fillStyle = getComputedStyle(surface).backgroundColor
-    swatch.fillRect(0, 0, 1, 1)
-    const [red, green, blue] = swatch.getImageData(0, 0, 1, 1).data
-    return (0.2126 * red! + 0.7152 * green! + 0.0722 * blue!) / 255
-  })
   return {
     gridTemplateColumns,
     gridTemplateRows,
@@ -30,7 +21,6 @@ export function readBoardLayout(board: Element) {
     clientWidth,
     scrollWidth,
     visualWidth: window.visualViewport?.width,
-    surfaceLightness,
   }
 }
 

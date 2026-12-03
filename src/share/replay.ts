@@ -73,6 +73,28 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+async function hasVideoFrame(blob: Blob): Promise<boolean> {
+  const video = document.createElement('video')
+  const url = URL.createObjectURL(blob)
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  try {
+    // A recorder can finish with container metadata and no decodable frames.
+    return await new Promise<boolean>((resolve) => {
+      video.onloadeddata = () => resolve(true)
+      video.onerror = () => resolve(false)
+      video.preload = 'auto'
+      timeout = setTimeout(() => resolve(false), 2000)
+      video.src = url
+    })
+  } finally {
+    clearTimeout(timeout)
+    video.onloadeddata = video.onerror = null
+    video.removeAttribute('src')
+    video.load()
+    URL.revokeObjectURL(url)
+  }
+}
+
 async function recordWebM(
   canvas: HTMLCanvasElement,
   frames: readonly SimState[],
@@ -151,7 +173,7 @@ export async function prepareReplay(
   const paint = (state: SimState) => drawFrame(ctx, state, caption, robot, images)
 
   let blob = await recordWebM(canvas, frames, paint).catch(() => undefined)
-  if (blob === undefined || blob.size === 0 || blob.size > tuning.shareMaxBytes) {
+  if (blob === undefined || blob.size === 0 || blob.size > tuning.shareMaxBytes || !await hasVideoFrame(blob)) {
     paint(final)
     blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((image) => {
