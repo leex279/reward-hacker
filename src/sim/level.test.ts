@@ -131,23 +131,26 @@ describe('shared tuning.json', () => {
     vi.resetModules()
   })
 
-  it('loads the simulation timing alongside an animation field', async () => {
+  it('loads timing and the share budget alongside an animation field', async () => {
     vi.doMock('../../config/tuning.json', () => ({
-      default: { maxTicks: 3, tickMs: 125, moveAnimationMs: 180 },
+      default: { maxTicks: 3, tickMs: 125, shareMaxBytes: 987, moveAnimationMs: 180 },
     }))
 
     const { chapter1, tuning } = await import('./levels')
     const { run } = await import('./state')
 
-    expect(tuning).toEqual({ maxTicks: 3, tickMs: 125 })
+    expect(tuning).toEqual({ maxTicks: 3, tickMs: 125, shareMaxBytes: 987 })
     const { state, log } = run(chapter1[0], [])
     expect(state).toMatchObject({ tick: 3, maxTicks: 3, status: 'infinite_loop' })
     expect(log.at(-1)).toEqual({ type: 'finished', tick: 3, outcome: 'infinite_loop' })
   })
 
   it.each([
-    { maxTicks: 0, tickMs: 250 },
-    { maxTicks: 200, tickMs: 1.5 },
+    { maxTicks: 0, tickMs: 250, shareMaxBytes: 987 },
+    { maxTicks: 200, tickMs: 1.5, shareMaxBytes: 987 },
+    { maxTicks: 200, tickMs: 250, shareMaxBytes: 0 },
+    { maxTicks: 200, tickMs: 250, shareMaxBytes: 1.5 },
+    { maxTicks: 200, tickMs: 250 },
   ])('rejects invalid tuning %j when loading the simulator', async (config) => {
     vi.doMock('../../config/tuning.json', () => ({ default: config }))
     const { LevelError: ImportedLevelError } = await import('./level')

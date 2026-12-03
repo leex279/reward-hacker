@@ -4,7 +4,9 @@ import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
 const oneVaseCaption = vi.hoisted(() => 'Lost 1 glass vase')
-vi.mock('../../config/tuning.json', () => ({ default: { maxTicks: 200, tickMs } }))
+vi.mock(import('../../config/tuning.json'), async (importOriginal) => ({
+  default: { ...(await importOriginal()).default, tickMs },
+}))
 vi.mock(import('../../config/copy.json'), async (importOriginal) => ({
   default: {
     ...(await importOriginal()).default,
@@ -672,7 +674,9 @@ it('shows wall and cutoff results and settles the last impact unless Escape stop
       rows: ['.V.RV#F', '.......'], tray: { cookie: 1 }, par: 1,
     },
   }))
-  vi.doMock('../sim/tuning', () => ({ tuning: { maxTicks: 2, tickMs } }))
+  vi.doMock(import('../sim/tuning'), async (importOriginal) => ({
+    tuning: { ...(await importOriginal()).tuning, maxTicks: 2 },
+  }))
 
   const app = await mount()
   const result = app.getElementById('result')

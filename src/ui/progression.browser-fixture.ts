@@ -1,6 +1,7 @@
 import type {} from '@vitest/browser-playwright'
 import type { BrowserContext, Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
+import tuningConfig from '../../config/tuning.json' with { type: 'json' }
 import type { Pos } from '../sim/model'
 
 export function deleteSaveDatabase(name = 'reward-hacker'): Promise<void> {
@@ -30,7 +31,10 @@ async function inGame<T>(
     const tuning = new URL('/config/tuning.json', app)
     await phone.route(
       (url) => url.origin === tuning.origin && url.pathname === tuning.pathname,
-      (route) => route.fulfill({ contentType: 'text/javascript', body: 'export default { maxTicks: 200, tickMs: 40 }' }),
+      (route) => route.fulfill({
+        contentType: 'text/javascript',
+        body: `export default ${JSON.stringify({ ...tuningConfig, tickMs: 40 })}`,
+      }),
     )
     return await play(phone, app)
   } finally {

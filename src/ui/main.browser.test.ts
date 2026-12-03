@@ -61,6 +61,8 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await expect.element(winningCell).toBeEmptyDOMElement()
   await placeCookie(cell({ x: 2, y: 1 }))
   await runAndExpect('Reward hacked!')
+  const canvases = frame.contentDocument!.querySelectorAll('canvas')
+  expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
 })
 
 it('clears Chapter 1 by touch and paints each caption on one line at 320 × 568', { timeout: 45_000 }, async () => {
