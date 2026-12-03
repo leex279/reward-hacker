@@ -98,11 +98,12 @@ skinPicker.replaceChildren(...skinEntries.map(({ button }) => button))
 
 function mountLevel(level: Level) {
   caption.textContent = level.caption
+  const robotGlyph = activeSkin(save.data).glyph
   const board = createBoard(
     playfield, level,
     (pos) => dispatch({ type: 'toggle', pos }),
     (impact) => feedback.play([impact]),
-    activeSkin(save.data).glyph,
+    robotGlyph,
   )
 
   const trayButtons = trayKinds(level).map((tile) => {
@@ -118,7 +119,7 @@ function mountLevel(level: Level) {
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
   tray.hidden = trayButtons.length === 0
-  return { level, board, trayButtons, handPlayed: false }
+  return { level, board, robotGlyph, trayButtons, handPlayed: false }
 }
 
 function center(element: HTMLElement): string {
@@ -317,7 +318,7 @@ bindButton(speedButton, () => dispatch({ type: 'toggleSpeed' }))
 shareButton.addEventListener('click', async () => {
   if (game.outcome === undefined || shareButton.getAttribute('aria-disabled') === 'true') return
   const { sim, placements } = game
-  const { level } = view
+  const { level, robotGlyph } = view
   shareButton.setAttribute('aria-disabled', 'true')
 
   let label = copy.actions.share
@@ -326,7 +327,7 @@ shareButton.addEventListener('click', async () => {
     if (share === undefined) {
       shareButton.textContent = copy.actions.sharePreparing
       const { prepareReplay } = await import('../share/replay')
-      share = await prepareReplay(level, placements)
+      share = await prepareReplay(level, placements, robotGlyph)
       if (game.sim !== sim) return
       preparedShare = share
     }

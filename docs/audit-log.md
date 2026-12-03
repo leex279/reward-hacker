@@ -2324,3 +2324,17 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `313630d` after PR #68 landed. Kept both audit histories and both features in the shared files. The replay renderer's default glyph now comes from the skin catalog.
 - In isolated scratch, the frozen install, `pnpm typecheck`, 120 focused unit tests, 27 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All eight levels solved with zero warnings. Boot measured **15.59 kB gzip** on phone and desktop and **44.48 kB** total.
 - Played the production build at 375 × 667. Tapped Alien, reloaded, opened Shiny with Alien, and downloaded a replay PNG. All three phone captures matched the screenshots already posted on PR #71.
+
+---
+
+## Entry 107 — 2026-12-03 — Show the mounted robot skin in shared replays (#45)
+
+**Operator request**
+
+> Pass the active skin's glyph into prepareReplay and the frame renderer (src/share/replay.ts, src/ui/main.ts) and add one test with a non-Classic skin.
+
+**Executed and verified**
+
+- Continued PR #71 from `92c226b`. Saved the board's glyph on the mounted level and passed it to the shared frame renderer for WebM and PNG. The result-card test reproduced Classic in an Alien replay before the fix and checked Alien in both formats after it.
+- In isolated scratch, the frozen install, `pnpm typecheck`, 42 focused unit tests, 28 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All eight levels solved with zero warnings. Boot measured **15.60 kB gzip** on phone and desktop and **44.52 kB** total.
+- In production Chromium at 375 × 667, selected Alien, reloaded, and shared Hello World. The decoded WebM opening frame and PNG fallback both showed Alien in the [replay capture](screenshots/45-hello-world-alien-replay.png).
