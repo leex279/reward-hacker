@@ -120,6 +120,62 @@ function chapterGroup(page: Page, id: Chapter['id']) {
     .and(page.getByRole('region', { name: copy.chapters[id].title, exact: true }))
 }
 
+export async function chooseRobotSkin(context: BrowserCommandContext) {
+  return inGame(context, async (phone, app) => {
+    const game = await phone.newPage()
+    await game.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('Storage blocked', 'SecurityError') },
+      })
+    })
+    await game.goto(app.href)
+    await game.locator('#run').waitFor({ state: 'visible' })
+    await browserSave(game, 1, {
+      version: 1, progress: { current: 'ch1-02' },
+      stars: { 'ch1-01': 3, 'prior-1': 3, 'prior-2': 3, 'prior-3': 3, 'prior-4': 3 },
+      settings: { skin: 'classic' },
+    })
+    await game.reload()
+
+    const picker = game.locator('#skins')
+    const choices = picker.getByRole('button')
+    const alien = choices.filter({ hasText: '👾' })
+    const selected = alien.and(picker.locator('[aria-pressed="true"]'))
+    await alien.and(picker.locator('[aria-pressed="false"]')).waitFor({ state: 'visible' })
+    const enabled = await picker.locator('button:enabled').count()
+    const ghost = choices.filter({ hasText: '👻' })
+    const locked = await ghost.isDisabled()
+    const costVisible = await ghost.getByText(/\b30\b/).evaluate((cost) =>
+      cost.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    )
+
+    const classic = choices.filter({ hasText: '🤖' })
+    await game.emulateMedia({ forcedColors: 'active' })
+    async function alienImage() {
+      await chapterGroup(game, 'ch1').getByRole('button').last().focus()
+      await game.keyboard.press('Tab')
+      await classic.and(picker.locator(':focus-visible')).waitFor({ state: 'visible' })
+      return alien.screenshot({ animations: 'disabled' })
+    }
+
+    const unselectedImage = await alienImage()
+    await alien.tap()
+    await selected.waitFor({ state: 'visible' })
+    const stored = await browserSave(game)
+    // Reload clears Chromium's tap highlight before comparing the button images.
+    await game.reload()
+    await picker.waitFor({ state: 'visible' })
+    const restored = await selected.isVisible()
+    const reloadedImage = await alienImage()
+
+    await openLevel(game, /^Shiny/)
+    const glyph = await game.locator('.robot-icon').evaluate((icon) =>
+      icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? icon.textContent : null,
+    )
+    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, glyph }
+  })
+}
+
 export async function playChapterProgression(context: BrowserCommandContext) {
   return inGame(context, async (phone, app) => {
     const level = {
@@ -323,6 +379,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
+    chooseRobotSkin(): ReturnType<typeof chooseRobotSkin>
     playChapterProgression(): ReturnType<typeof playChapterProgression>
     playInTwoTabs(laterWins: SaveData['stars']): ReturnType<typeof playInTwoTabs>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>

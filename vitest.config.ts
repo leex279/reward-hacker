@@ -3,7 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import { measureMobileBoard } from './src/render/board.browser-fixture.ts'
 import { playMobileChapter } from './src/ui/chapter.browser-fixture.ts'
 import {
-  playChapterProgression, playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress,
+  chooseRobotSkin, playChapterProgression, playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress,
 } from './src/ui/progression.browser-fixture.ts'
 
 export default defineConfig({
@@ -27,6 +27,7 @@ export default defineConfig({
             viewport: { width: 375, height: 812 },
             commands: {
               measureMobileBoard,
+              chooseRobotSkin,
               playChapterProgression,
               playMobileChapter,
               playInTwoTabs,

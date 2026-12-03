@@ -82,10 +82,29 @@ function withStars(save: SaveData, earned: SaveData['stars'], levelIds: readonly
     : { ...save, stars, progress: { ...save.progress, current } }
 }
 
+function skinRevision(settings: JsonRecord): number {
+  const revision = settings.skinRevision
+  return typeof settings.skin === 'string' && typeof revision === 'number' && Number.isSafeInteger(revision) && revision > 0
+    ? revision
+    : 0
+}
+
+function hasNewerSkin(candidate: JsonRecord, current: JsonRecord): boolean {
+  const later = skinRevision(candidate)
+  const earlier = skinRevision(current)
+  // Independent tabs can pick in the same millisecond. Use the same winner in both stores.
+  return later > earlier || (later > 0 && later === earlier && String(candidate.skin) > String(current.skin))
+}
+
 function mergeSaves(preferred: SaveData, other: SaveData, levelIds: readonly string[]): SaveData {
   if (other.version > preferred.version) return mergeSaves(other, preferred, levelIds)
   const addsSettings = Object.keys(other.settings).some((key) => !Object.hasOwn(preferred.settings, key))
-  const save = addsSettings ? { ...preferred, settings: { ...other.settings, ...preferred.settings } } : preferred
+  const newerSkin = hasNewerSkin(other.settings, preferred.settings)
+    ? { skin: other.settings.skin, skinRevision: other.settings.skinRevision }
+    : undefined
+  const save = addsSettings || newerSkin
+    ? { ...preferred, settings: { ...other.settings, ...preferred.settings, ...newerSkin } }
+    : preferred
   return withStars(save, other.stars, levelIds)
 }
 
@@ -93,6 +112,7 @@ export interface SaveStore {
   readonly data: SaveData
   refresh(): Promise<void>
   recordStars(levelId: string, earned: EarnedStars): Promise<void>
+  setSkin(id: string): Promise<void>
 }
 
 type Update = (raw: unknown) => SaveData | undefined
@@ -200,9 +220,11 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
   async function refresh(): Promise<void> {
     const [indexedRaw, localRaw] = await Promise.all([read(indexed), read(local)])
     const stored = migrate(indexedRaw, levelIds)
-    const recovered = mergeSaves(stored, migrate(localRaw, levelIds), levelIds)
+    const backup = migrate(localRaw, levelIds)
+    const recovered = mergeSaves(stored, backup, levelIds)
     data = mergeSaves(recovered, data, levelIds)
-    if (indexed !== undefined && recovered !== stored) await commit()
+    if ((indexed !== undefined && recovered !== stored) ||
+        (local !== undefined && hasNewerSkin(data.settings, backup.settings))) await commit()
   }
 
   await refresh()
@@ -211,6 +233,11 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
     refresh,
     async recordStars(levelId, earned) {
       data = recordStars(data, levelId, earned, levelIds)
+      await commit()
+    },
+    async setSkin(id) {
+      const revision = Math.max(Date.now(), skinRevision(data.settings) + 1)
+      data = { ...data, settings: { ...data.settings, skin: id, skinRevision: revision } }
       await commit()
     },
   }

@@ -1,6 +1,8 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
+import { emptySave } from '../save/save'
+import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
@@ -202,4 +204,47 @@ it.each([
   expect(payload.text).toBe(shareCaption(state, outcome))
   expect(capture).toHaveBeenCalledTimes(1)
   expect(download).not.toHaveBeenCalled()
+})
+
+it('shares the mounted Alien skin in WebM and PNG', async () => {
+  const { app, controls, action, finishRun } = await mountGame()
+  const level = chapter1[0]
+  const stars = Object.fromEntries(chapter1.slice(0, 5).map(({ id }) => [id, 3]))
+  const levels = action(copy.actions.levels)
+  await expect.element(levels).toBeVisible()
+  app.localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(level.id), stars }))
+  await levels.click()
+  const alien = action('Alien')
+  await alien.click()
+  await expect.element(alien).toHaveAttribute('aria-pressed', 'true')
+  await controls.getByText(level.name, { exact: true }).click()
+  expect(app.document.querySelector('.robot-icon')?.textContent).toBe('👾')
+
+  const shareFile = vi.fn<(data: ShareData) => Promise<void>>().mockResolvedValue(undefined)
+  Object.defineProperties(app.navigator, {
+    share: { value: shareFile },
+    canShare: { value: () => true },
+    userActivation: { value: { isActive: true } },
+  })
+  const drawText = vi.spyOn(app.CanvasRenderingContext2D.prototype, 'fillText')
+  onTestFinished(() => drawText.mockRestore())
+
+  async function expectExport(type: string) {
+    await finishRun(level)
+    shareFile.mockClear()
+    drawText.mockClear()
+    await action(copy.actions.share).click()
+    await expect.element(action(copy.actions.share)).toBeEnabled()
+    expect(shareFile).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      files: [expect.objectContaining({ type })],
+    }))
+    const robotGlyphs = drawText.mock.calls.map(([glyph]) => glyph)
+      .filter((glyph) => skins.some((skin) => skin.glyph === glyph))
+    expect([...new Set(robotGlyphs)]).toEqual(['👾'])
+  }
+
+  await expectExport('video/webm')
+  await action(copy.actions.edit).click()
+  Object.defineProperty(app, 'MediaRecorder', { value: undefined })
+  await expectExport('image/png')
 })

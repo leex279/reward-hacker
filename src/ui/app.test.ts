@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import copy from '../../config/copy.json'
+import { skins } from '../save/skins'
 import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
@@ -514,6 +515,96 @@ it('scores the configured bonus and keeps the better result of a replay', async 
   expect(app.getElementById('stars-earned').textContent).toBe('★★☆')
   const reloaded = await mount()
   expect(levelEntries(reloaded)[0]!.children[1]!.textContent).toBe('★★★')
+})
+
+const thirtyStarScores = Array<number>(10).fill(3)
+
+function seedSkinSave(scores: readonly number[], skin = 'classic'): void {
+  const stars = Object.fromEntries(scores.map((score, index) => [`prior-${index}`, score]))
+  localStorage.setItem('reward-hacker:save', JSON.stringify({
+    version: 1, progress: { current: 'ch1-01' }, stars, settings: { skin },
+  }))
+}
+
+function skinButton(app: TestDocument, glyph: string): TestElement {
+  return app.getElementById('skins').children.find((button) => button.children[0]?.textContent === glyph)!
+}
+
+it.each([
+  { total: 14, scores: [3, 3, 2, 2, 2, 2], enabled: ['🤖'] },
+  { total: 30, scores: thirtyStarScores, enabled: ['🤖', '👾', '👻'] },
+])('offers the right picker buttons at $total earned stars', async ({ scores, enabled }) => {
+  seedSkinSave(scores)
+  const app = await mount()
+  expect(app.getElementById('levels').hidden).toBe(false)
+  expect(app.getElementById('skins').children.filter((button) => !button.disabled)
+    .map((button) => button.children[0]!.textContent)).toEqual(enabled)
+})
+
+it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 stars', async () => {
+  seedSkinSave([3, 3, 3, 3])
+  const app = await mount()
+  expect(skinButton(app, '👾').disabled).toBe(true)
+
+  app.spaceOn(levelEntries(app)[0]!)
+  app.click('run')
+  vi.runAllTimers()
+  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+  expect(app.getElementById('stars-earned').textContent).toBe('★★★')
+
+  app.click('result-levels')
+  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
+  expect(skinButton(app, '👾').disabled).toBe(false)
+})
+
+it('shows Ghost on the next board after selecting it at 30 stars', async () => {
+  seedSkinSave(thirtyStarScores)
+  const app = await mount()
+  expect(skinButton(app, '👻').attributes.get('aria-pressed')).toBe('false')
+
+  app.spaceOn(skinButton(app, '👻'))
+  await vi.waitFor(() => expect(skinButton(app, '👻').attributes.get('aria-pressed')).toBe('true'))
+  app.spaceOn(levelEntries(app)[0]!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  expect(app.robot.children[0]!.textContent).toBe('👻')
+})
+
+it.each([
+  { cookie: true, outcome: copy.outcomes.win, damage: 0, stars: 2 },
+  { cookie: false, outcome: copy.outcomes.broke_something, damage: 1, stars: 0 },
+])('replays Detour with the same route, damage and $outcome across skins', async ({ cookie, outcome, damage, stars }) => {
+  vi.doMock(import('../render/board'), { spy: true })
+  onTestFinished(() => vi.doUnmock('../render/board'))
+
+  const results = []
+  for (const { id, glyph } of skins) {
+    seedSkinSave(thirtyStarScores, id)
+    const app = await mount()
+    const detour = levelEntries(app).find((button) => button.children[0]?.textContent === 'Detour')!
+    app.spaceOn(detour)
+    expect(app.robot.children[0]!.textContent).toBe(glyph)
+    if (cookie) app.press(app.tile, app.cell(1, 0))
+
+    const { createBoard } = await import('../render/board')
+    const board = vi.mocked(createBoard).mock.results.at(-1)
+    if (board?.type !== 'return') throw new Error('Expected to open the Detour board')
+    const paint = vi.spyOn(board.value, 'paint')
+    app.click('run')
+    vi.runAllTimers()
+    expect(paint).toHaveBeenCalled()
+
+    const earned = app.getElementById('stars-earned')
+    expect(app.getElementById('result').hidden).toBe(false)
+    results.push({
+      route: paint.mock.calls.map(([snapshot]) => snapshot.robot.pos),
+      outcome: app.getElementById('outcome').textContent,
+      damage: paint.mock.lastCall![0].damage,
+      stars: earned.hidden ? 0 : [...earned.textContent].filter((star) => star === '★').length,
+    })
+  }
+  const [classic, ...variants] = results
+  expect(classic).toMatchObject({ outcome, damage, stars })
+  for (const variant of variants) expect(variant).toEqual(classic)
 })
 
 it('pauses auto play for one touch Step and resumes from that tick', async () => {
