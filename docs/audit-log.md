@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars, cosmetic robot skins and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars, cosmetic robot skins and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2437,3 +2437,47 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `3f4a0cc` after PR #69 landed. Kept the chapter groups, unlock and teaser behavior, skin picker, replay glyph, and both audit histories. Adapted the skin tests to find level buttons in the chapter groups and kept both browser commands registered.
 - In isolated scratch, the frozen install, `pnpm typecheck`, 80 focused unit tests, 29 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All eight levels solved with zero warnings. Boot measured **16.36 kB gzip** on phone and desktop and **46.95 kB** total.
 - At 375 × 812, selected Alien while Chapter 2 was locked, cleared Flag First, and downloaded the PNG replay with Alien visible. Reload restored Alien, the Chapter 1 clear badge, and the unlocked Pathfinder preview. Captured the [combined Levels screen](screenshots/45-levels-chapters-and-skin.png).
+
+---
+
+## Entry 114 — 2026-12-03 — Add portal hooks at completion exits (#35)
+
+**Prompt**
+
+> NullPortal adapter with hooks at LevelComplete→LevelSelect and ChapterComplete→NextChapter
+
+**Executed and verified**
+
+- Built on `main` at `3f4a0cc`, with chapter progression already landed. The game calls NullPortal when a solved card opens Levels. A new chapter clear sends the chapter ID using the same check as the teaser. Other solved cards, including replays, send the level ID. Navigation survives an adapter exception.
+- In scratch, both hook tests failed before wiring and passed with the dispatch change. The focused tests also exercised Edit, Next level, the Levels exits from editing and failure, a throwing adapter, and both no-op methods.
+- The frozen pnpm install, `pnpm typecheck`, 49 focused tests, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all eight levels with zero warnings. GitHub Actions runs the complete test suite and the browser-based size check.
+
+---
+
+## Entry 115 — 2026-12-03 — Route portal hooks through the picker (#35)
+
+**Review request**
+
+> Route the level hook to every solved exit into Levels. Route the chapter hook to actual advancement into the next chapter (the picker `open` action into an unlocked chapter, src/ui/game.ts:115 and src/ui/main.ts:85).
+
+**Executed and verified**
+
+- Continued draft PR #77 from `5924ed3`. Every solved exit to Levels reports the level ID. The existing new-win marker follows its result into Levels. Opening a level in the following chapter reports the cleared chapter ID. A picker choice consumes the marker.
+- Extended the app tests with out-of-order clears, entry into two successor chapters, the final clear, replays, pending and throwing hooks, and the unmocked picker flow. Removed the standalone return-value test and narrowed the portal tests to the transitions they exercise.
+- The frozen pnpm install, `pnpm typecheck`, 49 focused tests, `pnpm solve`, and `pnpm build` passed in scratch. Ten deliberately broken variants failed at the expected checks. Four controls that changed the adapter return value or unrelated UI passed their focused cases.
+
+---
+
+## Entry 116 — 2026-12-03 — Verify portal destinations and both panels (#35)
+
+**Review request**
+
+> Extend the chapter-advancement test so the chapter hook is tied to the right destination.
+> Give levelComplete a pending promise in the chapter-advancement test, so the chapter-clearing exit is covered.
+> Replace the body-children-only ad guard with a check on the panels the adapter can reach.
+
+**Executed and verified**
+
+- Merged `main` at `ef1b189` into draft PR #77. Kept the skin tests and both audit histories and continued the portal work in the app tests.
+- The tests enter a non-first successor level with both hooks pending, revisit the picker after a clear, and exercise an empty successor. The selected adapter runs through both natural breaks with checks on Levels and the next game's panel, then the successor level runs.
+- The frozen install, `pnpm typecheck`, 81 focused tests, `pnpm solve`, and `pnpm build` passed in scratch. Nine deliberately broken variants failed at the expected assertions, including sponsor cards inside each panel and a pending hook that blocks the chapter-clearing exit.

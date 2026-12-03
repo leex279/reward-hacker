@@ -1,3 +1,4 @@
+import { portal } from '../portal/portal'
 import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { isCleared, isSolved, isUnlocked } from '../save/progress'
@@ -60,6 +61,7 @@ const hasProgress = Object.keys(save.data.stars).length > 0
 let game = initialState(levels, progressIndex(), hasProgress ? 'select' : 'edit')
 let view = mountLevel(levels[game.levelIndex]!)
 let timer: number | undefined
+// A new win belongs to its result card and the Levels visit from it.
 let newWinChapterIndex: number | undefined
 let preparedShare: (() => Promise<boolean>) | undefined
 
@@ -191,10 +193,15 @@ function renderLevels(): void {
   }
 }
 
-function renderTeaser(): void {
-  const next = newWinChapterIndex !== undefined && isCleared(chapters[newWinChapterIndex]!, save.data.stars)
-    ? chapters[newWinChapterIndex + 1]
+function clearedChapterIndex(): number | undefined {
+  return newWinChapterIndex !== undefined && isCleared(chapters[newWinChapterIndex]!, save.data.stars)
+    ? newWinChapterIndex
     : undefined
+}
+
+function renderTeaser(): void {
+  const cleared = game.mode === 'complete' ? clearedChapterIndex() : undefined
+  const next = cleared === undefined ? undefined : chapters[cleared + 1]
   teaser.textContent = next === undefined ? '' : copy.chapters[next.id].teaser ?? ''
   teaser.hidden = teaser.textContent === ''
 }
@@ -281,6 +288,18 @@ function dispatch(action: Action): void {
   const previous = game
   game = reduce(levels, game, action)
   if (game === previous) return
+  try {
+    if (previous.mode === 'complete' && game.mode === 'select') {
+      portal.levelComplete(levels[previous.levelIndex]!.id)
+    } else if (previous.mode === 'select' && game.mode === 'edit') {
+      const cleared = clearedChapterIndex()
+      if (cleared !== undefined && levelEntries[game.levelIndex]!.chapterIndex === cleared + 1) {
+        portal.chapterComplete(chapters[cleared]!.id)
+      }
+    }
+  } catch {
+    // Keep navigation working if a portal adapter fails.
+  }
   if (action.type === 'run' || action.type === 'step') feedback.unlock()
 
   if (game.mode === 'complete' && previous.mode !== 'complete' && game.stars.stars !== 0) {
@@ -291,7 +310,7 @@ function dispatch(action: Action): void {
       if (game.mode === 'select') renderLevels()
       if (game.mode === 'complete') renderTeaser()
     })
-  } else if (game.mode !== 'complete') {
+  } else if (game.mode === 'edit') {
     newWinChapterIndex = undefined
   }
   const newSnapshot = game.sim !== previous.sim
