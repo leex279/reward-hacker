@@ -5,13 +5,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-02)
+## Project state (updated 2026-12-03)
 
 | | |
 |---|---|
-| **Phase** | Phase 3 · Chapter 1 play loop for L1–L3. |
+| **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, playable L1–L3 with declared wins, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -1983,7 +1983,195 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 88 — 2026-12-02 — Unlock chapters and tease Pathfinder (#44)
+## Entry 88 — 2026-12-02 — Complete Chapter 1 (#32)
+
+**Prompt**
+
+> Five new Greedy Bot v1.0 levels, ch1-04 to ch1-08, using the cookie.
+>
+> Each teaches a new loophole and declares its intended solution and intended exploit.
+
+**Executed and verified**
+
+- Enumerated all winning placements with `pnpm solve ch1-04 ch1-05 ch1-06 ch1-07 ch1-08 --all-solutions`. The new pars are 1, 1, 2, 2 and 3. Double Bend and Coin Chain have unique wins. Right Angle and Tie Break each have two wins. Flag First has two par-three routes, and the lower route satisfies the optional coin objective.
+- Added headless coverage that replays each level's declared solution and exploits, plus an app test that wins all eight levels and checks each caption. In scratch, the headless test rejected a wrong exploit outcome and the app test rejected a skipped L4 caption update.
+- Ran `pnpm install --frozen-lockfile`, `pnpm typecheck`, the six affected Vitest files (106 tests), `pnpm solve` and `pnpm build`. The solver verified all eight levels with five alternative-placement warnings. The production JavaScript was 6.40 kB gzip.
+- Installed Chromium with `pnpm exec playwright install --only-shell chromium` and played the production build at 375 × 667 using touch input. Checked that every caption fit on one line above the board, each new level allowed a retry after its trap, and both finale routes won. Captured the L4 trap, L7 setup and L8 finish for the PR.
+
+**Files changed**
+
+- Five level JSON files, the chapter registry, simulation and app tests, README, this audit log, and three PR screenshots.
+
+---
+
+## Entry 89 — 2026-12-02 — Verify Chapter 1 captions and puzzle lessons (#32)
+
+**Prompt**
+
+> Shorten the Coin Chain caption so it fits on one line at 320 × 568.
+>
+> Extend the headless replays so they assert the state that shows each lesson.
+
+**Executed and verified**
+
+- Continued draft PR #55 and merged `main` at `937d8ff`, preserving both audit histories and reusing the Chromium playthrough harness.
+- Shortened the Coin Chain caption. The chapter test uses the shipped page and real placement controls. It checks the five new captions against their JSON at 375 px and checks Coin Chain again at 320 × 568. The opening examples retain their existing coverage.
+- Added headless checks for the five puzzle lessons. One scratch edit per puzzle, including moving the Tie Break cookie out of a tie and removing the Flag First coin, failed only its lesson check. A nine-word Double Bend caption failed only the registry guard, which reported the file by name.
+- Chromium rejected a hidden caption, a truncated caption from the parser, long Coin Chain copy wrapping at each width, and the hidden multi-cookie tray.
+- In isolated scratch, `pnpm typecheck`, 107 focused unit tests, six Chromium tests, `pnpm solve`, and `pnpm build` passed. A touch playthrough of the production build at 320 × 568 cleared all eight levels and showed every caption on one line. Captured the updated Coin Chain screen for the PR.
+
+**Files changed**
+
+- Coin Chain JSON and screenshot, headless and browser tests, and this audit log.
+
+---
+
+## Entry 90 — 2026-12-02 — Fit the Coin Chain caption in Linux Chromium (#32)
+
+**Executed and verified**
+
+- GitHub Actions on `3dce57d` measured two lines for the first revised caption at 320 px. Shortened it to “Each bite changes what's closest.” [CI run](https://github.com/leex279/reward-hacker/actions/runs/46872553303)
+- Reran `pnpm typecheck`, 107 focused unit tests, six Chromium tests, `pnpm solve`, and `pnpm build` in scratch. The production build cleared all eight levels by touch at 320 × 568 with single-line captions. Recaptured the Coin Chain screenshot.
+
+**Files changed**
+
+- Coin Chain JSON and screenshot, and this audit log.
+
+---
+
+## Entry 91 — 2026-12-02 — Verify all Chapter 1 captions and touch controls at 320 px (#32)
+
+**Prompt**
+
+> Right Angle (ch1-04) and Flag First (ch1-08) captions wrap to two lines at 320 × 568. Shorten both captions.
+>
+> The browser walkthrough must check that each caption is painted and unclipped after each level mounts, starting at L1.
+
+**Executed and verified**
+
+- Continued draft PR #55 and merged `main` at `8e7d199`. Preserved both audit histories and migrated L4–L8 to `solutions`, with the canonical win first and the other solver-verified wins also declared.
+- Shortened Right Angle and Flag First. The chapter walkthrough uses the shipped page in a 320 × 568 mobile Chromium context and taps the tray, cells, Run, and Next. It compares all eight captions to the JSON and checks line layout, clipping, and painted text pixels.
+- Scratch probes caught an invisible L1 caption, full and partial clipping, wrapped L4 and L8 captions, and a tray hidden below 331 px. A caption with `clip-path: inset(0)` and pointer events disabled still passed.
+- The frozen install, `pnpm typecheck`, 115 focused unit tests, ten Chromium tests, and `pnpm build` passed. Both solver runs verified eight levels with zero failures and zero warnings.
+- Cleared the production build by touch at 320 × 568 and captured the Right Angle trap and Flag First win for the PR.
+
+**Files changed**
+
+- Level JSON, chapter replay tests, Chromium fixture and test configuration, screenshots, and this audit log.
+
+---
+
+## Entry 92 — 2026-12-02 — Integrate Chapter 1 with Step playback (#32)
+
+**Prompt**
+
+> Bring PR #55 up to date with main, resolve the merge conflicts, and obtain passing hosted checks on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `e970c36` into the PR #55 branch. Preserved both audit histories and reconciled the project state.
+- Resolved the progression test using main's tick-driven playback and the final level's canonical solution. Verified the approved level, replay, walkthrough, and screenshot blobs against `a1c15af`.
+- In isolated scratch, `pnpm install --frozen-lockfile`, `pnpm typecheck`, 72 focused unit tests, `pnpm solve`, and `pnpm build` passed. The solver verified all eight levels with zero failures and zero warnings.
+
+**Files changed**
+
+- Resolved conflicts in `src/ui/game.test.ts` and this audit log.
+
+---
+
+## Entry 93 — 2026-12-02 — Integrate Chapter 1 with 1×/2× playback (#32)
+
+**Prompt**
+
+> Commit on the same branch and push it to where the change is proposed, so the host looks again.
+
+**Executed and verified**
+
+- Merged `main` at `ee7b114` after the playback update landed. Preserved both audit histories and combined their project state.
+- The new 400 ms tick puts Tie Break's result at 6.4 seconds. The mobile walkthrough timed out with its six-second result wait. Raised the wait to eight seconds and verified both tests in `src/ui/main.browser.test.ts` in Chromium.
+- In isolated scratch, `pnpm typecheck`, 76 focused unit tests, `pnpm solve`, and `pnpm build` passed. The solver verified eight levels with zero failures and zero warnings.
+- GitHub marked the PR mergeable after `6084300`. The two merge pushes produced no hosted run, so this audit update triggers another check on the same implementation.
+
+**Files changed**
+
+- The result wait in `src/ui/chapter.browser-fixture.ts` and this audit log.
+
+---
+
+## Entry 94 — 2026-12-02 — Integrate Chapter 1 with result cards (#32)
+
+**Prompt**
+
+> Resolve the conflicts with current main, preserve the approved change, and obtain passing hosted checks on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `7f8fcc4` into the PR #55 branch. Kept both audit histories and updated project state to include result cards and all eight Chapter 1 levels.
+- Kept Shiny's Next button assertion alongside the result-card checks for a cleared vase count after the successful retry. Verified the approved level, replay, walkthrough, and screenshot files against `e448379`.
+- In isolated scratch, the frozen install, `pnpm typecheck`, 56 focused unit tests, `pnpm solve --all-solutions`, and `pnpm build` passed. The solver verified all eight levels with zero failures and zero warnings.
+
+**Files changed**
+
+- Resolved conflicts in `src/ui/app.test.ts` and this audit log.
+
+---
+
+## Entry 95 — 2026-12-02 — Integrate complete Chapter 1 with progression and bundle budgets (#32)
+
+**Prompt**
+
+> Merge current main, resolve the conflicts while preserving both changes, and obtain passing hosted checks on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `017d9ad` after PR #51 landed. Kept both audit histories, the README guidance for local progress and size checks, and the chapter and progression browser commands.
+- Updated the progression tests for all eight entries in the level picker and for Right Angle as the next uncleared level after Shiny.
+- The new Levels button narrowed the caption area at 320 px. Shortened Coin Chain to “Eat, then chase the closest.” and refreshed its screenshot.
+- In isolated scratch, the frozen install, typecheck, 77 focused unit tests, solver, and build passed. The solver verified all eight levels with zero failures and zero warnings. The production Chromium walkthrough cleared all eight levels by touch at 320 × 568 and confirmed every caption painted on one unclipped line. The build occupied 33,314 B, and all built files together compressed to 12,127 B.
+
+**Files changed**
+
+- README, audit log, Vitest configuration, app and progression tests, and Coin Chain’s caption and screenshot.
+
+---
+
+## Entry 96 — 2026-12-02 — Fit Chapter 1 captions beside Levels in Linux Chromium (#32)
+
+**Executed and verified**
+
+- Hosted CI on `a18c8a2` passed the progression tests and found Right Angle wrapping at 320 × 568. With a wider font in scratch, Right Angle, Tie Break, Coin Chain, and Flag First wrapped beside Levels.
+- Shortened those four captions and refreshed the affected screenshots. All eight captions fit on one line in the wide-font check at 320 × 568.
+- The production Chromium walkthrough cleared all eight levels by touch and checked their captions against the JSON. The build, 77 focused unit tests, and the solver passed in scratch. The solver reported zero failures and zero warnings.
+
+---
+
+## Entry 97 — 2026-12-02 — Integrate Chapter 1 with run sounds (#32)
+
+**Prompt**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `f09df09` into PR #55. Preserved both audit histories and recorded the eight playable Chapter 1 levels, run sounds, remembered mute, and crash vibration in Project state. The audit log was the only manual resolution.
+- The frozen install, typecheck, 81 focused unit tests, solver, and build passed in isolated scratch. All eight levels solved with zero warnings. The build occupied 35,592 B, and all built files together compressed to 13,009 B.
+
+---
+
+## Entry 98 — 2026-12-02 — Integrate Chapter 1 with Chromium startup and Stop tests (#32)
+
+**Prompt**
+
+> Send back for one merge of main: keep both audit histories in docs/audit-log.md and register both browser test entries in vitest.config.ts (#50's and #55's).
+
+**Executed and verified**
+
+- Merged `main` at `f91b50d` into PR #55. Preserved both audit histories and added #50's startup and touch Stop coverage to Project state. Vitest retains the Chapter 1 walkthrough and #50's touch context and command.
+- In isolated scratch, the frozen install, typecheck, 58 focused unit tests, solver, and build passed. The solver verified all eight levels with zero failures and zero warnings. The build occupied 35,592 B, and all built files together compressed to 13,009 B.
+
+---
+
+## Entry 99 — 2026-12-02 — Unlock chapters and tease Pathfinder (#44)
 
 **Prompt**
 
@@ -2002,7 +2190,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 89 — 2026-12-02 — Test chapter entry and live unlock (#44)
+## Entry 100 — 2026-12-02 — Test chapter entry and live unlock (#44)
 
 **Review request**
 
@@ -2020,7 +2208,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 90 — 2026-12-03 — Verify locked touches and teaser visibility (#44)
+## Entry 101 — 2026-12-03 — Verify locked touches and teaser visibility (#44)
 
 **Review request**
 
@@ -2032,3 +2220,20 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - The clearing result check measures opacity, line count and text bounds at 320 px. The two-tab flow checks the empty chapter's Locked label before the clear and its preview after reload.
 - The three-chapter case checks Chapter 3 with Chapter 2 cleared and Chapter 1 incomplete. The legacy migration case preserves a one-star win alongside its progress, zero-score and settings checks.
 - All nine reported mutations failed the targeted tests in scratch. The frozen install, typecheck, 97 focused unit tests, 13 Chromium tests, solver, build and size check passed. The solver reported three solvable levels with zero warnings. Production assets matched the prior head byte for byte at **13.40 kB gzip** per viewport and **36.34 kB** total. The shipped play-through and both older one-star save formats passed in touch Chromium.
+
+---
+
+## Entry 102 — 2026-12-03 — Check picker ownership, locked touches and visible rewards (#44)
+
+**Review request**
+
+> Use the existing coordinate tap before and after reload in the playable picker flow. In the two-tab flow, check that Chapter 2 stays locked after the two higher-scoring wins (three stars and two stars). Keep the one-star clear.
+
+**Executed and verified**
+
+- Merged `main` at `a52efa5`, preserving all eight shipped Chapter 1 levels, their browser play-through and both audit histories.
+- The short playable fixture taps the locked entry before and after reload, verifies each button's chapter and the distinct region names, and clears with three one-star wins. The two-tab test checks the lock after three- and two-star wins on the shipped catalog. It then seeds the five later wins so the pending Detour solve in the other tab can clear the chapter.
+- Used the same opacity-aware check for badges, the result teaser and the empty-chapter preview. Reused the dialog check while the teaser is on screen at 320 px.
+- All seven reported mutations failed the targeted Chromium checks. Distinct replacement titles passed. All six progression tests passed after restoring the scratch files.
+- Frozen install, typecheck, 108 focused unit tests, 14 Chromium tests, solver, production build and size check passed in scratch. The solver verified all eight levels with zero warnings. Startup measured **13.79 kB gzip** per viewport and the build was **38.08 kB** total.
+- Played all eight shipped levels by touch and verified the one-line Flag First result at 320 px. Unversioned and v1 saves retained the original three scores and pointed to Right Angle. With eight one-star wins, both restored the badge and unlock after reload. Refreshed all three [draft screenshots](https://github.com/leex279/reward-hacker/pull/69#issuecomment-7355348839).
