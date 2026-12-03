@@ -29,7 +29,7 @@ pnpm size
 
 Unsolvable levels, par mismatches, losing canonical solutions, and illegal exploit placements fail the check. Warnings show the placements of each declared solution that stops winning and give the count of undeclared wins, including wins above par. Drafts can omit `solutions` and still get solvability and par checks.
 
-`pnpm size` serves `dist/` and loads it in headless Chromium without interaction. It uses a touch-enabled 375 × 812 mobile context and a 1280 × 800 desktop context. Each has a 1 MB gzip budget for the local build files requested by the time the network goes idle, including art mounted at startup by JavaScript. The 3 MB total budget covers every build file at its on-disk size, including files first loaded after a click. CI fails if either budget is exceeded.
+`pnpm size` serves `dist/` and loads it in headless Chromium without interaction. It uses a touch-enabled 375 × 812 mobile context and a 1280 × 800 desktop context. Each has a 1 MB gzip budget for the local build files requested by the time the network goes idle, including art mounted at startup by JavaScript. The 3 MB total budget covers every build file at its on-disk size, including files first loaded after a click. CI fails if either budget is exceeded or a startup script contains the replay recorder.
 
 ## Play
 
@@ -47,6 +47,8 @@ Every 15 total stars unlocks a robot skin. Pick an unlocked skin under **Robot l
 
 Use **Mute** to turn playback sounds off or back on. The game remembers the setting. Breaking a vase vibrates on supported devices.
 
+Choose **Share replay** on a result card to export a captioned WebM. If WebM recording is unavailable or the clip exceeds the share budget, the final board exports as a captioned PNG. The browser shares the file or downloads it. If the button changes to **Share file**, activate it again with a tap, Space, or Enter.
+
 ## Code and config
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.
@@ -57,4 +59,4 @@ Use **Mute** to turn playback sounds off or back on. The game remembers the sett
 
 Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal.
 
-The simulation validates `maxTicks` and `tickMs` in `config/tuning.json`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines result and action labels.
+`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines result labels, action labels, and share captions.

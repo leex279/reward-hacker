@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, Chapter 1 level select, best stars, cosmetic robot skins and versioned local saves, validated level and tuning JSON, result cards with shared copy and vase counts, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, Chapter 1 level select, best stars, cosmetic robot skins and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2171,7 +2171,75 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 99 — 2026-12-02 — Unlock cosmetic robot skins (#45)
+## Entry 99 — 2026-12-02 — Share the result replay (#38)
+
+**Prompt**
+
+> The result card gets a Share replay button.
+> It records the run to WebM with MediaRecorder from a canvas render of the board, captioned (e.g. "My robot broke 3 vases for one coin").
+> It shares through the Web Share API where available, otherwise downloads the file.
+> When recording is unsupported, or the file would exceed the size budget, it falls back to a static PNG result image.
+
+**Executed and verified**
+
+- Recreated frames by stepping the simulation in a lazy module. Set the WebM budget to 2,000,000 bytes. Captions describe the simulation score in points because coins and cookies both contribute to it.
+- If preparing the file outlasts the browser's share permission, **Share file** uses a fresh tap. Leaving the result card keeps Edit and Next available and discards any pending handoff when the export finishes.
+- In scratch, the frozen install, Chromium setup, 74 focused unit tests, 24 Chromium tests, typecheck, solver, and production build passed. The solver verified all three levels with zero warnings. The recorder was absent from the entry asset.
+- At 375 × 812 in touch Chromium, Shiny downloaded a 360 × 299 WebM (25,163 bytes) and a PNG fallback (12,699 bytes). The decoded WebM showed the robot breaking both vases and reaching the flag, with the caption and a one-second final hold. At 320 × 568 all win actions fit in the viewport. Chromium tests exercised the share payload with a stubbed native share API.
+
+**Files changed**
+
+- Result markup and UI, shared copy and tuning, the lazy replay module, focused tests, README, spec, and audit log.
+
+---
+
+## Entry 100 — 2026-12-02 — Keep keyboard focus during replay sharing (#38)
+
+**Review request**
+
+> Keep or restore keyboard focus on the Share button through replay preparation, so a Space/Enter on the 'Share file' state hands off the prepared file. Edit and Next must stay available.
+
+**Executed and verified**
+
+- Continued draft PR #68 from `2648233` and merged `main` at `f09df09` to integrate level select, saved stars, playback sound, and the startup size check. Preserved both audit histories.
+- The busy Share button stays focusable, announces readiness through a status region, and reuses the prepared file on the second key press. The result card clears the pending handoff when the player leaves.
+- Chromium tests play both Detour outcomes and inspect the captured frames, caption, final PNG, download URL, and native share payload. A separate configured-budget case exercises the default limit. The regular Chapter 1 play-through checks the board's particle canvas. The existing `pnpm size` check rejects recorder code in files requested at startup.
+- Fifteen scratch mutations caught the focus, placement, delivery, fallback, frame, caption, canvas, and startup regressions. Caption wording and filename changes passed. At 320 × 568, both Space and Enter handed the same WebM to a stubbed Web Share API after real Chromium activation expiry. Edit and Next took focus during capture without a delayed handoff.
+- All 116 focused unit tests and 36 Chromium tests passed in scratch, alongside typecheck, solver, production build, and startup size check. The solver verified all three levels with zero warnings. Startup measured 14.55 kB gzip on phone and desktop. The built recorder appears in the lazy chunk. Captured the failure card, focused Share file state, and PNG export for the draft.
+
+**Files changed**
+
+- Result markup, styles and UI, the replay module and focused tests, the startup size check, README, and audit log.
+
+---
+
+## Entry 101 — 2026-12-02 — Verify replay captions and file delivery (#38)
+
+**Review request**
+
+> Extend the existing export cases to check visible caption text in both the PNG and the decoded WebM. Use a failure that earns a point (Detour with a cookie at (3, 0) breaks one vase and earns one point). Specify the caption tokens independently so a stale opening-frame score is caught.
+>
+> Add a test that shares from two successive results in the same page. Assert the second handoff sends a new file with the second result's caption. The fast PNG path is enough.
+>
+> Using the existing PNG fixture, add one case for an accepted native share and one for a native rejection other than cancellation. The first should send the file once. The second should click one download with the exported file's URL.
+>
+> In the existing exit cases, Tab from Share to Edit or Next and activate it by keyboard. Keep the checks that capture completion leaves focus on the board and delivers no file.
+
+**Executed and verified**
+
+- Continued draft PR #68 from `183296b` and merged `main` at `f91b50d`. Preserved both audit histories and the landed Chromium startup checks.
+- Detour's export tests now use the cookie at (3, 0) and check the one-point caption in both decoded formats. They compare the fixture's lettering with the exported caption strip. The result tests share PNGs from two successive cards on the same page and use Tab with Space or Enter to leave a pending capture.
+- Eight scratch mutations failed at the expected checks. They omitted or obscured captions, moved them below the canvas, used the opening score, reused a stale file, broke either PNG delivery path, or blocked Tab.
+- The frozen install, 116 focused unit tests, 39 Chromium tests, typecheck, solver, production build, and startup size check passed in scratch. The solver verified all three levels with zero warnings. The recorder stayed in the lazy chunk.
+- In touch Chromium at 375 × 812, Detour's failure downloaded a PNG and an eight-frame WebM at 360 × 260. Both showed “My robot broke 1 vase for 1 point”. Captured the result card, PNG and a decoded WebM frame for the draft.
+
+**Files changed**
+
+- Replay export and result-card browser tests and this audit log.
+
+---
+
+## Entry 102 — 2026-12-02 — Unlock cosmetic robot skins (#45)
 
 **Prompt**
 
@@ -2193,7 +2261,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 100 — 2026-12-02 — Recover skin choices and show selection in forced colors (#45)
+## Entry 103 — 2026-12-02 — Recover skin choices and show selection in forced colors (#45)
 
 **Review request**
 
@@ -2212,7 +2280,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 101 — 2026-12-02 — Exercise skin selection and persistence in the app (#45)
+## Entry 104 — 2026-12-02 — Exercise skin selection and persistence in the app (#45)
 
 **Review request**
 
@@ -2231,7 +2299,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 102 — 2026-12-03 — Integrate robot skins with the complete Chapter 1 (#45)
+## Entry 105 — 2026-12-03 — Integrate robot skins with the complete Chapter 1 (#45)
 
 **Review request**
 
@@ -2242,3 +2310,17 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `a52efa5` into PR #71 from `606dc95`. Kept both audit histories, the eight-level progression assertions, and both Chromium commands for the skin picker and chapter walkthrough. Compared the approved skin implementation and test blocks against the reviewed head.
 - Removed the obsolete star total from the README and recaptured the eight-level picker at 375 × 667 in normal and forced colors. The Shiny board capture matched the committed image byte for byte.
 - In isolated scratch, the frozen install, `pnpm typecheck`, 105 focused unit tests, 31 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all eight levels with zero warnings. Boot measured **13.66 kB gzip** on phone and desktop and **37.85 kB** total.
+
+---
+
+## Entry 106 — 2026-12-03 — Integrate robot skins with replay sharing (#45)
+
+**Operator request**
+
+> Change nothing else. Push so CI reruns with #68's code.
+
+**Executed and verified**
+
+- Merged `main` at `313630d` after PR #68 landed. Kept both audit histories and both features in the shared files. The replay renderer's default glyph now comes from the skin catalog.
+- In isolated scratch, the frozen install, `pnpm typecheck`, 120 focused unit tests, 27 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All eight levels solved with zero warnings. Boot measured **15.59 kB gzip** on phone and desktop and **44.48 kB** total.
+- Played the production build at 375 × 667. Tapped Alien, reloaded, opened Shiny with Alien, and downloaded a replay PNG. All three phone captures matched the screenshots already posted on PR #71.

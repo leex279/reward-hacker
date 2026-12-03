@@ -39,7 +39,7 @@
 ## 4. Share / social hook
 
 - **What players share:**
-  1. The failure replay. The result card has "Share replay", which exports a short GIF/WebM of the robot's run plus a caption ("My robot broke 3 vases for one coin").
+  1. The result replay. "Share replay" exports a WebM with an outcome caption such as "My robot broke 3 vases for 1 point". If recording is unavailable or the video exceeds the size limit, it exports a captioned PNG of the final board. The browser shares the file or downloads it.
   2. The v1.1 daily share card as emoji text:
      ```
      Reward Hacker #142 🤖
@@ -66,8 +66,8 @@
   - `levels/ch1-*.json` and so on: grid size, cells, tile tray, par tile count, bonus objective, caption, optional first-minute hint.
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
   - `tiles.json`: reward values, passability, sprite keys.
-  - `tuning.json`: tick duration, max ticks (default 200), animation timings.
-  - `copy.json`: shared result and action labels, ready for localisation.
+  - `tuning.json` sets tick duration, max ticks (default 200), and the replay video size limit.
+  - `copy.json` holds result and action labels and replay captions, ready for localisation.
 
 ## 7. Platform and tech
 

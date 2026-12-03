@@ -4,8 +4,9 @@ import type { Intent, RewardKind, SimEvent, SimState, Terrain } from '../sim/sta
 import { bindButton } from './button'
 import { createParticles } from './particles'
 
-const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
+export const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
 export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<RewardKind, string>
+export const robotGlyph = defaultSkin.glyph
 const robotEffects: Partial<Record<SimEvent['type'], string>> = { moved: 'walk', ate: 'bounce', bumped: 'shake' }
 const effectClasses = Object.values(robotEffects)
 
