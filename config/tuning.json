@@ -1,4 +1,5 @@
 {
   "maxTicks": 200,
-  "tickMs": 400
+  "tickMs": 400,
+  "shareMaxBytes": 2000000
 }

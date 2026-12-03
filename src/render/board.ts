@@ -3,8 +3,9 @@ import type { Intent, RewardKind, SimEvent, SimState, Terrain } from '../sim/sta
 import { bindButton } from './button'
 import { createParticles } from './particles'
 
-const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
+export const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
 export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<RewardKind, string>
+export const robotGlyph = '🤖'
 const robotEffects: Partial<Record<SimEvent['type'], string>> = { moved: 'walk', ate: 'bounce', bumped: 'shake' }
 const effectClasses = Object.values(robotEffects)
 
@@ -41,7 +42,7 @@ export function createBoard(
   const icon = document.createElement('span')
   icon.className = 'robot-icon'
   icon.setAttribute('aria-hidden', 'true')
-  icon.textContent = '🤖'
+  icon.textContent = robotGlyph
   const bubble = document.createElement('span')
   bubble.className = 'thought-bubble'
   bubble.setAttribute('role', 'img')

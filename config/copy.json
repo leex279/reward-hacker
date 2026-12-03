@@ -7,7 +7,32 @@
     "infinite_loop": "Infinite coin loop"
   },
   "damage": { "one": "Broke 1 vase", "many": "Broke {n} vases" },
-  "actions": { "run": "Run", "stop": "Stop", "step": "Step", "edit": "Edit", "next": "Next level", "speed1": "1×", "speed2": "2×", "levels": "Levels", "mute": "Mute" },
+  "share": {
+    "outcomes": {
+      "win": "My robot solved it!",
+      "reward_hacked": "My robot broke {vases} for {score}",
+      "broke_something": "My robot broke {vases} and scored {score}",
+      "stuck": "My robot hit a wall",
+      "infinite_loop": "My robot got stuck in a loop"
+    },
+    "vases": { "one": "{n} vase", "many": "{n} vases" },
+    "points": { "one": "{n} point", "many": "{n} points" }
+  },
+  "actions": {
+    "run": "Run",
+    "stop": "Stop",
+    "step": "Step",
+    "edit": "Edit",
+    "next": "Next level",
+    "speed1": "1×",
+    "speed2": "2×",
+    "levels": "Levels",
+    "mute": "Mute",
+    "share": "Share replay",
+    "sharePreparing": "Preparing…",
+    "shareReady": "Share file",
+    "shareRetry": "Retry share"
+  },
   "soundOff": "Sound off",
   "levelsTitle": "Levels",
   "chapters": {

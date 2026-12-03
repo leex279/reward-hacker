@@ -31,7 +31,7 @@ export type Level = Grid & {
   readonly exploits?: readonly Exploit[]
 }
 
-export type Tuning = { readonly maxTicks: number; readonly tickMs: number }
+export type Tuning = { readonly maxTicks: number; readonly tickMs: number; readonly shareMaxBytes: number }
 
 export class LevelError extends Error {
   override readonly name = 'LevelError'
@@ -247,8 +247,11 @@ export function parseLevel(value: unknown): Level {
 
 export function parseTuning(value: unknown): Tuning {
   const tuning = readObject(value, 'tuning')
-  const { maxTicks, tickMs } = tuning
+  const { maxTicks, tickMs, shareMaxBytes } = tuning
   if (!isInteger(maxTicks) || maxTicks <= 0) throw new LevelError('tuning: maxTicks must be a positive integer')
   if (!isInteger(tickMs) || tickMs <= 0) throw new LevelError('tuning: tickMs must be a positive integer')
-  return { maxTicks, tickMs }
+  if (!isInteger(shareMaxBytes) || shareMaxBytes <= 0) {
+    throw new LevelError('tuning: shareMaxBytes must be a positive integer')
+  }
+  return { maxTicks, tickMs, shareMaxBytes }
 }

@@ -24,11 +24,13 @@ const outcomeHeading = document.getElementById('outcome')!
 const damage = document.getElementById('damage')!
 const starsEarned = document.getElementById('stars-earned')!
 const teaser = document.getElementById('teaser')!
+const shareStatus = document.getElementById('share-status')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
 const editLevelsButton = document.querySelector<HTMLButtonElement>('#edit-levels')!
 const stepButton = document.querySelector<HTMLButtonElement>('#step')!
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
 const speedButton = document.querySelector<HTMLButtonElement>('#speed')!
+const shareButton = document.querySelector<HTMLButtonElement>('#share')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
 const resultLevelsButton = document.querySelector<HTMLButtonElement>('#result-levels')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
@@ -38,6 +40,7 @@ const feedback = createFeedback()
 document.getElementById('levels-title')!.textContent = copy.levelsTitle
 stepButton.textContent = copy.actions.step
 stopButton.textContent = copy.actions.stop
+shareButton.textContent = copy.actions.share
 editButton.textContent = copy.actions.edit
 nextButton.textContent = copy.actions.next
 muteButton.setAttribute('aria-label', copy.actions.mute)
@@ -55,6 +58,7 @@ let game = initialState(levels, progressIndex(), hasProgress ? 'select' : 'edit'
 let view = mountLevel(levels[game.levelIndex]!)
 let timer: number | undefined
 let newWinChapterIndex: number | undefined
+let preparedShare: (() => Promise<boolean>) | undefined
 
 const chapterEntries = chapters.map((chapter, chapterIndex) => {
   const section = document.createElement('section')
@@ -188,7 +192,7 @@ function renderApp(previous?: GameState): void {
     button.setAttribute('aria-pressed', String(!button.disabled && selected === tile))
   }
 
-  const finished = mode === 'result' || mode === 'complete'
+  const finished = outcome !== undefined
   editLevelsButton.hidden = mode !== 'edit'
   runButton.textContent = auto ? copy.actions.stop : copy.actions.run
   runButton.hidden = finished
@@ -273,9 +277,15 @@ function dispatch(action: Action): void {
   renderApp(previous)
 
   if (game.mode === previous.mode) return
+  if (previous.outcome !== undefined) {
+    preparedShare = undefined
+    shareButton.textContent = copy.actions.share
+    shareButton.removeAttribute('aria-disabled')
+    shareStatus.textContent = ''
+  }
   if (game.mode === 'select') {
     levelEntries[progressIndex()]!.button.focus()
-  } else if (game.mode === 'result' || game.mode === 'complete') {
+  } else if (game.outcome !== undefined) {
     feedback.play(game.sim.events.filter(({ type }) => type === 'finished'))
     if (document.activeElement === speedButton) return
     const primary = nextButton.hidden ? (game.mode === 'complete' ? resultLevelsButton : editButton) : nextButton
@@ -330,6 +340,33 @@ bindButton(muteButton, () => {
 stepButton.addEventListener('click', () => dispatch({ type: 'step' }))
 stopButton.addEventListener('click', () => dispatch({ type: 'stop' }))
 bindButton(speedButton, () => dispatch({ type: 'toggleSpeed' }))
+shareButton.addEventListener('click', async () => {
+  if (game.outcome === undefined || shareButton.getAttribute('aria-disabled') === 'true') return
+  const { sim, placements } = game
+  const { level } = view
+  shareButton.setAttribute('aria-disabled', 'true')
+
+  let label = copy.actions.share
+  try {
+    let share = preparedShare
+    if (share === undefined) {
+      shareButton.textContent = copy.actions.sharePreparing
+      const { prepareReplay } = await import('../share/replay')
+      share = await prepareReplay(level, placements)
+      if (game.sim !== sim) return
+      preparedShare = share
+    }
+    if (!await share()) label = copy.actions.shareReady
+  } catch {
+    label = copy.actions.shareRetry
+  } finally {
+    if (game.sim === sim) {
+      shareButton.textContent = label
+      shareButton.removeAttribute('aria-disabled')
+      shareStatus.textContent = label === copy.actions.share ? '' : label
+    }
+  }
+})
 for (const button of [editLevelsButton, resultLevelsButton]) {
   button.textContent = copy.actions.levels
   button.addEventListener('click', async () => {
