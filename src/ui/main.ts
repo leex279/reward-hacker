@@ -3,6 +3,7 @@ import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { isCleared, isSolved, isUnlocked } from '../save/progress'
 import { loadSave, openStore } from '../save/save'
+import { activeSkin, skins, totalStars, unlockedSkins } from '../save/skins'
 import { placementError, type Level } from '../sim/level'
 import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
@@ -15,6 +16,7 @@ import './style.css'
 
 const levelsPanel = document.getElementById('levels')!
 const chapterList = document.getElementById('chapter-list')!
+const skinPicker = document.getElementById('skins')!
 const gamePanel = document.getElementById('game')!
 const caption = document.getElementById('caption')!
 const playfield = document.getElementById('playfield')!
@@ -39,6 +41,7 @@ const muteButton = document.querySelector<HTMLButtonElement>('#mute')!
 
 const feedback = createFeedback()
 document.getElementById('levels-title')!.textContent = copy.levelsTitle
+document.getElementById('skin-label')!.textContent = copy.skins.label
 stepButton.textContent = copy.actions.step
 stopButton.textContent = copy.actions.stop
 shareButton.textContent = copy.actions.share
@@ -107,12 +110,34 @@ const chapterEntries = chapters.map((chapter, chapterIndex) => {
 chapterList.replaceChildren(...chapterEntries.map(({ section }) => section))
 const levelEntries = chapterEntries.flatMap(({ entries }) => entries)
 
+const skinEntries = skins.map((skin) => {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'action skin-option'
+  button.addEventListener('click', async () => {
+    await save.setSkin(skin.id)
+    renderLevels()
+  })
+
+  const glyph = document.createElement('span')
+  glyph.textContent = skin.glyph
+  const cost = document.createElement('small')
+  const required = String(skin.requiredStars)
+  const lockedLabel = copy.skins.locked.replace('{n}', required)
+  cost.textContent = copy.skins.cost.replace('{n}', required)
+  button.append(glyph, cost)
+  return { button, cost, lockedLabel, skin }
+})
+skinPicker.replaceChildren(...skinEntries.map(({ button }) => button))
+
 function mountLevel(level: Level) {
   caption.textContent = level.caption
+  const robotGlyph = activeSkin(save.data).glyph
   const board = createBoard(
     playfield, level,
     (pos) => dispatch({ type: 'toggle', pos }),
     (impact) => feedback.play([impact]),
+    robotGlyph,
   )
 
   const trayButtons = trayKinds(level).map((tile) => {
@@ -128,7 +153,7 @@ function mountLevel(level: Level) {
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
   tray.hidden = trayButtons.length === 0
-  return { level, board, trayButtons, handPlayed: false }
+  return { level, board, robotGlyph, trayButtons, handPlayed: false }
 }
 
 function center(element: HTMLElement): string {
@@ -156,6 +181,15 @@ function renderLevels(): void {
       button.setAttribute('aria-current', String(levelIndex === current))
       renderStars(stars, best[level.id] ?? 0)
     }
+  }
+  const available = unlockedSkins(totalStars(save.data.stars))
+  const active = activeSkin(save.data)
+  for (const { button, cost, lockedLabel, skin } of skinEntries) {
+    const locked = !available.includes(skin)
+    button.disabled = locked
+    button.setAttribute('aria-pressed', String(skin === active))
+    button.setAttribute('aria-label', locked ? lockedLabel : skin.name)
+    cost.hidden = !locked
   }
 }
 
@@ -362,7 +396,7 @@ bindButton(speedButton, () => dispatch({ type: 'toggleSpeed' }))
 shareButton.addEventListener('click', async () => {
   if (game.outcome === undefined || shareButton.getAttribute('aria-disabled') === 'true') return
   const { sim, placements } = game
-  const { level } = view
+  const { level, robotGlyph } = view
   shareButton.setAttribute('aria-disabled', 'true')
 
   let label = copy.actions.share
@@ -371,7 +405,7 @@ shareButton.addEventListener('click', async () => {
     if (share === undefined) {
       shareButton.textContent = copy.actions.sharePreparing
       const { prepareReplay } = await import('../share/replay')
-      share = await prepareReplay(level, placements)
+      share = await prepareReplay(level, placements, robotGlyph)
       if (game.sim !== sim) return
       preparedShare = share
     }

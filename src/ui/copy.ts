@@ -19,6 +19,7 @@ type Copy = {
   chapterCleared: string
   locked: string
   stars: string
+  skins: Record<'label' | 'cost' | 'locked', string>
 }
 
 export const copy: Copy = data satisfies Copy

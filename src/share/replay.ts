@@ -1,4 +1,4 @@
-import { rewardGlyph, robotGlyph, terrainGlyph } from '../render/board'
+import { rewardGlyph, robotGlyph as defaultRobotGlyph, terrainGlyph } from '../render/board'
 import type { Level, Placement } from '../sim/level'
 import { cellIndex, cellPosition } from '../sim/model'
 import { createState, step, type SimState } from '../sim/state'
@@ -10,7 +10,7 @@ const PNG = 'image/png'
 const WIDTH = 360
 const CAPTION_HEIGHT = 44
 
-function drawFrame(ctx: CanvasRenderingContext2D, state: SimState, caption: string): void {
+function drawFrame(ctx: CanvasRenderingContext2D, state: SimState, caption: string, robotGlyph: string): void {
   const { width, height } = state.grid
   const boardHeight = ctx.canvas.height - CAPTION_HEIGHT
   const size = boardHeight / height
@@ -115,6 +115,7 @@ async function deliver(file: File, caption: string): Promise<boolean> {
 export async function prepareReplay(
   level: Level,
   placements: readonly Placement[],
+  robotGlyph = defaultRobotGlyph,
 ) {
   let final = createState(level, placements)
   const frames = [final]
@@ -128,7 +129,7 @@ export async function prepareReplay(
   canvas.height = level.height * Math.floor(WIDTH / Math.max(level.width, level.height)) + CAPTION_HEIGHT
   const ctx = canvas.getContext('2d')
   if (ctx === null) throw new Error('Replay needs a 2D canvas')
-  const paint = (state: SimState) => drawFrame(ctx, state, caption)
+  const paint = (state: SimState) => drawFrame(ctx, state, caption, robotGlyph)
 
   let blob = await recordWebM(canvas, frames, paint).catch(() => undefined)
   if (blob === undefined || blob.size === 0 || blob.size > tuning.shareMaxBytes) {

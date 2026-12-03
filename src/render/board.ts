@@ -1,3 +1,4 @@
+import { defaultSkin } from '../save/skins'
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
 import type { Intent, RewardKind, SimEvent, SimState, Terrain } from '../sim/state'
 import { bindButton } from './button'
@@ -5,7 +6,7 @@ import { createParticles } from './particles'
 
 export const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
 export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<RewardKind, string>
-export const robotGlyph = '🤖'
+export const robotGlyph = defaultSkin.glyph
 const robotEffects: Partial<Record<SimEvent['type'], string>> = { moved: 'walk', ate: 'bounce', bumped: 'shake' }
 const effectClasses = Object.values(robotEffects)
 
@@ -16,6 +17,7 @@ export function createBoard(
   { width, height }: Grid,
   onCell: (pos: Pos) => void,
   onImpact?: (event: Extract<SimEvent, { type: 'broke' }>) => void,
+  robotGlyph = defaultSkin.glyph,
 ) {
   const board = document.createElement('div')
   board.className = 'board'

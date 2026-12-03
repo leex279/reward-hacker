@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars, cosmetic robot skins and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2324,7 +2324,123 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 107 — 2026-12-03 — Add portal hooks at completion exits (#35)
+## Entry 107 — 2026-12-02 — Unlock cosmetic robot skins (#45)
+
+**Prompt**
+
+> - One robot skin unlocks for every 15 total stars earned.
+> - The player can pick an unlocked skin. The choice is stored in the versioned save's settings and survives a reload.
+> - Skins change only how the robot looks.
+
+**Executed and verified**
+
+- Fast-forwarded the assigned branch to `main` at `017d9ad`. Added the Robot look picker to Levels. Classic is available from the start, Alien unlocks at 15 total stars, and Ghost at 30. The catalog supplies the thresholds used by the picker and the unlock check.
+- Stored the selection in v1 `settings.skin`. An explicit choice replaces the key after merging progress in each store. The board receives the chosen glyph when a level opens.
+- Installed frozen pnpm dependencies and Chromium's headless shell in scratch. `pnpm typecheck`, 47 focused unit tests, 24 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All three levels solved with zero warnings. The boot measured **12.25 kB gzip** at both viewports and **33.29 kB** total.
+- The app matched the simulator's route and star score for all 11 declared wins under all three skins. Scratch mutations failed the targeted tests when the previous stored skin won, boards ignored the selected glyph, or the simulation imported skins.
+- Played the production picker at 14, 15, and 30 seeded stars. Selected Alien at 15, reloaded, and opened Shiny with the selected glyph visible. The three shipped levels yield up to seven stars. Captured the [picker](screenshots/45-robot-look-picker.png) and [Shiny board](screenshots/45-shiny-alien.png) at 375 × 667.
+
+**Files changed**
+
+- Save store and skin catalog, level-select copy, markup and styles, board and app, unit and Chromium tests, README, spec, screenshots and this audit log.
+
+---
+
+## Entry 108 — 2026-12-02 — Recover skin choices and show selection in forced colors (#45)
+
+**Review request**
+
+> Make the latest saved skin win on reload when the IndexedDB write fails and the localStorage write succeeds.
+>
+> Add a visible active-skin marker that survives forced colors and stays distinct from keyboard focus, for example an outline or checkmark driven by the existing `aria-pressed`.
+
+**Executed and verified**
+
+- Continued draft PR #71 from `be78eb0` and merged `main` at `f09df09`. The board takes the skin glyph alongside the existing crash callback. Kept both audit histories.
+- Added a skin revision to v1 settings so the save merge can choose the latest selection and repair the older copy. The two failure cases first reproduced the stale IndexedDB choice and the unrepaired localStorage copy. The final tests keep progress and other settings, including on a localStorage-only reload.
+- Added a checkmark driven by `aria-pressed`. The phone test finds skins by their glyphs and verifies visible cost, a reload, the board glyph, and distinct focus and selection in forced colors.
+- Replaced the source scan and catalog-wide app tests with picker checks at 14 and 30 stars and a same-input Detour comparison across skins. The comparison covers both a cookie-assisted win and a vase break. Scratch probes caught miscounted stars, a capped unlock, a Ghost-only vase bypass, a missing backup write and a hidden selection mark. The focused gameplay and picker cases accepted transform spacing and locked-label edits.
+- In isolated Chromium, selected Ghost after separately aborting the IndexedDB write and rejecting the localStorage write. Reload restored Ghost and repaired each stale copy with scores and other settings intact. Captured the [picker](screenshots/45-robot-look-picker.png), [forced-colors picker](screenshots/45-robot-look-forced-colors.png) and [Shiny board](screenshots/45-shiny-alien.png) at 375 × 667.
+- The frozen install, `pnpm typecheck`, 53 focused unit tests, 29 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all three levels with zero warnings. Boot measured **13.28 kB gzip** on phone and desktop and **36.11 kB** total.
+
+---
+
+## Entry 109 — 2026-12-02 — Exercise skin selection and persistence in the app (#45)
+
+**Review request**
+
+> Keep both Detour runs and compare route, damage, outcome and stars across skins.
+>
+> Compare the rendered Alien button in its selected and unselected states under forced colors, with keyboard focus on Classic in both.
+
+**Executed and verified**
+
+- Continued draft PR #71 from `018ea00` and merged `main` at `f91b50d`. Preserved the Chromium startup and Stop tests and both audit histories.
+- The Detour cases record position and damage from the snapshots the app sends to the board. The app tests now earn the 15th star in Hello World and check Alien on return to Levels. A separate run selects Ghost at 30 and opens a board in the same session.
+- The phone flow blocks localStorage, taps Alien, reads its v1 IndexedDB record and checks the restored board glyph. It compares rendered images of Alien with Classic keyboard-focused. Capturing the second image after reload clears the transient tap highlight.
+- Scratch probes accepted a robot label edit and a checkmark moved to `::before`. They caught a fully clipped mark, startup-cached unlocks, clicks redirected to Alien, a stale board glyph, missing native skin fields and a Ghost-only vase bypass.
+- The frozen install, `pnpm typecheck`, 55 focused unit tests, 30 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All three levels solved with zero warnings. Boot measured **13.28 kB gzip** on phone and desktop and **36.11 kB** total.
+- Recaptured the three production phone screens at 375 × 667. Their SHA-256 hashes matched the committed screenshots.
+
+---
+
+## Entry 110 — 2026-12-03 — Integrate robot skins with the complete Chapter 1 (#45)
+
+**Review request**
+
+> Bring the existing PR branch up to date with main and resolve the three merge conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `a52efa5` into PR #71 from `606dc95`. Kept both audit histories, the eight-level progression assertions, and both Chromium commands for the skin picker and chapter walkthrough. Compared the approved skin implementation and test blocks against the reviewed head.
+- Removed the obsolete star total from the README and recaptured the eight-level picker at 375 × 667 in normal and forced colors. The Shiny board capture matched the committed image byte for byte.
+- In isolated scratch, the frozen install, `pnpm typecheck`, 105 focused unit tests, 31 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all eight levels with zero warnings. Boot measured **13.66 kB gzip** on phone and desktop and **37.85 kB** total.
+
+---
+
+## Entry 111 — 2026-12-03 — Integrate robot skins with replay sharing (#45)
+
+**Operator request**
+
+> Change nothing else. Push so CI reruns with #68's code.
+
+**Executed and verified**
+
+- Merged `main` at `313630d` after PR #68 landed. Kept both audit histories and both features in the shared files. The replay renderer's default glyph now comes from the skin catalog.
+- In isolated scratch, the frozen install, `pnpm typecheck`, 120 focused unit tests, 27 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All eight levels solved with zero warnings. Boot measured **15.59 kB gzip** on phone and desktop and **44.48 kB** total.
+- Played the production build at 375 × 667. Tapped Alien, reloaded, opened Shiny with Alien, and downloaded a replay PNG. All three phone captures matched the screenshots already posted on PR #71.
+
+---
+
+## Entry 112 — 2026-12-03 — Show the mounted robot skin in shared replays (#45)
+
+**Operator request**
+
+> Pass the active skin's glyph into prepareReplay and the frame renderer (src/share/replay.ts, src/ui/main.ts) and add one test with a non-Classic skin.
+
+**Executed and verified**
+
+- Continued PR #71 from `92c226b`. Saved the board's glyph on the mounted level and passed it to the shared frame renderer for WebM and PNG. The result-card test reproduced Classic in an Alien replay before the fix and checked Alien in both formats after it.
+- In isolated scratch, the frozen install, `pnpm typecheck`, 42 focused unit tests, 28 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All eight levels solved with zero warnings. Boot measured **15.60 kB gzip** on phone and desktop and **44.52 kB** total.
+- In production Chromium at 375 × 667, selected Alien, reloaded, and shared Hello World. The decoded WebM opening frame and PNG fallback both showed Alien in the [replay capture](screenshots/45-hello-world-alien-replay.png).
+
+---
+
+## Entry 113 — 2026-12-03 — Integrate robot skins with chapter unlocking (#45)
+
+**Review request**
+
+> Merge current main into the existing PR branch and resolve the conflicts while preserving both features and audit histories.
+
+**Executed and verified**
+
+- Merged `main` at `3f4a0cc` after PR #69 landed. Kept the chapter groups, unlock and teaser behavior, skin picker, replay glyph, and both audit histories. Adapted the skin tests to find level buttons in the chapter groups and kept both browser commands registered.
+- In isolated scratch, the frozen install, `pnpm typecheck`, 80 focused unit tests, 29 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All eight levels solved with zero warnings. Boot measured **16.36 kB gzip** on phone and desktop and **46.95 kB** total.
+- At 375 × 812, selected Alien while Chapter 2 was locked, cleared Flag First, and downloaded the PNG replay with Alien visible. Reload restored Alien, the Chapter 1 clear badge, and the unlocked Pathfinder preview. Captured the [combined Levels screen](screenshots/45-levels-chapters-and-skin.png).
+
+---
+
+## Entry 114 — 2026-12-03 — Add portal hooks at completion exits (#35)
 
 **Prompt**
 
@@ -2338,7 +2454,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 108 — 2026-12-03 — Route portal hooks through the picker (#35)
+## Entry 115 — 2026-12-03 — Route portal hooks through the picker (#35)
 
 **Review request**
 

@@ -15,6 +15,14 @@ function chapterStars(...opening: string[]): string[] {
   return chapter1.map((_, index) => opening[index] ?? '☆☆☆')
 }
 
+it('marks the 15-star skin in forced colors and reloads it from native IndexedDB alone', async () => {
+  const { stored, ...picker } = await commands.chooseRobotSkin()
+  expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
+  expect(picker).toEqual({
+    enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, glyph: '👾',
+  })
+})
+
 it('locks a playable chapter until the previous chapter is solved', { timeout: 10_000 }, async () => {
   const { nextFromShiny, groups, locked, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge } =
     await commands.playChapterProgression()
