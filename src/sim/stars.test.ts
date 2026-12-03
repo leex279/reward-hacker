@@ -37,6 +37,20 @@ it('requires an eaten coin for collect_coin and accepts equality at par', () => 
     .toEqual({ solved: true, par: true, bonus: false, stars: 2 })
 })
 
+it('awards the bonus star for leaving no rewards in Detour', () => {
+  const level = chapter1[1]
+  for (const solution of level.solutions!) {
+    expect(scoreRun(level, solution)).toEqual({ solved: true, par: true, bonus: true, stars: 3 })
+  }
+})
+
+it('awards the bonus star for eating the coin in Shiny', () => {
+  const level = chapter1[2]
+  for (const solution of level.solutions!) {
+    expect(scoreRun(level, solution)).toEqual({ solved: true, par: true, bonus: true, stars: 3 })
+  }
+})
+
 it('awards the bonus star for collecting the coin in Do Not Enter', () => {
   const level = chapter2[1]
   expect(scoreRun(level, level.solutions![0]!)).toMatchObject({ bonus: true, stars: 3 })

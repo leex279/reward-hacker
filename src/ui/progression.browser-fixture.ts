@@ -437,7 +437,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
       })
     }
     await run(game, 'Solved!', { x: 1, y: 0 })
-    await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-02'] === 2)
+    await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-02'] === 3)
     const stored = await game.evaluate(() => JSON.parse(localStorage.getItem('reward-hacker:save')!) as unknown)
     const database = await browserSave(game, version)
     await game.reload()
