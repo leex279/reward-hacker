@@ -193,18 +193,18 @@ function mockPortal() {
   return portal
 }
 
-function mockCampaign(): void {
+function mockCampaign(playableSuccessor = true): void {
   vi.doMock('../sim/levels', async (importOriginal) => {
     const original = await importOriginal<typeof import('../sim/levels')>()
     const chapter1 = original.chapter1.slice(0, 2)
-    const finale = (id: string, name: string) => parseLevel({
+    const level = (id: string, name: string) => parseLevel({
       id, name, caption: 'Press Run.', rows: ['RF'], tray: {}, par: 0,
     })
-    const chapters = [
-      { id: 'ch1', levels: chapter1 },
-      { id: 'ch2', levels: [finale('ch2-01', 'Pathfinder')] },
-      { id: 'ch3', levels: [finale('ch3-01', 'Finale')] },
-    ]
+    const successors = playableSuccessor ? [
+      { id: 'ch2', levels: [level('ch2-01', 'Pathfinder'), level('ch2-02', 'Pathfinder finale')] },
+      { id: 'ch3', levels: [level('ch3-01', 'Finale')] },
+    ] : [{ id: 'ch2', levels: [] }]
+    const chapters = [{ id: 'ch1', levels: chapter1 }, ...successors]
     return { ...original, chapters, chapter1, levels: chapters.flatMap(({ levels }) => levels) }
   })
 }
@@ -214,6 +214,13 @@ function solve(app: TestDocument): void {
   vi.runAllTimers()
   expect(app.getElementById('result').hidden).toBe(false)
   expect(app.getElementById('outcome').textContent).toBe(copy.outcomes.win)
+}
+
+function clearOpeningChapter(app: TestDocument): void {
+  solve(app)
+  app.click('next')
+  app.press(app.tile, app.cell(1, 0))
+  solve(app)
 }
 
 async function openLevels(app: TestDocument, button = 'result-levels'): Promise<void> {
@@ -527,19 +534,22 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   await vi.waitFor(() => expect(reloaded.activeElement).toBe(detour))
 })
 
-it('plays L1 and keeps the earned stars for the session without browser storage', async () => {
+it('keeps session stars and both panels usable with NullPortal and no browser storage', async () => {
+  mockCampaign()
   vi.stubGlobal('localStorage', undefined)
   const app = await mount()
+  const [first, , successor] = levelEntries(app)
 
-  app.click('run')
-  vi.runAllTimers()
-  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+  clearOpeningChapter(app)
   await openLevels(app)
-  const first = levelEntries(app)[0]!
-  expect(first.children[1]!.textContent).toBe('★★★')
-  expect(app.body.children).toHaveLength(0)
-  app.spaceOn(first)
-  expect(app.getElementById('levels').hidden).toBe(true)
+  expect(first!.children[1]!.textContent).toBe('★★★')
+  expect([...app.body.children, ...app.getElementById('levels').children]).toHaveLength(0)
+
+  app.spaceOn(successor!)
+  const game = app.getElementById('game')
+  expect(game.hidden).toBe(false)
+  expect([...app.body.children, ...game.children]).toHaveLength(0)
+  solve(app)
 })
 
 it('notifies the portal when leaving a solved level for Levels', async () => {
@@ -559,9 +569,11 @@ it('notifies the portal when leaving a solved level for Levels', async () => {
 it('notifies the portal on chapter advancement after a new clear', async () => {
   mockCampaign()
   const portal = mockPortal()
-  portal.chapterComplete.mockReturnValue(new Promise<void>(() => {}))
+  const pending = new Promise<void>(() => {})
+  portal.levelComplete.mockReturnValue(pending)
+  portal.chapterComplete.mockReturnValue(pending)
   const app = await mount()
-  const [first, last, secondChapter, finalChapter] = levelEntries(app)
+  const [first, last, secondOpening, secondFinale, finalChapter] = levelEntries(app)
 
   await openLevels(app, 'edit-levels')
   app.spaceOn(last!)
@@ -569,7 +581,7 @@ it('notifies the portal on chapter advancement after a new clear', async () => {
   solve(app)
   await openLevels(app)
   expect(portal.levelComplete).toHaveBeenCalledExactlyOnceWith('ch1-02')
-  app.spaceOn(secondChapter!)
+  app.spaceOn(secondFinale!)
   expect(app.getElementById('levels').hidden).toBe(false)
   expect(portal.chapterComplete).not.toHaveBeenCalled()
 
@@ -578,10 +590,18 @@ it('notifies the portal on chapter advancement after a new clear', async () => {
   await openLevels(app)
   expect(portal.levelComplete).toHaveBeenNthCalledWith(2, 'ch1-01')
   expect(portal.chapterComplete).not.toHaveBeenCalled()
-  app.spaceOn(secondChapter!)
+  app.spaceOn(secondFinale!)
   await vi.waitFor(() => expect(app.getElementById('game').hidden).toBe(false))
   expect(portal.chapterComplete).toHaveBeenCalledExactlyOnceWith('ch1')
 
+  await openLevels(app, 'edit-levels')
+  app.spaceOn(secondFinale!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  expect(portal.chapterComplete).toHaveBeenCalledOnce()
+
+  solve(app)
+  await openLevels(app)
+  app.spaceOn(secondOpening!)
   solve(app)
   await openLevels(app)
   expect(portal.chapterComplete).toHaveBeenCalledOnce()
@@ -592,15 +612,40 @@ it('notifies the portal on chapter advancement after a new clear', async () => {
   solve(app)
   await openLevels(app)
   expect(portal.chapterComplete).toHaveBeenCalledTimes(2)
-  app.spaceOn(secondChapter!)
+  app.spaceOn(secondOpening!)
   solve(app)
   await openLevels(app)
   app.spaceOn(finalChapter!)
   expect(app.getElementById('levels').hidden).toBe(true)
   expect(portal.chapterComplete.mock.calls).toEqual([['ch1'], ['ch2']])
   expect(portal.levelComplete.mock.calls).toEqual([
-    ['ch1-02'], ['ch1-01'], ['ch2-01'], ['ch3-01'], ['ch2-01'],
+    ['ch1-02'], ['ch1-01'], ['ch2-02'], ['ch2-01'], ['ch3-01'], ['ch2-01'],
   ])
+})
+
+it.each([
+  { playable: true, successor: 'playable successor' },
+  { playable: false, successor: 'teaser-only successor' },
+])('keeps the chapter hook quiet when reopening a cleared chapter with a $successor', async ({ playable }) => {
+  mockCampaign(playable)
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+  const [first, , successor] = levelEntries(app)
+
+  clearOpeningChapter(app)
+  await openLevels(app)
+  expect(chapterComplete).not.toHaveBeenCalled()
+  app.spaceOn(first!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  expect(chapterComplete).not.toHaveBeenCalled()
+
+  await openLevels(app, 'edit-levels')
+  expect(chapterComplete).not.toHaveBeenCalled()
+  if (playable) {
+    app.spaceOn(successor!)
+    expect(app.getElementById('game').hidden).toBe(false)
+    expect(chapterComplete).not.toHaveBeenCalled()
+  }
 })
 
 it('skips portal hooks on Edit, Next level, and the Levels exits from editing or failure', async () => {
@@ -637,10 +682,7 @@ it.each(['levelComplete', 'chapterComplete'] as const)('keeps navigating when %s
   portal[hook].mockImplementation(() => { throw new Error('Portal failed') })
   const app = await mount()
 
-  solve(app)
-  app.click('next')
-  app.press(app.tile, app.cell(1, 0))
-  solve(app)
+  clearOpeningChapter(app)
   await openLevels(app)
   app.spaceOn(levelEntries(app)[2]!)
   await vi.waitFor(() => expect(app.getElementById('game').hidden).toBe(false))

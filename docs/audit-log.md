@@ -2465,3 +2465,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Continued draft PR #77 from `5924ed3`. Every solved exit to Levels reports the level ID. The existing new-win marker follows its result into Levels. Opening a level in the following chapter reports the cleared chapter ID. A picker choice consumes the marker.
 - Extended the app tests with out-of-order clears, entry into two successor chapters, the final clear, replays, pending and throwing hooks, and the unmocked picker flow. Removed the standalone return-value test and narrowed the portal tests to the transitions they exercise.
 - The frozen pnpm install, `pnpm typecheck`, 49 focused tests, `pnpm solve`, and `pnpm build` passed in scratch. Ten deliberately broken variants failed at the expected checks. Four controls that changed the adapter return value or unrelated UI passed their focused cases.
+
+---
+
+## Entry 116 — 2026-12-03 — Verify portal destinations and both panels (#35)
+
+**Review request**
+
+> Extend the chapter-advancement test so the chapter hook is tied to the right destination.
+> Give levelComplete a pending promise in the chapter-advancement test, so the chapter-clearing exit is covered.
+> Replace the body-children-only ad guard with a check on the panels the adapter can reach.
+
+**Executed and verified**
+
+- Merged `main` at `ef1b189` into draft PR #77. Kept the skin tests and both audit histories and continued the portal work in the app tests.
+- The tests enter a non-first successor level with both hooks pending, revisit the picker after a clear, and exercise an empty successor. The selected adapter runs through both natural breaks with checks on Levels and the next game's panel, then the successor level runs.
+- The frozen install, `pnpm typecheck`, 81 focused tests, `pnpm solve`, and `pnpm build` passed in scratch. Nine deliberately broken variants failed at the expected assertions, including sponsor cards inside each panel and a pending hook that blocks the chapter-clearing exit.
