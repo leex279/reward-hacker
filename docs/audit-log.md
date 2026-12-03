@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter at completion exits, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2321,3 +2321,17 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Cleared all eight shipped levels by touch. At 320 px the Flag First teaser fit on one line and Share replay downloaded a PNG with recording unavailable. Reload restored the badge and preview. Unversioned and v1 saves preserved the original three scores and unlocked Chapter 2 after eight one-star wins.
 - Refreshed the Flag First screenshot with Share replay visible. Both Levels captures matched the earlier screenshots byte for byte. [Phone screenshots](https://github.com/leex279/reward-hacker/pull/69#issuecomment-7355348839)
 - The approved coverage follow-up is tracked in [#76](https://github.com/leex279/reward-hacker/issues/76).
+
+---
+
+## Entry 107 — 2026-12-03 — Add portal hooks at completion exits (#35)
+
+**Prompt**
+
+> NullPortal adapter with hooks at LevelComplete→LevelSelect and ChapterComplete→NextChapter
+
+**Executed and verified**
+
+- Built on `main` at `3f4a0cc`, with chapter progression already landed. The game calls NullPortal when a solved card opens Levels. A new chapter clear sends the chapter ID using the same check as the teaser. Other solved cards, including replays, send the level ID. Navigation survives an adapter exception.
+- In scratch, both hook tests failed before wiring and passed with the dispatch change. The focused tests also exercised Edit, Next level, the Levels exits from editing and failure, a throwing adapter, and both no-op methods.
+- The frozen pnpm install, `pnpm typecheck`, 49 focused tests, `pnpm solve`, and `pnpm build` passed in scratch. The solver verified all eight levels with zero warnings. GitHub Actions runs the complete test suite and the browser-based size check.

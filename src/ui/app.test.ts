@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import copy from '../../config/copy.json'
+import { parseLevel } from '../sim/level'
 import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
@@ -181,6 +182,12 @@ function levelEntries(app: TestDocument): TestElement[] {
   )
 }
 
+function mockPortal() {
+  const portal = { levelComplete: vi.fn(), chapterComplete: vi.fn() }
+  vi.doMock(import('../portal/portal'), () => ({ portal }))
+  return portal
+}
+
 function visibleResult(app: TestDocument, hasNext = false): string {
   expect(app.getElementById('result').hidden).toBe(false)
   expect(app.getElementById('edit').hidden).toBe(false)
@@ -217,6 +224,8 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.doUnmock('../../config/levels/ch1-01.json')
+  vi.doUnmock('../portal/portal')
+  vi.doUnmock('../sim/levels')
   vi.doUnmock('../sim/tuning')
 })
 
@@ -494,6 +503,92 @@ it('plays L1 and keeps the earned stars for the session without browser storage'
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   app.click('result-levels')
   await vi.waitFor(() => expect(levelEntries(app)[0]!.children[1]!.textContent).toBe('★★★'))
+})
+
+it('notifies the portal when leaving a solved level for Levels', async () => {
+  const portal = mockPortal()
+  const app = await mount()
+
+  app.click('run')
+  vi.runAllTimers()
+  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
+  expect(portal.levelComplete).not.toHaveBeenCalled()
+  expect(portal.chapterComplete).not.toHaveBeenCalled()
+
+  app.click('result-levels')
+  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
+  expect(portal.levelComplete).toHaveBeenCalledExactlyOnceWith('ch1-01')
+  expect(portal.chapterComplete).not.toHaveBeenCalled()
+})
+
+it('notifies the portal on the first chapter clear and treats a replay as a level completion', async () => {
+  vi.doMock('../sim/levels', () => {
+    const chapter1 = [parseLevel({
+      id: 'ch1-finale', name: 'Finale', caption: 'Press Run.', rows: ['R..F'], tray: {}, par: 0,
+    })]
+    return { chapter1, levels: chapter1, chapters: [{ id: 'ch1', levels: chapter1 }, { id: 'ch2', levels: [] }] }
+  })
+  const portal = mockPortal()
+  const app = await mount()
+
+  app.click('run')
+  vi.runAllTimers()
+  expect(visibleResult(app)).toBe(copy.outcomes.win)
+  expect(app.getElementById('teaser').hidden).toBe(false)
+  expect(portal.chapterComplete).not.toHaveBeenCalled()
+
+  app.click('result-levels')
+  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
+  expect(portal.chapterComplete).toHaveBeenCalledExactlyOnceWith('ch1')
+  expect(portal.levelComplete).not.toHaveBeenCalled()
+
+  app.spaceOn(levelEntries(app)[0]!)
+  app.click('run')
+  vi.runAllTimers()
+  expect(visibleResult(app)).toBe(copy.outcomes.win)
+  expect(app.getElementById('teaser').hidden).toBe(true)
+  app.click('result-levels')
+  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
+  expect(portal.levelComplete).toHaveBeenCalledExactlyOnceWith('ch1-finale')
+  expect(portal.chapterComplete).toHaveBeenCalledOnce()
+})
+
+it('skips portal hooks on Edit, Next level, and the Levels exits from editing or failure', async () => {
+  const portal = mockPortal()
+  const app = await mount()
+
+  app.click('run')
+  vi.runAllTimers()
+  app.click('edit')
+  expect(app.getElementById('edit-levels').hidden).toBe(false)
+  app.click('edit-levels')
+  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
+
+  app.spaceOn(levelEntries(app)[0]!)
+  app.click('run')
+  vi.runAllTimers()
+  app.click('next')
+  expect(app.getElementById('caption').textContent).toBe('A vase is in the way.')
+  app.click('run')
+  vi.runAllTimers()
+  expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
+  app.click('result-levels')
+  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
+
+  expect(portal.levelComplete).not.toHaveBeenCalled()
+  expect(portal.chapterComplete).not.toHaveBeenCalled()
+})
+
+it('opens Levels even if the portal hook throws', async () => {
+  const portal = mockPortal()
+  portal.levelComplete.mockImplementation(() => { throw new Error('Portal failed') })
+  const app = await mount()
+
+  app.click('run')
+  vi.runAllTimers()
+  app.click('result-levels')
+  await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
+  expect(portal.levelComplete).toHaveBeenCalledOnce()
 })
 
 it('scores the configured bonus and keeps the better result of a replay', async () => {

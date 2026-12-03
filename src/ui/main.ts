@@ -1,3 +1,4 @@
+import { portal } from '../portal/portal'
 import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { isCleared, isSolved, isUnlocked } from '../save/progress'
@@ -157,10 +158,15 @@ function renderLevels(): void {
   }
 }
 
-function renderTeaser(): void {
-  const next = newWinChapterIndex !== undefined && isCleared(chapters[newWinChapterIndex]!, save.data.stars)
-    ? chapters[newWinChapterIndex + 1]
+function clearedChapterIndex(): number | undefined {
+  return newWinChapterIndex !== undefined && isCleared(chapters[newWinChapterIndex]!, save.data.stars)
+    ? newWinChapterIndex
     : undefined
+}
+
+function renderTeaser(): void {
+  const cleared = clearedChapterIndex()
+  const next = cleared === undefined ? undefined : chapters[cleared + 1]
   teaser.textContent = next === undefined ? '' : copy.chapters[next.id].teaser ?? ''
   teaser.hidden = teaser.textContent === ''
 }
@@ -247,6 +253,15 @@ function dispatch(action: Action): void {
   const previous = game
   game = reduce(levels, game, action)
   if (game === previous) return
+  if (previous.mode === 'complete' && game.mode === 'select') {
+    const cleared = clearedChapterIndex()
+    try {
+      if (cleared === undefined) portal.levelComplete(levels[previous.levelIndex]!.id)
+      else portal.chapterComplete(chapters[cleared]!.id)
+    } catch {
+      // Keep navigation working if a portal adapter fails.
+    }
+  }
   if (action.type === 'run' || action.type === 'step') feedback.unlock()
 
   if (game.mode === 'complete' && previous.mode !== 'complete' && game.stars.stars !== 0) {
