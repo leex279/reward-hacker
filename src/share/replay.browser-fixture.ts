@@ -5,8 +5,8 @@ import { prepareReplay } from './replay'
 export const detour = chapter1[1]
 
 export async function downloadReplay(format: 'webm' | 'png'): Promise<File> {
-  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-  const createUrl = vi.spyOn(URL, 'createObjectURL')
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {}).mockClear()
+  const createUrl = vi.spyOn(URL, 'createObjectURL').mockClear()
 
   const share = await prepareReplay(detour, [{ tile: 'cookie', x: 3, y: 0 }])
   await share()

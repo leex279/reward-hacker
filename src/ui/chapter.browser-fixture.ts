@@ -3,10 +3,12 @@ import type {} from '@vitest/browser-playwright'
 import type { Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
+import { changedScreenshotPixels } from '../render/sprite.browser-fixture'
 import type { Placement } from '../sim/level'
 
 type ChapterLevel = { id: string; caption: string; solution: readonly Placement[] }
-type CampaignLevel = ChapterLevel & { name: string; sprites: readonly string[] }
+type CampaignLevel = { id: string; name: string; artCells: readonly number[] }
+type CampaignChapter = { levels: readonly CampaignLevel[]; mark: string }
 
 const viewport = { width: 320, height: 568 }
 
@@ -16,7 +18,7 @@ async function placeTiles(game: Page, { id, solution }: ChapterLevel) {
     const trayTile = game.locator('#tray').getByRole('button', { name: new RegExp(`^${tile},`) })
     await trayTile.tap({ timeout: 3000 })
     await cell.tap({ timeout: 3000 })
-    assert.equal(await cell.getAttribute('data-sprite'), tile, `${id} placement at (${x}, ${y})`)
+    assert.equal(await cell.getAttribute('aria-label'), `${tile} at ${x}, ${y}`, `${id} placement`)
   }
 }
 
@@ -87,49 +89,71 @@ export async function playMobileChapter({ context, page }: BrowserCommandContext
 }
 
 async function assertSprites(game: Page, level: CampaignLevel) {
-  const cells = await game.locator('#playfield .cell').evaluateAll((elements) => elements.map((cell) => ({
-    sprite: cell.getAttribute('data-sprite') ?? '',
-    painted: getComputedStyle(cell).backgroundImage.startsWith('url("data:image/svg+xml,'),
-  })))
-  assert.deepEqual(cells, level.sprites.map((sprite) => ({ sprite, painted: sprite !== '' })), level.id)
+  const text = await game.locator('#playfield, #playfield *, #tray, #tray *, #ghost-hand').evaluateAll((elements) =>
+    elements.flatMap((element) => [
+      element.textContent, getComputedStyle(element, '::before').content, getComputedStyle(element, '::after').content,
+    ]).join(' '),
+  )
+  assert.doesNotMatch(text, /\p{Extended_Pictographic}/u, `${level.id} contains an emoji`)
 
-  const icons = await game.locator('.robot-icon, .thought-bubble:visible, #tray .sprite, #ghost-hand:visible')
-    .evaluateAll((elements) => elements.map((icon) => ({
-      sprite: icon.getAttribute('data-sprite'),
-      painted: getComputedStyle(icon).backgroundImage.startsWith('url("data:image/svg+xml,'),
-    })))
-  assert.ok(icons.length > 0 && icons.every(({ sprite, painted }) => sprite && painted), `${level.id} icons`)
-
-  const text = await game.locator('#playfield, #tray, .thought-bubble, #ghost-hand').allTextContents()
-  assert.doesNotMatch(text.join(' '), /\p{Extended_Pictographic}/u, `${level.id} contains an emoji`)
+  const board = game.locator('#playfield .board')
+  const regions = await board.locator('.cell').evaluateAll((cells, indices) => {
+    const board = cells[0]!.parentElement!.getBoundingClientRect()
+    // Sample within each cell to account for rounding when the browser crops the board.
+    return indices.map((index) => {
+      const { left, top, width, height } = cells[index]!.getBoundingClientRect()
+      return { x: Math.ceil(left - board.left) + 1, y: Math.ceil(top - board.top) + 1,
+        width: Math.floor(width) - 3, height: Math.floor(height) - 3 }
+    })
+  }, level.artCells)
+  const before = await board.screenshot({ scale: 'css' })
+  const after = await board.screenshot({ scale: 'css', style: '.cell { background-image: none !important }' })
+  const painted = await game.evaluate(changedScreenshotPixels, {
+    before: before.toString('base64'), after: after.toString('base64'), regions,
+  })
+  for (const [index, pixels] of painted.entries()) {
+    assert.ok(pixels > 0, `${level.id} cell ${level.artCells[index]} must paint its sprite`)
+  }
 }
 
-export async function playMobileCampaign({ context, page }: BrowserCommandContext, chapters: readonly CampaignLevel[][]) {
+async function assertRobot(game: Page, mark: string, skin: string, id: string) {
+  const robot = game.locator('.robot-icon')
+  const capture = (layers: string) =>
+    robot.screenshot({ style: `.robot-icon { background-image: ${layers} !important }` })
+  const actual = await robot.screenshot()
+  const plate = `url("${mark}")`
+  const body = `url("${skin}")`
+  assert.ok(actual.equals(await capture(`${plate}, ${body}`)), `${id} must paint the selected skin and its robot version`)
+  assert.ok(!actual.equals(await capture(`none, ${body}`)), `${id} must visibly paint its version mark`)
+  assert.ok(!actual.equals(await capture(`${plate}, none`)), `${id} must visibly paint its skin`)
+}
+
+export async function checkMobileCampaign(
+  { context, page }: BrowserCommandContext, chapters: readonly CampaignChapter[], skin: string,
+) {
   const phone = await context.browser()!.newContext({
     isMobile: true, hasTouch: true, viewport: { width: 375, height: 812 }, reducedMotion: 'reduce',
   })
   try {
     const game = await phone.newPage()
-    await game.clock.install()
+    const stars = Object.fromEntries(chapters.flatMap(({ levels }) => levels.map(({ id }) => [id, 2])))
+    await game.addInitScript(({ stars, current }) => {
+      localStorage.setItem('reward-hacker:save', JSON.stringify({
+        version: 1, progress: { current }, stars, settings: {},
+      }))
+    }, { stars, current: chapters[0]!.levels[0]!.id })
     await game.goto(new URL('/index.html', page.url()).href)
-    await game.locator('#playfield .board').waitFor({ timeout: 3000 })
     assert.deepEqual(await game.evaluate(() => [innerWidth, innerHeight]), [375, 812])
 
-    const next = game.locator('#next')
-    const win = game.locator('#result').getByText(copy.outcomes.win, { exact: true })
-    for (const [chapterIndex, chapter] of chapters.entries()) {
-      if (chapterIndex > 0) {
-        await game.locator('#result-levels').tap()
-        await game.locator('.level-entry').filter({ hasText: chapter[0]!.name }).tap()
-      }
-      for (const [index, level] of chapter.entries()) {
-        assert.equal(await game.locator('#caption').textContent(), level.caption, level.id)
-        await placeTiles(game, level)
+    const ghost = game.locator('#skins').getByRole('button', { name: 'Ghost', exact: true })
+    await ghost.tap()
+    await ghost.and(game.locator('[aria-pressed="true"]')).waitFor()
+    for (const { levels, mark } of chapters) {
+      for (const [index, level] of levels.entries()) {
+        await game.locator('.level-entry').filter({ has: game.getByText(level.name, { exact: true }) }).tap()
         await assertSprites(game, level)
-        await game.locator('#run').tap()
-        await game.clock.runFor(15_000)
-        await win.waitFor({ timeout: 3000 })
-        if (index < chapter.length - 1) await next.tap()
+        if (index === 0) await assertRobot(game, mark, skin, level.id)
+        await game.locator('#edit-levels').tap()
       }
     }
   } finally {
@@ -140,6 +164,6 @@ export async function playMobileCampaign({ context, page }: BrowserCommandContex
 declare module 'vitest/browser' {
   interface BrowserCommands {
     playMobileChapter(chapter: readonly ChapterLevel[]): Promise<void>
-    playMobileCampaign(chapters: readonly CampaignLevel[][]): Promise<void>
+    checkMobileCampaign(chapters: readonly CampaignChapter[], skin: string): Promise<void>
   }
 }

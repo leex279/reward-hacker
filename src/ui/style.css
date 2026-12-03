@@ -89,13 +89,19 @@ body {
   outline-offset: -3px;
 }
 
-.cell[data-terrain-sprite]::before {
+.cell.shared {
+  --badge-size: 35%;
+  background-size: var(--badge-size);
+  background-position: right 22%;
+}
+
+.cell::before {
   position: absolute;
   inset-block-end: 2px;
   inset-inline-end: 2px;
-  inline-size: 40%;
+  inline-size: var(--badge-size, 40%);
   aspect-ratio: 1;
-  background: var(--terrain-sprite) center / contain no-repeat;
+  background: var(--terrain-sprite, none) center / contain no-repeat;
   pointer-events: none;
   content: '';
 }
@@ -138,6 +144,11 @@ body {
   background-size: contain;
   background-repeat: no-repeat;
   animation: var(--walk, none), var(--bounce, none), var(--shake, none);
+}
+
+.board:has(.cell.shared) .robot-icon {
+  inline-size: 64%;
+  justify-self: start;
 }
 
 .walk {

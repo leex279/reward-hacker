@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the campaign play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2586,3 +2586,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Added greyscale comparisons for tile shapes, robot bodies and version marks. The browser tests check the sprites and solve all 20 levels by touch at 375 × 812. The existing layout tests still require cells of at least 40 px at 375 px.
 - Passed 172 focused Vitest checks, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. Rechecked 32 Chromium tests after restoring the intent numbers' inherited font. The solver found zero failures or warnings across all 20 levels. The boot slice measured **20.37 kB gzip** on phone and desktop. The build occupied **62.01 kB** on disk.
 - Captured Shiny in edit, Bigger Bite during a run, and the desktop skin picker in the production build. Decoded Bigger Bite's opening WebM frame and final PNG and checked the Alien body, three-bar mark, cake, and stocked dispenser.
+
+---
+
+## Entry 123 — 2026-12-03 — Address the sprite review findings (#39)
+
+**Review request**
+
+> Keep the coin and dispenser independently recognizable when the robot occupies their cell.
+>
+> Make the browser checks verify that sprite artwork is actually painted.
+
+**Executed and verified**
+
+- Continued draft PR #83 from `418073f`. An occupied cell with both terrain and reward now gives the robot space on the left and puts the two tile sprites on the right. The renderer uses the CSS images directly and drops the duplicate sprite attributes.
+- Opened every level through the picker with seeded progress. Compared painted cell pixels and both robot layers in each chapter with Ghost selected. Scanned DOM text and generated content for emoji. The board tests check light surfaces, the Coin Loop arrival before eating, and broken vase art after impact.
+- Compared greyscale artwork with neutral fills and strokes to check shape. Version comparisons use the pixels covered by each mark. Removed the source-format tests and checked the robot's goal cell in the decoded replay PNG.
+- Ran 11 isolated test variants. Nine regressions failed their focused checks, including the original overlap, a same-art recolour, hidden or wrong artwork, generated emoji, dark surfaces, and a displaced replay robot. Equivalent SVG encoding, attribute quotes, moved plates, and translated canvas draws passed.
+- Passed 72 focused tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels passed the solver with zero warnings. Boot measured **20.36 kB gzip** on phone and desktop and the build occupied **62.06 kB**.
+- Stepped onto the stocked dispenser in the production build with Alien at 375 × 812. The visible share of the coin's painted pixels rose from 14% to 100%. The following Step showed the spent dispenser.

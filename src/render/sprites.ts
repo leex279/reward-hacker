@@ -22,22 +22,17 @@ export function robotSprites(skin: string, robot: RobotId): [mark: VersionSprite
   return [`version-${robot}`, skin]
 }
 
-const dataKeys = { '--sprite': 'sprite', '--terrain-sprite': 'terrainSprite', '--tile-sprite': 'tileSprite' } as const
-
 export function paintSprite(
   element: HTMLElement,
   ids: string | readonly string[],
-  property: keyof typeof dataKeys = '--sprite',
+  property = '--sprite',
 ): void {
   const layers = (typeof ids === 'string' ? [ids] : ids).filter((id) => id !== '')
-  const key = dataKeys[property]
   if (layers.length === 0) {
-    delete element.dataset[key]
     element.style.removeProperty(property)
     return
   }
   element.style.setProperty(property, layers.map((id) => `url("${spriteUrl(id)}")`).join(', '))
-  element.dataset[key] = layers.join(' ')
 }
 
 export async function loadSpriteImages(ids: readonly string[]): Promise<Map<string, HTMLImageElement>> {

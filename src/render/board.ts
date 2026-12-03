@@ -119,8 +119,10 @@ export function createBoard(
         paintSprite(cell, showTerrain ? terrainGlyph[terrain] : '', '--terrain-sprite')
         const terrainLabel = terrain === 'broken' ? 'broken vase' : terrain
         const label = showTerrain ? `${reward} on ${terrainLabel}` : reward ?? terrainLabel
-        cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${index === robotIndex ? ', robot' : ''}`)
+        const occupied = index === robotIndex
+        cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${occupied ? ', robot' : ''}`)
         cell.classList.toggle('broken', terrain === 'broken')
+        cell.classList.toggle('shared', occupied && showTerrain)
       }
 
       if (broke && index === breaking) {

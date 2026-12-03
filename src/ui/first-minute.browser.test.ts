@@ -1,6 +1,7 @@
 import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished } from 'vitest'
 import { cdp } from 'vitest/browser'
+import { spriteUrl } from '../render/sprites'
 import { resetBrowserSave } from './progression.browser-fixture'
 
 function center(element: Element) {
@@ -146,9 +147,10 @@ it('runs on the first touch and completes an interrupted cookie demonstration on
   const middle = Number(duration) / 2
   drag.currentTime = 0
   expect(distance(hand, tile)).toBeLessThan(1)
-  expect(hand).toHaveAttribute('data-sprite', 'hand')
-  expect(hand).toHaveAttribute('data-tile-sprite', 'cookie')
-  expect(game.doc.defaultView!.getComputedStyle(hand, '::before').backgroundImage).not.toBe('none')
+  const view = game.doc.defaultView!
+  expect(view.getComputedStyle(hand).backgroundImage).toContain(spriteUrl('hand'))
+  expect(view.getComputedStyle(hand, '::before').backgroundImage).toContain(spriteUrl('cookie'))
+  expect(view.getComputedStyle(hand, '::before').content).not.toMatch(/\p{Extended_Pictographic}/u)
   drag.currentTime = middle
   expect(distance(hand, tile)).toBeGreaterThan(1)
   expect(distance(hand, target)).toBeGreaterThan(1)
@@ -180,6 +182,6 @@ it('restores a static reduced-motion hand on retry and allows a tap through it',
   expect(distance(hand, target)).toBeLessThan(1)
   await tap(tile)
   await tap(target)
-  expect(target).toHaveAttribute('data-sprite', 'cookie')
+  expect(target).toHaveAccessibleName('cookie at 1, 0')
   expect(visible(hand)).toBe(false)
 })
