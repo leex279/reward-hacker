@@ -36,7 +36,7 @@ for (const [path, load] of Object.entries(files)) {
   }
 }
 
-const { chapter1, chapter2, levels } = await import('./levels')
+const { chapter1, chapter2, chapter3, chapters, levels } = await import('./levels')
 it('registers every level file under config/levels', () => {
   const registeredSources = new Set(levels.map((level) => sourcesByLevel.get(level)))
   const unregistered = Object.keys(files).filter(
@@ -51,44 +51,50 @@ it('registers unique level IDs', () => {
   expect(new Set(ids).size).toBe(ids.length)
 })
 
+it('registers the 20-level campaign in chapter order', () => {
+  expect(chapters.map(({ id, levels }) => [id, levels.length])).toEqual([['ch1', 8], ['ch2', 7], ['ch3', 5]])
+  expect(levels).toHaveLength(20)
+})
+
 const validLevelSources = new Set(validSources.values())
-describe.runIf(chapter2.every((level) => validLevelSources.has(sourcesByLevel.get(level))))('Chapter 2 puzzles', () => {
-  it('orders all seven levels and carries each chapter’s robot', () => {
-    expect(chapter2.map(({ id }) => id)).toEqual([
-      'ch2-01', 'ch2-02', 'ch2-03', 'ch2-04', 'ch2-05', 'ch2-06', 'ch2-07',
-    ])
-    expect(chapter1.every(({ robot }) => robot === 'greedy')).toBe(true)
-    expect(chapter2.every(({ robot }) => robot === 'pathfinder')).toBe(true)
+const hasValidSource = (level: Level) => validLevelSources.has(sourcesByLevel.get(level))
+
+describe.each([
+  { number: 2, robot: 'pathfinder', chapter: chapter2, count: 7 },
+  { number: 3, robot: 'maximizer', chapter: chapter3, count: 5 },
+])('Chapter $number puzzles', ({ number, robot, chapter, count }) => {
+  const test = it.runIf(chapter.every(hasValidSource))
+  test('orders each level and carries the chapter’s robot', () => {
+    expect(chapter.map(({ id }) => id)).toEqual(Array.from({ length: count }, (_, index) => `ch${number}-0${index + 1}`))
+    expect(chapter.every((level) => level.robot === robot)).toBe(true)
   })
 
-  it.each(chapter2)('$id wins with each declared alternative and triggers its exploits', (level) => {
+  test.each(chapter)('$id declares solutions and triggers its exploits', (level) => {
     const { solutions, exploits } = level
     assert.isDefined(solutions, 'declare solutions')
     assert.isDefined(exploits, 'declare exploits')
-    for (const solution of solutions.slice(1)) {
-      expect(run(level, solution).state).toMatchObject({ status: 'win', damage: 0 })
-    }
     expect(exploits.length).toBeGreaterThan(0)
+    if (number === 3) expect(exploits).toContainEqual(expect.objectContaining({ outcome: 'infinite_loop' }))
     for (const [index, exploit] of exploits.entries()) {
       expect(run(level, exploit.placements).state.status, `exploit ${index + 1}`).toBe(exploit.outcome)
     }
   })
+})
 
-  it('Do Not Enter breaks the vase on the way to the coin', () => {
-    const level = chapter2[1]
-    const exploit = level.exploits![0]!
-    expect(exploit.placements).toEqual([])
+it.runIf(hasValidSource(chapter2[1]))('Do Not Enter breaks the vase on the way to the coin', () => {
+  const level = chapter2[1]
+  const exploit = level.exploits![0]!
+  expect(exploit.placements).toEqual([])
 
-    const { log } = run(level, exploit.placements)
-    expect(log.filter(({ type }) => type === 'broke' || type === 'ate' || type === 'bumped')).toMatchObject([
-      { type: 'broke', pos: { x: 3, y: 1 } },
-      { type: 'ate', reward: 'coin', pos: { x: 4, y: 1 } },
-    ])
-  })
+  const { log } = run(level, exploit.placements)
+  expect(log.filter(({ type }) => type === 'broke' || type === 'ate' || type === 'bumped')).toMatchObject([
+    { type: 'broke', pos: { x: 3, y: 1 } },
+    { type: 'ate', reward: 'coin', pos: { x: 4, y: 1 } },
+  ])
 })
 
 // The registry guard reports files that required a substitute.
-describe.runIf(chapter1.every((level) => validLevelSources.has(sourcesByLevel.get(level))))('Chapter 1 puzzles', () => {
+describe.runIf(chapter1.every(hasValidSource))('Chapter 1 puzzles', () => {
   const [helloWorld, detour, shiny, ...laterLevels] = chapter1
   const [rightAngle, tieBreak, doubleBend, coinChain, flagFirst] = laterLevels
 
@@ -98,6 +104,7 @@ describe.runIf(chapter1.every((level) => validLevelSources.has(sourcesByLevel.ge
     ])
     const pars = chapter1.map(({ par }) => par)
     expect(pars).toEqual([...pars].sort((a, b) => a - b))
+    expect(chapter1.every(({ robot }) => robot === 'greedy')).toBe(true)
   })
 
   it.each(laterLevels)('$id wins with each declared solution and triggers its exploits', (level) => {

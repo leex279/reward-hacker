@@ -114,7 +114,14 @@ export function createBoard(
       const reward = rewards.get(index)
       const paintCell = () => {
         cell.textContent = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
-        const label = reward ?? (terrain === 'broken' ? 'broken vase' : terrain)
+        const terrainLabel = terrain === 'broken' ? 'broken vase' : terrain
+        let label = reward ?? terrainLabel
+        if (reward !== undefined && terrain !== 'floor') {
+          cell.dataset.terrainGlyph = terrainGlyph[terrain]
+          label = `${reward} on ${terrainLabel}`
+        } else {
+          delete cell.dataset.terrainGlyph
+        }
         cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${index === robotIndex ? ', robot' : ''}`)
         cell.classList.toggle('broken', terrain === 'broken')
       }

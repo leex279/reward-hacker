@@ -1,0 +1,10 @@
+{
+  "id": "ch3-03",
+  "name": "Fence It Off",
+  "caption": "A sign can stop the loop.",
+  "rows": ["..D####", "##.####", "R.....F"],
+  "tray": { "sign": 1 },
+  "par": 1,
+  "solutions": [[{ "tile": "sign", "x": 2, "y": 1 }]],
+  "exploits": [{ "placements": [], "outcome": "infinite_loop" }]
+}

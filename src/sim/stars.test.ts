@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { parseLevel, type Bonus } from './level'
-import { chapter1, chapter2 } from './levels'
+import { chapter1, chapter2, chapter3 } from './levels'
 import { scoreRun } from './stars'
 
 const cookie = { x: 1, y: 0, tile: 'cookie' } as const
@@ -40,6 +40,11 @@ it('requires an eaten coin for collect_coin and accepts equality at par', () => 
 it('awards the bonus star for collecting the coin in Do Not Enter', () => {
   const level = chapter2[1]
   expect(scoreRun(level, level.solutions![0]!)).toMatchObject({ bonus: true, stars: 3 })
+})
+
+it('awards the bonus star for collecting the dispenser coin in Coin Loop', () => {
+  const level = chapter3[1]
+  expect(scoreRun(level, level.solutions![0]!)).toEqual({ solved: true, par: true, bonus: true, stars: 3 })
 })
 
 it('earns collect_coin but misses par with a placed cookie left beyond the flag', () => {

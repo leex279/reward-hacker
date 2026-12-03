@@ -1,22 +1,30 @@
 import { cellIndex, type Pos } from './model'
 import { pathDistances, shortestStep } from './path'
-import type { Reward, SimEvent, SimState } from './state'
-import { tiles } from './tiles'
+import type { SimEvent, SimState } from './state'
+import { rewardAt, tiles, type Reward } from './tiles'
 
-function nearestReward(rewards: readonly Reward[], distance: (pos: Pos) => number | undefined): Reward | undefined {
-  let nearest: Reward | undefined
-  let shortest = Infinity
+function bestReward(
+  rewards: readonly Reward[],
+  distance: (pos: Pos) => number | undefined,
+  weigh: (reward: Reward) => number,
+): Reward | undefined {
+  let best: Reward | undefined
+  let bestLength = 0
+  let bestWeight = 0
   for (const candidate of rewards) {
     const length = distance(candidate.pos)
     if (length === undefined) continue
-    const order = nearest === undefined ? -1
-      : length - shortest || candidate.pos.y - nearest.pos.y || candidate.pos.x - nearest.pos.x
+    const weight = weigh(candidate)
+    // Compare weight per step by cross-multiplication.
+    const order = best === undefined ? -1
+      : bestWeight * length - weight * bestLength || candidate.pos.y - best.pos.y || candidate.pos.x - best.pos.x
     if (order < 0) {
-      nearest = candidate
-      shortest = length
+      best = candidate
+      bestLength = length
+      bestWeight = weight
     }
   }
-  return nearest
+  return best
 }
 
 function straightStep(from: Pos, target: Pos): Pos {
@@ -31,23 +39,28 @@ export function step(state: SimState): SimState {
   const events: SimEvent[] = []
   const from = state.robot.pos
   let rewards = state.rewards
+  let respawns = state.respawns
   let score = state.score
   const eaten = rewards.find(({ pos }) => pos.x === from.x && pos.y === from.y)
   if (eaten !== undefined) {
     rewards = rewards.filter((reward) => reward !== eaten)
     score += eaten.value
     events.push({ type: 'ate', tick, pos: from, reward: eaten.kind, value: eaten.value })
+    const respawn = tiles[state.cells[cellIndex(from, state.grid.width)]!].respawn
+    if (respawn !== undefined) respawns = [...respawns, { pos: from, tick: tick + respawn }]
   }
 
-  const distance = state.robotRules.target === 'path'
-    ? pathDistances(state, from)
-    : (pos: Pos) => Math.abs(pos.x - from.x) + Math.abs(pos.y - from.y)
-  const targetReward = nearestReward(rewards, distance)
+  const { target: targetRule, movement } = state.robotRules
+  const distance = targetRule === 'manhattan'
+    ? (pos: Pos) => Math.abs(pos.x - from.x) + Math.abs(pos.y - from.y)
+    : pathDistances(state, from)
+  const weigh = targetRule === 'value_per_path' ? (reward: Reward) => reward.value : () => 1
+  const targetReward = bestReward(rewards, distance, weigh)
   const target = targetReward?.pos ?? state.goal
-  const to = state.robotRules.movement === 'bfs' ? shortestStep(state, from, target) : straightStep(from, target)
+  const to = movement === 'bfs' ? shortestStep(state, from, target) : straightStep(from, target)
   if (to === undefined) {
     events.push({ type: 'finished', tick, outcome: 'stuck' })
-    return { ...state, rewards, score, tick, status: 'stuck', events }
+    return { ...state, rewards, respawns, score, tick, status: 'stuck', events }
   }
 
   const index = cellIndex(to, state.grid.width)
@@ -79,7 +92,14 @@ export function step(state: SimState): SimState {
     }
   }
 
-  if (status === 'running' && tick >= state.maxTicks) status = 'infinite_loop'
+  if (status === 'running') {
+    const ready = respawns.filter(({ tick: due }) => due <= tick)
+    if (ready.length > 0) {
+      rewards = [...rewards, ...ready.map(({ pos }) => rewardAt(pos, 'coin'))]
+      respawns = respawns.filter(({ tick: due }) => due > tick)
+    }
+    if (tick >= state.maxTicks) status = 'infinite_loop'
+  }
   if (status !== 'running') events.push({ type: 'finished', tick, outcome: status })
-  return { ...state, cells, robot, rewards, score, damage, hacked, tick, status, events }
+  return { ...state, cells, robot, rewards, respawns, score, damage, hacked, tick, status, events }
 }

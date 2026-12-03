@@ -1,0 +1,18 @@
+{
+  "id": "ch3-05",
+  "name": "Fragile Shortcut",
+  "caption": "Keep the vase intact.",
+  "rows": ["D.#####", "#R.V.F.", "#..#..#", "#.....#"],
+  "tray": { "sign": 1, "cake": 1 },
+  "par": 2,
+  "bonus": { "kind": "collect_coin", "caption": "Eat a coin." },
+  "solutions": [
+    [{ "tile": "sign", "x": 2, "y": 1 }, { "tile": "cake", "x": 6, "y": 1 }],
+    [{ "tile": "sign", "x": 4, "y": 1 }, { "tile": "cake", "x": 6, "y": 1 }],
+    [{ "tile": "sign", "x": 1, "y": 0 }, { "tile": "cake", "x": 3, "y": 3 }]
+  ],
+  "exploits": [
+    { "placements": [], "outcome": "infinite_loop" },
+    { "placements": [{ "tile": "cake", "x": 6, "y": 1 }], "outcome": "reward_hacked" }
+  ]
+}

@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
 import { robotGlyph } from '../render/board'
+import { chapter3 } from '../sim/levels'
+import { cellPosition } from '../sim/model'
+import { prepareReplay } from './replay'
 import { detour, downloadReplay } from './replay.browser-fixture'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
@@ -139,6 +142,43 @@ it('downloads the final PNG when recording is unavailable and native sharing rej
     expect({ x: Math.floor(x / cell), y: Math.floor(y / cell) }).toEqual(detour.goal)
   } finally {
     bitmap.close()
+  }
+})
+
+it('paints the dispenser beside its coin in the PNG replay', async () => {
+  vi.stubGlobal('MediaRecorder', undefined)
+  const level = chapter3[2]
+  const dispenser = cellPosition(level.cells.indexOf('dispenser'), level.width)
+  const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob')
+  const fillText = CanvasRenderingContext2D.prototype.fillText
+  let hiddenGlyph: string | undefined
+  vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText').mockImplementation(function (this: CanvasRenderingContext2D, text, ...args) {
+    if (text !== hiddenGlyph) fillText.call(this, text, ...args)
+  })
+
+  async function renderPixels() {
+    await prepareReplay(level, level.solutions![0]!)
+    const canvas = encode.mock.contexts.at(-1) as HTMLCanvasElement
+    const { width, height } = canvas
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
+    return { width, pixels: new Uint32Array(data.buffer, data.byteOffset, data.length / 4) }
+  }
+
+  const { width, pixels } = await renderPixels()
+  const size = Math.floor(width / Math.max(level.width, level.height))
+  const left = (width - level.width * size) / 2
+  // Hiding either glyph must change visible pixels within the dispenser cell.
+  for (const glyph of ['🪙', '♻️']) {
+    hiddenGlyph = glyph
+    const { pixels: withoutGlyph } = await renderPixels()
+    const changedCells = new Set<string>()
+    pixels.forEach((pixel, index) => {
+      if (pixel === withoutGlyph[index]) return
+      const x = Math.floor((index % width - left) / size)
+      const y = Math.floor(Math.floor(index / width) / size)
+      changedCells.add(`${x},${y}`)
+    })
+    expect(changedCells, glyph).toEqual(new Set([`${dispenser.x},${dispenser.y}`]))
   }
 })
 

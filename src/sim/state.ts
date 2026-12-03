@@ -2,13 +2,12 @@ import { LevelError, placementError, type Level, type Placement } from './level'
 import { cellIndex, cellPosition, type Grid, type Outcome, type Pos } from './model'
 import { robots, type RobotRules } from './robots'
 import { step } from './step'
-import { isReward, tiles, type RewardKind, type Terrain } from './tiles'
+import { isReward, rewardAt, tiles, type Reward, type RewardKind, type Terrain } from './tiles'
 import { tuning } from './tuning'
 
 export { OUTCOMES, type FailureOutcome, type Grid, type Outcome, type Pos } from './model'
 export { step }
 
-export type Reward = { readonly pos: Pos; readonly kind: RewardKind; readonly value: number }
 export type Robot = { readonly pos: Pos }
 
 export type SimEvent = { readonly tick: number } & (
@@ -26,6 +25,8 @@ export type SimState = {
   readonly robot: Robot
   readonly robotRules: RobotRules
   readonly rewards: readonly Reward[]
+  /** Coins due to reappear at the end of their scheduled tick. */
+  readonly respawns: readonly { readonly pos: Pos; readonly tick: number }[]
   readonly score: number
   readonly damage: number
   readonly hacked: boolean
@@ -38,10 +39,6 @@ export type SimState = {
 
 export type Intent = { target: Pos | undefined; path: readonly Pos[] }
 
-function rewardAt(pos: Pos, kind: RewardKind): Reward {
-  return { pos, kind, value: tiles[kind].value! }
-}
-
 export function createState(level: Level, placements: readonly Placement[]): SimState {
   const error = placementError(level, placements)
   if (error !== undefined) throw new LevelError(`${level.id}: ${error}`)
@@ -50,9 +47,12 @@ export function createState(level: Level, placements: readonly Placement[]): Sim
   const rewards: Reward[] = []
   const cells = level.cells.map((cell, index): Terrain => {
     if (cell === 'start') return 'floor'
-    if (!isReward(cell)) return cell
-    rewards.push(rewardAt(cellPosition(index, width), cell))
-    return 'floor'
+    if (isReward(cell)) {
+      rewards.push(rewardAt(cellPosition(index, width), cell))
+      return 'floor'
+    }
+    if (tiles[cell].respawn !== undefined) rewards.push(rewardAt(cellPosition(index, width), 'coin'))
+    return cell
   })
   for (const { tile, x, y } of placements) {
     if (isReward(tile)) rewards.push(rewardAt({ x, y }, tile))
@@ -66,6 +66,7 @@ export function createState(level: Level, placements: readonly Placement[]): Sim
     robot: { pos: start },
     robotRules: robots[level.robot],
     rewards,
+    respawns: [],
     score: 0,
     damage: 0,
     hacked: false,

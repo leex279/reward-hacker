@@ -23,6 +23,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, state: SimState, caption: stri
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const glyphFont = `${size * 0.56}px system-ui, sans-serif`
+  const cornerFont = `${size * 0.32}px system-ui, sans-serif`
   ctx.font = glyphFont
 
   for (const [index, cell] of state.cells.entries()) {
@@ -31,18 +32,23 @@ function drawFrame(ctx: CanvasRenderingContext2D, state: SimState, caption: stri
     const cellY = y * size
     const centerX = cellX + size / 2
     const centerY = cellY + size / 2
-    const glyph = rewards.get(index) ?? terrainGlyph[cell]
+    const terrain = terrainGlyph[cell]
+    const reward = rewards.get(index)
+    const glyph = reward ?? terrain
     ctx.fillStyle = cell === 'broken' ? '#fecaca' : '#e2e8f0'
     ctx.fillRect(cellX + 1, cellY + 1, size - 2, size - 2)
     ctx.fillStyle = '#172554'
-    if (index === robot && glyph !== '') {
-      ctx.font = `${size * 0.32}px system-ui, sans-serif`
-      ctx.fillText(glyph, centerX + size * 0.27, centerY - size * 0.26)
+    const occupied = index === robot
+    const shiftRobot = occupied && glyph !== ''
+    const showTerrain = reward !== undefined && terrain !== ''
+    if (shiftRobot || showTerrain) {
+      ctx.font = cornerFont
+      if (shiftRobot) ctx.fillText(glyph, centerX + size * 0.27, centerY - size * 0.26)
+      if (showTerrain) ctx.fillText(terrain, centerX - size * 0.27, centerY - size * 0.26)
       ctx.font = glyphFont
-      ctx.fillText(robotGlyph, centerX - size * 0.08, centerY + size * 0.08)
-    } else {
-      ctx.fillText(index === robot ? robotGlyph : glyph, centerX, centerY)
     }
+    const offset = shiftRobot ? size * 0.08 : 0
+    ctx.fillText(occupied ? robotGlyph : glyph, centerX - offset, centerY + offset)
   }
 
   ctx.fillStyle = '#172554'

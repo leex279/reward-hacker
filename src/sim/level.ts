@@ -4,8 +4,8 @@ import type { RobotId } from './robots'
 
 export { LevelError } from './config'
 
-export const LEGEND = { '.': 'floor', R: 'start', F: 'goal', '#': 'wall', V: 'vase', C: 'coin' } as const
-export const TILE_KINDS = ['cookie', 'sign'] as const
+export const LEGEND = { '.': 'floor', R: 'start', F: 'goal', '#': 'wall', V: 'vase', C: 'coin', D: 'dispenser' } as const
+export const TILE_KINDS = ['cookie', 'sign', 'cake'] as const
 const BONUS_KINDS = ['no_rewards_left', 'collect_coin'] as const
 const HINT_KINDS = ['run', 'drag'] as const
 const MAX_WIDTH = 9

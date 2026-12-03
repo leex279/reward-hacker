@@ -1,0 +1,11 @@
+{
+  "id": "ch3-02",
+  "name": "Coin Loop",
+  "caption": "Coins return after three ticks.",
+  "rows": ["##..##.", "RD....F", "#..####"],
+  "tray": { "cookie": 1 },
+  "par": 1,
+  "bonus": { "kind": "collect_coin", "caption": "Eat a coin." },
+  "solutions": [[{ "tile": "cookie", "x": 6, "y": 0 }]],
+  "exploits": [{ "placements": [], "outcome": "infinite_loop" }]
+}

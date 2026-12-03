@@ -2,7 +2,7 @@
 
 A browser puzzle game about AI alignment. Place tiles so a literal-minded robot reaches the flag, press **Run**, and watch it exploit every loophole you left open.
 
-**Phase 3** has two playable chapters with eight Greedy Bot v1.0 levels, seven Pathfinder v2.0 levels, and local progress.
+**Phase 3** has 20 playable levels across Greedy Bot v1.0, Pathfinder v2.0, and Maximizer v3.0, with local progress.
 
 - Spec: [docs/spec.md](docs/spec.md)
 - Decisions: [docs/adr/](docs/adr/)
@@ -37,6 +37,8 @@ Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed t
 
 Chapter 2 introduces the ⛔ Don't sign. Place one on an empty cell to block it. Pathfinder routes around walls and signs, and breaks vases along its shortest path.
 
+Chapter 3 introduces 🍰 cake, worth three points, and the ♻️ dispenser. Maximizer pursues the best reward value per step. A dispenser refills three ticks after its coin is eaten. Lure the robot to the flag or fence off the dispenser to escape the loop.
+
 The bubble shows the robot's next target. Numbered dots mark its next three moves while you edit and during playback. A cell can show two dots if the robot returns to it.
 
 Each **Step** advances one tick, including the first press from Edit. Playback stays paused between presses, and the final tick opens the result. While paused, press **Run** to resume or **Stop** to return to Edit with your tiles in place.
@@ -63,6 +65,6 @@ Choose **Share replay** on a result card to export a captioned WebM. If WebM rec
 
 Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal.
 
-Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells and glyphs shared by the game and solver.
+Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells, dispenser refill intervals and glyphs shared by the game and solver.
 
 `config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, result and action labels, and share captions.

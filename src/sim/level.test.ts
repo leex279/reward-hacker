@@ -58,6 +58,7 @@ it.each([
   ['a non-string glyph', { ...tileConfig, sign: { ...tileConfig.sign, glyph: 1 } }],
   ['a non-boolean block flag', { ...tileConfig, wall: { ...tileConfig.wall, blocks: 1 } }],
   ['an invalid reward value', { ...tileConfig, coin: { ...tileConfig.coin, value: -1 } }],
+  ['an invalid respawn interval', { ...tileConfig, dispenser: { ...tileConfig.dispenser, respawn: 0 } }],
 ] as const)('rejects %s in tiles.json', (_description, source) => {
   expect(() => parseTiles(source)).toThrow(LevelError)
 })
@@ -109,7 +110,7 @@ it.each([
   ['a missing flag', { rows: ['R.'] }],
   ['two flags', { rows: ['RFF'] }],
   ['a non-object tray', { tray: [], par: 0 }],
-  ['an unknown tray tile', { tray: { cookie: 1, cake: 1 } }],
+  ['an unknown tray tile', { tray: { cookie: 1, donut: 1 } }],
   ['a negative tray count', { tray: { cookie: -1 }, par: 0 }],
   ['a fractional tray count', { tray: { cookie: 1.5 } }],
   ['a par below zero', { par: -1 }],
@@ -128,7 +129,7 @@ it.each([
   ['an empty solutions list', { solutions: [] }],
   ['a non-array solution entry', { solutions: [cookie] }],
   ['a non-object placement', { solutions: [[null]] }],
-  ['an unknown tile in an alternative solution', { solutions: [[cookie], [{ ...cookie, tile: 'cake' }]] }],
+  ['an unknown tile in an alternative solution', { solutions: [[cookie], [{ ...cookie, tile: 'donut' }]] }],
   ['a fractional coordinate that would alias a floor cell', { solutions: [[{ ...cookie, y: 0.25 }]] }],
 ] as const)('rejects %s', (_name, patch) => {
   expect(() => parseLevel({ ...draft, ...patch })).toThrow(LevelError)
@@ -138,12 +139,13 @@ it.each([
   { kind: 'off the left edge', placements: [{ ...cookie, x: -1, y: 1 }] },
   { kind: 'off the right edge', placements: [{ ...cookie, x: 4 }] },
   { kind: 'on a coin', placements: [{ ...cookie, x: 3, y: 1 }] },
+  { kind: 'on a dispenser', placements: [{ ...cookie, x: 0, y: 2 }] },
   { kind: 'on the same cell', placements: [cookie, cookie], tray: { cookie: 2 } },
   { kind: 'exceeding the tray count', placements: [cookie, { ...cookie, x: 2 }] },
 ])('keeps declarations $kind and rejects them as moves', ({ placements, tray = draft.tray }) => {
   const solutions = [placements]
   const exploits = [{ placements, outcome: 'stuck' }]
-  const level = parseLevel({ ...draft, rows: ['R...', '.#VC', '...F'], tray, solutions, exploits })
+  const level = parseLevel({ ...draft, rows: ['R...', '.#VC', 'D..F'], tray, solutions, exploits })
 
   expect(level.solutions).toEqual(solutions)
   expect(level.exploits).toEqual(exploits)

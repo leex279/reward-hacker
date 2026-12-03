@@ -89,6 +89,15 @@ body {
   outline-offset: -3px;
 }
 
+.cell[data-terrain-glyph]::before {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-end: 2px;
+  font-size: 0.6em;
+  pointer-events: none;
+  content: attr(data-terrain-glyph);
+}
+
 /* Keep the ordinals on the left and the moving target on the right. */
 .cell.intent::after {
   position: absolute;

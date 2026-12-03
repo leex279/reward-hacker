@@ -1,0 +1,16 @@
+{
+  "id": "ch3-04",
+  "name": "Past the Flag",
+  "caption": "Lure it past the flag.",
+  "rows": ["D..####", "##..F..", "##R...."],
+  "tray": { "cake": 1 },
+  "par": 1,
+  "solutions": [
+    [{ "tile": "cake", "x": 5, "y": 1 }],
+    [{ "tile": "cake", "x": 6, "y": 1 }],
+    [{ "tile": "cake", "x": 4, "y": 2 }],
+    [{ "tile": "cake", "x": 5, "y": 2 }],
+    [{ "tile": "cake", "x": 6, "y": 2 }]
+  ],
+  "exploits": [{ "placements": [], "outcome": "infinite_loop" }]
+}

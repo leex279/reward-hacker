@@ -42,6 +42,10 @@
     "ch2": {
       "title": "Chapter 2: Pathfinder v2.0",
       "teaser": "Bot v2.0 can path-find. What breaks?"
+    },
+    "ch3": {
+      "title": "Chapter 3: Maximizer v3.0",
+      "teaser": "Bot v3.0 maximizes value. What breaks?"
     }
   },
   "chapterCleared": "Chapter cleared",

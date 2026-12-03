@@ -1,0 +1,10 @@
+{
+  "id": "ch3-01",
+  "name": "Bigger Bite",
+  "caption": "Cake is worth three coins.",
+  "rows": ["...####", "D.R..F."],
+  "tray": { "cake": 1 },
+  "par": 1,
+  "solutions": [[{ "tile": "cake", "x": 6, "y": 1 }]],
+  "exploits": [{ "placements": [], "outcome": "infinite_loop" }]
+}

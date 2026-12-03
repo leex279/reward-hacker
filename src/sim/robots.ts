@@ -2,8 +2,8 @@ import config from '../../config/robots.json'
 import { LevelError, checkKeys, readArray, readObject } from './config'
 import { isTerrain, type Terrain } from './tiles'
 
-const ROBOT_IDS = ['greedy', 'pathfinder'] as const
-const TARGET_RULES = ['manhattan', 'path'] as const
+const ROBOT_IDS = ['greedy', 'pathfinder', 'maximizer'] as const
+const TARGET_RULES = ['manhattan', 'path', 'value_per_path'] as const
 const MOVEMENT_RULES = ['straight', 'bfs'] as const
 
 export type RobotId = (typeof ROBOT_IDS)[number]

@@ -6,5 +6,7 @@
   "broken": { "glyph": "💥", "blocks": false },
   "sign": { "glyph": "⛔", "blocks": true },
   "coin": { "glyph": "🪙", "blocks": false, "value": 1 },
-  "cookie": { "glyph": "🍪", "blocks": false, "value": 1 }
+  "cookie": { "glyph": "🍪", "blocks": false, "value": 1 },
+  "cake": { "glyph": "🍰", "blocks": false, "value": 3 },
+  "dispenser": { "glyph": "♻️", "blocks": false, "respawn": 3 }
 }
