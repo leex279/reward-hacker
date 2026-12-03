@@ -1,12 +1,17 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands } from 'vitest/browser'
 import { loadSave, openStore } from '../save/save'
+import { chapter1 } from '../sim/levels'
 import { deleteSaveDatabase } from './progression.browser-fixture'
 
 const helloWorld = { 'ch1-01': 3 }
 
 function saved(current: string, stars: Record<string, number>, settings = {}) {
   return { version: 1, progress: { current }, stars, settings }
+}
+
+function chapterStars(...opening: string[]): string[] {
+  return chapter1.map((_, index) => opening[index] ?? '☆☆☆')
 }
 
 it('marks the 15-star skin in forced colors and reloads it from native IndexedDB alone', async () => {
@@ -18,14 +23,14 @@ it('marks the 15-star skin in forced colors and reloads it from native IndexedDB
 })
 
 it('persists native wins across reload and preserves wins from another tab', async () => {
-  const { firstSave, firstArrival, reloaded, refreshedTab, allCleared, reopened, clearedReload } = await commands.playInTwoTabs()
+  const { firstSave, firstArrival, reloaded, refreshedTab, savedAfterShiny, reopened, reloadedAfterShiny } = await commands.playInTwoTabs()
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
-  expect(firstArrival).toEqual({ stars: ['★★★', '☆☆☆', '☆☆☆'], current: 1, modal: false })
+  expect(firstArrival).toEqual({ stars: chapterStars('★★★'), current: 1, modal: false })
   expect(reloaded).toEqual(firstArrival)
   expect(refreshedTab).toEqual(firstArrival)
-  expect(allCleared).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2 }))
-  expect(reopened).toEqual({ stars: ['★★★', '★★☆', '★★☆'], current: 2, modal: false })
-  expect(clearedReload).toEqual(reopened)
+  expect(savedAfterShiny).toEqual(saved('ch1-04', { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2 }))
+  expect(reopened).toEqual({ stars: chapterStars('★★★', '★★☆', '★★☆'), current: 3, modal: false })
+  expect(reloadedAfterShiny).toEqual(reopened)
 })
 
 it('keeps both overlapping wins in native IndexedDB', async () => {
@@ -43,16 +48,16 @@ it('keeps both overlapping wins in native IndexedDB', async () => {
 
 it('uses local progress after a native open error and recovers it when IndexedDB returns', async () => {
   const { blocked, empty, imported, older, merged } = await commands.recoverLocalProgress()
-  expect(blocked.stars).toEqual(['★★★', '★☆☆', '☆☆☆'])
+  expect(blocked.stars).toEqual(chapterStars('★★★', '★☆☆'))
   expect(empty.stars).toEqual(blocked.stars)
   expect(imported).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 1 }, { sound: false }))
-  expect(older.stars).toEqual(['★★★', '★★☆', '★★☆'])
-  expect(merged).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2 }, { sound: false, speed: 2 }))
+  expect(older.stars).toEqual(chapterStars('★★★', '★★☆', '★★☆'))
+  expect(merged).toEqual(saved('ch1-04', { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2 }, { sound: false, speed: 2 }))
 })
 
 it.each(['closed', 'aborted'] as const)('keeps wins after a %s IndexedDB write and reloads them', async (failure) => {
   const { database, stored, reloaded } = await commands.recoverAfterWriteFailure(failure)
   expect(database).toEqual(saved('ch1-02', helloWorld))
   expect(stored).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 2 }))
-  expect(reloaded.stars).toEqual(['★★★', '★★☆', '☆☆☆'])
+  expect(reloaded.stars).toEqual(chapterStars('★★★', '★★☆'))
 })

@@ -464,10 +464,11 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   const reloaded = await mount()
   expect(reloaded.getElementById('levels').hidden).toBe(false)
   expect(reloaded.getElementById('game').hidden).toBe(true)
+  const { chapter1 } = await import('../sim/levels')
   const entries = reloaded.getElementById('level-list').children
-  expect(entries.map(({ children }) => children.map(({ textContent }) => textContent))).toEqual([
-    ['Hello World', '★★★'], ['Detour', '☆☆☆'], ['Shiny', '☆☆☆'],
-  ])
+  expect(entries.map(({ children }) => children.map(({ textContent }) => textContent))).toEqual(
+    chapter1.map(({ name }, index) => [name, index === 0 ? '★★★' : '☆☆☆']),
+  )
   const detour = entries[1]!
   expect(detour.attributes.get('aria-current')).toBe('true')
   reloaded.spaceOn(detour)
@@ -722,7 +723,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(solution.textContent).toBe('🍪')
   app.key('r')
   vi.runAllTimers()
-  expect(visibleResult(app)).toBe(copy.outcomes.win)
+  expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   const damage = app.getElementById('damage')
   expect(damage.hidden).toBe(true)
   expect(damage.textContent).toBe('')
