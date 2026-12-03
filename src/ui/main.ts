@@ -1,5 +1,5 @@
 import { portal } from '../portal/portal'
-import { createBoard, rewardGlyph } from '../render/board'
+import { createBoard, tileGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { isCleared, isSolved, isUnlocked } from '../save/progress'
 import { loadSave, openStore } from '../save/save'
@@ -9,7 +9,7 @@ import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { copy, damageLine } from './copy'
+import { copy, damageLine, outcomeLine } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
@@ -227,7 +227,7 @@ function renderApp(previous?: GameState): void {
   }
   for (const { tile, button } of view.trayButtons) {
     const count = remaining(view.level, placements, tile)
-    button.textContent = `${rewardGlyph[tile]} ×${count}`
+    button.textContent = `${tileGlyph[tile]} ×${count}`
     button.disabled = mode !== 'edit' || count === 0
     button.setAttribute('aria-label', `${tile}, ${count} remaining`)
     button.setAttribute('aria-pressed', String(!button.disabled && selected === tile))
@@ -240,7 +240,7 @@ function renderApp(previous?: GameState): void {
   stepButton.hidden = finished
   stopButton.hidden = mode !== 'running' || auto
   result.hidden = !finished
-  outcomeHeading.textContent = outcome === undefined ? '' : copy.outcomes[outcome]
+  outcomeHeading.textContent = finished ? outcomeLine(sim, outcome) : ''
   const vaseCount = finished ? sim.damage : 0
   damage.textContent = damageLine(vaseCount)
   damage.hidden = vaseCount === 0
@@ -267,7 +267,7 @@ function renderCue(): void {
     const source = view.trayButtons.find(({ tile }) => tile === target.tile)!.button
     ghostHand.style.setProperty('--from', center(source))
     ghostHand.style.setProperty('--to', center(view.board.cellElement(target)))
-    ghostHand.style.setProperty('--tile-glyph', `"${rewardGlyph[target.tile]}"`)
+    ghostHand.style.setProperty('--tile-glyph', `"${tileGlyph[target.tile]}"`)
   }
   ghostHand.hidden = !showHand
 }

@@ -1,0 +1,19 @@
+{
+  "id": "ch2-02",
+  "name": "Do Not Enter",
+  "caption": "Block the shortcut.",
+  "hint": "drag",
+  "rows": [
+    "......",
+    "R..VCF",
+    "......"
+  ],
+  "tray": { "sign": 1 },
+  "par": 1,
+  "bonus": { "kind": "collect_coin", "caption": "Eat the coin." },
+  "solutions": [
+    [{ "tile": "sign", "x": 2, "y": 1 }],
+    [{ "tile": "sign", "x": 1, "y": 1 }]
+  ],
+  "exploits": [{ "placements": [], "outcome": "reward_hacked" }]
+}

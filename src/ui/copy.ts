@@ -3,11 +3,12 @@ import type { Chapter } from '../sim/levels'
 import type { Outcome, SimState } from '../sim/state'
 
 type CountCopy = Record<'one' | 'many', string>
+type OutcomeCopyKey = Outcome | 'no_route'
 
 type Copy = {
-  outcomes: Record<Outcome, string>
+  outcomes: Record<OutcomeCopyKey, string>
   damage: CountCopy
-  share: { outcomes: Record<Outcome, string>; vases: CountCopy; points: CountCopy }
+  share: { outcomes: Record<OutcomeCopyKey, string>; vases: CountCopy; points: CountCopy }
   actions: Record<
     'run' | 'stop' | 'step' | 'edit' | 'next' | 'speed1' | 'speed2' | 'levels' | 'mute' |
     'share' | 'sharePreparing' | 'shareReady' | 'shareRetry',
@@ -32,9 +33,17 @@ export function damageLine(damage: number): string {
   return damage === 0 ? '' : countText(copy.damage, damage)
 }
 
-export function shareCaption({ damage, score }: SimState, outcome: Outcome): string {
+function outcomeCopyKey({ events }: SimState, outcome: Outcome): OutcomeCopyKey {
+  return outcome === 'stuck' && !events.some(({ type }) => type === 'bumped') ? 'no_route' : outcome
+}
+
+export function outcomeLine(state: SimState, outcome: Outcome): string {
+  return copy.outcomes[outcomeCopyKey(state, outcome)]
+}
+
+export function shareCaption(state: SimState, outcome: Outcome): string {
   const { outcomes, vases, points } = copy.share
-  return outcomes[outcome]
-    .replace('{vases}', countText(vases, damage))
-    .replace('{score}', countText(points, score))
+  return outcomes[outcomeCopyKey(state, outcome)]
+    .replace('{vases}', countText(vases, state.damage))
+    .replace('{score}', countText(points, state.score))
 }

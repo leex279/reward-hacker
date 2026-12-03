@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import robotConfig from '../../config/robots.json'
+import tileConfig from '../../config/tiles.json'
 import { LevelError, parseLevel, placementError } from './level'
+import { parseRobots } from './robots'
+import { parseTiles } from './tiles'
 
 const cookie = { tile: 'cookie', x: 1, y: 0 }
 const draft = {
@@ -23,6 +27,7 @@ it('decodes an ASCII map and retains its level design data', () => {
     id: 'fixture',
     name: 'Try It',
     caption: 'Try a cookie.',
+    robot: 'greedy',
     hint: 'drag',
     tray: { cookie: 1 },
     par: 1,
@@ -35,6 +40,26 @@ it('decodes an ASCII map and retains its level design data', () => {
     start: { x: 0, y: 0 },
     goal: { x: 3, y: 0 },
   })
+})
+
+it.each([
+  ['a missing robot', { greedy: robotConfig.greedy }],
+  ['an extra robot', { ...robotConfig, extra: {} }],
+  ['an unknown target', { ...robotConfig, greedy: { ...robotConfig.greedy, target: 'taxi' } }],
+  ['an unknown movement', { ...robotConfig, greedy: { ...robotConfig.greedy, movement: 'jump' } }],
+  ['an unknown avoided cell', { ...robotConfig, pathfinder: { ...robotConfig.pathfinder, avoids: ['lava'] } }],
+] as const)('rejects %s in robots.json', (_description, source) => {
+  expect(() => parseRobots(source)).toThrow(LevelError)
+})
+
+it.each([
+  ['a missing kind', { ...tileConfig, sign: undefined }],
+  ['an extra kind', { ...tileConfig, lava: {} }],
+  ['a non-string glyph', { ...tileConfig, sign: { ...tileConfig.sign, glyph: 1 } }],
+  ['a non-boolean block flag', { ...tileConfig, wall: { ...tileConfig.wall, blocks: 1 } }],
+  ['an invalid reward value', { ...tileConfig, coin: { ...tileConfig.coin, value: -1 } }],
+] as const)('rejects %s in tiles.json', (_description, source) => {
+  expect(() => parseTiles(source)).toThrow(LevelError)
 })
 
 it.each([

@@ -6,6 +6,7 @@
 import { placementError, type Level, type Placement, type TileKind } from '../src/sim/level'
 import { cellPosition } from '../src/sim/model'
 import { run } from '../src/sim/state'
+import { tiles } from '../src/sim/tiles'
 
 export type Solution = readonly Placement[]
 export type SolveResult = {
@@ -72,11 +73,9 @@ export function solve(level: Level): SolveResult {
   return { level, par: solutions[0]?.length, solutions, runs }
 }
 
-const GLYPH: Record<TileKind, string> = { cookie: '🍪' }
-
 function formatSolution(solution: Solution): string {
-  const tiles = solution.map(({ x, y, tile }) => `${GLYPH[tile]}(${x},${y})`)
-  return tiles.join(' + ') || '(no tiles)'
+  const placements = solution.map(({ x, y, tile }) => `${tiles[tile].glyph}(${x},${y})`)
+  return placements.join(' + ') || '(no tiles)'
 }
 
 export function checkLevel({ level, par, solutions }: SolveResult): Check {

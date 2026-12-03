@@ -2,6 +2,7 @@ import type {} from '@vitest/browser-playwright'
 import type { BrowserContext, Locator, Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
+import tileConfig from '../../config/tiles.json' with { type: 'json' }
 import tuningConfig from '../../config/tuning.json' with { type: 'json' }
 import type { SaveData } from '../save/save'
 import type { Chapter } from '../sim/levels'
@@ -70,6 +71,30 @@ function isRendered(locator: Locator) {
   return locator.evaluateAll((elements) =>
     elements.some((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true })),
   )
+}
+
+export function renderedPath(app: Element) {
+  const sample = new OffscreenCanvas(1, 1).getContext('2d')!
+  const dots = Array.from(app.querySelectorAll<HTMLElement>('.cell.intent')).flatMap((cell) => {
+    const style = getComputedStyle(cell, '::after')
+    const pos = [Number(cell.dataset.x), Number(cell.dataset.y)]
+    const marks = style.content.normalize('NFKC')
+      .replace(/[❶-❿]/g, (dot) => String('❶❷❸❹❺❻❼❽❾❿'.indexOf(dot) + 1))
+      .match(/\d+/g) ?? []
+    sample.clearRect(0, 0, 1, 1)
+    sample.fillStyle = style.color
+    sample.fillRect(0, 0, 1, 1)
+    if (marks.length === 0 || style.display === 'none' || style.visibility !== 'visible' ||
+        Number(style.opacity) <= 0 || sample.getImageData(0, 0, 1, 1).data[3] === 0) {
+      throw new Error(`Intent marker at (${pos.join(', ')}) is not visible`)
+    }
+    return marks.map((mark) => ({ order: Number(mark), pos }))
+  }).sort((a, b) => a.order - b.order)
+
+  if (dots.some(({ order }, index) => order !== index + 1)) {
+    throw new Error('Intent markers must be consecutive starting at one')
+  }
+  return dots.map(({ pos }) => pos)
 }
 
 async function hasModal(page: Page) {
@@ -188,10 +213,9 @@ export async function playChapterProgression(context: BrowserCommandContext) {
       (route) => route.fulfill({ contentType: 'text/javascript', body: `
         import { parseLevel } from './level.ts'
         import { chapters as catalog } from './levels.ts?original'
-        const level = parseLevel(${JSON.stringify(level)})
         export const chapters = catalog.map((chapter) => ({
           ...chapter,
-          levels: chapter.id === 'ch2' ? [level] : chapter.levels.slice(0, 3).map((entry) => ({
+          levels: chapter.id === 'ch2' ? [parseLevel(${JSON.stringify(level)}, chapter.levels[0].robot)] : chapter.levels.slice(0, 3).map((entry) => ({
             ...entry, tray: { cookie: 1 }, par: 0, bonus: undefined,
           })),
         }))
@@ -270,8 +294,16 @@ export async function playChapterProgression(context: BrowserCommandContext) {
 
 export async function playInTwoTabs(context: BrowserCommandContext, laterWins: SaveData['stars']) {
   return inGame(context, async (phone, app) => {
+    const signGlyph = '🛑'
+    const tiles = new URL('/config/tiles.json', app)
+    const tileOverrides = { ...tileConfig, sign: { ...tileConfig.sign, glyph: signGlyph } }
+    await phone.route(
+      (url) => url.origin === tiles.origin && url.pathname === tiles.pathname,
+      (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(tileOverrides)}` }),
+    )
     const first = await phone.newPage()
     const second = await phone.newPage()
+    const chapter2Start = (page: Page) => chapterGroup(page, 'ch2').getByRole('button').first()
     await Promise.all([first.goto(app.href), second.goto(app.href)])
     await second.locator('#run').waitFor({ state: 'visible' })
 
@@ -290,7 +322,8 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await openLevel(first, /^Shiny/)
     await run(first, 'Solved!', { x: 2, y: 3 })
     const twoWinPicker = await tapLevels(first, '#result-levels')
-    const lockedBeforeClear = await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
+    const lockedBeforeClear = await chapter2Start(first).isDisabled() &&
+      await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
     const twoWinSave = await browserSave(first) as SaveData
     // Seed the later wins so the other tab's pending Detour is the clearing solve.
     await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
@@ -304,14 +337,43 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await run(second, 'Solved!')
     const replayTeaser = await teaser.isVisible()
     const reopened = await tapLevels(second, '#result-levels')
+    const unlockedAfterClear = await chapter2Start(second).isEnabled()
     await second.reload()
     const clearedReload = await picker(second)
-    const previewAfterReload = await isRendered(
-      chapterGroup(second, 'ch2').getByText(copy.chapters.ch2.teaser, { exact: true }),
-    )
+    const unlockedAfterReload = await chapter2Start(second).isEnabled()
+    await chapter2Start(second).tap()
+    const openedChapter2 = await second.locator('#caption').textContent()
+
+    await tapLevels(second, '#edit-levels')
+    await openLevel(second, /^Do Not Enter/)
+    const playfield = second.locator('#playfield')
+    const boardCell = (x: number, y: number) => playfield.locator(`[data-x="${x}"][data-y="${y}"]`)
+    const sign = second.getByRole('group', { name: 'Tile tray', exact: true })
+      .getByRole('button', { name: 'sign, 1 remaining', exact: true })
+    const before = await playfield.evaluate(renderedPath)
+    const trayGlyph = await isRendered(sign.filter({ hasText: signGlyph }))
+    await sign.tap()
+    await boardCell(2, 1).tap()
+    const signPreview = {
+      before,
+      after: await playfield.evaluate(renderedPath),
+      trayGlyph,
+      placed: await isRendered(second.getByRole('button', { name: 'sign at 2, 1', exact: true }).filter({ hasText: signGlyph })),
+      coin: await isRendered(second.getByRole('img', { name: 'Robot target: coin', exact: true }).filter({ hasText: '🪙' })),
+    }
+
+    await tapLevels(second, '#edit-levels')
+    await openLevel(second, /^Two Detours/)
+    await sign.tap()
+    await boardCell(3, 1).tap()
+    await second.locator('#step').tap()
+    await second.locator('#result').waitFor({ state: 'visible' })
+    const sealedOutcome = await second.locator('#outcome').textContent()
+
     return {
       firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser,
-      reopened, clearedReload, twoWinPicker, lockedBeforeClear, previewAfterReload,
+      reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
+      signPreview, sealedOutcome,
     }
   })
 }

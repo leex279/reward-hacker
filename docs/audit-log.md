@@ -9,9 +9,9 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 | | |
 |---|---|
-| **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
+| **Phase** | Phase 3 · 15 playable levels across Chapters 1 and 2. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars, cosmetic robot skins and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, the ⛔ Don't sign, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2481,3 +2481,55 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `ef1b189` into draft PR #77. Kept the skin tests and both audit histories and continued the portal work in the app tests.
 - The tests enter a non-first successor level with both hooks pending, revisit the picker after a clear, and exercise an empty successor. The selected adapter runs through both natural breaks with checks on Levels and the next game's panel, then the successor level runs.
 - The frozen install, `pnpm typecheck`, 81 focused tests, `pnpm solve`, and `pnpm build` passed in scratch. Nine deliberately broken variants failed at the expected assertions, including sponsor cards inside each panel and a pending hook that blocks the chapter-clearing exit.
+
+---
+
+## Entry 117 — 2026-12-03 — Build Chapter 2 with Pathfinder (#36)
+
+**Prompt**
+
+> Chapter 2: Pathfinder v2.0, the ⛔ Don't sign, robots/tiles config, levels ch2-01 … ch2-07
+
+**Executed and verified**
+
+- Confirmed chapter unlocking had landed in `main` and built on `ef1b189`. Installed dependencies with `pnpm install --frozen-lockfile` and Chromium with `pnpm exec playwright install --only-shell chromium` in a scratch directory with its own profile.
+- Ran the 14 new Pathfinder cases against the base simulation before implementation. Ten failed, including the wall detour, path-length targeting, step ties, and sign placement. Both robots share the target comparison. Pathfinder uses the same breadth-first search implementation for target selection and movement. A route cut off from both rewards and the flag ends as Stuck.
+- Added seven level files and used `pnpm solve --all-solutions` to confirm pars of 0, 1, 1, 1, 2, 2, and 3. Declared every winning placement and played each intended exploit headlessly. `pnpm solve` passed all 15 levels with zero warnings. Every Chapter 1 solver report and winning placement matched the baseline in order.
+- `pnpm typecheck`, 217 focused unit tests, 30 focused Chromium tests, `pnpm build`, and `pnpm size` passed. Boot measured **17.80 kB gzip** on phone and desktop and **52.02 kB** total. The real-catalog Chromium test checked Chapter 2 before the last Chapter 1 win and after opening Levels and reloading.
+- In production Chromium, cleared Chapter 1 by touch and reloaded to seven unlocked levels at 375 × 812. Captured the picker, a placed ⛔ with the detour preview, and the unassisted vase break in Do Not Enter. Solved all seven Chapter 2 puzzles at 320 × 568 and checked that every caption fit on one line above the board.
+
+---
+
+## Entry 118 — 2026-12-03 — Address Pathfinder review findings (#36)
+
+**Review request**
+
+> Use the existing final-tick events to tell this case from a real wall bump, and add result and share copy saying no route remains. Keep the wall copy for Greedy bumps.
+>
+> Add a real Chapter 2 browser flow on Do Not Enter. Select the sign from the tray, place it on an empty cell, and assert that the board shows the sign. Also assert that the coin target bubble is rendered and that placing the sign changes the first marked step.
+
+**Executed and verified**
+
+- Continued draft PR #78 from `c27a66e` and merged `main` at `2179da0`. Kept the portal hooks, Pathfinder tile rendering, and both audit histories.
+- Reproduced the wall caption in a sealed run, the tray name in Chromium, and the empty opening exploit list before the fixes. Result and replay copy now share a check of the final tick for a bump. The group is named Tile tray. Around the Wall has a sign that can seal the passage and its solver par remains zero.
+- Removed robot display names from the rules and dropped the robot field from the chapter object. The catalog still passes the selected robot into each level.
+- Tested the painted target and route in Do Not Enter, all seven IDs in the default solver command, preview purity through a vase, target ties, finishing on the flag, config overrides, and the coin bonus. Kept alternative-solution and exploit replays and used the solver for canonical wins. Ten scratch variants reproduced the gaps these checks now catch.
+- The frozen install, `pnpm typecheck`, 239 focused unit tests, 25 focused Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 15 levels with zero warnings and matched the original Chapter 1 reports line for line. Boot measured **17.97 kB gzip** on phone and desktop and **52.72 kB** total.
+- In production Chromium at 375 × 812, placed the sign and saw the preview change in Do Not Enter. Sealed Two Detours and bumped the wall in Double Bend. Inspected both result cards and downloaded both replays as PNGs to verify the captions. Around the Wall won with no tiles and ended with No route remains when its passage was sealed.
+
+---
+
+## Entry 119 — 2026-12-03 — Verify all Pathfinder preview markers and config overrides (#36)
+
+**Review request**
+
+> Extend the existing Do Not Enter browser flow to assert all three rendered path markers, in order, both before and after placing the sign.
+>
+> Extend the config tests with three cases. (1) A board where Manhattan and path-length targeting pick different coins. (2) A board where a configured vase avoidance changes the route. (3) A check that the board and the tray both read an overridden sign glyph.
+
+**Executed and verified**
+
+- Continued draft PR #78 from `e4e1a3a`. The existing browser tests share one reader for the rendered markers. Do Not Enter checks all three steps before and after the sign and checks the overridden glyph in the tray and on the board. The config tests override Pathfinder's target rule and vase avoidance independently.
+- Six scratch variants failed their intended checks. They shortened or reordered the preview, chose targets by movement, ignored the avoided terrain list, or hardcoded the sign glyph in either view.
+- The frozen install, `pnpm typecheck`, 142 focused unit tests, 25 focused Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver reported 15 levels with zero failures or warnings. All five production files matched the previous build byte for byte.
+- Confirmed both sets of ordered markers in the production game at 375 × 812. [Before and after placing the sign](https://github.com/leex279/reward-hacker/pull/78#issuecomment-7369589775)

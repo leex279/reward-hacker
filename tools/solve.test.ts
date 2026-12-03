@@ -27,6 +27,16 @@ it('finds the empty solution for Hello World', () => {
   expect(checkLevel(result)).toEqual({ errors: [], warnings: [] })
 })
 
+it('finds the sign that redirects Pathfinder around a vase', () => {
+  const level = parseLevel({
+    ...bypass, rows: ['....', 'R.VF'], tray: { sign: 1 },
+  }, 'pathfinder')
+  const result = solve(level)
+
+  expect(result.par).toBe(1)
+  expect(result.solutions).toEqual([[{ tile: 'sign', x: 1, y: 1 }]])
+})
+
 describe('level checks', () => {
   it('accepts a level that declares every win', () => {
     const result = solve(parseLevel({ ...bypass, solutions: bypassWins }))

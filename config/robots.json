@@ -1,0 +1,4 @@
+{
+  "greedy": { "target": "manhattan", "movement": "straight", "avoids": [] },
+  "pathfinder": { "target": "path", "movement": "bfs", "avoids": ["wall", "sign"] }
+}

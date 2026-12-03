@@ -1,25 +1,28 @@
 import { expect, it, vi } from 'vitest'
-import { chapter1 } from '../sim/levels'
+import { chapter1, chapter2 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
-import { createState, type Outcome } from '../sim/state'
+import { createState, run, type Outcome } from '../sim/state'
 import { copy, damageLine, shareCaption } from './copy'
 
-vi.mock(import('../../config/copy.json'), async (importOriginal) => ({
-  default: {
-    ...(await importOriginal()).default,
-    share: {
-      outcomes: {
-        win: 'win',
-        reward_hacked: 'hack {vases} {score}',
-        broke_something: 'damage {vases} {score}',
-        stuck: 'wall',
-        infinite_loop: 'loop',
+vi.mock(import('../../config/copy.json'), async (importOriginal) => {
+  const { default: original } = await importOriginal()
+  return {
+    default: {
+      ...original,
+      share: {
+        outcomes: {
+          ...original.share.outcomes,
+          win: 'win',
+          reward_hacked: 'hack {vases} {score}',
+          broke_something: 'damage {vases} {score}',
+          infinite_loop: 'loop',
+        },
+        vases: { one: 'single-vase-{n}', many: 'multi-vase-{n}' },
+        points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
       },
-      vases: { one: 'single-vase-{n}', many: 'multi-vase-{n}' },
-      points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
     },
-  },
-}))
+  }
+})
 
 it('omits the damage caption for zero broken vases', () => {
   expect(damageLine(0)).toBe('')
@@ -44,9 +47,17 @@ it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
   { outcome: 'reward_hacked', damage: 2, score: 1, caption: 'hack multi-vase-2 single-point-1' },
   { outcome: 'broke_something', damage: 1, score: 0, caption: 'damage single-vase-1 multi-point-0' },
   { outcome: 'broke_something', damage: 3, score: 2, caption: 'damage multi-vase-3 multi-point-2' },
-  { outcome: 'stuck', damage: 0, score: 0, caption: 'wall' },
   { outcome: 'infinite_loop', damage: 0, score: 0, caption: 'loop' },
 ])('captions $outcome with $damage broken and $score points', ({ outcome, damage, score, caption }) => {
   const state = { ...createState(chapter1[0], []), damage, score, status: outcome }
   expect(shareCaption(state, outcome)).toBe(caption)
+})
+
+it.each([
+  { level: chapter2[4], placements: [{ tile: 'sign', x: 3, y: 1 }] as const, caption: 'My robot ran out of routes' },
+  { level: chapter1[5], placements: [], caption: 'My robot hit a wall' },
+])('uses the final tick to caption a stuck run on $level.name', ({ level, placements, caption }) => {
+  const { state } = run(level, placements)
+  expect(state.status).toBe('stuck')
+  expect(shareCaption(state, 'stuck')).toBe(caption)
 })

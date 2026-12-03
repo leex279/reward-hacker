@@ -1,11 +1,17 @@
 import { defaultSkin } from '../save/skins'
+import type { TileKind } from '../sim/level'
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
-import type { Intent, RewardKind, SimEvent, SimState, Terrain } from '../sim/state'
+import type { Intent, SimEvent, SimState } from '../sim/state'
+import { tiles, type RewardKind, type Terrain } from '../sim/tiles'
 import { bindButton } from './button'
 import { createParticles } from './particles'
 
-export const terrainGlyph = { floor: '', goal: '🏁', wall: '🧱', vase: '🏺', broken: '💥' } satisfies Record<Terrain, string>
-export const rewardGlyph = { coin: '🪙', cookie: '🍪' } satisfies Record<RewardKind, string>
+const glyphs = Object.fromEntries(
+  Object.entries(tiles).map(([kind, tile]) => [kind, tile.glyph]),
+) as Readonly<Record<Terrain | RewardKind, string>>
+export const terrainGlyph: Readonly<Record<Terrain, string>> = glyphs
+export const rewardGlyph: Readonly<Record<RewardKind, string>> = glyphs
+export const tileGlyph: Readonly<Record<TileKind, string>> = glyphs
 export const robotGlyph = defaultSkin.glyph
 const robotEffects: Partial<Record<SimEvent['type'], string>> = { moved: 'walk', ate: 'bounce', bumped: 'shake' }
 const effectClasses = Object.values(robotEffects)

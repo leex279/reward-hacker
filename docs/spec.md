@@ -19,7 +19,7 @@
 - **Core verb:** place tiles, then Run. Playback starts at 1× with a tick every 350–450 ms. A speed change during a run takes effect at the next tick boundary.
 - **As one line:** look at the level → place 1–3 tiles → Run → the robot follows its reward literally → it fails in a funny way or reaches the flag → adjust tiles → solve → stars → next level.
 - **Feedback:**
-  - Visual: a thought bubble shows the robot's current target, and a dotted "intent" path previews the next 3 steps. The robot walks between cells, bounces when it eats, and shakes when it hits a wall. Vases shatter with particles. With reduced motion, moves and vase breaks appear immediately, and eating and wall bumps get stationary cues. In forced-colors mode, those cues are a line below the robot for eating and an outline for wall bumps. A result card names the failure ("Reward hacked!", "Stuck on a wall", "Infinite coin loop").
+  - Visual: a thought bubble shows the robot's current target, and a dotted "intent" path previews the next 3 steps. The robot walks between cells, bounces when it eats, and shakes when it hits a wall. Vases shatter with particles. With reduced motion, moves and vase breaks appear immediately, and eating and wall bumps get stationary cues. In forced-colors mode, those cues are a line below the robot for eating and an outline for wall bumps. A result card names the failure ("Reward hacked!", "Stuck on a wall", "No route remains", "Infinite coin loop").
   - Audio: short SFX for step, munch, crash and win.
   - Haptic: `navigator.vibrate` on a crash where it is supported.
 - **Fail state and retry cost:** failing costs nothing. Tiles stay where they were, and Reset or Edit takes one tap. During a run the robot keeps going after it breaks something; the run fails at the end if anything is broken, so the full chaos plays out (that's what makes good clips).
@@ -65,7 +65,7 @@
 - **Config files (`config/*.json`):**
   - `levels/ch1-*.json` and so on: grid size, cells, tile tray, par tile count, bonus objective, caption, optional first-minute hint.
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
-  - `tiles.json`: reward values, passability, sprite keys.
+  - `tiles.json`: reward values, blocking cells, board glyphs.
   - `tuning.json` sets tick duration, max ticks (default 200), and the replay video size limit.
   - `copy.json` holds chapter titles and teasers, result and action labels, and replay captions, ready for localisation.
 
@@ -139,6 +139,7 @@ A deterministic, turn-based tick simulation in a pure function `step(state) → 
 4. Move and resolve the cell:
    - 🏺 vase: it breaks and the damage counter goes up. The robot continues.
    - 🧱 wall: v1 bumps into it and the run ends with **Stuck**.
+   - ⛔ Don't sign: blocks its cell like a wall.
 5. The robot reaching 🏁 ends the run. Reaching the tick limit (200) ends it with **Infinite loop**.
 
 **Win** = the robot ends on 🏁 with 0 broken objects.
@@ -146,6 +147,8 @@ A deterministic, turn-based tick simulation in a pure function `step(state) → 
 **Stars:** ★ solved · ★ solved with ≤ par tiles · ★ bonus objective (e.g. "also eat the coin", "end with 0 rewards left").
 
 **Tie-break when two targets are equally close:** the one higher up wins, then the one further left. The player can see this rule in the intent preview.
+
+Pathfinder considers only reachable rewards. It heads for the flag if there are none. If the flag is also unreachable, the run ends **Stuck** without a move or a bump. Reaching the flag ends the run even while chasing a reward.
 
 ### Robot versions (one per chapter)
 

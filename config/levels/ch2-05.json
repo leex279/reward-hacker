@@ -1,0 +1,21 @@
+{
+  "id": "ch2-05",
+  "name": "Two Detours",
+  "caption": "Lure, then block.",
+  "rows": [
+    "...#....",
+    "RV....VF",
+    "...#...."
+  ],
+  "tray": { "cookie": 1, "sign": 1 },
+  "par": 2,
+  "solutions": [
+    [{ "tile": "cookie", "x": 2, "y": 0 }, { "tile": "sign", "x": 5, "y": 1 }],
+    [{ "tile": "cookie", "x": 0, "y": 0 }, { "tile": "sign", "x": 5, "y": 1 }],
+    [{ "tile": "cookie", "x": 1, "y": 0 }, { "tile": "sign", "x": 5, "y": 1 }]
+  ],
+  "exploits": [
+    { "placements": [{ "tile": "cookie", "x": 2, "y": 0 }], "outcome": "broke_something" },
+    { "placements": [{ "tile": "sign", "x": 5, "y": 1 }], "outcome": "broke_something" }
+  ]
+}

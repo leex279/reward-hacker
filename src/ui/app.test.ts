@@ -16,6 +16,7 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
       ...original,
       chapters: { ...original.chapters, ch3: { title: 'Chapter 3' } },
       outcomes: {
+        ...original.outcomes,
         win: 'Flag reached',
         reward_hacked: 'Greed won',
         broke_something: 'Route damaged',
@@ -520,10 +521,10 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   const reloaded = await mount()
   expect(reloaded.getElementById('levels').hidden).toBe(false)
   expect(reloaded.getElementById('game').hidden).toBe(true)
-  const { chapter1 } = await import('../sim/levels')
+  const { levels } = await import('../sim/levels')
   const entries = levelEntries(reloaded)
   expect(entries.map(({ children }) => children.map(({ textContent }) => textContent))).toEqual(
-    chapter1.map(({ name }, index) => [name, index === 0 ? '★★★' : '☆☆☆']),
+    levels.map(({ name }, index) => [name, index === 0 ? '★★★' : '☆☆☆']),
   )
   const detour = entries[1]!
   expect(detour.attributes.get('aria-current')).toBe('true')

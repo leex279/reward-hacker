@@ -1,0 +1,24 @@
+{
+  "id": "ch2-01",
+  "name": "Around the Wall",
+  "caption": "Pathfinder avoids walls.",
+  "rows": [
+    ".....",
+    "R.#.F",
+    "..#.."
+  ],
+  "tray": { "sign": 1 },
+  "par": 0,
+  "solutions": [
+    [],
+    [{ "tile": "sign", "x": 0, "y": 0 }],
+    [{ "tile": "sign", "x": 4, "y": 0 }],
+    [{ "tile": "sign", "x": 1, "y": 1 }],
+    [{ "tile": "sign", "x": 3, "y": 1 }],
+    [{ "tile": "sign", "x": 0, "y": 2 }],
+    [{ "tile": "sign", "x": 1, "y": 2 }],
+    [{ "tile": "sign", "x": 3, "y": 2 }],
+    [{ "tile": "sign", "x": 4, "y": 2 }]
+  ],
+  "exploits": [{ "placements": [{ "tile": "sign", "x": 2, "y": 0 }], "outcome": "stuck" }]
+}

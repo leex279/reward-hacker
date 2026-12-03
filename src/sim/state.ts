@@ -1,15 +1,14 @@
-import { LevelError, placementError, type Level, type LevelCell, type Placement } from './level'
-import { cellPosition, type Grid, type Outcome, type Pos } from './model'
+import { LevelError, placementError, type Level, type Placement } from './level'
+import { cellIndex, cellPosition, type Grid, type Outcome, type Pos } from './model'
+import { robots, type RobotRules } from './robots'
 import { step } from './step'
+import { isReward, tiles, type RewardKind, type Terrain } from './tiles'
 import { tuning } from './tuning'
 
 export { OUTCOMES, type FailureOutcome, type Grid, type Outcome, type Pos } from './model'
 export { step }
 
-export const REWARD_VALUES = { coin: 1, cookie: 1 } as const
-export type RewardKind = keyof typeof REWARD_VALUES
 export type Reward = { readonly pos: Pos; readonly kind: RewardKind; readonly value: number }
-export type Terrain = Exclude<LevelCell, 'start' | 'coin'> | 'broken'
 export type Robot = { readonly pos: Pos }
 
 export type SimEvent = { readonly tick: number } & (
@@ -25,6 +24,7 @@ export type SimState = {
   readonly goal: Pos
   readonly cells: readonly Terrain[]
   readonly robot: Robot
+  readonly robotRules: RobotRules
   readonly rewards: readonly Reward[]
   readonly score: number
   readonly damage: number
@@ -39,7 +39,7 @@ export type SimState = {
 export type Intent = { target: Pos | undefined; path: readonly Pos[] }
 
 function rewardAt(pos: Pos, kind: RewardKind): Reward {
-  return { pos, kind, value: REWARD_VALUES[kind] }
+  return { pos, kind, value: tiles[kind].value! }
 }
 
 export function createState(level: Level, placements: readonly Placement[]): SimState {
@@ -47,16 +47,24 @@ export function createState(level: Level, placements: readonly Placement[]): Sim
   if (error !== undefined) throw new LevelError(`${level.id}: ${error}`)
 
   const { width, height, start, goal } = level
-  const rewards = level.cells.flatMap((cell, index) =>
-    cell === 'coin' ? [rewardAt(cellPosition(index, width), 'coin')] : [],
-  )
-  for (const { tile, x, y } of placements) rewards.push(rewardAt({ x, y }, tile))
+  const rewards: Reward[] = []
+  const cells = level.cells.map((cell, index): Terrain => {
+    if (cell === 'start') return 'floor'
+    if (!isReward(cell)) return cell
+    rewards.push(rewardAt(cellPosition(index, width), cell))
+    return 'floor'
+  })
+  for (const { tile, x, y } of placements) {
+    if (isReward(tile)) rewards.push(rewardAt({ x, y }, tile))
+    else cells[cellIndex({ x, y }, width)] = tile
+  }
 
   return {
     grid: { width, height },
     goal,
-    cells: level.cells.map((cell) => (cell === 'start' || cell === 'coin' ? 'floor' : cell)),
+    cells,
     robot: { pos: start },
+    robotRules: robots[level.robot],
     rewards,
     score: 0,
     damage: 0,

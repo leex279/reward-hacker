@@ -5,7 +5,7 @@ import markup from '../../index.html?raw'
 import { chapter1 } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
-import { resetBrowserSave } from './progression.browser-fixture'
+import { renderedPath, resetBrowserSave } from './progression.browser-fixture'
 
 const base = tuning.tickMs
 const fast = base / 2
@@ -189,29 +189,6 @@ function center(element: Element): Point {
 
 function coordinates(cell: HTMLElement): [number, number] {
   return [Number(cell.dataset.x), Number(cell.dataset.y)]
-}
-
-function renderedPath(app: HTMLElement) {
-  const sample = new OffscreenCanvas(1, 1).getContext('2d')!
-  const dots = Array.from(app.querySelectorAll<HTMLElement>('.cell.intent')).flatMap((cell) => {
-    const style = getComputedStyle(cell, '::after')
-    expect(style.content).not.toBe('none')
-    expect(style.display).not.toBe('none')
-    expect(style.visibility).toBe('visible')
-    expect(Number(style.opacity)).toBeGreaterThan(0)
-    sample.clearRect(0, 0, 1, 1)
-    sample.fillStyle = style.color
-    sample.fillRect(0, 0, 1, 1)
-    expect(sample.getImageData(0, 0, 1, 1).data[3]).toBeGreaterThan(0)
-    const marks = style.content.normalize('NFKC')
-      .replace(/[❶-❿]/g, (dot) => String('❶❷❸❹❺❻❼❽❾❿'.indexOf(dot) + 1))
-      .match(/\d+/g) ?? []
-    expect(marks.length).toBeGreaterThan(0)
-    return marks.map((mark) => ({ order: Number(mark), pos: coordinates(cell) }))
-  }).sort((a, b) => a.order - b.order)
-
-  expect(dots.map(({ order }) => order)).toEqual(dots.map((_, order) => order + 1))
-  return dots.map(({ pos }) => pos)
 }
 
 function expectTarget(bubble: Element, tile: Element): void {
