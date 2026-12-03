@@ -58,6 +58,7 @@ const hasProgress = Object.keys(save.data.stars).length > 0
 let game = initialState(levels, progressIndex(), hasProgress ? 'select' : 'edit')
 let view = mountLevel(levels[game.levelIndex]!)
 let timer: number | undefined
+// A new win belongs to its result card and the Levels visit from it.
 let newWinChapterIndex: number | undefined
 let preparedShare: (() => Promise<boolean>) | undefined
 
@@ -165,7 +166,7 @@ function clearedChapterIndex(): number | undefined {
 }
 
 function renderTeaser(): void {
-  const cleared = clearedChapterIndex()
+  const cleared = game.mode === 'complete' ? clearedChapterIndex() : undefined
   const next = cleared === undefined ? undefined : chapters[cleared + 1]
   teaser.textContent = next === undefined ? '' : copy.chapters[next.id].teaser ?? ''
   teaser.hidden = teaser.textContent === ''
@@ -253,14 +254,17 @@ function dispatch(action: Action): void {
   const previous = game
   game = reduce(levels, game, action)
   if (game === previous) return
-  if (previous.mode === 'complete' && game.mode === 'select') {
-    const cleared = clearedChapterIndex()
-    try {
-      if (cleared === undefined) portal.levelComplete(levels[previous.levelIndex]!.id)
-      else portal.chapterComplete(chapters[cleared]!.id)
-    } catch {
-      // Keep navigation working if a portal adapter fails.
+  try {
+    if (previous.mode === 'complete' && game.mode === 'select') {
+      portal.levelComplete(levels[previous.levelIndex]!.id)
+    } else if (previous.mode === 'select' && game.mode === 'edit') {
+      const cleared = clearedChapterIndex()
+      if (cleared !== undefined && levelEntries[game.levelIndex]!.chapterIndex === cleared + 1) {
+        portal.chapterComplete(chapters[cleared]!.id)
+      }
     }
+  } catch {
+    // Keep navigation working if a portal adapter fails.
   }
   if (action.type === 'run' || action.type === 'step') feedback.unlock()
 
@@ -272,7 +276,7 @@ function dispatch(action: Action): void {
       if (game.mode === 'select') renderLevels()
       if (game.mode === 'complete') renderTeaser()
     })
-  } else if (game.mode !== 'complete') {
+  } else if (game.mode === 'edit') {
     newWinChapterIndex = undefined
   }
   const newSnapshot = game.sim !== previous.sim
