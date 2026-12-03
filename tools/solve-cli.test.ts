@@ -201,7 +201,7 @@ it('rejects an unknown requested level ID', () => {
   expect(stderr).toContain(id)
 })
 
-it('checks the shipped Chapter 2 roster and reports the six wins for Shiny', () => {
+it('checks the shipped chapters and reports the six wins for Shiny', () => {
   const id = 'ch1-03'
   const { status, stdout, stderr } = runSolve([])
   const summary = lineFor(stdout, id)
@@ -209,9 +209,11 @@ it('checks the shipped Chapter 2 roster and reports the six wins for Shiny', () 
   expect(status, stderr).toBe(0)
   expect(lineFor(stdout, 'ch1-01')).not.toBe('')
   expect(lineFor(stdout, 'ch1-02')).not.toBe('')
-  for (let level = 1; level <= 7; level += 1) {
-    const chapter2Id = `ch2-0${level}`
-    expect(lineFor(stdout, chapter2Id), chapter2Id).not.toBe('')
+  for (const [chapter, size] of [[2, 7], [3, 5]] as const) {
+    for (let level = 1; level <= size; level += 1) {
+      const id = `ch${chapter}-0${level}`
+      expect(lineFor(stdout, id), id).not.toBe('')
+    }
   }
   expect(summary).toMatch(/\bsolvable\b/i)
   expect(reportedPar(summary)).toBe(1)

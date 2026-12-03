@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
 import { robotGlyph } from '../render/board'
+import { chapter3 } from '../sim/levels'
+import { prepareReplay } from './replay'
 import { detour, downloadReplay } from './replay.browser-fixture'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
@@ -140,6 +142,19 @@ it('downloads the final PNG when recording is unavailable and native sharing rej
   } finally {
     bitmap.close()
   }
+})
+
+it('paints the dispenser beside its coin in the PNG replay', async () => {
+  vi.stubGlobal('MediaRecorder', undefined)
+  const drawText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText')
+  const level = chapter3[2]
+
+  await prepareReplay(level, level.solutions![0]!)
+
+  const [, coinX, coinY] = drawText.mock.calls.find(([glyph]) => glyph === '🪙')!
+  const [, dispenserX, dispenserY] = drawText.mock.calls.find(([glyph]) => glyph === '♻️')!
+  expect(dispenserX).toBeLessThan(coinX)
+  expect(dispenserY).toBeLessThan(coinY)
 })
 
 it('downloads a native-shareable PNG when sharing fails with DataError', async () => {

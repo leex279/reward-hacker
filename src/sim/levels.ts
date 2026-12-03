@@ -13,13 +13,18 @@ import upFirst from '../../config/levels/ch2-04.json'
 import twoDetours from '../../config/levels/ch2-05.json'
 import outOfReach from '../../config/levels/ch2-06.json'
 import shortcuts from '../../config/levels/ch2-07.json'
+import biggerBite from '../../config/levels/ch3-01.json'
+import coinLoop from '../../config/levels/ch3-02.json'
+import fenceItOff from '../../config/levels/ch3-03.json'
+import pastTheFlag from '../../config/levels/ch3-04.json'
+import fragileShortcut from '../../config/levels/ch3-05.json'
 import { parseLevel, type Level } from './level'
 import type { RobotId } from './robots'
 
 export { tuning } from './tuning'
 
 export type Chapter = {
-  readonly id: 'ch1' | 'ch2'
+  readonly id: 'ch1' | 'ch2' | 'ch3'
   readonly levels: readonly Level[]
 }
 
@@ -30,12 +35,14 @@ function chapter<const Sources extends readonly unknown[]>(id: Chapter['id'], ro
 
 const first = chapter('ch1', 'greedy', [helloWorld, detour, shiny, rightAngle, tieBreak, doubleBend, coinChain, flagFirst])
 const second = chapter('ch2', 'pathfinder', [aroundTheWall, doNotEnter, longWayRound, upFirst, twoDetours, outOfReach, shortcuts])
+const third = chapter('ch3', 'maximizer', [biggerBite, coinLoop, fenceItOff, pastTheFlag, fragileShortcut])
 
 export const chapter1 = first.levels
 export const chapter2 = second.levels
+export const chapter3 = third.levels
 
 export const chapters: readonly Chapter[] = [
-  first, second,
+  first, second, third,
 ]
 
 export const levels: readonly Level[] = chapters.flatMap((chapter) => chapter.levels)

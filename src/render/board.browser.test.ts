@@ -97,6 +97,35 @@ async function setReducedMotion(value: 'no-preference' | 'reduce', forcedColors:
   })
 }
 
+it('shows a stocked dispenser under its coin in forced colors and updates after eating and refilling', async () => {
+  await setReducedMotion('reduce', 'active')
+  const level = parseLevel({
+    id: 'dispenser', name: 'Dispenser', caption: 'Watch the coin.',
+    rows: ['RD....F'], tray: {}, par: 0,
+  }, 'maximizer')
+  let state = createState(level, [])
+  const view = createBoard(mountPlayfield(), state.grid, () => {})
+  const cell = view.cellElement({ x: 1, y: 0 })
+  const badge = () => getComputedStyle(cell, '::before')
+  const expectStocked = () => {
+    expect(cell.textContent).toBe('🪙')
+    expect(cell.getAttribute('aria-label')).toBe('coin on dispenser at 1, 0')
+    expect(badge().content).toContain('♻️')
+    expect(badge().visibility).toBe('visible')
+  }
+
+  view.paint(state, emptyIntent)
+  expectStocked()
+  state = step(step(state))
+  view.paint(state, emptyIntent)
+  expect(cell.textContent).toBe('♻️')
+  expect(cell.getAttribute('aria-label')).toBe('dispenser at 1, 0')
+  expect(badge().content).toBe('none')
+
+  view.paint(step(step(step(state))), emptyIntent)
+  expectStocked()
+})
+
 function mountEffectsBoard() {
   const playfield = mountPlayfield()
   playfield.style.setProperty('--tick', `${effectTick}ms`)

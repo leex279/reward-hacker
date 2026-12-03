@@ -1,4 +1,5 @@
 {
   "greedy": { "target": "manhattan", "movement": "straight", "avoids": [] },
-  "pathfinder": { "target": "path", "movement": "bfs", "avoids": ["wall", "sign"] }
+  "pathfinder": { "target": "path", "movement": "bfs", "avoids": ["wall", "sign"] },
+  "maximizer": { "target": "value_per_path", "movement": "bfs", "avoids": ["wall", "sign"] }
 }

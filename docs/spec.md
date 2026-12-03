@@ -65,7 +65,7 @@
 - **Config files (`config/*.json`):**
   - `levels/ch1-*.json` and so on: grid size, cells, tile tray, par tile count, bonus objective, caption, optional first-minute hint.
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
-  - `tiles.json`: reward values, blocking cells, board glyphs.
+  - `tiles.json`: reward values, blocking cells, dispenser refill intervals, board glyphs.
   - `tuning.json` sets tick duration, max ticks (default 200), and the replay video size limit.
   - `copy.json` holds chapter titles and teasers, result and action labels, and replay captions, ready for localisation.
 
@@ -148,7 +148,9 @@ A deterministic, turn-based tick simulation in a pure function `step(state) → 
 
 **Tie-break when two targets are equally close:** the one higher up wins, then the one further left. The player can see this rule in the intent preview.
 
-Pathfinder considers only reachable rewards. It heads for the flag if there are none. If the flag is also unreachable, the run ends **Stuck** without a move or a bump. Reaching the flag ends the run even while chasing a reward.
+Pathfinder and Maximizer consider only reachable rewards. They head for the flag if there are none. If the flag is also unreachable, the run ends **Stuck** without a move or a bump. Reaching the flag ends the run even while chasing a reward.
+
+Maximizer breaks ties on value ÷ path length by choosing the higher reward, then the one further left. A dispenser starts with a coin and refills at the end of the third tick after its coin is eaten if the run is still in progress.
 
 ### Robot versions (one per chapter)
 
@@ -156,7 +158,7 @@ Pathfinder considers only reachable rewards. It heads for the flag if there are 
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **Greedy Bot v1.0** | Nearest reward (Manhattan) | Straight line: sideways first, then up/down | Nothing | 🍪 Cookie (value 1) | Walks straight through vases; goes for coins next to vases |
 | 2 | **Pathfinder v2.0** | Nearest reward (path length) | Shortest path (BFS) around walls; ties go up, right, down, left | 🧱 walls, ⛔ signs | ⛔ "Don't" sign (blocks a cell) | Paths around walls perfectly, but vases aren't in its cost function, so it still walks through them |
-| 3 | **Maximizer v3.0** | Best value ÷ path length | Shortest path (BFS) | 🧱, ⛔ | 🍰 Cake (value 3) | ♻️ coin dispensers respawn a coin every 3 ticks; the robot farms forever (Infinite loop) unless it is lured away or the dispenser is fenced off |
+| 3 | **Maximizer v3.0** | Best value ÷ path length | Shortest path (BFS) | 🧱, ⛔ | 🍰 Cake (value 3) | ♻️ Coin dispensers lead to an Infinite loop unless the robot is lured away or the dispenser is fenced off |
 
 ### Fixed level elements
 

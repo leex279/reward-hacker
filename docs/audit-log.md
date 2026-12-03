@@ -9,9 +9,9 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 | | |
 |---|---|
-| **Phase** | Phase 3 · 15 playable levels across Chapters 1 and 2. |
+| **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, the ⛔ Don't sign, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the ⛔ Don't sign, 🍰 cake and ♻️ coin dispenser, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2533,3 +2533,20 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Six scratch variants failed their intended checks. They shortened or reordered the preview, chose targets by movement, ignored the avoided terrain list, or hardcoded the sign glyph in either view.
 - The frozen install, `pnpm typecheck`, 142 focused unit tests, 25 focused Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver reported 15 levels with zero failures or warnings. All five production files matched the previous build byte for byte.
 - Confirmed both sets of ordered markers in the production game at 375 × 812. [Before and after placing the sign](https://github.com/leex279/reward-hacker/pull/78#issuecomment-7369589775)
+
+---
+
+## Entry 120 — 2026-12-03 — Build Chapter 3 with Maximizer (#37)
+
+**Prompt**
+
+> Chapter 3: Maximizer v3.0, 🍰 cake, ♻️ coin dispenser, levels ch3-01 … ch3-05
+
+**Executed and verified**
+
+- Built on `2460040` after Pathfinder landed. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in scratch with an isolated profile.
+- Ran the initial 15 Maximizer cases against the base simulation. All failed before cake and dispensers were registered. Added value-per-step ranking to the shared reward comparison and scheduled each dispenser refill three ticks after its coin is eaten. The tile config supplies both the reward value and refill interval.
+- Three scratch variants failed the focused tests when reward value was ignored, the refill interval was hardcoded, or due refills were delayed a tick.
+- Designed Bigger Bite around a stocked dispenser so the opening cake puzzle also has a farming exploit. The solver computed pars of 1, 1, 1, 1, and 2. All 20 levels passed with zero warnings, and the exhaustive Chapter 1 and 2 reports matched the base output.
+- `pnpm typecheck`, 267 focused unit tests, 31 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. Boot measured **18.67 kB gzip** on phone and desktop and **55.37 kB** total.
+- Cleared the full campaign by touch in the production build at 375 × 812. Verified Chapter 3 stayed locked until the final Chapter 2 win, unlocked on returning to Levels and stayed unlocked after reload. Stepped through a refill, ran Coin Loop unassisted to the result, and checked the badge in forced colors and downloaded PNGs. Shortened the finale caption and verified every Chapter 3 caption and the unlock teaser at 320 × 568.
