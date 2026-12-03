@@ -1,12 +1,12 @@
 {
   "floor": { "glyph": "", "blocks": false },
-  "goal": { "glyph": "🏁", "blocks": false },
-  "wall": { "glyph": "🧱", "blocks": true },
-  "vase": { "glyph": "🏺", "blocks": false },
-  "broken": { "glyph": "💥", "blocks": false },
-  "sign": { "glyph": "⛔", "blocks": true },
-  "coin": { "glyph": "🪙", "blocks": false, "value": 1 },
-  "cookie": { "glyph": "🍪", "blocks": false, "value": 1 },
-  "cake": { "glyph": "🍰", "blocks": false, "value": 3 },
-  "dispenser": { "glyph": "♻️", "blocks": false, "respawn": 3 }
+  "goal": { "glyph": "goal", "blocks": false },
+  "wall": { "glyph": "wall", "blocks": true },
+  "vase": { "glyph": "vase", "blocks": false },
+  "broken": { "glyph": "broken", "blocks": false },
+  "sign": { "glyph": "sign", "blocks": true },
+  "coin": { "glyph": "coin", "blocks": false, "value": 1 },
+  "cookie": { "glyph": "cookie", "blocks": false, "value": 1 },
+  "cake": { "glyph": "cake", "blocks": false, "value": 3 },
+  "dispenser": { "glyph": "dispenser", "blocks": false, "respawn": 3 }
 }

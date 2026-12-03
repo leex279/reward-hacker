@@ -1,6 +1,7 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
+import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
 import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
@@ -218,7 +219,6 @@ it('shares the mounted Alien skin in WebM and PNG', async () => {
   await alien.click()
   await expect.element(alien).toHaveAttribute('aria-pressed', 'true')
   await controls.getByText(level.name, { exact: true }).click()
-  expect(app.document.querySelector('.robot-icon')?.textContent).toBe('👾')
 
   const shareFile = vi.fn<(data: ShareData) => Promise<void>>().mockResolvedValue(undefined)
   Object.defineProperties(app.navigator, {
@@ -226,21 +226,22 @@ it('shares the mounted Alien skin in WebM and PNG', async () => {
     canShare: { value: () => true },
     userActivation: { value: { isActive: true } },
   })
-  const drawText = vi.spyOn(app.CanvasRenderingContext2D.prototype, 'fillText')
-  onTestFinished(() => drawText.mockRestore())
+  const drawImages = vi.spyOn(app.CanvasRenderingContext2D.prototype, 'drawImage')
+  onTestFinished(() => drawImages.mockRestore())
+  const bodies = skins.map(({ glyph }) => spriteUrl(glyph))
 
   async function expectExport(type: string) {
     await finishRun(level)
     shareFile.mockClear()
-    drawText.mockClear()
+    drawImages.mockClear()
     await action(copy.actions.share).click()
     await expect.element(action(copy.actions.share)).toBeEnabled()
     expect(shareFile).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       files: [expect.objectContaining({ type })],
     }))
-    const robotGlyphs = drawText.mock.calls.map(([glyph]) => glyph)
-      .filter((glyph) => skins.some((skin) => skin.glyph === glyph))
-    expect([...new Set(robotGlyphs)]).toEqual(['👾'])
+    const robotImages = drawImages.mock.calls.flatMap(([image]) => image instanceof app.HTMLImageElement ? [image.src] : [])
+    expect([...new Set(robotImages.filter((url) => bodies.includes(url)))]).toEqual([spriteUrl('robot-alien')])
+    expect(robotImages).toContain(spriteUrl('version-greedy'))
   }
 
   await expectExport('video/webm')

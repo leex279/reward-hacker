@@ -1,5 +1,6 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands } from 'vitest/browser'
+import { spriteUrl } from '../render/sprites'
 import { loadSave, openStore } from '../save/save'
 import { chapter1, chapter2, levels } from '../sim/levels'
 import { copy } from './copy'
@@ -16,10 +17,10 @@ function pickerStars(...opening: string[]): string[] {
 }
 
 it('marks the 15-star skin in forced colors and reloads it from native IndexedDB alone', async () => {
-  const { stored, ...picker } = await commands.chooseRobotSkin()
+  const { stored, ...picker } = await commands.chooseRobotSkin(spriteUrl('version-greedy'), spriteUrl('robot-alien'))
   expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
   expect(picker).toEqual({
-    enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, glyph: '👾',
+    enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, paintedAlien: true,
   })
 })
 

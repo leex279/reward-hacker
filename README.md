@@ -35,9 +35,9 @@ Unsolvable levels, par mismatches, losing canonical solutions, and illegal explo
 
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 
-Chapter 2 introduces the ⛔ Don't sign. Place one on an empty cell to block it. Pathfinder routes around walls and signs, and breaks vases along its shortest path.
+Chapter 2 introduces the Don't sign. Place one on an empty cell to block it. Pathfinder routes around walls and signs, and breaks vases along its shortest path.
 
-Chapter 3 introduces 🍰 cake, worth three points, and the ♻️ dispenser. Maximizer pursues the best reward value per step. A dispenser refills three ticks after its coin is eaten. Lure the robot to the flag or fence off the dispenser to escape the loop.
+Chapter 3 introduces cake, worth three points, and the coin dispenser. Maximizer pursues the best reward value per step. A dispenser refills three ticks after its coin is eaten. Lure the robot to the flag or fence off the dispenser to escape the loop.
 
 The bubble shows the robot's next target. Numbered dots mark its next three moves while you edit and during playback. A cell can show two dots if the robot returns to it.
 
@@ -49,11 +49,11 @@ After a win, choose **Next level** to continue within the chapter or **Levels** 
 
 Solve every level in a chapter to earn its badge and unlock the next chapter. The clearing result teases the next robot, and the teaser stays in Levels while that chapter is empty. Your first visit opens on Hello World. After your first solve, reloads open Levels with your saved stars and chapter progress.
 
-Every 15 total stars unlocks a robot skin. Pick an unlocked skin under **Robot look** in Levels. The game remembers your choice after a reload.
+Every 15 total stars unlocks a robot skin. Pick an unlocked skin under **Robot look** in Levels. The game remembers your choice after a reload. One, two or three bars on the robot's chest show its version.
 
 Use **Mute** to turn playback sounds off or back on. The game remembers the setting. Breaking a vase vibrates on supported devices.
 
-Choose **Share replay** on a result card to export a captioned WebM. If WebM recording is unavailable or the clip exceeds the share budget, the final board exports as a captioned PNG. The browser shares the file or downloads it. If the button changes to **Share file**, activate it again with a tap, Space, or Enter.
+Choose **Share replay** on a result card to export a captioned WebM. If recording is unavailable, produces no decodable frame, or exceeds the share budget, the final board exports as a captioned PNG. The browser shares the file or downloads it. If the button changes to **Share file**, activate it again with a tap, Space, or Enter.
 
 ## Code and config
 
@@ -65,6 +65,6 @@ Choose **Share replay** on a result card to export a captioned WebM. If WebM rec
 
 Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal.
 
-Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells, dispenser refill intervals and glyphs shared by the game and solver.
+Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells, dispenser refill intervals and sprite ids. The board and replay share the SVG artwork in `src/render/sprites/`.
 
 `config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, result and action labels, and share captions.

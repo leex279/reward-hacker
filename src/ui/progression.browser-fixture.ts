@@ -145,7 +145,7 @@ function chapterGroup(page: Page, id: Chapter['id']) {
     .and(page.getByRole('region', { name: copy.chapters[id].title, exact: true }))
 }
 
-export async function chooseRobotSkin(context: BrowserCommandContext) {
+export async function chooseRobotSkin(context: BrowserCommandContext, mark: string, body: string) {
   return inGame(context, async (phone, app) => {
     const game = await phone.newPage()
     await game.addInitScript(() => {
@@ -164,17 +164,17 @@ export async function chooseRobotSkin(context: BrowserCommandContext) {
 
     const picker = game.locator('#skins')
     const choices = picker.getByRole('button')
-    const alien = choices.filter({ hasText: '👾' })
+    const alien = choices.and(game.getByRole('button', { name: 'Alien', exact: true }))
     const selected = alien.and(picker.locator('[aria-pressed="true"]'))
     await alien.and(picker.locator('[aria-pressed="false"]')).waitFor({ state: 'visible' })
     const enabled = await picker.locator('button:enabled').count()
-    const ghost = choices.filter({ hasText: '👻' })
+    const ghost = choices.and(game.getByRole('button', { name: 'Locked, 30 stars', exact: true }))
     const locked = await ghost.isDisabled()
     const costVisible = await ghost.getByText(/\b30\b/).evaluate((cost) =>
       cost.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
     )
 
-    const classic = choices.filter({ hasText: '🤖' })
+    const classic = choices.and(game.getByRole('button', { name: 'Classic', exact: true }))
     await game.emulateMedia({ forcedColors: 'active' })
     async function alienImage() {
       await chapterGroup(game, 'ch1').getByRole('button').last().focus()
@@ -194,10 +194,14 @@ export async function chooseRobotSkin(context: BrowserCommandContext) {
     const reloadedImage = await alienImage()
 
     await openLevel(game, /^Shiny/)
-    const glyph = await game.locator('.robot-icon').evaluate((icon) =>
-      icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? icon.textContent : null,
-    )
-    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, glyph }
+    const robot = game.locator('.robot-icon')
+    const played = await robot.screenshot({ animations: 'disabled' })
+    const capture = (bodyLayer: string) => robot.screenshot({
+      animations: 'disabled',
+      style: `.robot-icon { background-image: url("${mark}"), ${bodyLayer} !important }`,
+    })
+    const paintedAlien = played.equals(await capture(`url("${body}")`)) && !played.equals(await capture('none'))
+    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien }
   })
 }
 
@@ -294,7 +298,7 @@ export async function playChapterProgression(context: BrowserCommandContext) {
 
 export async function playInTwoTabs(context: BrowserCommandContext, laterWins: SaveData['stars']) {
   return inGame(context, async (phone, app) => {
-    const signGlyph = '🛑'
+    const signGlyph = 'wall'
     const tiles = new URL('/config/tiles.json', app)
     const tileOverrides = { ...tileConfig, sign: { ...tileConfig.sign, glyph: signGlyph } }
     await phone.route(
@@ -343,6 +347,8 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const unlockedAfterReload = await chapter2Start(second).isEnabled()
     await chapter2Start(second).tap()
     const openedChapter2 = await second.locator('#caption').textContent()
+    const artwork = (sprite: Locator) => sprite.evaluate((element) => getComputedStyle(element).backgroundImage)
+    const wall = await artwork(second.locator('#playfield').getByRole('button', { name: /^wall at / }).first())
 
     await tapLevels(second, '#edit-levels')
     await openLevel(second, /^Do Not Enter/)
@@ -351,15 +357,15 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const sign = second.getByRole('group', { name: 'Tile tray', exact: true })
       .getByRole('button', { name: 'sign, 1 remaining', exact: true })
     const before = await playfield.evaluate(renderedPath)
-    const trayGlyph = await isRendered(sign.filter({ hasText: signGlyph }))
+    const trayGlyph = wall !== 'none' && await artwork(sign.locator('.sprite')) === wall
     await sign.tap()
     await boardCell(2, 1).tap()
     const signPreview = {
       before,
       after: await playfield.evaluate(renderedPath),
       trayGlyph,
-      placed: await isRendered(second.getByRole('button', { name: 'sign at 2, 1', exact: true }).filter({ hasText: signGlyph })),
-      coin: await isRendered(second.getByRole('img', { name: 'Robot target: coin', exact: true }).filter({ hasText: '🪙' })),
+      placed: wall !== 'none' && await artwork(second.getByRole('button', { name: 'sign at 2, 1', exact: true })) === wall,
+      coin: await isRendered(second.getByRole('img', { name: 'Robot target: coin', exact: true })),
     }
 
     await tapLevels(second, '#edit-levels')
@@ -441,7 +447,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    chooseRobotSkin(): ReturnType<typeof chooseRobotSkin>
+    chooseRobotSkin(mark: string, body: string): ReturnType<typeof chooseRobotSkin>
     playChapterProgression(): ReturnType<typeof playChapterProgression>
     playInTwoTabs(laterWins: SaveData['stars']): ReturnType<typeof playInTwoTabs>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>

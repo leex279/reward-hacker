@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the ⛔ Don't sign, 🍰 cake and ♻️ coin dispenser, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2569,3 +2569,57 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Ran 13 scratch variants. Ten broke the focused tests as expected. Rephrasing the stocked label, moving the replay glyph to the lower corner, and reversing the avoid list passed.
 - The frozen install, `pnpm typecheck`, 198 focused unit tests, 17 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver reported 20 levels with zero failures or warnings. All five production files matched the preceding draft byte for byte.
 - Replayed the campaign by touch at 375 × 812 and verified Chapter 3's captions and unlock teaser at 320 × 568. Captured Bigger Bite with cake placed, the farming result, and the unlocked picker.
+
+---
+
+## Entry 122 — 2026-12-03 — Replace board emoji with SVG sprites (#39)
+
+**Prompt**
+
+> Visual pass: consistent SVG sprite set replaces emoji
+
+**Executed and verified**
+
+- Built on `35124d9` after Chapter 3 landed. Ran the frozen pnpm install and installed Chromium Headless Shell with a scratch browser cache.
+- Added 16 SVGs in `src/render/sprites/` with one resolver for CSS backgrounds and replay images. The tile and skin configs name the artwork. A chest plate gives each skin one, two or three bars according to the level's robot version.
+- Updated the board, terrain badge, thought bubble, tray, drag hint, and skin picker. Replay uses the mounted skin and level version in both formats. The board keeps its accessible labels and feedback cues.
+- Added greyscale comparisons for tile shapes, robot bodies and version marks. The browser tests check the sprites and solve all 20 levels by touch at 375 × 812. The existing layout tests still require cells of at least 40 px at 375 px.
+- Passed 172 focused Vitest checks, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. Rechecked 32 Chromium tests after restoring the intent numbers' inherited font. The solver found zero failures or warnings across all 20 levels. The boot slice measured **20.37 kB gzip** on phone and desktop. The build occupied **62.01 kB** on disk.
+- Captured Shiny in edit, Bigger Bite during a run, and the desktop skin picker in the production build. Decoded Bigger Bite's opening WebM frame and final PNG and checked the Alien body, three-bar mark, cake, and stocked dispenser.
+
+---
+
+## Entry 123 — 2026-12-03 — Address the sprite review findings (#39)
+
+**Review request**
+
+> Keep the coin and dispenser independently recognizable when the robot occupies their cell.
+>
+> Make the browser checks verify that sprite artwork is actually painted.
+
+**Executed and verified**
+
+- Continued draft PR #83 from `418073f`. An occupied cell with both terrain and reward now gives the robot space on the left and puts the two tile sprites on the right. The renderer uses the CSS images directly and drops the duplicate sprite attributes.
+- Opened every level through the picker with seeded progress. Compared painted cell pixels and both robot layers in each chapter with Ghost selected. Scanned DOM text and generated content for emoji. The board tests check light surfaces, the Coin Loop arrival before eating, and broken vase art after impact.
+- Compared greyscale artwork with neutral fills and strokes to check shape. Version comparisons use the pixels covered by each mark. Removed the source-format tests and checked the robot's goal cell in the decoded replay PNG.
+- Ran 11 isolated test variants. Nine regressions failed their focused checks, including the original overlap, a same-art recolour, hidden or wrong artwork, generated emoji, dark surfaces, and a displaced replay robot. Equivalent SVG encoding, attribute quotes, moved plates, and translated canvas draws passed.
+- Passed 72 focused tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels passed the solver with zero warnings. Boot measured **20.36 kB gzip** on phone and desktop and the build occupied **62.06 kB**.
+- Stepped onto the stocked dispenser in the production build with Alien at 375 × 812. The visible share of the coin's painted pixels rose from 14% to 100%. The following Step showed the spent dispenser.
+
+---
+
+## Entry 124 — 2026-12-03 — Keep occupied sprites readable and reject empty video exports (#39)
+
+**Review request**
+
+> Use one occupied-cell rule that makes room for artwork whenever the robot shares its cell with a visible glyph, for single sprites and stocked terrain alike.
+>
+> Make the export fall back to the captioned PNG when recording encodes no frames, or produce a playable clip.
+
+**Executed and verified**
+
+- Continued draft PR #83 from `0f0ebde`. The board applies its shared-cell layout whenever the occupied cell has a sprite. In Detour with Alien at 375 × 812, the broken vase and the flag each stayed visible at their settled steps.
+- Reproduced the 110-byte WebM with zero frames in full Windows Chromium 158.0.8127.18 with GPU canvas enabled. The exporter now waits for the browser to decode a frame within the existing WebM or PNG path. FFprobe decoded the captioned PNG handed off by that browser and six WebM frames handed off by Chromium Headless Shell.
+- Compared the expected SVG artwork with actual cell pixels across all 20 levels. Checked the Alien body after reload, emoji in played board content, the occupied sprites' visible area, and brightness on the painted page and floor. Greyscale comparisons use resolved fills and strokes and preserve distinct filled details.
+- Nine isolated regressions failed their focused checks. Equivalent filled version marks and an alternate light palette passed.
+- Passed 74 focused tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. The local build measured **20.38 kB gzip** at boot and **62.43 kB** total.

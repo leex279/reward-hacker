@@ -1,8 +1,12 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
+import { boardEmoji, renderedBoardText } from '../render/sprite.browser-fixture'
+import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
-import { chapter1, chapter2, chapter3 } from '../sim/levels'
-import type { Pos } from '../sim/model'
+import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
+import { cellIndex, type Pos } from '../sim/model'
+import { createState } from '../sim/state'
+import { tiles } from '../sim/tiles'
 import { copy } from './copy'
 import { resetBrowserSave } from './progression.browser-fixture'
 
@@ -44,7 +48,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   async function placeCookie(square: Locator) {
     await userEvent.click(game.getByCSS('#tray .tray-tile'))
     await userEvent.click(square)
-    await expect.element(square).toHaveTextContent('🍪')
+    expect(square.element().getAttribute('aria-label')).toMatch(/^cookie at /)
   }
 
   async function runAndExpect(outcome: string) {
@@ -67,9 +71,10 @@ it('plays through to L3 and shows its win and trap results', async () => {
 
   await userEvent.click(game.getByCSS('#edit'))
   await userEvent.click(winningCell)
-  await expect.element(winningCell).toBeEmptyDOMElement()
+  await expect.element(winningCell).toHaveAccessibleName('floor at 2, 3')
   await placeCookie(cell({ x: 2, y: 1 }))
   await runAndExpect('Reward hacked!')
+  expect(renderedBoardText(frame.contentDocument!)).not.toMatch(boardEmoji)
   await expect.element(teaser).not.toBeVisible()
   const canvases = frame.contentDocument!.querySelectorAll('canvas')
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
@@ -86,14 +91,15 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await maximizer.getByRole('button', { name: new RegExp(level.name) }).click()
   const cake = game.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /cake/i })
   await expect.element(cake).toBeVisible()
-  expect(cake.element().textContent).toContain('🍰')
+  const view = cake.element().ownerDocument.defaultView!
+  expect(view.getComputedStyle(cake.element().querySelector('.sprite')!).backgroundImage).toContain(spriteUrl('cake'))
   await cake.click()
 
   const { x, y } = level.solutions![0]![0]!
   const square = game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
   await square.click()
   await expect.element(square).toBeVisible()
-  expect(square.element()).toHaveTextContent('🍰')
+  expect(view.getComputedStyle(square.element()).backgroundImage).toContain(spriteUrl('cake'))
 })
 
 it('clears Chapter 1 by touch and paints each caption on one line at 320 × 568', { timeout: 45_000 }, async () => {
@@ -106,4 +112,27 @@ it('clears Chapter 1 by touch and paints each caption on one line at 320 × 568'
     caption: captions[`../../config/levels/${id}.json`]!,
     solution: solutions![0]!,
   })))
+})
+
+it('paints campaign art through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
+  const catalog = chapters.map(({ levels }) => {
+    return {
+      mark: spriteUrl(`version-${levels[0]!.robot}`),
+      levels: levels.map((level) => {
+        const state = createState(level, [])
+        const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
+        return {
+          id: level.id, name: level.name,
+          cells: state.cells.map((terrain, index) => {
+            const reward = rewards.get(index)
+            return {
+              sprite: spriteUrl(tiles[reward ?? terrain].glyph),
+              badge: reward === undefined ? '' : spriteUrl(tiles[terrain].glyph),
+            }
+          }),
+        }
+      }),
+    }
+  })
+  await commands.checkMobileCampaign(catalog, spriteUrl('robot-ghost'))
 })

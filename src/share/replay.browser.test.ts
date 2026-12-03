@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
-import { robotGlyph } from '../render/board'
+import { spriteUrl } from '../render/sprites'
+import type { Level } from '../sim/level'
 import { chapter3 } from '../sim/levels'
 import { cellPosition } from '../sim/model'
 import { prepareReplay } from './replay'
@@ -29,6 +30,42 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
+
+function hideReplaySprites() {
+  const drawImage = CanvasRenderingContext2D.prototype.drawImage
+  let hidden = new Set<string>()
+  vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage').mockImplementation(function (this: CanvasRenderingContext2D, image, ...args) {
+    if (!(image instanceof HTMLImageElement) || !hidden.has(image.src)) Reflect.apply(drawImage, this, [image, ...args])
+  })
+  return (...sprites: string[]) => { hidden = new Set(sprites.map(spriteUrl)) }
+}
+
+function changedCells(level: Level, before: ImageData, after: ImageData): Set<string> {
+  const { width } = before
+  const size = Math.floor(width / Math.max(level.width, level.height))
+  const left = (width - level.width * size) / 2
+  const changed = new Set<string>()
+  const original = new Uint32Array(before.data.buffer)
+  const variant = new Uint32Array(after.data.buffer)
+  original.forEach((pixel, index) => {
+    if (pixel === variant[index]) return
+    const x = Math.floor((index % width - left) / size)
+    const y = Math.floor(Math.floor(index / width) / size)
+    changed.add(`${x},${y}`)
+  })
+  return changed
+}
+
+async function decodePng(file: File): Promise<ImageData> {
+  const bitmap = await createImageBitmap(file)
+  try {
+    const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
+    ctx.drawImage(bitmap, 0, 0)
+    return ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+  } finally {
+    bitmap.close()
+  }
+}
 
 function vaseTint(frame: CanvasImageSource, width: number): number {
   const ctx = document.createElement('canvas').getContext('2d')!
@@ -129,6 +166,7 @@ it('downloads the final PNG when recording is unavailable and native sharing rej
   const canShare = vi.fn().mockReturnValue(false)
   vi.stubGlobal('navigator', { ...navigator, share, canShare, userActivation: { isActive: false } })
   const drawText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText')
+  const hide = hideReplaySprites()
 
   const file = await downloadReplay('png')
   expect(canShare).toHaveBeenCalledExactlyOnceWith({ files: [file] })
@@ -137,12 +175,32 @@ it('downloads the final PNG when recording is unavailable and native sharing rej
   try {
     expect(vaseTint(bitmap, bitmap.width)).toBeGreaterThan(30)
     expectCaption(captionStrip(bitmap, bitmap.width, bitmap.height), drawText)
-    const cell = bitmap.width / detour.width
-    const [, x, y] = drawText.mock.calls.find(([glyph]) => glyph === robotGlyph)!
-    expect({ x: Math.floor(x / cell), y: Math.floor(y / cell) }).toEqual(detour.goal)
   } finally {
     bitmap.close()
   }
+  hide('robot-classic', 'version-greedy')
+  const withoutRobot = await downloadReplay('png')
+  expect(changedCells(detour, await decodePng(file), await decodePng(withoutRobot)))
+    .toEqual(new Set([`${detour.goal.x},${detour.goal.y}`]))
+})
+
+it('downloads a PNG when the recorder returns a WebM header without frames', async () => {
+  class HeaderOnlyRecorder extends EventTarget {
+    static isTypeSupported = () => true
+    state = 'inactive'
+
+    start() { this.state = 'recording' }
+
+    stop() {
+      this.state = 'inactive'
+      const header = Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3, 0x87, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d)
+      const data = new Blob([header], { type: 'video/webm' })
+      this.dispatchEvent(new BlobEvent('dataavailable', { data }))
+      this.dispatchEvent(new Event('stop'))
+    }
+  }
+  vi.stubGlobal('MediaRecorder', HeaderOnlyRecorder)
+  await downloadReplay('png')
 })
 
 it('paints the dispenser beside its coin in the PNG replay', async () => {
@@ -150,35 +208,19 @@ it('paints the dispenser beside its coin in the PNG replay', async () => {
   const level = chapter3[2]
   const dispenser = cellPosition(level.cells.indexOf('dispenser'), level.width)
   const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob')
-  const fillText = CanvasRenderingContext2D.prototype.fillText
-  let hiddenGlyph: string | undefined
-  vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText').mockImplementation(function (this: CanvasRenderingContext2D, text, ...args) {
-    if (text !== hiddenGlyph) fillText.call(this, text, ...args)
-  })
+  const hide = hideReplaySprites()
 
   async function renderPixels() {
     await prepareReplay(level, level.solutions![0]!)
     const canvas = encode.mock.contexts.at(-1) as HTMLCanvasElement
-    const { width, height } = canvas
-    const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
-    return { width, pixels: new Uint32Array(data.buffer, data.byteOffset, data.length / 4) }
+    return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
   }
 
-  const { width, pixels } = await renderPixels()
-  const size = Math.floor(width / Math.max(level.width, level.height))
-  const left = (width - level.width * size) / 2
-  // Hiding either glyph must change visible pixels within the dispenser cell.
-  for (const glyph of ['🪙', '♻️']) {
-    hiddenGlyph = glyph
-    const { pixels: withoutGlyph } = await renderPixels()
-    const changedCells = new Set<string>()
-    pixels.forEach((pixel, index) => {
-      if (pixel === withoutGlyph[index]) return
-      const x = Math.floor((index % width - left) / size)
-      const y = Math.floor(Math.floor(index / width) / size)
-      changedCells.add(`${x},${y}`)
-    })
-    expect(changedCells, glyph).toEqual(new Set([`${dispenser.x},${dispenser.y}`]))
+  const painted = await renderPixels()
+  // Hiding either sprite must change visible pixels within the dispenser cell.
+  for (const sprite of ['coin', 'dispenser']) {
+    hide(sprite)
+    expect(changedCells(level, painted, await renderPixels()), sprite).toEqual(new Set([`${dispenser.x},${dispenser.y}`]))
   }
 })
 
