@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
-import { robotGlyph } from '../render/board'
+import { spriteUrl } from '../render/sprites'
 import { chapter3 } from '../sim/levels'
 import { cellPosition } from '../sim/model'
 import { prepareReplay } from './replay'
@@ -129,6 +129,7 @@ it('downloads the final PNG when recording is unavailable and native sharing rej
   const canShare = vi.fn().mockReturnValue(false)
   vi.stubGlobal('navigator', { ...navigator, share, canShare, userActivation: { isActive: false } })
   const drawText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText')
+  const drawImages = vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage')
 
   const file = await downloadReplay('png')
   expect(canShare).toHaveBeenCalledExactlyOnceWith({ files: [file] })
@@ -138,8 +139,12 @@ it('downloads the final PNG when recording is unavailable and native sharing rej
     expect(vaseTint(bitmap, bitmap.width)).toBeGreaterThan(30)
     expectCaption(captionStrip(bitmap, bitmap.width, bitmap.height), drawText)
     const cell = bitmap.width / detour.width
-    const [, x, y] = drawText.mock.calls.find(([glyph]) => glyph === robotGlyph)!
-    expect({ x: Math.floor(x / cell), y: Math.floor(y / cell) }).toEqual(detour.goal)
+    const layers = ['robot-classic', 'version-greedy'].map(spriteUrl)
+    const robot = drawImages.mock.calls.filter(([image]) => image instanceof HTMLImageElement && layers.includes(image.src))
+    expect(robot.map(([image]) => (image as HTMLImageElement).src)).toEqual(layers)
+    for (const [, x, y, width, height] of robot) {
+      expect({ x: Math.floor((x + width / 2) / cell), y: Math.floor((y + height / 2) / cell) }).toEqual(detour.goal)
+    }
   } finally {
     bitmap.close()
   }
@@ -150,10 +155,10 @@ it('paints the dispenser beside its coin in the PNG replay', async () => {
   const level = chapter3[2]
   const dispenser = cellPosition(level.cells.indexOf('dispenser'), level.width)
   const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob')
-  const fillText = CanvasRenderingContext2D.prototype.fillText
-  let hiddenGlyph: string | undefined
-  vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText').mockImplementation(function (this: CanvasRenderingContext2D, text, ...args) {
-    if (text !== hiddenGlyph) fillText.call(this, text, ...args)
+  const drawImage = CanvasRenderingContext2D.prototype.drawImage
+  let hiddenSprite: string | undefined
+  vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage').mockImplementation(function (this: CanvasRenderingContext2D, image, ...args) {
+    if (!(image instanceof HTMLImageElement) || image.src !== hiddenSprite) Reflect.apply(drawImage, this, [image, ...args])
   })
 
   async function renderPixels() {
@@ -167,18 +172,18 @@ it('paints the dispenser beside its coin in the PNG replay', async () => {
   const { width, pixels } = await renderPixels()
   const size = Math.floor(width / Math.max(level.width, level.height))
   const left = (width - level.width * size) / 2
-  // Hiding either glyph must change visible pixels within the dispenser cell.
-  for (const glyph of ['🪙', '♻️']) {
-    hiddenGlyph = glyph
-    const { pixels: withoutGlyph } = await renderPixels()
+  // Hiding either sprite must change visible pixels within the dispenser cell.
+  for (const sprite of ['coin', 'dispenser']) {
+    hiddenSprite = spriteUrl(sprite)
+    const { pixels: withoutSprite } = await renderPixels()
     const changedCells = new Set<string>()
     pixels.forEach((pixel, index) => {
-      if (pixel === withoutGlyph[index]) return
+      if (pixel === withoutSprite[index]) return
       const x = Math.floor((index % width - left) / size)
       const y = Math.floor(Math.floor(index / width) / size)
       changedCells.add(`${x},${y}`)
     })
-    expect(changedCells, glyph).toEqual(new Set([`${dispenser.x},${dispenser.y}`]))
+    expect(changedCells, sprite).toEqual(new Set([`${dispenser.x},${dispenser.y}`]))
   }
 })
 

@@ -193,7 +193,8 @@ function coordinates(cell: HTMLElement): [number, number] {
 
 function expectTarget(bubble: Element, tile: Element): void {
   expect(bubble).toBeVisible()
-  expect(bubble.textContent).toBe(tile.textContent)
+  expect(tile).toHaveAttribute('data-sprite')
+  expect(bubble).toHaveAttribute('data-sprite', tile.getAttribute('data-sprite')!)
 }
 
 async function tapAt(point: Point): Promise<void> {
@@ -318,7 +319,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   const edit = page.getByRole('button', { name: copy.actions.edit })
 
   await expect.element(goal).toBeVisible()
-  await expect.element(goal).toHaveTextContent('🏁')
+  await expect.element(goal).toHaveAttribute('data-sprite', 'goal')
   expect(renderedPath(app)).toEqual([[1, 1], [2, 1], [3, 1]])
   expect(goal.element().getBoundingClientRect().bottom)
     .toBeLessThan(robot().querySelector('.robot-icon')!.getBoundingClientRect().top)
@@ -361,7 +362,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
 
     await placeCookie(1, 0)
     await expect.element(cookie).toBeVisible()
-    await expect.element(cookie).toHaveTextContent('🍪')
+    await expect.element(cookie).toHaveAttribute('data-sprite', 'cookie')
     const editPath = renderedPath(app)
 
     // Sample the start of each new transition while the previous move would still be in flight.
@@ -383,7 +384,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
     await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: false })
   }
   expect(position()).toEqual([0, 1])
-  expect(cell(1, 0).textContent).toBe('🍪')
+  expect(cell(1, 0)).toHaveAttribute('data-sprite', 'cookie')
 
   await userEvent.keyboard('z')
   const undoPath = renderedPath(app)

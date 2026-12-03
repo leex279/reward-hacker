@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the ⛔ Don't sign, 🍰 cake and ♻️ coin dispenser, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the campaign play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2569,3 +2569,20 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Ran 13 scratch variants. Ten broke the focused tests as expected. Rephrasing the stocked label, moving the replay glyph to the lower corner, and reversing the avoid list passed.
 - The frozen install, `pnpm typecheck`, 198 focused unit tests, 17 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver reported 20 levels with zero failures or warnings. All five production files matched the preceding draft byte for byte.
 - Replayed the campaign by touch at 375 × 812 and verified Chapter 3's captions and unlock teaser at 320 × 568. Captured Bigger Bite with cake placed, the farming result, and the unlocked picker.
+
+---
+
+## Entry 122 — 2026-12-03 — Replace board emoji with SVG sprites (#39)
+
+**Prompt**
+
+> Visual pass: consistent SVG sprite set replaces emoji
+
+**Executed and verified**
+
+- Built on `35124d9` after Chapter 3 landed. Ran the frozen pnpm install and installed Chromium Headless Shell with a scratch browser cache.
+- Added 16 SVGs in `src/render/sprites/` with one resolver for CSS backgrounds and replay images. The tile and skin configs name the artwork. A chest plate gives each skin one, two or three bars according to the level's robot version.
+- Updated the board, terrain badge, thought bubble, tray, drag hint, and skin picker. Replay uses the mounted skin and level version in both formats. The board keeps its accessible labels and feedback cues.
+- Added greyscale comparisons for tile shapes, robot bodies and version marks. The browser tests check the sprites and solve all 20 levels by touch at 375 × 812. The existing layout tests still require cells of at least 40 px at 375 px.
+- Passed 172 focused Vitest checks, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. Rechecked 32 Chromium tests after restoring the intent numbers' inherited font. The solver found zero failures or warnings across all 20 levels. The boot slice measured **20.37 kB gzip** on phone and desktop. The build occupied **62.01 kB** on disk.
+- Captured Shiny in edit, Bigger Bite during a run, and the desktop skin picker in the production build. Decoded Bigger Bite's opening WebM frame and final PNG and checked the Alien body, three-bar mark, cake, and stocked dispenser.

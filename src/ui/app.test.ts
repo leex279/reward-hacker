@@ -37,7 +37,7 @@ class TestElement extends EventTarget {
   captured?: number
   readonly dataset: Record<string, string> = {}
   readonly attributes = new Map<string, string>()
-  readonly style = { transform: '', setProperty: vi.fn() }
+  readonly style = { transform: '', setProperty: vi.fn(), removeProperty: vi.fn() }
   readonly getAnimations = vi.fn<() => object[]>(() => [])
   readonly classes = new Set<string>()
   readonly classList = {
@@ -356,7 +356,7 @@ it('plays munch for cookies and coins and delivers crash feedback at each reveal
   vi.advanceTimersByTime(2 * tickMs)
   expect(audio.take()).toEqual([step, step])
   vi.advanceTimersByTime(tickMs)
-  expect(cookie.textContent).toBe('')
+  expect(cookie.dataset.sprite).toBeUndefined()
   const bite = audio.take()
   expect(bite).toHaveLength(2)
   expect(bite).toContain(step)
@@ -383,8 +383,8 @@ it('plays munch for cookies and coins and delivers crash feedback at each reveal
   expect(firstImpact).toContain(step)
   const crash = firstImpact.find((sound) => sound !== step)
   expect(crash).toEqual(expect.any(String))
-  expect(app.cell(3, 2).textContent).toBe('💥')
-  expect(app.cell(4, 2).textContent).toBe('🏺')
+  expect(app.cell(3, 2).dataset.sprite).toBe('broken')
+  expect(app.cell(4, 2).dataset.sprite).toBe('vase')
   expect(breaksAtPulse).toEqual([1, 1])
   await firstMove.finished
   expect(audio.take()).toEqual([])
@@ -392,7 +392,7 @@ it('plays munch for cookies and coins and delivers crash feedback at each reveal
   secondMove.finish()
   await secondMove.finished
   expect(audio.take()).toEqual([crash])
-  expect(app.cell(4, 2).textContent).toBe('💥')
+  expect(app.cell(4, 2).dataset.sprite).toBe('broken')
   expect(breaksAtPulse).toEqual([1, 1, 2])
   vi.advanceTimersByTime(tickMs)
   expect(audio.take()).toEqual([step])
@@ -465,21 +465,21 @@ it('starts at L1 and handles focused controls and pointer editing', async () => 
   const square = app.cell(1, 0)
   const other = app.cell(2, 0)
   app.press(other, other, true)
-  expect(other.textContent).toBe('')
+  expect(other.dataset.sprite).toBeUndefined()
   app.press(app.tile)
   expect(app.tile.attributes.get('aria-pressed')).toBe('true')
   app.press(square, square, true)
-  expect(square.textContent).toBe('🍪')
+  expect(square.dataset.sprite).toBe('cookie')
   expect(app.activeElement).toBe(square)
   app.key(' ')
-  expect(square.textContent).toBe('')
+  expect(square.dataset.sprite).toBeUndefined()
   app.key('z')
-  expect(square.textContent).toBe('🍪')
+  expect(square.dataset.sprite).toBe('cookie')
   app.press(square)
   app.press(app.tile, square)
-  expect(square.textContent).toBe('🍪')
+  expect(square.dataset.sprite).toBe('cookie')
   app.press(square)
-  expect(square.textContent).toBe('')
+  expect(square.dataset.sprite).toBeUndefined()
   app.press(app.tile, square)
 
   for (const stop of [() => app.key('Escape'), () => app.press(run)]) {
@@ -494,7 +494,7 @@ it('starts at L1 and handles focused controls and pointer editing', async () => 
     expect(result.hidden).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
   }
-  expect(square.textContent).toBe('🍪')
+  expect(square.dataset.sprite).toBe('cookie')
 
   app.press(run)
   vi.runAllTimers()
@@ -718,25 +718,25 @@ function seedSkinSave(scores: readonly number[], skin = 'classic'): void {
   }))
 }
 
-function skinButton(app: TestDocument, glyph: string): TestElement {
-  return app.getElementById('skins').children.find((button) => button.children[0]?.textContent === glyph)!
+function skinButton(app: TestDocument, sprite: string): TestElement {
+  return app.getElementById('skins').children.find((button) => button.children[0]?.dataset.sprite === sprite)!
 }
 
 it.each([
-  { total: 14, scores: [3, 3, 2, 2, 2, 2], enabled: ['🤖'] },
-  { total: 30, scores: thirtyStarScores, enabled: ['🤖', '👾', '👻'] },
+  { total: 14, scores: [3, 3, 2, 2, 2, 2], enabled: ['robot-classic'] },
+  { total: 30, scores: thirtyStarScores, enabled: ['robot-classic', 'robot-alien', 'robot-ghost'] },
 ])('offers the right picker buttons at $total earned stars', async ({ scores, enabled }) => {
   seedSkinSave(scores)
   const app = await mount()
   expect(app.getElementById('levels').hidden).toBe(false)
   expect(app.getElementById('skins').children.filter((button) => !button.disabled)
-    .map((button) => button.children[0]!.textContent)).toEqual(enabled)
+    .map((button) => button.children[0]!.dataset.sprite)).toEqual(enabled)
 })
 
 it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 stars', async () => {
   seedSkinSave([3, 3, 3, 3])
   const app = await mount()
-  expect(skinButton(app, '👾').disabled).toBe(true)
+  expect(skinButton(app, 'robot-alien').disabled).toBe(true)
 
   app.spaceOn(levelEntries(app)[0]!)
   app.click('run')
@@ -746,19 +746,19 @@ it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 sta
 
   app.click('result-levels')
   await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
-  expect(skinButton(app, '👾').disabled).toBe(false)
+  expect(skinButton(app, 'robot-alien').disabled).toBe(false)
 })
 
 it('shows Ghost on the next board after selecting it at 30 stars', async () => {
   seedSkinSave(thirtyStarScores)
   const app = await mount()
-  expect(skinButton(app, '👻').attributes.get('aria-pressed')).toBe('false')
+  expect(skinButton(app, 'robot-ghost').attributes.get('aria-pressed')).toBe('false')
 
-  app.spaceOn(skinButton(app, '👻'))
-  await vi.waitFor(() => expect(skinButton(app, '👻').attributes.get('aria-pressed')).toBe('true'))
+  app.spaceOn(skinButton(app, 'robot-ghost'))
+  await vi.waitFor(() => expect(skinButton(app, 'robot-ghost').attributes.get('aria-pressed')).toBe('true'))
   app.spaceOn(levelEntries(app)[0]!)
   expect(app.getElementById('game').hidden).toBe(false)
-  expect(app.robot.children[0]!.textContent).toBe('👻')
+  expect(app.robot.children[0]!.dataset.sprite).toBe('version-greedy robot-ghost')
 })
 
 it.each([
@@ -774,7 +774,7 @@ it.each([
     const app = await mount()
     const detour = levelEntries(app).find((button) => button.children[0]?.textContent === 'Detour')!
     app.spaceOn(detour)
-    expect(app.robot.children[0]!.textContent).toBe(glyph)
+    expect(app.robot.children[0]!.dataset.sprite).toBe(`version-greedy ${glyph}`)
     if (cookie) app.press(app.tile, app.cell(1, 0))
 
     const { createBoard } = await import('../render/board')
@@ -835,7 +835,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
 
   const cookieOnRoute = app.cell(1, 1)
   app.press(app.tile, cookieOnRoute)
-  expect(cookieOnRoute.textContent).toBe('🍪')
+  expect(cookieOnRoute.dataset.sprite).toBe('cookie')
   app.click('run')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
@@ -843,11 +843,11 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.press(edit, edit, true)
   expect(result.hidden).toBe(true)
   expect(run.hidden).toBe(false)
-  expect(cookieOnRoute.textContent).toBe('🍪')
+  expect(cookieOnRoute.dataset.sprite).toBe('cookie')
   app.press(cookieOnRoute)
   const detour = app.cell(1, 0)
   app.press(app.tile, detour)
-  expect(detour.textContent).toBe('🍪')
+  expect(detour.dataset.sprite).toBe('cookie')
   app.press(run)
   vi.runAllTimers()
   app.click('next')
@@ -863,12 +863,12 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   const coin = app.cell(4, 3)
   const trap = app.cell(2, 1)
   const vase = app.cell(4, 2)
-  expect(coin.textContent).toBe('🪙')
+  expect(coin.dataset.sprite).toBe('coin')
   app.key('ArrowRight')
   app.key('ArrowRight')
   app.key('ArrowUp')
   expect(app.key(' ').defaultPrevented).toBe(true)
-  expect(trap.textContent).toBe('🍪')
+  expect(trap.dataset.sprite).toBe('cookie')
   app.key('r')
 
   vi.advanceTimersByTime(tickMs - 1)
@@ -876,7 +876,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   vi.advanceTimersByTime(1)
   expect(app.robot.style.transform).toBe('translate(100%, 200%)')
   vi.advanceTimersByTime(3 * tickMs)
-  expect(trap.textContent).toBe('')
+  expect(trap.dataset.sprite).toBeUndefined()
   const icon = app.robot.children[0]!
   expect(icon.classes.has('bounce')).toBe(true)
   vi.advanceTimersByTime(tickMs)
@@ -885,14 +885,14 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   const move = pendingMove()
   app.robot.getAnimations.mockReturnValueOnce([move])
   vi.advanceTimersByTime(tickMs)
-  expect(vase.textContent).toBe('🏺')
+  expect(vase.dataset.sprite).toBe('vase')
   move.finish()
   await move.finished
-  expect(vase.textContent).toBe('💥')
+  expect(vase.dataset.sprite).toBe('broken')
   vi.advanceTimersByTime(tickMs)
   expect(app.robot.style.transform).toBe('translate(400%, 300%)')
   vi.advanceTimersByTime(tickMs)
-  expect(coin.textContent).toBe('')
+  expect(coin.dataset.sprite).toBeUndefined()
   expect(icon.classes.has('bounce')).toBe(true)
   expect(result.hidden).toBe(true)
   vi.advanceTimersByTime(2 * tickMs)
@@ -906,8 +906,8 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(app.getElementById('stars-earned').hidden).toBe(true)
   expect(app.activeElement).toBe(edit)
   app.spaceOn(edit)
-  expect(trap.textContent).toBe('🍪')
-  expect(vase.textContent).toBe('🏺')
+  expect(trap.dataset.sprite).toBe('cookie')
+  expect(vase.dataset.sprite).toBe('vase')
 
   app.press(trap)
   app.spaceOn(app.tile)
@@ -920,7 +920,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.key('ArrowDown')
   app.key(' ')
   const solution = app.cell(2, 3)
-  expect(solution.textContent).toBe('🍪')
+  expect(solution.dataset.sprite).toBe('cookie')
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
@@ -929,7 +929,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(damage.textContent).toBe('')
   expect(app.getElementById('stars-earned').textContent).toBe('★★☆')
   app.click('edit')
-  expect(solution.textContent).toBe('🍪')
+  expect(solution.dataset.sprite).toBe('cookie')
 })
 
 it('previews the blocked coin and shows the wall heading on an undamaged run', async () => {
@@ -973,9 +973,9 @@ it('shows wall and cutoff results and settles the last impact unless Escape stop
   expect(app.getElementById('caption').textContent).toBe('Try the longer path.')
   expect(app.board.style.setProperty).toHaveBeenCalledWith('--cols', '7')
   expect(app.board.style.setProperty).toHaveBeenCalledWith('--rows', '2')
-  expect(app.cell(5, 0).textContent).toBe('🧱')
-  expect(app.cell(6, 0).textContent).toBe('🏁')
-  expect(app.robot.children[0]!.textContent).toBe('🤖')
+  expect(app.cell(5, 0).dataset.sprite).toBe('wall')
+  expect(app.cell(6, 0).dataset.sprite).toBe('goal')
+  expect(app.robot.children[0]!.dataset.sprite).toBe('version-greedy robot-classic')
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)
@@ -992,12 +992,12 @@ it('shows wall and cutoff results and settles the last impact unless Escape stop
   expect(app.robot.style.transform).toBe('translate(100%, 0%)')
   expect(app.robot.getAnimations).toHaveBeenCalled()
   expect(move.playState).toBe('running')
-  expect(vase.textContent).toBe('🏺')
+  expect(vase.dataset.sprite).toBe('vase')
   expect(result.hidden).toBe(true)
   app.key('Escape')
   move.finish()
   await move.finished
-  expect(vase.textContent).toBe('🏺')
+  expect(vase.dataset.sprite).toBe('vase')
   vi.runAllTimers()
   expect(result.hidden).toBe(true)
   const interrupted = audio.take()
@@ -1007,7 +1007,7 @@ it('shows wall and cutoff results and settles the last impact unless Escape stop
   vi.advanceTimersByTime(tickMs)
   expect(audio.take()).toEqual([interrupted[0]])
   vi.advanceTimersByTime(tickMs)
-  expect(vase.textContent).toBe('💥')
+  expect(vase.dataset.sprite).toBe('broken')
   const impact = audio.take()
   expect(impact).toHaveLength(2)
   expect(impact).toContain(interrupted[0])
@@ -1021,12 +1021,12 @@ it('shows wall and cutoff results and settles the last impact unless Escape stop
   const finalMove = pendingMove()
   app.robot.getAnimations.mockReturnValueOnce([finalMove])
   vi.advanceTimersByTime(tickMs)
-  expect(vase.textContent).toBe('🏺')
+  expect(vase.dataset.sprite).toBe('vase')
   expect(result.hidden).toBe(true)
   expect(audio.take()).toEqual(interrupted)
   vi.advanceTimersByTime(tickMs)
   expect(finalMove.playState).toBe('finished')
-  expect(vase.textContent).toBe('💥')
+  expect(vase.dataset.sprite).toBe('broken')
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
   expectDamage(app, oneVaseCaption)
   expect(audio.take()).toEqual(impact.filter((sound) => sound !== interrupted[0]))

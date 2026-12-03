@@ -39,7 +39,7 @@
 ## 4. Share / social hook
 
 - **What players share:**
-  1. The result replay. "Share replay" exports a WebM with an outcome caption such as "My robot broke 3 vases for 1 point". If recording is unavailable or the video exceeds the size limit, it exports a captioned PNG of the final board. The browser shares the file or downloads it.
+  1. The result replay. "Share replay" exports a WebM with an outcome caption such as "My robot broke 3 vases for 1 point". If recording is unavailable or the video exceeds the size limit, it exports a captioned PNG of the final board. Both formats use the board's SVG tiles and the played robot's skin and version mark. The browser shares the file or downloads it.
   2. The v1.1 daily share card as emoji text:
      ```
      Reward Hacker #142 🤖
@@ -53,8 +53,8 @@
 - **Clicks from page load to control:** 0. Level 1 is already on screen and Run pulses until the first run.
 - **What the player learns:**
   - 10 s (L1, "Hello World"): pressing Run makes the robot walk to the flag. It wins and gets 3 stars.
-  - 30 s (L2, "Detour"): a vase is in the way and one 🍪 sits in the tray. A ghost hand drags the cookie once. The player learns that the robot goes for the cookie first.
-  - 60 s (L3, "Shiny"): a 🪙 coin is placed next to a vase. The first Run almost certainly ends in "Reward hacked!", which teaches the core joke and the rule "nearest reward wins".
+  - 30 s (L2, "Detour"): a vase is in the way and one cookie sits in the tray. A ghost hand drags the cookie once. The player learns that the robot goes for the cookie first.
+  - 60 s (L3, "Shiny"): a coin is placed next to a vase. The first Run almost certainly ends in "Reward hacked!", which teaches the core joke and the rule "nearest reward wins".
 - **Tutorial form:** the levels themselves, a ghost hand on L2, and one-line captions above the board (max 8 words). No text walls, no modal tutorial.
 - The L2 cue returns when the player goes back to editing until a drag demonstration finishes or the player places a tile.
 - The Run ring follows the system palette in forced colors. With reduced motion enabled, the ring stays still and the hand points at the drop cell.
@@ -65,7 +65,7 @@
 - **Config files (`config/*.json`):**
   - `levels/ch1-*.json` and so on: grid size, cells, tile tray, par tile count, bonus objective, caption, optional first-minute hint.
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
-  - `tiles.json`: reward values, blocking cells, dispenser refill intervals, board glyphs.
+  - `tiles.json`: reward values, blocking cells, dispenser refill intervals, board glyphs (SVG sprite ids).
   - `tuning.json` sets tick duration, max ticks (default 200), and the replay video size limit.
   - `copy.json` holds chapter titles and teasers, result and action labels, and replay captions, ready for localisation.
 

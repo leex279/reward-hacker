@@ -164,17 +164,17 @@ export async function chooseRobotSkin(context: BrowserCommandContext) {
 
     const picker = game.locator('#skins')
     const choices = picker.getByRole('button')
-    const alien = choices.filter({ hasText: '👾' })
+    const alien = choices.filter({ has: game.locator('[data-sprite="robot-alien"]') })
     const selected = alien.and(picker.locator('[aria-pressed="true"]'))
     await alien.and(picker.locator('[aria-pressed="false"]')).waitFor({ state: 'visible' })
     const enabled = await picker.locator('button:enabled').count()
-    const ghost = choices.filter({ hasText: '👻' })
+    const ghost = choices.filter({ has: game.locator('[data-sprite="robot-ghost"]') })
     const locked = await ghost.isDisabled()
     const costVisible = await ghost.getByText(/\b30\b/).evaluate((cost) =>
       cost.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
     )
 
-    const classic = choices.filter({ hasText: '🤖' })
+    const classic = choices.filter({ has: game.locator('[data-sprite="robot-classic"]') })
     await game.emulateMedia({ forcedColors: 'active' })
     async function alienImage() {
       await chapterGroup(game, 'ch1').getByRole('button').last().focus()
@@ -194,10 +194,10 @@ export async function chooseRobotSkin(context: BrowserCommandContext) {
     const reloadedImage = await alienImage()
 
     await openLevel(game, /^Shiny/)
-    const glyph = await game.locator('.robot-icon').evaluate((icon) =>
-      icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? icon.textContent : null,
+    const robot = await game.locator('.robot-icon').evaluate((icon) =>
+      icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? icon.getAttribute('data-sprite') : null,
     )
-    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, glyph }
+    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, robot }
   })
 }
 
@@ -294,7 +294,8 @@ export async function playChapterProgression(context: BrowserCommandContext) {
 
 export async function playInTwoTabs(context: BrowserCommandContext, laterWins: SaveData['stars']) {
   return inGame(context, async (phone, app) => {
-    const signGlyph = '🛑'
+    const signGlyph = 'wall'
+    const signSprite = `[data-sprite="${signGlyph}"]`
     const tiles = new URL('/config/tiles.json', app)
     const tileOverrides = { ...tileConfig, sign: { ...tileConfig.sign, glyph: signGlyph } }
     await phone.route(
@@ -351,15 +352,16 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const sign = second.getByRole('group', { name: 'Tile tray', exact: true })
       .getByRole('button', { name: 'sign, 1 remaining', exact: true })
     const before = await playfield.evaluate(renderedPath)
-    const trayGlyph = await isRendered(sign.filter({ hasText: signGlyph }))
+    const trayGlyph = await isRendered(sign.locator(signSprite))
     await sign.tap()
     await boardCell(2, 1).tap()
     const signPreview = {
       before,
       after: await playfield.evaluate(renderedPath),
       trayGlyph,
-      placed: await isRendered(second.getByRole('button', { name: 'sign at 2, 1', exact: true }).filter({ hasText: signGlyph })),
-      coin: await isRendered(second.getByRole('img', { name: 'Robot target: coin', exact: true }).filter({ hasText: '🪙' })),
+      placed: await isRendered(second.getByRole('button', { name: 'sign at 2, 1', exact: true }).and(playfield.locator(signSprite))),
+      coin: await isRendered(second.getByRole('img', { name: 'Robot target: coin', exact: true })
+        .and(playfield.locator('[data-sprite="coin"]'))),
     }
 
     await tapLevels(second, '#edit-levels')

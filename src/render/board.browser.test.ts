@@ -3,6 +3,7 @@ import { expect, it, onTestFinished } from 'vitest'
 import { cdp, commands, page } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
+import { chapter1, chapter2, chapter3 } from '../sim/levels'
 import { createState, step } from '../sim/state'
 import '../ui/style.css'
 import { createBoard } from './board'
@@ -27,7 +28,7 @@ function mountBoard(width: number, height: number): HTMLElement {
   const playfield = mountPlayfield()
   const level = parseLevel(boardFixture(width, height))
   const state = createState(level, [])
-  createBoard(playfield, state.grid, () => {}).paint(state, { target: level.goal, path: [{ x: 1, y: 0 }] })
+  createBoard(playfield, level, () => {}).paint(state, { target: level.goal, path: [{ x: 1, y: 0 }] })
   return playfield.querySelector<HTMLElement>('.board')!
 }
 
@@ -76,6 +77,16 @@ it('fits a 9 × 7 board at 320 × 568 without horizontal scroll', async () => {
   expectBoardLayout(layout, 9, 7, viewport.width)
 })
 
+it.each([
+  { level: chapter1[0], skin: undefined, layers: 'version-greedy robot-classic' },
+  { level: chapter2[0], skin: undefined, layers: 'version-pathfinder robot-classic' },
+  { level: chapter3[0], skin: 'robot-alien', layers: 'version-maximizer robot-alien' },
+])('layers the version and skin on $level.name', ({ level, skin, layers }) => {
+  const playfield = mountPlayfield()
+  createBoard(playfield, level, () => {}, undefined, skin)
+  expect(playfield.querySelector('.robot-icon')).toHaveAttribute('data-sprite', layers)
+})
+
 const effectsLevel = parseLevel({
   id: 'effects', name: 'Effects', caption: 'Watch the robot.',
   rows: ['R.VVC#F', '.......'], tray: {}, par: 0,
@@ -105,15 +116,16 @@ it('shows a stocked dispenser under its coin in forced colors and updates after 
     rows: ['RD....F'], tray: {}, par: 0,
   }, 'maximizer')
   let state = createState(level, [])
-  const view = createBoard(mountPlayfield(), state.grid, () => {})
+  const view = createBoard(mountPlayfield(), level, () => {})
   const cell = view.cellElement({ x: 1, y: 0 })
   const square = page.elementLocator(cell)
   const badge = () => getComputedStyle(cell, '::before')
   const expectStocked = async () => {
-    expect(cell.textContent).toBe('🪙')
+    expect(cell.dataset.sprite).toBe('coin')
+    expect(cell.dataset.terrainSprite).toBe('dispenser')
     expect(cell).toHaveAccessibleName(/\bcoin\b/i)
     expect(cell).toHaveAccessibleName(/\bdispenser\b/i)
-    expect(badge().content).toContain('♻️')
+    expect(badge().backgroundImage).not.toBe('none')
     const painted = await square.screenshot({ base64: true, animations: 'disabled' })
     const hidden = await square.screenshot({
       base64: true,
@@ -127,7 +139,8 @@ it('shows a stocked dispenser under its coin in forced colors and updates after 
   await expectStocked()
   state = step(step(state))
   view.paint(state, emptyIntent)
-  expect(cell.textContent).toBe('♻️')
+  expect(cell.dataset.sprite).toBe('dispenser')
+  expect(cell.dataset.terrainSprite).toBeUndefined()
   expect(cell).toHaveAccessibleName(/\bdispenser\b/i)
   expect(cell).not.toHaveAccessibleName(/\bcoin\b/i)
   expect(badge().content).toBe('none')
@@ -139,7 +152,7 @@ it('shows a stocked dispenser under its coin in forced colors and updates after 
 function mountEffectsBoard() {
   const playfield = mountPlayfield()
   playfield.style.setProperty('--tick', `${effectTick}ms`)
-  const view = createBoard(playfield, start.grid, () => {})
+  const view = createBoard(playfield, effectsLevel, () => {})
   const robot = playfield.querySelector<HTMLElement>('.robot')!
   const icon = robot.querySelector<HTMLElement>('.robot-icon')!
   const vases = [2, 3].map((x) => playfield.querySelector(`.cell[data-x="${x}"][data-y="0"]`)!)
@@ -214,15 +227,15 @@ it('lifts the robot with transforms on consecutive steps and draws shards at eac
   view.paint(firstBreak, emptyIntent)
   expect(iconGeometry(icon, robot).y).toBeCloseTo(idle.y, 0)
   expectLift()
-  expect(firstVase!.textContent).toBe('🏺')
+  expect(firstVase).toHaveAttribute('data-sprite', 'vase')
   expect(hasShardsAt(canvas, firstVase!)).toBe(false)
   const firstArrival = robot.getAnimations()[0]!.finished
   view.paint(secondBreak, emptyIntent)
   await firstArrival.catch(() => {})
   await nextFrame()
-  expect(firstVase!.textContent).toBe('💥')
+  expect(firstVase).toHaveAttribute('data-sprite', 'broken')
   expect(hasShardsAt(canvas, firstVase!)).toBe(true)
-  expect(secondVase!.textContent).toBe('🏺')
+  expect(secondVase).toHaveAttribute('data-sprite', 'vase')
   expect(hasShardsAt(canvas, secondVase!)).toBe(false)
 
   const secondMove = robot.getAnimations()[0]!
@@ -230,7 +243,7 @@ it('lifts the robot with transforms on consecutive steps and draws shards at eac
   secondMove.finish()
   await secondArrival
   await nextFrame()
-  expect(secondVase!.textContent).toBe('💥')
+  expect(secondVase).toHaveAttribute('data-sprite', 'broken')
   expect(hasShardsAt(canvas, secondVase!)).toBe(true)
 })
 
@@ -284,7 +297,7 @@ it.each(['none', 'active'] as const)('shows visible stationary feedback with red
   const idle = iconGeometry(icon, robot)
   view.paint(firstBreak, emptyIntent)
   expect(robot.getBoundingClientRect().x).toBeCloseTo(vase!.getBoundingClientRect().x, 1)
-  expect(vase!.textContent).toBe('💥')
+  expect(vase).toHaveAttribute('data-sprite', 'broken')
   if (forcedColors === 'none') {
     expect(getComputedStyle(vase!).backgroundColor).not.toBe(intactColor)
   } else {

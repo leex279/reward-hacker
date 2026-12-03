@@ -1,6 +1,7 @@
 import { portal } from '../portal/portal'
 import { createBoard, tileGlyph } from '../render/board'
 import { bindButton } from '../render/button'
+import { paintSprite } from '../render/sprites'
 import { isCleared, isSolved, isUnlocked } from '../save/progress'
 import { loadSave, openStore } from '../save/save'
 import { activeSkin, skins, totalStars, unlockedSkins } from '../save/skins'
@@ -48,6 +49,7 @@ shareButton.textContent = copy.actions.share
 editButton.textContent = copy.actions.edit
 nextButton.textContent = copy.actions.next
 muteButton.setAttribute('aria-label', copy.actions.mute)
+paintSprite(ghostHand, 'hand')
 
 const levelIds = levels.map(({ id }) => id)
 const save = await loadSave(await openStore(), levelIds)
@@ -119,25 +121,31 @@ const skinEntries = skins.map((skin) => {
     renderLevels()
   })
 
-  const glyph = document.createElement('span')
-  glyph.textContent = skin.glyph
   const cost = document.createElement('small')
   const required = String(skin.requiredStars)
   const lockedLabel = copy.skins.locked.replace('{n}', required)
   cost.textContent = copy.skins.cost.replace('{n}', required)
-  button.append(glyph, cost)
+  button.append(spriteSpan(skin.glyph), cost)
   return { button, cost, lockedLabel, skin }
 })
 skinPicker.replaceChildren(...skinEntries.map(({ button }) => button))
 
+function spriteSpan(id: string): HTMLSpanElement {
+  const span = document.createElement('span')
+  span.className = 'sprite'
+  span.setAttribute('aria-hidden', 'true')
+  paintSprite(span, id)
+  return span
+}
+
 function mountLevel(level: Level) {
   caption.textContent = level.caption
-  const robotGlyph = activeSkin(save.data).glyph
+  const skin = activeSkin(save.data).glyph
   const board = createBoard(
     playfield, level,
     (pos) => dispatch({ type: 'toggle', pos }),
     (impact) => feedback.play([impact]),
-    robotGlyph,
+    skin,
   )
 
   const trayButtons = trayKinds(level).map((tile) => {
@@ -148,12 +156,14 @@ function mountLevel(level: Level) {
       const pos = board.cellAt(x, y)
       if (pos !== undefined) dispatch({ type: 'place', tile, pos })
     })
-    return { tile, button }
+    const countLabel = document.createElement('span')
+    button.append(spriteSpan(tileGlyph[tile]), countLabel)
+    return { tile, button, countLabel }
   })
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
   tray.hidden = trayButtons.length === 0
-  return { level, board, robotGlyph, trayButtons, handPlayed: false }
+  return { level, board, skin, trayButtons, handPlayed: false }
 }
 
 function center(element: HTMLElement): string {
@@ -225,9 +235,9 @@ function renderApp(previous?: GameState): void {
       feedback.play(sim.events.filter(({ type }) => type !== 'broke' && type !== 'finished'))
     }
   }
-  for (const { tile, button } of view.trayButtons) {
+  for (const { tile, button, countLabel } of view.trayButtons) {
     const count = remaining(view.level, placements, tile)
-    button.textContent = `${tileGlyph[tile]} ×${count}`
+    countLabel.textContent = `×${count}`
     button.disabled = mode !== 'edit' || count === 0
     button.setAttribute('aria-label', `${tile}, ${count} remaining`)
     button.setAttribute('aria-pressed', String(!button.disabled && selected === tile))
@@ -267,7 +277,7 @@ function renderCue(): void {
     const source = view.trayButtons.find(({ tile }) => tile === target.tile)!.button
     ghostHand.style.setProperty('--from', center(source))
     ghostHand.style.setProperty('--to', center(view.board.cellElement(target)))
-    ghostHand.style.setProperty('--tile-glyph', `"${tileGlyph[target.tile]}"`)
+    paintSprite(ghostHand, tileGlyph[target.tile], '--tile-sprite')
   }
   ghostHand.hidden = !showHand
 }
@@ -396,7 +406,7 @@ bindButton(speedButton, () => dispatch({ type: 'toggleSpeed' }))
 shareButton.addEventListener('click', async () => {
   if (game.outcome === undefined || shareButton.getAttribute('aria-disabled') === 'true') return
   const { sim, placements } = game
-  const { level, robotGlyph } = view
+  const { level, skin } = view
   shareButton.setAttribute('aria-disabled', 'true')
 
   let label = copy.actions.share
@@ -405,7 +415,7 @@ shareButton.addEventListener('click', async () => {
     if (share === undefined) {
       shareButton.textContent = copy.actions.sharePreparing
       const { prepareReplay } = await import('../share/replay')
-      share = await prepareReplay(level, placements, robotGlyph)
+      share = await prepareReplay(level, placements, skin)
       if (game.sim !== sim) return
       preparedShare = share
     }

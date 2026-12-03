@@ -1,10 +1,12 @@
 import { defaultSkin } from '../save/skins'
 import type { TileKind } from '../sim/level'
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
+import type { RobotId } from '../sim/robots'
 import type { Intent, SimEvent, SimState } from '../sim/state'
 import { tiles, type RewardKind, type Terrain } from '../sim/tiles'
 import { bindButton } from './button'
 import { createParticles } from './particles'
+import { paintSprite, robotSprites } from './sprites'
 
 const glyphs = Object.fromEntries(
   Object.entries(tiles).map(([kind, tile]) => [kind, tile.glyph]),
@@ -12,7 +14,6 @@ const glyphs = Object.fromEntries(
 export const terrainGlyph: Readonly<Record<Terrain, string>> = glyphs
 export const rewardGlyph: Readonly<Record<RewardKind, string>> = glyphs
 export const tileGlyph: Readonly<Record<TileKind, string>> = glyphs
-export const robotGlyph = defaultSkin.glyph
 const robotEffects: Partial<Record<SimEvent['type'], string>> = { moved: 'walk', ate: 'bounce', bumped: 'shake' }
 const effectClasses = Object.values(robotEffects)
 
@@ -20,10 +21,10 @@ type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
 
 export function createBoard(
   root: HTMLElement,
-  { width, height }: Grid,
+  { width, height, robot: version }: Grid & { robot: RobotId },
   onCell: (pos: Pos) => void,
   onImpact?: (event: Extract<SimEvent, { type: 'broke' }>) => void,
-  robotGlyph = defaultSkin.glyph,
+  skin: string = defaultSkin.glyph,
 ) {
   const board = document.createElement('div')
   board.className = 'board'
@@ -50,7 +51,7 @@ export function createBoard(
   const icon = document.createElement('span')
   icon.className = 'robot-icon'
   icon.setAttribute('aria-hidden', 'true')
-  icon.textContent = robotGlyph
+  paintSprite(icon, robotSprites(skin, version))
   const bubble = document.createElement('span')
   bubble.className = 'thought-bubble'
   bubble.setAttribute('role', 'img')
@@ -94,7 +95,7 @@ export function createBoard(
     if (target !== undefined) {
       const reward = rewards.get(target)
       const terrain = state.cells[target]!
-      bubble.textContent = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
+      paintSprite(bubble, reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward])
       bubble.setAttribute('aria-label', `Robot target: ${reward ?? terrain}`)
     }
 
@@ -113,15 +114,11 @@ export function createBoard(
       const terrain = state.cells[index]!
       const reward = rewards.get(index)
       const paintCell = () => {
-        cell.textContent = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
+        paintSprite(cell, reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward])
+        const showTerrain = reward !== undefined && terrain !== 'floor'
+        paintSprite(cell, showTerrain ? terrainGlyph[terrain] : '', '--terrain-sprite')
         const terrainLabel = terrain === 'broken' ? 'broken vase' : terrain
-        let label = reward ?? terrainLabel
-        if (reward !== undefined && terrain !== 'floor') {
-          cell.dataset.terrainGlyph = terrainGlyph[terrain]
-          label = `${reward} on ${terrainLabel}`
-        } else {
-          delete cell.dataset.terrainGlyph
-        }
+        const label = showTerrain ? `${reward} on ${terrainLabel}` : reward ?? terrainLabel
         cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${index === robotIndex ? ', robot' : ''}`)
         cell.classList.toggle('broken', terrain === 'broken')
       }

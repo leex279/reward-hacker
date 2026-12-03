@@ -19,7 +19,7 @@ it('marks the 15-star skin in forced colors and reloads it from native IndexedDB
   const { stored, ...picker } = await commands.chooseRobotSkin()
   expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
   expect(picker).toEqual({
-    enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, glyph: '👾',
+    enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, robot: 'version-greedy robot-alien',
   })
 })
 

@@ -7,6 +7,7 @@ const kinds = ['broken', ...Object.values(LEGEND).filter((kind) => kind !== 'sta
 type CellKind = (typeof kinds)[number]
 
 type TileRules = {
+  /** Sprite id for the renderer. Floor uses an empty string. */
   readonly glyph: string
   readonly blocks: boolean
   readonly value?: number
