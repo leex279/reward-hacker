@@ -2550,3 +2550,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Designed Bigger Bite around a stocked dispenser so the opening cake puzzle also has a farming exploit. The solver computed pars of 1, 1, 1, 1, and 2. All 20 levels passed with zero warnings, and the exhaustive Chapter 1 and 2 reports matched the base output.
 - `pnpm typecheck`, 267 focused unit tests, 31 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. Boot measured **18.67 kB gzip** on phone and desktop and **55.37 kB** total.
 - Cleared the full campaign by touch in the production build at 375 × 812. Verified Chapter 3 stayed locked until the final Chapter 2 win, unlocked on returning to Levels and stayed unlocked after reload. Stepped through a refill, ran Coin Loop unassisted to the result, and checked the badge in forced colors and downloaded PNGs. Shortened the finale caption and verified every Chapter 3 caption and the unlock teaser at 320 × 568.
+
+---
+
+## Entry 121 — 2026-12-03 — Address Chapter 3 review findings (#37)
+
+**Review request**
+
+> Add an equal-ratio targeting test where reward value and board position disagree, so a higher-value tie-break fails it.
+>
+> Add a unit test that previews from a snapshot with a pending refill, then steps that same snapshot.
+
+**Executed and verified**
+
+- Continued draft PR #81 from `96f583a`. Clarified that Maximizer's first tie-break is vertical board position and removed the resolved targeting question from the spec.
+- Tested the lower-value coin winning an equal-ratio tie, previewing across a pending refill, and earning Coin Loop's bonus with the declared solution. The level table checks declarations and exploits. The solver test owns declared wins, and Pathfinder's enclosed-board case covers the shared BFS failure path.
+- Opened Bigger Bite through Levels and checked the cake glyph in the tray and after placement. Compared forced-colors board captures with the badge hidden and checked both glyphs' painted pixels in the final PNG frame.
+- Ran 13 scratch variants. Ten broke the focused tests as expected. Rephrasing the stocked label, moving the replay glyph to the lower corner, and reversing the avoid list passed.
+- The frozen install, `pnpm typecheck`, 198 focused unit tests, 17 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver reported 20 levels with zero failures or warnings. All five production files matched the preceding draft byte for byte.
+- Replayed the campaign by touch at 375 × 812 and verified Chapter 3's captions and unlock teaser at 320 × 568. Captured Bigger Bite with cake placed, the farming result, and the unlocked picker.

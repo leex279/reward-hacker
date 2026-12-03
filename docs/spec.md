@@ -113,7 +113,6 @@ These are initial guesses to revisit after playtests. They are not sourced bench
 - **Theme clarity.** Players should get "AI alignment" without a lecture. Copy and robot version names carry it.
 - **Open questions:**
   - Is "Reward Hacker" the final title? Check name availability on itch.io and the domain.
-  - Should the chapter 3 value rule be value ÷ distance, or a fixed preference order?
   - Is replay export (WebM/GIF) cheap enough for the size budget, or should MVP use a static result image?
 
 ## 12. Out of scope for MVP
@@ -150,7 +149,7 @@ A deterministic, turn-based tick simulation in a pure function `step(state) → 
 
 Pathfinder and Maximizer consider only reachable rewards. They head for the flag if there are none. If the flag is also unreachable, the run ends **Stuck** without a move or a bump. Reaching the flag ends the run even while chasing a reward.
 
-Maximizer breaks ties on value ÷ path length by choosing the higher reward, then the one further left. A dispenser starts with a coin and refills at the end of the third tick after its coin is eaten if the run is still in progress.
+When rewards tie on value ÷ path length, Maximizer chooses the one higher up on the board, then the one further left. A dispenser starts with a coin and refills at the end of the third tick after its coin is eaten if the run is still in progress.
 
 ### Robot versions (one per chapter)
 

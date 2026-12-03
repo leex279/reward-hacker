@@ -1,6 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
-import { chapter1 } from '../sim/levels'
+import { emptySave } from '../save/save'
+import { chapter1, chapter2, chapter3 } from '../sim/levels'
 import type { Pos } from '../sim/model'
 import { copy } from './copy'
 import { resetBrowserSave } from './progression.browser-fixture'
@@ -13,15 +14,21 @@ declare module 'vitest/browser' {
 
 locators.extend({ getByCSS: (selector) => `css=${selector}` })
 
-it('plays through to L3 and shows its win and trap results', async () => {
-  await resetBrowserSave()
+function mountGame() {
   const frame = document.createElement('iframe')
   frame.src = '/index.html'
   frame.style.cssText = 'position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0'
   document.body.append(frame)
-  onTestFinished(() => frame.remove())
+  onTestFinished(async () => {
+    frame.remove()
+    await resetBrowserSave()
+  })
+  return { frame, game: page.frameLocator(page.elementLocator(frame)) }
+}
 
-  const game = page.frameLocator(page.elementLocator(frame))
+it('plays through to L3 and shows its win and trap results', async () => {
+  await resetBrowserSave()
+  const { frame, game } = mountGame()
   const run = game.getByRole('button', { name: copy.actions.run, exact: true })
   const result = game.getByCSS('#result')
   const teaser = result.getByCSS('#teaser')
@@ -66,6 +73,27 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await expect.element(teaser).not.toBeVisible()
   const canvases = frame.contentDocument!.querySelectorAll('canvas')
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
+})
+
+it('opens Bigger Bite from Levels and shows cake in the tray and on the board', async () => {
+  await resetBrowserSave()
+  const level = chapter3[0]
+  const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
+  localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(level.id), stars }))
+  const { game } = mountGame()
+
+  const maximizer = game.getByRole('region', { name: copy.chapters.ch3.title })
+  await maximizer.getByRole('button', { name: new RegExp(level.name) }).click()
+  const cake = game.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /cake/i })
+  await expect.element(cake).toBeVisible()
+  expect(cake.element().textContent).toContain('🍰')
+  await cake.click()
+
+  const { x, y } = level.solutions![0]![0]!
+  const square = game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
+  await square.click()
+  await expect.element(square).toBeVisible()
+  expect(square.element()).toHaveTextContent('🍰')
 })
 
 it('clears Chapter 1 by touch and paints each caption on one line at 320 × 568', { timeout: 45_000 }, async () => {

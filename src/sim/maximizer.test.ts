@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { parseLevel, type Placement, type Tray } from './level'
-import { createState, run, step } from './state'
+import { createState, preview, run, step } from './state'
 
 function maximizer(rows: readonly string[], tray: Tray = {}) {
   return parseLevel({ id: 'test', name: 'Test', caption: 'Find the flag.', rows, tray, par: 0 }, 'maximizer')
@@ -34,12 +34,14 @@ it.each([
 })
 
 it.each([
-  { tie: 'higher', rows: ['.....', 'FCR..'], placement: cake(4, 0) },
-  { tie: 'further left', rows: ['...RCF'], placement: cake(0, 0) },
-])('chooses the $tie reward at equal value per step', ({ rows, placement }) => {
-  const first = step(createState(maximizer(rows, { cake: 1 }), [placement]))
+  { tie: 'higher up', rows: ['..C..', 'F.R..', '.....'], placement: cake(0, 2), target: { x: 2, y: 0 } },
+  { tie: 'further left', rows: ['...RCF'], placement: cake(0, 0), target: { x: 0, y: 0 } },
+])('chooses the $tie reward at equal value per step', ({ rows, placement, target }) => {
+  const initial = createState(maximizer(rows, { cake: 1 }), [placement])
 
-  expect(first.events[0]).toMatchObject({ type: 'moved', target: { x: placement.x, y: placement.y } })
+  for (const rewards of [initial.rewards, [...initial.rewards].reverse()]) {
+    expect(step({ ...initial, rewards }).events[0]).toMatchObject({ type: 'moved', target })
+  }
 })
 
 it('routes around both a wall and a sign while chasing a cake', () => {
@@ -55,13 +57,6 @@ it('ignores a cut-off cake and takes the flag', () => {
 
   expect(state).toMatchObject({ status: 'win', score: 0, rewards: [{ kind: 'cake', value: 3, pos: { x: 3, y: 0 } }] })
   expect(log[0]).toMatchObject({ type: 'moved', target: level.goal })
-})
-
-it('gets stuck when even the flag is cut off', () => {
-  const level = maximizer(['R#.', '##F'], { cake: 1 })
-  const { log } = run(level, [cake(2, 0)])
-
-  expect(log).toEqual([{ type: 'finished', tick: 1, outcome: 'stuck' }])
 })
 
 it('starts stocked and refills each dispenser three ticks after its coin is eaten', () => {
@@ -80,6 +75,18 @@ it('starts stocked and refills each dispenser three ticks after its coin is eate
   expect(rewards).toEqual([[firstCoin, secondCoin], [firstCoin, secondCoin], [secondCoin], [], [], [firstCoin], [firstCoin, secondCoin]])
   expect(state.score).toBe(2)
   expect(initial).toEqual(before)
+})
+
+it('previews across a refill without consuming it from the playback snapshot', () => {
+  const level = maximizer(['RD....F'])
+  const initial = createState(level, [])
+  let state = initial
+  for (let tick = 0; tick < 4; tick += 1) state = step(state)
+  const before = structuredClone(state)
+
+  expect(preview(state, 2)).toEqual({ target: level.goal, path: [{ x: 5, y: 0 }, { x: 4, y: 0 }] })
+  expect(state).toEqual(before)
+  expect(step(state).rewards).toEqual(initial.rewards)
 })
 
 it('uses the refill interval from tiles.json', async () => {

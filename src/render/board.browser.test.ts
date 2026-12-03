@@ -1,6 +1,6 @@
 import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished } from 'vitest'
-import { cdp, commands } from 'vitest/browser'
+import { cdp, commands, page } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
 import { createState, step } from '../sim/state'
@@ -99,6 +99,7 @@ async function setReducedMotion(value: 'no-preference' | 'reduce', forcedColors:
 
 it('shows a stocked dispenser under its coin in forced colors and updates after eating and refilling', async () => {
   await setReducedMotion('reduce', 'active')
+  expect(window.matchMedia('(forced-colors: active)').matches).toBe(true)
   const level = parseLevel({
     id: 'dispenser', name: 'Dispenser', caption: 'Watch the coin.',
     rows: ['RD....F'], tray: {}, par: 0,
@@ -106,24 +107,33 @@ it('shows a stocked dispenser under its coin in forced colors and updates after 
   let state = createState(level, [])
   const view = createBoard(mountPlayfield(), state.grid, () => {})
   const cell = view.cellElement({ x: 1, y: 0 })
+  const square = page.elementLocator(cell)
   const badge = () => getComputedStyle(cell, '::before')
-  const expectStocked = () => {
+  const expectStocked = async () => {
     expect(cell.textContent).toBe('🪙')
-    expect(cell.getAttribute('aria-label')).toBe('coin on dispenser at 1, 0')
+    expect(cell).toHaveAccessibleName(/\bcoin\b/i)
+    expect(cell).toHaveAccessibleName(/\bdispenser\b/i)
     expect(badge().content).toContain('♻️')
-    expect(badge().visibility).toBe('visible')
+    const painted = await square.screenshot({ base64: true, animations: 'disabled' })
+    const hidden = await square.screenshot({
+      base64: true,
+      animations: 'disabled',
+      style: '.cell::before { visibility: hidden !important }',
+    })
+    expect(painted.base64).not.toBe(hidden.base64)
   }
 
   view.paint(state, emptyIntent)
-  expectStocked()
+  await expectStocked()
   state = step(step(state))
   view.paint(state, emptyIntent)
   expect(cell.textContent).toBe('♻️')
-  expect(cell.getAttribute('aria-label')).toBe('dispenser at 1, 0')
+  expect(cell).toHaveAccessibleName(/\bdispenser\b/i)
+  expect(cell).not.toHaveAccessibleName(/\bcoin\b/i)
   expect(badge().content).toBe('none')
 
   view.paint(step(step(step(state))), emptyIntent)
-  expectStocked()
+  await expectStocked()
 })
 
 function mountEffectsBoard() {

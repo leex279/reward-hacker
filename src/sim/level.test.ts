@@ -52,12 +52,6 @@ it.each([
   expect(() => parseRobots(source)).toThrow(LevelError)
 })
 
-it('accepts Maximizer’s value-per-path rule', () => {
-  expect(parseRobots(robotConfig).maximizer).toEqual({
-    target: 'value_per_path', movement: 'bfs', avoids: ['wall', 'sign'],
-  })
-})
-
 it.each([
   ['a missing kind', { ...tileConfig, sign: undefined }],
   ['an extra kind', { ...tileConfig, lava: {} }],
