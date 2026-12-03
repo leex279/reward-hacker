@@ -51,7 +51,7 @@ export function migrate(raw: unknown, levelIds: readonly string[]): SaveData {
   const fallback = emptySave(levelIds[0]!)
   if (!isRecord(raw)) return fallback
   const start = versionOf(raw)
-  if (start === undefined) return fallback
+  if (start === undefined || start > SAVE_VERSION) return fallback
 
   let data = raw
   for (let version = start; version < SAVE_VERSION; version++) {
@@ -97,7 +97,6 @@ function hasNewerSkin(candidate: JsonRecord, current: JsonRecord): boolean {
 }
 
 function mergeSaves(preferred: SaveData, other: SaveData, levelIds: readonly string[]): SaveData {
-  if (other.version > preferred.version) return mergeSaves(other, preferred, levelIds)
   const addsSettings = Object.keys(other.settings).some((key) => !Object.hasOwn(preferred.settings, key))
   const newerSkin = hasNewerSkin(other.settings, preferred.settings)
     ? { skin: other.settings.skin, skinRevision: other.settings.skinRevision }
@@ -203,9 +202,9 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
   async function persist(backend: Backend | undefined): Promise<void> {
     try {
       await backend?.update((raw) => {
+        // Preserve payloads written by a newer build.
+        if (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION) return
         data = mergeSaves(migrate(raw, levelIds), data, levelIds)
-        // Keep future payloads intact, including ones whose structure we cannot read.
-        if (data.version > SAVE_VERSION || (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION)) return
         if (data !== raw) return data
       })
     } catch { /* The other backend and the in-memory scores remain usable. */ }
@@ -219,12 +218,9 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
 
   async function refresh(): Promise<void> {
     const [indexedRaw, localRaw] = await Promise.all([read(indexed), read(local)])
-    const stored = migrate(indexedRaw, levelIds)
-    const backup = migrate(localRaw, levelIds)
-    const recovered = mergeSaves(stored, backup, levelIds)
+    const recovered = mergeSaves(migrate(indexedRaw, levelIds), migrate(localRaw, levelIds), levelIds)
     data = mergeSaves(recovered, data, levelIds)
-    if ((indexed !== undefined && recovered !== stored) ||
-        (local !== undefined && hasNewerSkin(data.settings, backup.settings))) await commit()
+    await commit()
   }
 
   await refresh()

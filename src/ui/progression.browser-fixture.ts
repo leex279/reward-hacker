@@ -17,6 +17,32 @@ export function deleteSaveDatabase(name = 'reward-hacker'): Promise<void> {
   })
 }
 
+// Read or seed the row independently of the game's migration and loading code.
+function saveDatabaseRow(
+  { name = 'reward-hacker', version = 1, seed }: { name?: string; version?: number; seed?: object },
+): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(name, version)
+    open.onupgradeneeded = () => {
+      if (!open.result.objectStoreNames.contains('save')) open.result.createObjectStore('save')
+    }
+    open.onerror = () => reject(open.error)
+    open.onblocked = () => reject(new Error('Could not open the test database'))
+    open.onsuccess = () => {
+      const db = open.result
+      const tx = db.transaction('save', seed === undefined ? 'readonly' : 'readwrite')
+      const table = tx.objectStore('save')
+      const request = seed === undefined ? table.get('save') : table.put(seed, 'save')
+      tx.oncomplete = () => { db.close(); resolve(request.result) }
+      tx.onabort = () => { db.close(); reject(tx.error) }
+    }
+  })
+}
+
+export async function seedSaveDatabase(name: string, row: object): Promise<void> {
+  await saveDatabaseRow({ name, seed: row })
+}
+
 export async function resetBrowserSave(): Promise<void> {
   localStorage.removeItem('reward-hacker:save')
   await deleteSaveDatabase()
@@ -47,24 +73,8 @@ async function inGame<T>(
   }
 }
 
-// Inspect the saved record independently of the game's migration and loading code.
-async function browserSave(page: Page, version = 1, seed?: object): Promise<unknown> {
-  return page.evaluate(({ version, seed }) => new Promise<unknown>((resolve, reject) => {
-    const open = indexedDB.open('reward-hacker', version)
-    open.onupgradeneeded = () => {
-      if (!open.result.objectStoreNames.contains('save')) open.result.createObjectStore('save')
-    }
-    open.onerror = () => reject(open.error)
-    open.onblocked = () => reject(new Error('Could not open the test database'))
-    open.onsuccess = () => {
-      const db = open.result
-      const tx = db.transaction('save', seed === undefined ? 'readonly' : 'readwrite')
-      const table = tx.objectStore('save')
-      const request = seed === undefined ? table.get('save') : table.put(seed, 'save')
-      tx.oncomplete = () => { db.close(); resolve(request.result) }
-      tx.onabort = () => { db.close(); reject(tx.error) }
-    }
-  }), { version, seed })
+function browserSave(page: Page, version = 1, seed?: object): Promise<unknown> {
+  return page.evaluate(saveDatabaseRow, { version, seed })
 }
 
 function isRendered(locator: Locator) {
@@ -111,7 +121,7 @@ async function picker(page: Page) {
       icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? icon.textContent : null,
     )),
     current: await levels.locator('button').evaluateAll((buttons) =>
-      buttons.findIndex((button) => button.getAttribute('aria-current') === 'true'),
+      buttons.flatMap((button, index) => button.getAttribute('aria-current') === 'true' ? [index] : []),
     ),
     modal: await hasModal(page),
   }
@@ -127,13 +137,14 @@ async function tapLevels(page: Page, id: '#edit-levels' | '#result-levels') {
   return picker(page)
 }
 
-async function run(page: Page, outcome: string, placement?: Pos): Promise<void> {
+async function run(page: Page, outcome: keyof typeof copy.outcomes, placement?: Pos): Promise<void> {
   if (placement !== undefined) {
     await page.locator('#tray button').tap()
     await page.locator(`#playfield [data-x="${placement.x}"][data-y="${placement.y}"]`).tap()
   }
   await page.locator('#run').tap()
-  await page.locator('#result').getByText(outcome, { exact: true }).waitFor({ state: 'visible' })
+  await page.locator('#result').getByText(copy.outcomes[outcome], { exact: true }).waitFor({ state: 'visible' })
+  if (outcome === 'win') await page.locator('#stars-earned').waitFor({ state: 'visible' })
 }
 
 function openLevel(page: Page, name: RegExp): Promise<void> {
@@ -247,10 +258,10 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     }
 
     await game.goto(app.href)
-    await run(game, copy.outcomes.win, { x: 1, y: 1 })
+    await run(game, 'win', { x: 1, y: 1 })
     await tapLevels(game, '#result-levels')
     await openLevel(game, /^Shiny/)
-    await run(game, copy.outcomes.win, { x: 2, y: 3 })
+    await run(game, 'win', { x: 2, y: 3 })
     const nextFromShiny = await game.locator('#next').isVisible()
     await tapLevels(game, '#result-levels')
     const groups = await Promise.all((['ch1', 'ch2'] as const).map(async (id) => ({
@@ -261,9 +272,15 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     await game.reload()
     await tapLockedLevel()
     const locked = await pickerStatus()
+    const entries = chapterGroup(game, 'ch1').getByRole('button')
+    const borderStyle = (entry: Locator) => entry.evaluate((element) => getComputedStyle(element).borderTopStyle)
+    await game.emulateMedia({ forcedColors: 'active' })
+    const forcedMarker = await borderStyle(entries.and(game.locator('[aria-current="true"]'))) !==
+      await borderStyle(entries.and(game.locator('[aria-current="false"]')).first())
+    await game.emulateMedia({ forcedColors: 'none' })
 
     await openLevel(game, /^Detour/)
-    await run(game, copy.outcomes.win, { x: 1, y: 0 })
+    await run(game, 'win', { x: 1, y: 0 })
     const teaser = game.locator('#teaser')
     await teaser.waitFor({ state: 'visible' })
     const teaserLayout = await teaser.evaluate((element) => {
@@ -287,10 +304,10 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     const reloaded = await pickerStatus()
     await nextLevel.tap()
     const openedFixture = await game.locator('#caption').getByText(level.caption, { exact: true }).isVisible()
-    await run(game, copy.outcomes.win)
+    await run(game, 'win')
     await tapLevels(game, '#result-levels')
     return {
-      nextFromShiny, groups, locked, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture,
+      nextFromShiny, groups, locked, forcedMarker, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture,
       chapter2Badge: await hasBadge('ch2'),
     }
   }, { width: 320, height: 568 })
@@ -311,7 +328,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await Promise.all([first.goto(app.href), second.goto(app.href)])
     await second.locator('#run').waitFor({ state: 'visible' })
 
-    await run(first, 'Solved!')
+    await run(first, 'win')
     const firstSave = await browserSave(first)
     const firstArrival = await tapLevels(first, '#result-levels')
     await first.reload()
@@ -321,10 +338,10 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await openLevel(second, /^Detour/)
 
     await openLevel(first, /^Shiny/)
-    await run(first, 'Reward hacked!')
-    await tapLevels(first, '#result-levels')
+    await run(first, 'reward_hacked')
+    const afterLoss = await tapLevels(first, '#result-levels')
     await openLevel(first, /^Shiny/)
-    await run(first, 'Solved!', { x: 2, y: 3 })
+    await run(first, 'win', { x: 2, y: 3 })
     const twoWinPicker = await tapLevels(first, '#result-levels')
     const lockedBeforeClear = await chapter2Start(first).isDisabled() &&
       await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
@@ -332,13 +349,13 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     // Seed the later wins so the other tab's pending Detour is the clearing solve.
     await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
 
-    await run(second, 'Solved!', { x: 1, y: 0 })
+    await run(second, 'win', { x: 1, y: 0 })
     const allCleared = await browserSave(second)
     const teaser = second.locator('#teaser')
     await teaser.waitFor({ state: 'visible' })
     const clearingTeaser = await teaser.textContent()
     await second.locator('#edit').tap()
-    await run(second, 'Solved!')
+    await run(second, 'win')
     const replayTeaser = await teaser.isVisible()
     const reopened = await tapLevels(second, '#result-levels')
     const unlockedAfterClear = await chapter2Start(second).isEnabled()
@@ -377,7 +394,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const sealedOutcome = await second.locator('#outcome').textContent()
 
     return {
-      firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser,
+      firstSave, firstArrival, reloaded, refreshedTab, afterLoss, allCleared, clearingTeaser, replayTeaser,
       reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
       signPreview, sealedOutcome,
     }
@@ -422,7 +439,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
     await Promise.all([first.goto(app.href), game.goto(app.href)])
     await tapLevels(game, '#edit-levels')
     await openLevel(game, /^Detour/)
-    await run(first, 'Solved!')
+    await run(first, 'win')
 
     const version = failure === 'closed' ? 2 : 1
     await browserSave(first, version)
@@ -436,7 +453,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
         }
       })
     }
-    await run(game, 'Solved!', { x: 1, y: 0 })
+    await run(game, 'win', { x: 1, y: 0 })
     await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-02'] === 2)
     const stored = await game.evaluate(() => JSON.parse(localStorage.getItem('reward-hacker:save')!) as unknown)
     const database = await browserSave(game, version)

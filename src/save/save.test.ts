@@ -12,7 +12,7 @@ function stubStorage() {
   }
 }
 
-function stubIndexed(stored: SaveData) {
+function stubIndexed(stored: unknown) {
   return {
     async read() { return stored },
     update: vi.fn(async (change: (raw: unknown) => SaveData | undefined) => {
@@ -90,7 +90,7 @@ it('keeps the selection on a localStorage-only reload after writing to both stor
   const save = await loadSave({ ...backends, indexed }, levelIds)
   await save.setSkin('alien')
 
-  expect((await indexed.read()).settings.skin).toBe('alien')
+  expect(await indexed.read()).toMatchObject({ settings: { skin: 'alien' } })
   const reloaded = await loadSave(backends, levelIds)
   expect(reloaded.data).toMatchObject({ version: SAVE_VERSION, settings: { skin: 'alien' } })
 })
@@ -119,7 +119,7 @@ it.each(['indexed', 'local'] as const)('restores the latest skin after a failed 
   }
   await save.setSkin('alien')
   const readBackup = () => JSON.parse(localStorage.getItem(key)!) as SaveData
-  expect((await indexed.read()).settings.skin).toBe(failure === 'indexed' ? 'ghost' : 'alien')
+  expect(await indexed.read()).toMatchObject({ settings: { skin: failure === 'indexed' ? 'ghost' : 'alien' } })
   expect(readBackup().settings.skin).toBe(failure === 'local' ? 'ghost' : 'alien')
 
   const reloaded = await loadSave(backends, levelIds)
@@ -169,13 +169,52 @@ it('reads a full localStorage and keeps later wins in memory', async () => {
   expect(save.data.stars).toEqual({ first: 2, second: 3, last: 1 })
 })
 
-it('reads a compatible future version and preserves future data on disk', async () => {
+it.each(['boot', 'refresh'] as const)('repairs the backup after a quota failure on %s', async (entry) => {
   const localStorage = stubStorage()
-  const future = { ...emptySave('first'), version: SAVE_VERSION + 1, chapters: { unlocked: 2 } }
-  localStorage.setItem(key, JSON.stringify(future))
-  const save = await loadSave(await openStore({ localStorage }), levelIds)
-
-  expect(save.data).toEqual(future)
+  const backends = { ...await openStore({ localStorage }), indexed: stubIndexed(undefined) }
+  const save = await loadSave(backends, levelIds)
+  const backupBeforeWin = localStorage.getItem(key)
+  localStorage.setItem.mockImplementationOnce(() => { throw new DOMException('Storage full', 'QuotaExceededError') })
   await save.recordStars('first', 3)
-  expect(localStorage.getItem(key)).toBe(JSON.stringify(future))
+  expect(localStorage.getItem(key)).toBe(backupBeforeWin)
+
+  if (entry === 'boot') await loadSave(backends, levelIds)
+  else await save.refresh()
+
+  expect(JSON.parse(localStorage.getItem(key) ?? 'null')).toMatchObject({ stars: { first: 3 } })
+  const reloaded = await loadSave({ ...backends, indexed: undefined }, levelIds)
+  expect(reloaded.data.stars).toEqual({ first: 3 })
+})
+
+it.each(['indexed', 'local'] as const)('refreshes progress from %s and mirrors it to the other store', async (source) => {
+  const localStorage = stubStorage()
+  const indexed = stubIndexed(undefined)
+  const save = await loadSave({ ...await openStore({ localStorage }), indexed }, levelIds)
+  const win = recordStars(emptySave('first'), 'first', 2, levelIds)
+  if (source === 'indexed') await indexed.update(() => win)
+  else localStorage.setItem(key, JSON.stringify(win))
+
+  await save.refresh()
+
+  expect(save.data).toEqual(win)
+  expect(await indexed.read()).toEqual(win)
+  expect(JSON.parse(localStorage.getItem(key) ?? 'null')).toEqual(win)
+})
+
+it('preserves a newer backup while saving wins to IndexedDB', async () => {
+  const localStorage = stubStorage()
+  const indexed = stubIndexed(emptySave('first'))
+  const future = JSON.stringify({
+    ...emptySave('first'), version: SAVE_VERSION + 1,
+    stars: { last: 2 }, settings: { sound: false }, chapters: { unlocked: 2 },
+  })
+  localStorage.setItem(key, future)
+  const backends = { ...await openStore({ localStorage }), indexed }
+  const save = await loadSave(backends, levelIds)
+  await save.recordStars('first', 3)
+
+  const win = recordStars(emptySave('first'), 'first', 3, levelIds)
+  expect(await indexed.read()).toEqual(win)
+  expect((await loadSave(backends, levelIds)).data).toEqual(win)
+  expect(localStorage.getItem(key)).toBe(future)
 })

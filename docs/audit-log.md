@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-03)
+## Project state (updated 2026-12-04)
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #67 progression storage and coverage. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, and #66 result-card test coverage. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2623,3 +2623,20 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Compared the expected SVG artwork with actual cell pixels across all 20 levels. Checked the Alien body after reload, emoji in played board content, the occupied sprites' visible area, and brightness on the painted page and floor. Greyscale comparisons use resolved fills and strokes and preserve distinct filled details.
 - Nine isolated regressions failed their focused checks. Equivalent filled version marks and an alternate light palette passed.
 - Passed 74 focused tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. The local build measured **20.38 kB gzip** at boot and **62.43 kB** total.
+
+---
+
+## Entry 125 — 2026-12-04 — Repair the progress backup (#67)
+
+**Prompt**
+
+> Repair the progress backup when localStorage falls behind IndexedDB (from PR #57)
+
+**Executed and verified**
+
+- Built from `2d18ea6` on the assigned branch. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home and browser profile.
+- Ran the new save tests against the starting code. Four failed at the expected assertions, including both quota-recovery paths and saving to IndexedDB alongside a newer localStorage payload.
+- Reused the save commit path on startup and Levels so each store repairs its own stale copy. Migration reads supported versions. The write guard protects only the store holding a newer payload.
+- Passed 43 focused Node tests and 28 focused Chromium tests. Scratch mutations confirmed the checks catch extra current markers, a loss saved as a win, missing cross-tab wins, ignored legacy IndexedDB data, and a missing forced-colors marker.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver found zero failures or warnings across all 20 levels. Boot measured **20.35 kB gzip** on phone and desktop and the build occupied **62.56 kB**.
+- Won Hello World in the production build after forcing a localStorage quota error. Both startup and Levels restored the raw backup before IndexedDB was denied. The fallback reload showed all three stars. Captured Detour as the current level at 320 × 568 in normal and forced colors for the draft PR comment.
