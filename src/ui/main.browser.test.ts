@@ -24,6 +24,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   const game = page.frameLocator(page.elementLocator(frame))
   const run = game.getByRole('button', { name: copy.actions.run, exact: true })
   const result = game.getByCSS('#result')
+  const teaser = result.getByCSS('#teaser')
   const cell = ({ x, y }: Pos) => game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
 
   const mute = game.getByRole('button', { name: copy.actions.mute, exact: true })
@@ -48,6 +49,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   for (const level of chapter1.slice(0, 2)) {
     for (const placement of level.solutions![0]!) await placeCookie(cell(placement))
     await runAndExpect(copy.outcomes.win)
+    await expect.element(teaser).not.toBeVisible()
     await userEvent.click(game.getByCSS('#next'))
   }
 
@@ -61,6 +63,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await expect.element(winningCell).toBeEmptyDOMElement()
   await placeCookie(cell({ x: 2, y: 1 }))
   await runAndExpect('Reward hacked!')
+  await expect.element(teaser).not.toBeVisible()
   const canvases = frame.contentDocument!.querySelectorAll('canvas')
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
 })

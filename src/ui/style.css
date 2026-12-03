@@ -25,6 +25,7 @@ body {
 
 .game,
 .levels,
+.chapter-list,
 .level-list {
   display: grid;
   gap: 12px;
@@ -324,6 +325,52 @@ body {
 .levels h1 {
   margin: 0;
   font-size: 1.25rem;
+}
+
+.chapter {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.chapter[data-locked] {
+  background: #f8fafc;
+}
+
+.chapter-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.chapter-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.chapter-badge {
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: #e0e7ff;
+  color: #3730a3;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.chapter-note,
+.teaser {
+  margin: 0;
+  color: #334155;
+  font-size: 0.875rem;
+}
+
+.teaser {
+  margin-bottom: 12px;
 }
 
 .level-entry {

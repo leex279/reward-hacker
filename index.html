@@ -7,9 +7,9 @@
   </head>
   <body>
     <main id="app">
-      <section id="levels" class="levels" aria-labelledby="chapter" hidden>
-        <h1 id="chapter"></h1>
-        <div id="level-list" class="level-list"></div>
+      <section id="levels" class="levels" aria-labelledby="levels-title" hidden>
+        <h1 id="levels-title"></h1>
+        <div id="chapter-list" class="chapter-list"></div>
       </section>
       <div id="game" class="game" hidden>
         <div class="game-heading">
@@ -28,12 +28,13 @@
           <p id="outcome"></p>
           <p id="damage" hidden></p>
           <p id="stars-earned" class="stars" role="img" hidden></p>
+          <p id="teaser" class="teaser" hidden></p>
           <p id="share-status" class="visually-hidden" role="status"></p>
           <div class="result-actions">
             <button id="share" class="action" type="button"></button>
             <button id="edit" class="action" type="button" aria-describedby="outcome damage stars-earned"></button>
-            <button id="result-levels" class="action" type="button" aria-describedby="outcome stars-earned"></button>
-            <button id="next" class="action primary" type="button" aria-describedby="outcome stars-earned"></button>
+            <button id="result-levels" class="action" type="button" aria-describedby="outcome stars-earned teaser"></button>
+            <button id="next" class="action primary" type="button" aria-describedby="outcome stars-earned teaser"></button>
           </div>
         </section>
         <button id="mute" class="action" type="button"></button>

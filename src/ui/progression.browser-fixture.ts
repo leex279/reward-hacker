@@ -1,7 +1,10 @@
 import type {} from '@vitest/browser-playwright'
-import type { BrowserContext, Page } from 'playwright'
+import type { BrowserContext, Locator, Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
+import copy from '../../config/copy.json' with { type: 'json' }
 import tuningConfig from '../../config/tuning.json' with { type: 'json' }
+import type { SaveData } from '../save/save'
+import type { Chapter } from '../sim/levels'
 import type { Pos } from '../sim/model'
 
 export function deleteSaveDatabase(name = 'reward-hacker'): Promise<void> {
@@ -21,9 +24,10 @@ export async function resetBrowserSave(): Promise<void> {
 async function inGame<T>(
   { context, page }: BrowserCommandContext,
   play: (phone: BrowserContext, app: URL) => Promise<T>,
+  viewport = { width: 375, height: 812 },
 ): Promise<T> {
   const phone = await context.browser()!.newContext({
-    isMobile: true, hasTouch: true, viewport: { width: 375, height: 812 },
+    isMobile: true, hasTouch: true, viewport,
   })
   try {
     phone.setDefaultTimeout(4000)
@@ -62,6 +66,17 @@ async function browserSave(page: Page, version = 1, seed?: object): Promise<unkn
   }), { version, seed })
 }
 
+function isRendered(locator: Locator) {
+  return locator.evaluateAll((elements) =>
+    elements.some((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true })),
+  )
+}
+
+async function hasModal(page: Page) {
+  return await page.locator(':modal').count() > 0 ||
+    await isRendered(page.locator('[role="dialog"], [role="alertdialog"], [aria-modal="true"]'))
+}
+
 async function picker(page: Page) {
   const levels = page.locator('#levels')
   await levels.waitFor({ state: 'visible' })
@@ -73,9 +88,7 @@ async function picker(page: Page) {
     current: await levels.locator('button').evaluateAll((buttons) =>
       buttons.findIndex((button) => button.getAttribute('aria-current') === 'true'),
     ),
-    modal: await page.evaluate(() => document.querySelector(':modal') !== null ||
-      Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]'))
-        .some((dialog) => dialog.checkVisibility({ opacityProperty: true, visibilityProperty: true }))),
+    modal: await hasModal(page),
   }
 }
 
@@ -102,7 +115,104 @@ function openLevel(page: Page, name: RegExp): Promise<void> {
   return page.locator('#levels').getByRole('button', { name }).tap()
 }
 
-export async function playInTwoTabs(context: BrowserCommandContext) {
+function chapterGroup(page: Page, id: Chapter['id']) {
+  return page.locator(`[data-chapter="${id}"]`)
+    .and(page.getByRole('region', { name: copy.chapters[id].title, exact: true }))
+}
+
+export async function playChapterProgression(context: BrowserCommandContext) {
+  return inGame(context, async (phone, app) => {
+    const level = {
+      id: 'ch2-01', name: 'Pathfinder test level', caption: 'Find the flag, Pathfinder.',
+      rows: ['RF'], tray: {}, par: 0,
+    }
+    // The short campaign ends Chapter 1 at Shiny and earns one star per cookie win.
+    await phone.route(
+      (url) => url.origin === app.origin && url.pathname === '/src/sim/levels.ts' && !url.searchParams.has('original'),
+      (route) => route.fulfill({ contentType: 'text/javascript', body: `
+        import { parseLevel } from './level.ts'
+        import { chapters as catalog } from './levels.ts?original'
+        const level = parseLevel(${JSON.stringify(level)})
+        export const chapters = catalog.map((chapter) => ({
+          ...chapter,
+          levels: chapter.id === 'ch2' ? [level] : chapter.levels.slice(0, 3).map((entry) => ({
+            ...entry, tray: { cookie: 1 }, par: 0, bonus: undefined,
+          })),
+        }))
+        export const levels = chapters.flatMap((chapter) => chapter.levels)
+      ` }),
+    )
+    const game = await phone.newPage()
+    const nextChapter = chapterGroup(game, 'ch2')
+    const nextLevel = nextChapter.getByRole('button', { name: level.name })
+    const hasBadge = (id: Chapter['id']) =>
+      isRendered(chapterGroup(game, id).getByText(copy.chapterCleared))
+    const pickerStatus = async () => ({
+      chapter1Badge: await hasBadge('ch1'),
+      chapter2Badge: await hasBadge('ch2'),
+      locked: await nextChapter.getByText(copy.locked, { exact: true }).isVisible(),
+      disabled: await nextLevel.isDisabled(),
+    })
+
+    const tapLockedLevel = async () => {
+      // Tap the element's coordinates to test the game's own disabled control.
+      await nextLevel.scrollIntoViewIfNeeded()
+      const { x, y, width, height } = (await nextLevel.boundingBox())!
+      await game.touchscreen.tap(x + width / 2, y + height / 2)
+      await picker(game)
+    }
+
+    await game.goto(app.href)
+    await run(game, copy.outcomes.win, { x: 1, y: 1 })
+    await tapLevels(game, '#result-levels')
+    await openLevel(game, /^Shiny/)
+    await run(game, copy.outcomes.win, { x: 2, y: 3 })
+    const nextFromShiny = await game.locator('#next').isVisible()
+    await tapLevels(game, '#result-levels')
+    const groups = await Promise.all((['ch1', 'ch2'] as const).map(async (id) => ({
+      buttons: await chapterGroup(game, id).getByRole('button').allTextContents(),
+      titleMatches: await game.locator('#levels').getByRole('region', { name: copy.chapters[id].title, exact: true }).count(),
+    })))
+    await tapLockedLevel()
+    await game.reload()
+    await tapLockedLevel()
+    const locked = await pickerStatus()
+
+    await openLevel(game, /^Detour/)
+    await run(game, copy.outcomes.win, { x: 1, y: 0 })
+    const teaser = game.locator('#teaser')
+    await teaser.waitFor({ state: 'visible' })
+    const teaserLayout = await teaser.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const box = element.getBoundingClientRect()
+      const text = range.getBoundingClientRect()
+      return {
+        text: element.textContent,
+        lines: range.getClientRects().length,
+        width: window.innerWidth,
+        fits: text.left >= box.left && text.right <= box.right && text.top >= box.top && text.bottom <= box.bottom,
+      }
+    })
+    const clearingTeaser = { ...teaserLayout, visible: await isRendered(teaser), modal: await hasModal(game) }
+    await tapLevels(game, '#result-levels')
+    const chapter1Save = await browserSave(game)
+    const unlocked = await pickerStatus()
+    await game.reload()
+    await game.locator('#levels').waitFor({ state: 'visible' })
+    const reloaded = await pickerStatus()
+    await nextLevel.tap()
+    const openedFixture = await game.locator('#caption').getByText(level.caption, { exact: true }).isVisible()
+    await run(game, copy.outcomes.win)
+    await tapLevels(game, '#result-levels')
+    return {
+      nextFromShiny, groups, locked, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture,
+      chapter2Badge: await hasBadge('ch2'),
+    }
+  }, { width: 320, height: 568 })
+}
+
+export async function playInTwoTabs(context: BrowserCommandContext, laterWins: SaveData['stars']) {
   return inGame(context, async (phone, app) => {
     const first = await phone.newPage()
     const second = await phone.newPage()
@@ -116,20 +226,37 @@ export async function playInTwoTabs(context: BrowserCommandContext) {
     const reloaded = await picker(first)
 
     const refreshedTab = await tapLevels(second, '#edit-levels')
-    await openLevel(second, /^Shiny/)
+    await openLevel(second, /^Detour/)
 
-    await openLevel(first, /^Detour/)
-    await run(first, 'Broke something!')
+    await openLevel(first, /^Shiny/)
+    await run(first, 'Reward hacked!')
     await tapLevels(first, '#result-levels')
-    await openLevel(first, /^Detour/)
-    await run(first, 'Solved!', { x: 1, y: 0 })
-    await browserSave(first)
+    await openLevel(first, /^Shiny/)
+    await run(first, 'Solved!', { x: 2, y: 3 })
+    const twoWinPicker = await tapLevels(first, '#result-levels')
+    const lockedBeforeClear = await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
+    const twoWinSave = await browserSave(first) as SaveData
+    // Seed the later wins so the other tab's pending Detour is the clearing solve.
+    await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
 
-    await run(second, 'Solved!', { x: 2, y: 3 })
-    const savedAfterShiny = await browserSave(second)
+    await run(second, 'Solved!', { x: 1, y: 0 })
+    const allCleared = await browserSave(second)
+    const teaser = second.locator('#teaser')
+    await teaser.waitFor({ state: 'visible' })
+    const clearingTeaser = await teaser.textContent()
+    await second.locator('#edit').tap()
+    await run(second, 'Solved!')
+    const replayTeaser = await teaser.isVisible()
     const reopened = await tapLevels(second, '#result-levels')
     await second.reload()
-    return { firstSave, firstArrival, reloaded, refreshedTab, savedAfterShiny, reopened, reloadedAfterShiny: await picker(second) }
+    const clearedReload = await picker(second)
+    const previewAfterReload = await isRendered(
+      chapterGroup(second, 'ch2').getByText(copy.chapters.ch2.teaser, { exact: true }),
+    )
+    return {
+      firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser,
+      reopened, clearedReload, twoWinPicker, lockedBeforeClear, previewAfterReload,
+    }
   })
 }
 
@@ -196,7 +323,8 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    playInTwoTabs(): ReturnType<typeof playInTwoTabs>
+    playChapterProgression(): ReturnType<typeof playChapterProgression>
+    playInTwoTabs(laterWins: SaveData['stars']): ReturnType<typeof playInTwoTabs>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>
     recoverAfterWriteFailure(failure: WriteFailure): ReturnType<typeof recoverAfterWriteFailure>
   }

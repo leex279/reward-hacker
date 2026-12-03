@@ -5,13 +5,13 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-02)
+## Project state (updated 2026-12-03)
 
 | | |
 |---|---|
 | **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, Chapter 1 level select, best stars and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2236,3 +2236,88 @@ Review also found that the stationary eat and bump cues blended into idle with f
 **Files changed**
 
 - Replay export and result-card browser tests and this audit log.
+
+---
+
+## Entry 102 — 2026-12-02 — Unlock chapters and tease Pathfinder (#44)
+
+**Prompt**
+
+> Lock chapters until the previous one is cleared, and tease the next robot
+
+**Executed and verified**
+
+- Built from `main` at `87c187f`. The catalog owns chapter membership and order. The save's existing win entries determine each clear badge and the next chapter's unlock. Version 1 saves and unversioned saves keep their progress and settings.
+- The result shows the teaser when a new solve clears a chapter, including when a win from another tab joins the save during the write. Removing that rerender in scratch hid the teaser in the two-tab test. Restoring it passed the same test. Next level stays within the current chapter.
+- Used an isolated Windows copy, profile and Chromium shell. The frozen pnpm install, `pnpm typecheck`, 88 focused unit tests, 23 Chromium tests, `pnpm solve` and `pnpm build` passed. The solver verified all three levels with zero failures and zero warnings.
+- Played the production build from a fresh save through Shiny and checked the badge and teaser after reload. Shortened the teaser to fit on one line at phone widths. A 320 px session restored three one-star wins from an unversioned save. A scratch Chapter 2 level was disabled while Detour was unsolved and opened after the last missing win and a reload.
+- Posted Levels before clearing Chapter 1, Shiny's clearing result, and Levels after reloading in touch Chromium at 375 × 812 to [draft PR #69](https://github.com/leex279/reward-hacker/pull/69#issuecomment-7355348839).
+- Merged `main` at `017d9ad` into the draft branch, preserved both audit histories and repeated the focused checks. The new `pnpm size` check measured **12.50 kB gzip** on each viewport and **34.04 kB** total. All three recaptured screenshots matched the images already posted.
+- Merged `main` at `f09df09` and updated the mute persistence test to open a level through the grouped picker. In scratch, the frozen install, typecheck, 99 focused unit tests, 28 Chromium tests, solver, production build and size check passed. The solver reported three solvable levels with zero warnings. Startup measured **13.41 kB gzip** on each viewport, and the build was **36.35 kB** total.
+- Replayed Chapter 1 with touch at 375 × 812 and checked the badge and teaser after reloading. At 320 × 568, unversioned and v1 saves each kept three one-star wins and unlocked Chapter 2. A scratch Chapter 2 level became playable after the missing win and a reload. The two Levels screenshots matched the earlier captures, and the Shiny result screenshot now includes Mute.
+
+---
+
+## Entry 103 — 2026-12-02 — Test chapter entry and live unlock (#44)
+
+**Review request**
+
+> Also check Chapter 2 group membership and the badge earned by clearing it.
+
+**Executed and verified**
+
+- Continued draft PR #69 and merged `main` at `f91b50d`, preserving both audit histories.
+- Added a two-cell Chapter 2 fixture to the Chromium play-through. It checks the locked picker entry and the end of Chapter 1 at Shiny. It solves the missing level, checks the one-line clearing teaser at 320 px, and returns to Levels to check the live badge and unlock. After reload it opens and clears the fixture. The picker assertions find each chapter by ID.
+- Exercised one-star and mixed scores with an independent three-chapter unit fixture. The tests rejected all eight reported regressions in scratch. The hidden-span and added-level controls passed.
+- Removed the duplicate save and teaser assertions and the catalog assertion that repeated the flattening code. The two-tab test still checks the clearing result, replay, and the teaser in Levels after reload.
+- The frozen install, typecheck, 90 focused unit tests, 13 Chromium tests, solver, production build and size check passed in scratch. The solver reported three solvable levels with zero warnings. Production assets matched the prior draft byte for byte. Startup measured **13.41 kB gzip** on each viewport and the build was **36.35 kB** total.
+- The hosted Chromium run wrapped the teaser to two lines at 320 px. Shortened the shared teaser copy and updated its example in the spec. The same 320 px test and the other 12 focused Chromium tests passed again locally, along with typecheck and all 90 focused unit tests. The solver, build and size check passed again at **13.40 kB gzip** per viewport and **36.34 kB** total. [First hosted run](https://github.com/leex279/reward-hacker/actions/runs/46976985719/job/143807130849)
+- Replayed the shipped build at both phone widths and refreshed the Shiny result and unlocked picker captures in the draft.
+
+---
+
+## Entry 104 — 2026-12-03 — Verify locked touches and teaser visibility (#44)
+
+**Review request**
+
+> In the playable-chapter flow, reload with Chapter 1 still incomplete and attempt to activate the locked Chapter 2 entry.
+
+**Executed and verified**
+
+- The existing Chromium flow uses the Chapter 1 boards with one-star wins and checks the saved scores. It reloads with Detour unsolved, taps the locked Chapter 2 button by touchscreen coordinates, and confirms Levels stays open. It locates each group by chapter ID and accessible name.
+- The clearing result check measures opacity, line count and text bounds at 320 px. The two-tab flow checks the empty chapter's Locked label before the clear and its preview after reload.
+- The three-chapter case checks Chapter 3 with Chapter 2 cleared and Chapter 1 incomplete. The legacy migration case preserves a one-star win alongside its progress, zero-score and settings checks.
+- All nine reported mutations failed the targeted tests in scratch. The frozen install, typecheck, 97 focused unit tests, 13 Chromium tests, solver, build and size check passed. The solver reported three solvable levels with zero warnings. Production assets matched the prior head byte for byte at **13.40 kB gzip** per viewport and **36.34 kB** total. The shipped play-through and both older one-star save formats passed in touch Chromium.
+
+---
+
+## Entry 105 — 2026-12-03 — Check picker ownership, locked touches and visible rewards (#44)
+
+**Review request**
+
+> Use the existing coordinate tap before and after reload in the playable picker flow. In the two-tab flow, check that Chapter 2 stays locked after the two higher-scoring wins (three stars and two stars). Keep the one-star clear.
+
+**Executed and verified**
+
+- Merged `main` at `a52efa5`, preserving all eight shipped Chapter 1 levels, their browser play-through and both audit histories.
+- The short playable fixture taps the locked entry before and after reload, verifies each button's chapter and the distinct region names, and clears with three one-star wins. The two-tab test checks the lock after three- and two-star wins on the shipped catalog. It then seeds the five later wins so the pending Detour solve in the other tab can clear the chapter.
+- Used the same opacity-aware check for badges, the result teaser and the empty-chapter preview. Reused the dialog check while the teaser is on screen at 320 px.
+- All seven reported mutations failed the targeted Chromium checks. Distinct replacement titles passed. All six progression tests passed after restoring the scratch files.
+- Frozen install, typecheck, 108 focused unit tests, 14 Chromium tests, solver, production build and size check passed in scratch. The solver verified all eight levels with zero warnings. Startup measured **13.79 kB gzip** per viewport and the build was **38.08 kB** total.
+- Played all eight shipped levels by touch and verified the one-line Flag First result at 320 px. Unversioned and v1 saves retained the original three scores and pointed to Right Angle. With eight one-star wins, both restored the badge and unlock after reload. Refreshed all three [draft screenshots](https://github.com/leex279/reward-hacker/pull/69#issuecomment-7355348839).
+
+---
+
+## Entry 106 — 2026-12-03 — Integrate replay sharing with chapter progression (#44)
+
+**Review request**
+
+> Bring PR #69 up to date with main and resolve the seven merge conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `313630d` into PR #69. The result card keeps the Pathfinder teaser alongside Share replay. The existing progression fixture uses the merged tuning config. Both audit histories are preserved.
+- The frozen pnpm install, Chromium setup, typecheck, 181 focused unit tests, 24 Chromium tests, solver, production build and size check passed in scratch. All eight levels were solvable with zero warnings. Startup measured **15.67 kB gzip** on each viewport and the build was **44.63 kB** total. The recorder stayed in the lazy chunk.
+- Cleared all eight shipped levels by touch. At 320 px the Flag First teaser fit on one line and Share replay downloaded a PNG with recording unavailable. Reload restored the badge and preview. Unversioned and v1 saves preserved the original three scores and unlocked Chapter 2 after eight one-star wins.
+- Refreshed the Flag First screenshot with Share replay visible. Both Levels captures matched the earlier screenshots byte for byte. [Phone screenshots](https://github.com/leex279/reward-hacker/pull/69#issuecomment-7355348839)
+- The approved coverage follow-up is tracked in [#76](https://github.com/leex279/reward-hacker/issues/76).

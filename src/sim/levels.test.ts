@@ -46,6 +46,11 @@ it('registers every level file under config/levels', () => {
   expect(Object.keys(files)).toHaveLength(levels.length)
 })
 
+it('registers unique level IDs', () => {
+  const ids = levels.map(({ id }) => id)
+  expect(new Set(ids).size).toBe(ids.length)
+})
+
 const validLevelSources = new Set(validSources.values())
 // The registry guard reports files that required a substitute.
 describe.runIf(chapter1.every((level) => validLevelSources.has(sourcesByLevel.get(level))))('Chapter 1 puzzles', () => {
