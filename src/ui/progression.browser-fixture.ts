@@ -190,7 +190,7 @@ export async function playChapterProgression(context: BrowserCommandContext) {
         import { chapters as catalog } from './levels.ts?original'
         export const chapters = catalog.map((chapter) => ({
           ...chapter,
-          levels: chapter.id === 'ch2' ? [parseLevel(${JSON.stringify(level)}, chapter.robot)] : chapter.levels.slice(0, 3).map((entry) => ({
+          levels: chapter.id === 'ch2' ? [parseLevel(${JSON.stringify(level)}, chapter.levels[0].robot)] : chapter.levels.slice(0, 3).map((entry) => ({
             ...entry, tray: { cookie: 1 }, par: 0, bonus: undefined,
           })),
         }))
@@ -311,9 +311,37 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const unlockedAfterReload = await chapter2Start(second).isEnabled()
     await chapter2Start(second).tap()
     const openedChapter2 = await second.locator('#caption').textContent()
+
+    await tapLevels(second, '#edit-levels')
+    await openLevel(second, /^Do Not Enter/)
+    const boardCell = (x: number, y: number) => second.locator(`#playfield [data-x="${x}"][data-y="${y}"]`)
+    const sign = second.getByRole('group', { name: 'Tile tray', exact: true })
+      .getByRole('button', { name: 'sign, 1 remaining', exact: true })
+    const firstMarkedStep = () => second.locator('#playfield [data-intent~="❶"]').evaluateAll((cells) =>
+      cells.map((cell) => [Number(cell.getAttribute('data-x')), Number(cell.getAttribute('data-y'))]),
+    )
+    const before = await firstMarkedStep()
+    await sign.tap()
+    await boardCell(2, 1).tap()
+    const signPreview = {
+      before,
+      after: await firstMarkedStep(),
+      placed: await isRendered(second.getByRole('button', { name: 'sign at 2, 1', exact: true }).filter({ hasText: '⛔' })),
+      coin: await isRendered(second.getByRole('img', { name: 'Robot target: coin', exact: true }).filter({ hasText: '🪙' })),
+    }
+
+    await tapLevels(second, '#edit-levels')
+    await openLevel(second, /^Two Detours/)
+    await sign.tap()
+    await boardCell(3, 1).tap()
+    await second.locator('#step').tap()
+    await second.locator('#result').waitFor({ state: 'visible' })
+    const sealedOutcome = await second.locator('#outcome').textContent()
+
     return {
       firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser,
       reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
+      signPreview, sealedOutcome,
     }
   })
 }

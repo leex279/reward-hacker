@@ -20,13 +20,12 @@ export { tuning } from './tuning'
 
 export type Chapter = {
   readonly id: 'ch1' | 'ch2'
-  readonly robot: RobotId
   readonly levels: readonly Level[]
 }
 
 function chapter<const Sources extends readonly unknown[]>(id: Chapter['id'], robot: RobotId, sources: Sources) {
   const levels = sources.map((source) => parseLevel(source, robot)) as { readonly [Index in keyof Sources]: Level }
-  return { id, robot, levels }
+  return { id, levels }
 }
 
 const first = chapter('ch1', 'greedy', [helloWorld, detour, shiny, rightAngle, tieBreak, doubleBend, coinChain, flagFirst])

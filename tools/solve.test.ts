@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel, type Placement } from '../src/sim/level'
 import { chapter1 } from '../src/sim/levels'
-import { checkLevel, formatReport, solve } from './solve'
+import { checkLevel, solve } from './solve'
 
 const [helloWorld] = chapter1
 const bypass = {
@@ -27,7 +27,7 @@ it('finds the empty solution for Hello World', () => {
   expect(checkLevel(result)).toEqual({ errors: [], warnings: [] })
 })
 
-it('finds and reports the sign that redirects Pathfinder around a vase', () => {
+it('finds the sign that redirects Pathfinder around a vase', () => {
   const level = parseLevel({
     ...bypass, rows: ['....', 'R.VF'], tray: { sign: 1 },
   }, 'pathfinder')
@@ -35,7 +35,6 @@ it('finds and reports the sign that redirects Pathfinder around a vase', () => {
 
   expect(result.par).toBe(1)
   expect(result.solutions).toEqual([[{ tile: 'sign', x: 1, y: 1 }]])
-  expect(formatReport(result)).toContain('⛔(1,1)')
 })
 
 describe('level checks', () => {

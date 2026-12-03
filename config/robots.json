@@ -1,4 +1,4 @@
 {
-  "greedy": { "name": "Greedy Bot v1.0", "target": "manhattan", "movement": "straight", "avoids": [] },
-  "pathfinder": { "name": "Pathfinder v2.0", "target": "path", "movement": "bfs", "avoids": ["wall", "sign"] }
+  "greedy": { "target": "manhattan", "movement": "straight", "avoids": [] },
+  "pathfinder": { "target": "path", "movement": "bfs", "avoids": ["wall", "sign"] }
 }

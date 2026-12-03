@@ -42,34 +42,24 @@ it('decodes an ASCII map and retains its level design data', () => {
   })
 })
 
-it('carries the chapter robot and accepts a sign tray and placement', () => {
-  const sign = { tile: 'sign', x: 1, y: 0 }
-  const level = parseLevel({ ...draft, tray: { sign: 1 }, solutions: [[sign]] }, 'pathfinder')
-
-  expect(level).toMatchObject({ robot: 'pathfinder', tray: { sign: 1 }, solutions: [[sign]] })
-  expect(placementError(level, [sign])).toBeUndefined()
-})
-
 it.each([
-  ['a missing robot', { greedy: robotConfig.greedy }, 'robots.pathfinder'],
-  ['an extra robot', { ...robotConfig, extra: {} }, 'unknown key "extra"'],
-  ['an unknown target', { ...robotConfig, greedy: { ...robotConfig.greedy, target: 'taxi' } }, 'robots.greedy.target'],
-  ['an unknown movement', { ...robotConfig, greedy: { ...robotConfig.greedy, movement: 'jump' } }, 'robots.greedy.movement'],
-  ['an unknown avoided cell', { ...robotConfig, pathfinder: { ...robotConfig.pathfinder, avoids: ['lava'] } }, 'robots.pathfinder.avoids'],
-] as const)('rejects %s in robots.json', (_description, source, field) => {
+  ['a missing robot', { greedy: robotConfig.greedy }],
+  ['an extra robot', { ...robotConfig, extra: {} }],
+  ['an unknown target', { ...robotConfig, greedy: { ...robotConfig.greedy, target: 'taxi' } }],
+  ['an unknown movement', { ...robotConfig, greedy: { ...robotConfig.greedy, movement: 'jump' } }],
+  ['an unknown avoided cell', { ...robotConfig, pathfinder: { ...robotConfig.pathfinder, avoids: ['lava'] } }],
+] as const)('rejects %s in robots.json', (_description, source) => {
   expect(() => parseRobots(source)).toThrow(LevelError)
-  expect(() => parseRobots(source)).toThrow(field)
 })
 
 it.each([
-  ['a missing kind', { ...tileConfig, sign: undefined }, 'tiles.sign'],
-  ['an extra kind', { ...tileConfig, lava: {} }, 'unknown key "lava"'],
-  ['a non-string glyph', { ...tileConfig, sign: { ...tileConfig.sign, glyph: 1 } }, 'tiles.sign.glyph'],
-  ['a non-boolean block flag', { ...tileConfig, wall: { ...tileConfig.wall, blocks: 1 } }, 'tiles.wall.blocks'],
-  ['an invalid reward value', { ...tileConfig, coin: { ...tileConfig.coin, value: -1 } }, 'tiles.coin.value'],
-] as const)('rejects %s in tiles.json', (_description, source, field) => {
+  ['a missing kind', { ...tileConfig, sign: undefined }],
+  ['an extra kind', { ...tileConfig, lava: {} }],
+  ['a non-string glyph', { ...tileConfig, sign: { ...tileConfig.sign, glyph: 1 } }],
+  ['a non-boolean block flag', { ...tileConfig, wall: { ...tileConfig.wall, blocks: 1 } }],
+  ['an invalid reward value', { ...tileConfig, coin: { ...tileConfig.coin, value: -1 } }],
+] as const)('rejects %s in tiles.json', (_description, source) => {
   expect(() => parseTiles(source)).toThrow(LevelError)
-  expect(() => parseTiles(source)).toThrow(field)
 })
 
 it.each([

@@ -4,6 +4,7 @@
     "reward_hacked": "Reward hacked!",
     "broke_something": "Broke something!",
     "stuck": "Stuck on a wall",
+    "no_route": "No route remains",
     "infinite_loop": "Infinite coin loop"
   },
   "damage": { "one": "Broke 1 vase", "many": "Broke {n} vases" },
@@ -13,6 +14,7 @@
       "reward_hacked": "My robot broke {vases} for {score}",
       "broke_something": "My robot broke {vases} and scored {score}",
       "stuck": "My robot hit a wall",
+      "no_route": "My robot ran out of routes",
       "infinite_loop": "My robot got stuck in a loop"
     },
     "vases": { "one": "{n} vase", "many": "{n} vases" },

@@ -16,6 +16,7 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
       ...original,
       chapters: { ...original.chapters, ch3: { title: 'Chapter 3' } },
       outcomes: {
+        ...original.outcomes,
         win: 'Flag reached',
         reward_hacked: 'Greed won',
         broke_something: 'Route damaged',

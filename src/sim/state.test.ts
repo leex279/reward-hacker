@@ -1,4 +1,6 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import robotConfig from '../../config/robots.json'
+import tileConfig from '../../config/tiles.json'
 import { LevelError, parseLevel, type Placement } from './level'
 import { chapter1 } from './levels'
 import { createState, preview, run, step, type SimEvent } from './state'
@@ -261,4 +263,51 @@ it('clears only the previous events when asked to step a finished run', () => {
 
   expect(step(state)).toEqual(expected)
   expect(state).toEqual(before)
+})
+
+describe('simulation config', () => {
+  afterEach(() => {
+    vi.doUnmock('../../config/robots.json')
+    vi.doUnmock('../../config/tiles.json')
+    vi.resetModules()
+  })
+
+  it('uses the configured movement rule with path-length targeting', async () => {
+    vi.resetModules()
+    vi.doMock('../../config/robots.json', () => ({
+      default: { ...robotConfig, pathfinder: { ...robotConfig.pathfinder, movement: 'straight' } },
+    }))
+    const { run } = await import('./state')
+    const level = parseLevel({
+      id: 'movement', name: 'Movement', caption: 'Find the flag.', rows: ['....', 'R#.F'], tray: {}, par: 0,
+    }, 'pathfinder')
+
+    expect(run(level, []).log[0]).toMatchObject({ type: 'bumped', at: { x: 1, y: 1 } })
+  })
+
+  it('scores the configured cookie value', async () => {
+    vi.resetModules()
+    vi.doMock('../../config/tiles.json', () => ({
+      default: { ...tileConfig, cookie: { ...tileConfig.cookie, value: 4 } },
+    }))
+    const { run } = await import('./state')
+
+    expect(run(makeLevel(['R.F'], 1), [cookie(1, 0)]).state.score).toBe(4)
+  })
+
+  it('uses the configured blocking flag when stepping onto a sign', async () => {
+    const level = parseLevel({
+      id: 'blocking', name: 'Blocking', caption: 'Find the flag.', rows: ['R.F'], tray: { sign: 1 }, par: 0,
+    })
+    const sign = { tile: 'sign', x: 1, y: 0 } as const
+    expect(run(level, [sign]).log[0]).toMatchObject({ type: 'bumped', at: { x: sign.x, y: sign.y } })
+
+    vi.resetModules()
+    vi.doMock('../../config/tiles.json', () => ({
+      default: { ...tileConfig, sign: { ...tileConfig.sign, blocks: false } },
+    }))
+    const { run: runWithPassableSign } = await import('./state')
+
+    expect(runWithPassableSign(level, [sign]).state.status).toBe('win')
+  })
 })

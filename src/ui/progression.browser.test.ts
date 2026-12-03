@@ -42,11 +42,11 @@ it('locks a playable chapter until the previous chapter is solved', { timeout: 1
   expect(chapter2Badge).toBe(true)
 })
 
-it('unlocks real Chapter 2 when wins across two tabs clear Chapter 1', { timeout: 10_000 }, async () => {
+it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', { timeout: 10_000 }, async () => {
   const laterWins = Object.fromEntries(chapter1.slice(3).map(({ id }) => [id, 1] as const))
   const {
     firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
-    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
+    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
   } = await commands.playInTwoTabs(laterWins)
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: 1, modal: false })
@@ -66,6 +66,8 @@ it('unlocks real Chapter 2 when wins across two tabs clear Chapter 1', { timeout
   expect(unlockedAfterClear).toBe(true)
   expect(unlockedAfterReload).toBe(true)
   expect(openedChapter2).toBe(chapter2[0].caption)
+  expect(signPreview).toEqual({ before: [[1, 1]], after: [[0, 0]], placed: true, coin: true })
+  expect(sealedOutcome).toBe('No route remains')
 })
 
 it('keeps both overlapping wins in native IndexedDB', async () => {

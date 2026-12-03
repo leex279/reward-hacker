@@ -9,9 +9,9 @@ function level(id: string) {
 }
 
 const campaign = [
-  { id: 'ch1', robot: 'greedy', levels: [level('intro'), level('detour'), level('finish')] },
-  { id: 'ch2', robot: 'pathfinder', levels: [level('bridge')] },
-  { id: 'ch3' as Chapter['id'], robot: 'pathfinder', levels: [] },
+  { id: 'ch1', levels: [level('intro'), level('detour'), level('finish')] },
+  { id: 'ch2', levels: [level('bridge')] },
+  { id: 'ch3' as Chapter['id'], levels: [] },
 ] as const satisfies readonly Chapter[]
 const oneStarEach: SaveData['stars'] = { intro: 1, detour: 1, finish: 1 }
 

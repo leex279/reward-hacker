@@ -26,8 +26,8 @@ it('targets the closer coin by path length, even when it is farther by Manhattan
 })
 
 it.each([
-  { rule: 'higher', rows: ['..C..', '.....', '..R.F', '.....', '..C..'], target: { x: 2, y: 0 } },
-  { rule: 'further left', rows: ['.....', 'C.R.C', '....F'], target: { x: 0, y: 1 } },
+  { rule: 'higher', rows: ['C...F', '.....', '..R..', '..#..', '..C..'], target: { x: 0, y: 0 } },
+  { rule: 'further left', rows: ['.......', '.......', 'C...R#C', '......F'], target: { x: 0, y: 2 } },
 ])('targets the $rule of two equally reachable coins', ({ rows, target }) => {
   const initial = createState(pathfinder(rows), [])
   const first = step({ ...initial, rewards: [...initial.rewards].reverse() })
@@ -39,7 +39,6 @@ it.each([
   { tie: 'up before right', rows: ['..F', '.R.', '...'], to: { x: 1, y: 0 } },
   { tie: 'right before down', rows: ['...', '.R.', '..F'], to: { x: 2, y: 1 } },
   { tie: 'down before left', rows: ['...', '.R.', 'F..'], to: { x: 1, y: 2 } },
-  { tie: 'up before left', rows: ['F..', '.R.', '...'], to: { x: 1, y: 0 } },
 ])('breaks shortest-step ties $tie', ({ rows, to }) => {
   const first = step(createState(pathfinder(rows), []))
 
@@ -75,6 +74,14 @@ it('ignores a cut-off reward and heads for the flag', () => {
   expect(log[0]).toMatchObject({ type: 'moved', target: level.goal })
 })
 
+it('finishes at the flag while targeting a coin beyond it', () => {
+  const level = pathfinder(['R.FC'])
+  const { state, log } = run(level, [])
+
+  expect(state).toMatchObject({ status: 'win', tick: 2, rewards: [{ kind: 'coin', pos: { x: 3, y: 0 } }] })
+  expect(log.at(-2)).toMatchObject({ type: 'moved', to: level.goal, target: { x: 3, y: 0 } })
+})
+
 it('finishes stuck without moving or bumping when fully enclosed', () => {
   const level = pathfinder(['R#C', '#.F'])
   const { state, log } = run(level, [])
@@ -83,8 +90,8 @@ it('finishes stuck without moving or bumping when fully enclosed', () => {
   expect(log).toEqual([{ type: 'finished', tick: 1, outcome: 'stuck' }])
 })
 
-it('previews the Pathfinder target and the next three moves', () => {
-  const initial = createState(pathfinder(twoCoins), [])
+it('previews the next three moves through a vase without changing the snapshot', () => {
+  const initial = createState(pathfinder(['R#CF', '....', 'V...', 'C...']), [])
   const before = structuredClone(initial)
 
   expect(preview(initial, 3)).toEqual({

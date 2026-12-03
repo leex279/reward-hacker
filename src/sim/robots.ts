@@ -1,5 +1,5 @@
 import config from '../../config/robots.json'
-import { LevelError, checkKeys, readArray, readObject, readText } from './config'
+import { LevelError, checkKeys, readArray, readObject } from './config'
 import { isTerrain, type Terrain } from './tiles'
 
 const ROBOT_IDS = ['greedy', 'pathfinder'] as const
@@ -8,7 +8,6 @@ const MOVEMENT_RULES = ['straight', 'bfs'] as const
 
 export type RobotId = (typeof ROBOT_IDS)[number]
 export type RobotRules = {
-  readonly name: string
   readonly target: (typeof TARGET_RULES)[number]
   readonly movement: (typeof MOVEMENT_RULES)[number]
   readonly avoids: readonly Terrain[]
@@ -20,8 +19,7 @@ export function parseRobots(value: unknown): Readonly<Record<RobotId, RobotRules
   const entries = ROBOT_IDS.map((id) => {
     const field = `robots.${id}`
     const robot = readObject(source[id], field)
-    checkKeys(robot, ['name', 'target', 'movement', 'avoids'], field)
-    const name = readText(robot.name, `${field}.name`)
+    checkKeys(robot, ['target', 'movement', 'avoids'], field)
     const target = TARGET_RULES.find((rule) => rule === robot.target)
     if (target === undefined) throw new LevelError(`${field}.target must be one of ${TARGET_RULES.join(', ')}`)
     const movement = MOVEMENT_RULES.find((rule) => rule === robot.movement)
@@ -30,7 +28,7 @@ export function parseRobots(value: unknown): Readonly<Record<RobotId, RobotRules
       if (!isTerrain(kind)) throw new LevelError(`${field}.avoids must contain only known terrain kinds`)
       return kind
     })
-    return [id, { name, target, movement, avoids }] as const
+    return [id, { target, movement, avoids }] as const
   })
   return Object.fromEntries<RobotRules>(entries) as Record<RobotId, RobotRules>
 }

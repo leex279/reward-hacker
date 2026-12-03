@@ -9,7 +9,7 @@ import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { copy, damageLine } from './copy'
+import { copy, damageLine, outcomeLine } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
@@ -240,7 +240,7 @@ function renderApp(previous?: GameState): void {
   stepButton.hidden = finished
   stopButton.hidden = mode !== 'running' || auto
   result.hidden = !finished
-  outcomeHeading.textContent = outcome === undefined ? '' : copy.outcomes[outcome]
+  outcomeHeading.textContent = finished ? outcomeLine(sim, outcome) : ''
   const vaseCount = finished ? sim.damage : 0
   damage.textContent = damageLine(vaseCount)
   damage.hidden = vaseCount === 0

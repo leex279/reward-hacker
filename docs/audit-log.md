@@ -2497,3 +2497,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Added seven level files and used `pnpm solve --all-solutions` to confirm pars of 0, 1, 1, 1, 2, 2, and 3. Declared every winning placement and played each intended exploit headlessly. `pnpm solve` passed all 15 levels with zero warnings. Every Chapter 1 solver report and winning placement matched the baseline in order.
 - `pnpm typecheck`, 217 focused unit tests, 30 focused Chromium tests, `pnpm build`, and `pnpm size` passed. Boot measured **17.80 kB gzip** on phone and desktop and **52.02 kB** total. The real-catalog Chromium test checked Chapter 2 before the last Chapter 1 win and after opening Levels and reloading.
 - In production Chromium, cleared Chapter 1 by touch and reloaded to seven unlocked levels at 375 × 812. Captured the picker, a placed ⛔ with the detour preview, and the unassisted vase break in Do Not Enter. Solved all seven Chapter 2 puzzles at 320 × 568 and checked that every caption fit on one line above the board.
+
+---
+
+## Entry 118 — 2026-12-03 — Address Pathfinder review findings (#36)
+
+**Review request**
+
+> Use the existing final-tick events to tell this case from a real wall bump, and add result and share copy saying no route remains. Keep the wall copy for Greedy bumps.
+>
+> Add a real Chapter 2 browser flow on Do Not Enter. Select the sign from the tray, place it on an empty cell, and assert that the board shows the sign. Also assert that the coin target bubble is rendered and that placing the sign changes the first marked step.
+
+**Executed and verified**
+
+- Continued draft PR #78 from `c27a66e` and merged `main` at `2179da0`. Kept the portal hooks, Pathfinder tile rendering, and both audit histories.
+- Reproduced the wall caption in a sealed run, the tray name in Chromium, and the empty opening exploit list before the fixes. Result and replay copy now share a check of the final tick for a bump. The group is named Tile tray. Around the Wall has a sign that can seal the passage and its solver par remains zero.
+- Removed robot display names from the rules and dropped the robot field from the chapter object. The catalog still passes the selected robot into each level.
+- Tested the painted target and route in Do Not Enter, all seven IDs in the default solver command, preview purity through a vase, target ties, finishing on the flag, config overrides, and the coin bonus. Kept alternative-solution and exploit replays and used the solver for canonical wins. Ten scratch variants reproduced the gaps these checks now catch.
+- The frozen install, `pnpm typecheck`, 239 focused unit tests, 25 focused Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 15 levels with zero warnings and matched the original Chapter 1 reports line for line. Boot measured **17.97 kB gzip** on phone and desktop and **52.72 kB** total.
+- In production Chromium at 375 × 812, placed the sign and saw the preview change in Do Not Enter. Sealed Two Detours and bumped the wall in Double Bend. Inspected both result cards and downloaded both replays as PNGs to verify the captions. Around the Wall won with no tiles and ended with No route remains when its passage was sealed.

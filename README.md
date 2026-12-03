@@ -1,6 +1,6 @@
 # Reward Hacker
 
-A browser puzzle game about AI alignment. Place reward tiles so a literal-minded robot reaches the flag, press **Run**, and watch it exploit every loophole you left open.
+A browser puzzle game about AI alignment. Place tiles so a literal-minded robot reaches the flag, press **Run**, and watch it exploit every loophole you left open.
 
 **Phase 3** has two playable chapters with eight Greedy Bot v1.0 levels, seven Pathfinder v2.0 levels, and local progress.
 
