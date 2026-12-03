@@ -1,9 +1,10 @@
 import { createBoard, rewardGlyph } from '../render/board'
 import { bindButton } from '../render/button'
+import { isCleared, isSolved, isUnlocked } from '../save/progress'
 import { loadSave, openStore } from '../save/save'
 import { activeSkin, skins, totalStars, unlockedSkins } from '../save/skins'
 import { placementError, type Level } from '../sim/level'
-import { chapter1 } from '../sim/levels'
+import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
@@ -13,7 +14,7 @@ import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, typ
 import './style.css'
 
 const levelsPanel = document.getElementById('levels')!
-const levelList = document.getElementById('level-list')!
+const chapterList = document.getElementById('chapter-list')!
 const skinPicker = document.getElementById('skins')!
 const gamePanel = document.getElementById('game')!
 const caption = document.getElementById('caption')!
@@ -24,6 +25,7 @@ const result = document.getElementById('result')!
 const outcomeHeading = document.getElementById('outcome')!
 const damage = document.getElementById('damage')!
 const starsEarned = document.getElementById('stars-earned')!
+const teaser = document.getElementById('teaser')!
 const shareStatus = document.getElementById('share-status')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
 const editLevelsButton = document.querySelector<HTMLButtonElement>('#edit-levels')!
@@ -37,7 +39,7 @@ const nextButton = document.querySelector<HTMLButtonElement>('#next')!
 const muteButton = document.querySelector<HTMLButtonElement>('#mute')!
 
 const feedback = createFeedback()
-document.getElementById('chapter')!.textContent = copy.chapter
+document.getElementById('levels-title')!.textContent = copy.levelsTitle
 document.getElementById('skin-label')!.textContent = copy.skins.label
 stepButton.textContent = copy.actions.step
 stopButton.textContent = copy.actions.stop
@@ -46,7 +48,7 @@ editButton.textContent = copy.actions.edit
 nextButton.textContent = copy.actions.next
 muteButton.setAttribute('aria-label', copy.actions.mute)
 
-const levelIds = chapter1.map(({ id }) => id)
+const levelIds = levels.map(({ id }) => id)
 const save = await loadSave(await openStore(), levelIds)
 
 function progressIndex(): number {
@@ -55,26 +57,56 @@ function progressIndex(): number {
 
 // First launch opens directly on L1 so the first Run takes one tap (spec §5).
 const hasProgress = Object.keys(save.data.stars).length > 0
-let game = initialState(chapter1, progressIndex(), hasProgress ? 'select' : 'edit')
-let view = mountLevel(chapter1[game.levelIndex]!)
+let game = initialState(levels, progressIndex(), hasProgress ? 'select' : 'edit')
+let view = mountLevel(levels[game.levelIndex]!)
 let timer: number | undefined
+let newWinChapterIndex: number | undefined
 let preparedShare: (() => Promise<boolean>) | undefined
 
-const levelEntries = chapter1.map((level, levelIndex) => {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.className = 'action level-entry'
-  button.addEventListener('click', () => dispatch({ type: 'open', levelIndex }))
+const chapterEntries = chapters.map((chapter, chapterIndex) => {
+  const section = document.createElement('section')
+  section.className = 'chapter'
+  section.dataset.chapter = chapter.id
+  const header = document.createElement('header')
+  header.className = 'chapter-heading'
+  const title = document.createElement('h2')
+  title.id = `${chapter.id}-title`
+  title.textContent = copy.chapters[chapter.id].title
+  section.setAttribute('aria-labelledby', title.id)
+  const badge = document.createElement('span')
+  badge.className = 'chapter-badge'
+  badge.textContent = `✓ ${copy.chapterCleared}`
+  header.append(title, badge)
+  section.append(header)
 
-  const name = document.createElement('span')
-  name.textContent = level.name
-  const stars = document.createElement('span')
-  stars.className = 'stars'
-  stars.setAttribute('role', 'img')
-  button.append(name, stars)
-  return { button, stars, level }
+  const entries = chapter.levels.map((level) => {
+    const levelIndex = levelIds.indexOf(level.id)
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'action level-entry'
+    button.addEventListener('click', () => dispatch({ type: 'open', levelIndex }))
+
+    const name = document.createElement('span')
+    name.textContent = level.name
+    const stars = document.createElement('span')
+    stars.className = 'stars'
+    stars.setAttribute('role', 'img')
+    button.append(name, stars)
+    return { button, stars, level, levelIndex, chapterIndex }
+  })
+  if (entries.length > 0) {
+    const list = document.createElement('div')
+    list.className = 'level-list'
+    list.append(...entries.map(({ button }) => button))
+    section.append(list)
+  }
+  const note = document.createElement('p')
+  note.className = 'chapter-note'
+  section.append(note)
+  return { chapter, section, badge, entries, note }
 })
-levelList.replaceChildren(...levelEntries.map(({ button }) => button))
+chapterList.replaceChildren(...chapterEntries.map(({ section }) => section))
+const levelEntries = chapterEntries.flatMap(({ entries }) => entries)
 
 const skinEntries = skins.map((skin) => {
   const button = document.createElement('button')
@@ -134,9 +166,19 @@ function renderStars(element: HTMLElement, stars: StarResult['stars']): void {
 
 function renderLevels(): void {
   const current = progressIndex()
-  for (const [index, { button, stars, level }] of levelEntries.entries()) {
-    button.setAttribute('aria-current', String(index === current))
-    renderStars(stars, save.data.stars[level.id] ?? 0)
+  const { stars: best } = save.data
+  for (const [index, { chapter, section, badge, entries, note }] of chapterEntries.entries()) {
+    const unlocked = isUnlocked(chapters, index, best)
+    section.toggleAttribute('data-locked', !unlocked)
+    badge.hidden = !isCleared(chapter, best)
+    const noteText = entries.length === 0 ? copy.chapters[chapter.id].teaser ?? '' : ''
+    note.textContent = unlocked ? noteText : copy.locked
+    note.hidden = note.textContent === ''
+    for (const { button, stars, level, levelIndex } of entries) {
+      button.disabled = !unlocked
+      button.setAttribute('aria-current', String(levelIndex === current))
+      renderStars(stars, best[level.id] ?? 0)
+    }
   }
   const available = unlockedSkins(totalStars(save.data.stars))
   const active = activeSkin(save.data)
@@ -147,6 +189,14 @@ function renderLevels(): void {
     button.setAttribute('aria-label', locked ? lockedLabel : skin.name)
     cost.hidden = !locked
   }
+}
+
+function renderTeaser(): void {
+  const next = newWinChapterIndex !== undefined && isCleared(chapters[newWinChapterIndex]!, save.data.stars)
+    ? chapters[newWinChapterIndex + 1]
+    : undefined
+  teaser.textContent = next === undefined ? '' : copy.chapters[next.id].teaser ?? ''
+  teaser.hidden = teaser.textContent === ''
 }
 
 function renderApp(previous?: GameState): void {
@@ -194,7 +244,10 @@ function renderApp(previous?: GameState): void {
     starsEarned.textContent = ''
     starsEarned.removeAttribute('aria-label')
   }
-  nextButton.hidden = !canGoNext(chapter1, game)
+  renderTeaser()
+  const inSameChapter = levelEntries[game.levelIndex + 1]?.chapterIndex === levelEntries[game.levelIndex]!.chapterIndex
+  nextButton.hidden = !canGoNext(levels, game) || !inSameChapter
+  nextButton.disabled = nextButton.hidden
   renderCue()
 }
 
@@ -226,14 +279,20 @@ function finishTick(): void {
 
 function dispatch(action: Action): void {
   const previous = game
-  game = reduce(chapter1, game, action)
+  game = reduce(levels, game, action)
   if (game === previous) return
   if (action.type === 'run' || action.type === 'step') feedback.unlock()
 
   if (game.mode === 'complete' && previous.mode !== 'complete' && game.stars.stars !== 0) {
-    void save.recordStars(view.level.id, game.stars.stars).then(() => {
+    const levelId = view.level.id
+    // Record whether this solve is new before merging it with saved wins from other tabs.
+    newWinChapterIndex = isSolved(save.data.stars, levelId) ? undefined : levelEntries[game.levelIndex]!.chapterIndex
+    void save.recordStars(levelId, game.stars.stars).then(() => {
       if (game.mode === 'select') renderLevels()
+      if (game.mode === 'complete') renderTeaser()
     })
+  } else if (game.mode !== 'complete') {
+    newWinChapterIndex = undefined
   }
   const newSnapshot = game.sim !== previous.sim
   if (newSnapshot) {
@@ -247,7 +306,7 @@ function dispatch(action: Action): void {
     timer = window.setTimeout(finishTick, duration)
   }
   if (previous.mode === 'select' || game.levelIndex !== previous.levelIndex) {
-    view = mountLevel(chapter1[game.levelIndex]!)
+    view = mountLevel(levels[game.levelIndex]!)
   }
   renderApp(previous)
 

@@ -46,10 +46,10 @@ class TestElement extends EventTarget {
   }
 
   get hidden(): boolean { return this.attributes.has('hidden') }
-  set hidden(value: boolean) { this.setBooleanAttribute('hidden', value) }
+  set hidden(value: boolean) { this.toggleAttribute('hidden', value) }
 
   get disabled(): boolean { return this.attributes.has('disabled') }
-  set disabled(value: boolean) { this.setBooleanAttribute('disabled', value) }
+  set disabled(value: boolean) { this.toggleAttribute('disabled', value) }
 
   append(...children: TestElement[]): void {
     this.children.push(...children)
@@ -77,7 +77,7 @@ class TestElement extends EventTarget {
   setPointerCapture(id: number): void { this.captured = id }
   hasPointerCapture(id: number): boolean { return this.captured === id }
 
-  private setBooleanAttribute(name: string, value: boolean): void {
+  toggleAttribute(name: string, value: boolean): void {
     if (value) this.setAttribute(name, '')
     else this.removeAttribute(name)
   }
@@ -174,6 +174,12 @@ function storage(): Pick<Storage, 'getItem' | 'setItem'> {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => { data.set(key, String(value)) },
   }
+}
+
+function levelEntries(app: TestDocument): TestElement[] {
+  return app.getElementById('chapter-list').children.flatMap(({ children }) =>
+    children.find(({ className }) => className === 'level-list')?.children ?? [],
+  )
 }
 
 function visibleResult(app: TestDocument, hasNext = false): string {
@@ -367,7 +373,7 @@ it('restores both mute and unmute in fresh sessions', async () => {
   muted.press(mute)
 
   const unmuted = await mount()
-  unmuted.spaceOn(unmuted.getElementById('level-list').children[0]!)
+  unmuted.spaceOn(levelEntries(unmuted)[0]!)
   expect(unmuted.getElementById('mute').attributes.get('aria-pressed')).toBe('false')
   unmuted.press(unmuted.getElementById('run'))
   vi.advanceTimersByTime(tickMs)
@@ -467,7 +473,7 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   expect(reloaded.getElementById('levels').hidden).toBe(false)
   expect(reloaded.getElementById('game').hidden).toBe(true)
   const { chapter1 } = await import('../sim/levels')
-  const entries = reloaded.getElementById('level-list').children
+  const entries = levelEntries(reloaded)
   expect(entries.map(({ children }) => children.map(({ textContent }) => textContent))).toEqual(
     chapter1.map(({ name }, index) => [name, index === 0 ? '★★★' : '☆☆☆']),
   )
@@ -488,7 +494,7 @@ it('plays L1 and keeps the earned stars for the session without browser storage'
   vi.runAllTimers()
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   app.click('result-levels')
-  await vi.waitFor(() => expect(app.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★'))
+  await vi.waitFor(() => expect(levelEntries(app)[0]!.children[1]!.textContent).toBe('★★★'))
 })
 
 it('scores the configured bonus and keeps the better result of a replay', async () => {
@@ -508,7 +514,7 @@ it('scores the configured bonus and keeps the better result of a replay', async 
 
   expect(app.getElementById('stars-earned').textContent).toBe('★★☆')
   const reloaded = await mount()
-  expect(reloaded.getElementById('level-list').children[0]!.children[1]!.textContent).toBe('★★★')
+  expect(levelEntries(reloaded)[0]!.children[1]!.textContent).toBe('★★★')
 })
 
 const thirtyStarScores = Array<number>(10).fill(3)
@@ -540,7 +546,7 @@ it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 sta
   const app = await mount()
   expect(skinButton(app, '👾').disabled).toBe(true)
 
-  app.spaceOn(app.getElementById('level-list').children[0]!)
+  app.spaceOn(levelEntries(app)[0]!)
   app.click('run')
   vi.runAllTimers()
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
@@ -558,7 +564,7 @@ it('shows Ghost on the next board after selecting it at 30 stars', async () => {
 
   app.spaceOn(skinButton(app, '👻'))
   await vi.waitFor(() => expect(skinButton(app, '👻').attributes.get('aria-pressed')).toBe('true'))
-  app.spaceOn(app.getElementById('level-list').children[0]!)
+  app.spaceOn(levelEntries(app)[0]!)
   expect(app.getElementById('game').hidden).toBe(false)
   expect(app.robot.children[0]!.textContent).toBe('👻')
 })
@@ -574,7 +580,7 @@ it.each([
   for (const { id, glyph } of skins) {
     seedSkinSave(thirtyStarScores, id)
     const app = await mount()
-    const detour = app.getElementById('level-list').children.find((button) => button.children[0]?.textContent === 'Detour')!
+    const detour = levelEntries(app).find((button) => button.children[0]?.textContent === 'Detour')!
     app.spaceOn(detour)
     expect(app.robot.children[0]!.textContent).toBe(glyph)
     if (cookie) app.press(app.tile, app.cell(1, 0))

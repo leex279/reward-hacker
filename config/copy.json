@@ -34,7 +34,16 @@
     "shareRetry": "Retry share"
   },
   "soundOff": "Sound off",
-  "chapter": "Chapter 1",
+  "levelsTitle": "Levels",
+  "chapters": {
+    "ch1": { "title": "Chapter 1: Bot v1.0" },
+    "ch2": {
+      "title": "Chapter 2: Pathfinder v2.0",
+      "teaser": "Bot v2.0 can path-find. What breaks?"
+    }
+  },
+  "chapterCleared": "Chapter cleared",
+  "locked": "Locked",
   "stars": "{n} of 3 stars",
   "skins": { "label": "Robot look", "cost": "{n} stars", "locked": "Locked, {n} stars" }
 }

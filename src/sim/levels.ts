@@ -21,4 +21,14 @@ export const chapter1 = [
   parseLevel(flagFirst),
 ] as const
 
-export const levels: readonly Level[] = [...chapter1]
+export type Chapter = {
+  readonly id: 'ch1' | 'ch2'
+  readonly levels: readonly Level[]
+}
+
+export const chapters: readonly Chapter[] = [
+  { id: 'ch1', levels: chapter1 },
+  { id: 'ch2', levels: [] },
+]
+
+export const levels: readonly Level[] = chapters.flatMap((chapter) => chapter.levels)

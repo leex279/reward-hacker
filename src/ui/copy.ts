@@ -1,9 +1,10 @@
 import data from '../../config/copy.json'
+import type { Chapter } from '../sim/levels'
 import type { Outcome, SimState } from '../sim/state'
 
 type CountCopy = Record<'one' | 'many', string>
 
-export const copy = data satisfies {
+type Copy = {
   outcomes: Record<Outcome, string>
   damage: CountCopy
   share: { outcomes: Record<Outcome, string>; vases: CountCopy; points: CountCopy }
@@ -13,10 +14,15 @@ export const copy = data satisfies {
     string
   >
   soundOff: string
-  chapter: string
+  levelsTitle: string
+  chapters: Record<Chapter['id'], { title: string; teaser?: string }>
+  chapterCleared: string
+  locked: string
   stars: string
   skins: Record<'label' | 'cost' | 'locked', string>
 }
+
+export const copy: Copy = data satisfies Copy
 
 function countText(templates: CountCopy, count: number): string {
   return templates[count === 1 ? 'one' : 'many'].replace('{n}', String(count))
