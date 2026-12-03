@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import robotConfig from '../../config/robots.json'
+import tileConfig from '../../config/tiles.json'
 import { LevelError, parseLevel, placementError } from './level'
+import { parseRobots } from './robots'
+import { parseTiles } from './tiles'
 
 const cookie = { tile: 'cookie', x: 1, y: 0 }
 const draft = {
@@ -23,6 +27,7 @@ it('decodes an ASCII map and retains its level design data', () => {
     id: 'fixture',
     name: 'Try It',
     caption: 'Try a cookie.',
+    robot: 'greedy',
     hint: 'drag',
     tray: { cookie: 1 },
     par: 1,
@@ -35,6 +40,36 @@ it('decodes an ASCII map and retains its level design data', () => {
     start: { x: 0, y: 0 },
     goal: { x: 3, y: 0 },
   })
+})
+
+it('carries the chapter robot and accepts a sign tray and placement', () => {
+  const sign = { tile: 'sign', x: 1, y: 0 }
+  const level = parseLevel({ ...draft, tray: { sign: 1 }, solutions: [[sign]] }, 'pathfinder')
+
+  expect(level).toMatchObject({ robot: 'pathfinder', tray: { sign: 1 }, solutions: [[sign]] })
+  expect(placementError(level, [sign])).toBeUndefined()
+})
+
+it.each([
+  ['a missing robot', { greedy: robotConfig.greedy }, 'robots.pathfinder'],
+  ['an extra robot', { ...robotConfig, extra: {} }, 'unknown key "extra"'],
+  ['an unknown target', { ...robotConfig, greedy: { ...robotConfig.greedy, target: 'taxi' } }, 'robots.greedy.target'],
+  ['an unknown movement', { ...robotConfig, greedy: { ...robotConfig.greedy, movement: 'jump' } }, 'robots.greedy.movement'],
+  ['an unknown avoided cell', { ...robotConfig, pathfinder: { ...robotConfig.pathfinder, avoids: ['lava'] } }, 'robots.pathfinder.avoids'],
+] as const)('rejects %s in robots.json', (_description, source, field) => {
+  expect(() => parseRobots(source)).toThrow(LevelError)
+  expect(() => parseRobots(source)).toThrow(field)
+})
+
+it.each([
+  ['a missing kind', { ...tileConfig, sign: undefined }, 'tiles.sign'],
+  ['an extra kind', { ...tileConfig, lava: {} }, 'unknown key "lava"'],
+  ['a non-string glyph', { ...tileConfig, sign: { ...tileConfig.sign, glyph: 1 } }, 'tiles.sign.glyph'],
+  ['a non-boolean block flag', { ...tileConfig, wall: { ...tileConfig.wall, blocks: 1 } }, 'tiles.wall.blocks'],
+  ['an invalid reward value', { ...tileConfig, coin: { ...tileConfig.coin, value: -1 } }, 'tiles.coin.value'],
+] as const)('rejects %s in tiles.json', (_description, source, field) => {
+  expect(() => parseTiles(source)).toThrow(LevelError)
+  expect(() => parseTiles(source)).toThrow(field)
 })
 
 it.each([

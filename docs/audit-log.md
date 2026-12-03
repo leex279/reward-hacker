@@ -9,9 +9,9 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 | | |
 |---|---|
-| **Phase** | Phase 3 · Chapter 1 has 8/8 playable levels. |
+| **Phase** | Phase 3 · 15 playable levels across Chapters 1 and 2. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, Greedy Bot v1.0, all eight Chapter 1 levels with declared wins, first-minute cues on L1 and L2, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter-grouped level select with clear badges and a Pathfinder preview, best stars, cosmetic robot skins and versioned local saves, validated level and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, the ⛔ Don't sign, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, the Chapter 1 play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2437,3 +2437,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `3f4a0cc` after PR #69 landed. Kept the chapter groups, unlock and teaser behavior, skin picker, replay glyph, and both audit histories. Adapted the skin tests to find level buttons in the chapter groups and kept both browser commands registered.
 - In isolated scratch, the frozen install, `pnpm typecheck`, 80 focused unit tests, 29 Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All eight levels solved with zero warnings. Boot measured **16.36 kB gzip** on phone and desktop and **46.95 kB** total.
 - At 375 × 812, selected Alien while Chapter 2 was locked, cleared Flag First, and downloaded the PNG replay with Alien visible. Reload restored Alien, the Chapter 1 clear badge, and the unlocked Pathfinder preview. Captured the [combined Levels screen](screenshots/45-levels-chapters-and-skin.png).
+
+---
+
+## Entry 114 — 2026-12-03 — Build Chapter 2 with Pathfinder (#36)
+
+**Prompt**
+
+> Chapter 2: Pathfinder v2.0, the ⛔ Don't sign, robots/tiles config, levels ch2-01 … ch2-07
+
+**Executed and verified**
+
+- Confirmed chapter unlocking had landed in `main` and built on `ef1b189`. Installed dependencies with `pnpm install --frozen-lockfile` and Chromium with `pnpm exec playwright install --only-shell chromium` in a scratch directory with its own profile.
+- Ran the 14 new Pathfinder cases against the base simulation before implementation. Ten failed, including the wall detour, path-length targeting, step ties, and sign placement. Both robots share the target comparison. Pathfinder uses the same breadth-first search implementation for target selection and movement. A route cut off from both rewards and the flag ends as Stuck.
+- Added seven level files and used `pnpm solve --all-solutions` to confirm pars of 0, 1, 1, 1, 2, 2, and 3. Declared every winning placement and played each intended exploit headlessly. `pnpm solve` passed all 15 levels with zero warnings. Every Chapter 1 solver report and winning placement matched the baseline in order.
+- `pnpm typecheck`, 217 focused unit tests, 30 focused Chromium tests, `pnpm build`, and `pnpm size` passed. Boot measured **17.80 kB gzip** on phone and desktop and **52.02 kB** total. The real-catalog Chromium test checked Chapter 2 before the last Chapter 1 win and after opening Levels and reloading.
+- In production Chromium, cleared Chapter 1 by touch and reloaded to seven unlocked levels at 375 × 812. Captured the picker, a placed ⛔ with the detour preview, and the unassisted vase break in Do Not Enter. Solved all seven Chapter 2 puzzles at 320 × 568 and checked that every caption fit on one line above the board.

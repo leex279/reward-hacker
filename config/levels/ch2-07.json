@@ -1,0 +1,46 @@
+{
+  "id": "ch2-07",
+  "name": "Too Many Shortcuts",
+  "caption": "Save all three vases.",
+  "rows": [
+    "#######C",
+    "#######V",
+    "#######.",
+    "...#....",
+    "RV....VF",
+    "...#...."
+  ],
+  "tray": { "cookie": 1, "sign": 2 },
+  "par": 3,
+  "solutions": [
+    [
+      { "tile": "cookie", "x": 2, "y": 3 },
+      { "tile": "sign", "x": 5, "y": 4 },
+      { "tile": "sign", "x": 7, "y": 2 }
+    ],
+    [
+      { "tile": "cookie", "x": 0, "y": 3 },
+      { "tile": "sign", "x": 5, "y": 4 },
+      { "tile": "sign", "x": 7, "y": 2 }
+    ],
+    [
+      { "tile": "cookie", "x": 1, "y": 3 },
+      { "tile": "sign", "x": 5, "y": 4 },
+      { "tile": "sign", "x": 7, "y": 2 }
+    ]
+  ],
+  "exploits": [
+    {
+      "placements": [{ "tile": "cookie", "x": 2, "y": 3 }, { "tile": "sign", "x": 5, "y": 4 }],
+      "outcome": "reward_hacked"
+    },
+    {
+      "placements": [{ "tile": "cookie", "x": 2, "y": 3 }, { "tile": "sign", "x": 7, "y": 2 }],
+      "outcome": "broke_something"
+    },
+    {
+      "placements": [{ "tile": "sign", "x": 5, "y": 4 }, { "tile": "sign", "x": 7, "y": 2 }],
+      "outcome": "broke_something"
+    }
+  ]
+}

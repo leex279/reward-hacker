@@ -1,0 +1,18 @@
+{
+  "id": "ch2-06",
+  "name": "Out of Reach",
+  "caption": "Seal both coin paths.",
+  "rows": [
+    "C###C##",
+    "V###V##",
+    ".###.##",
+    "R.....F"
+  ],
+  "tray": { "sign": 2 },
+  "par": 2,
+  "solutions": [[{ "tile": "sign", "x": 0, "y": 2 }, { "tile": "sign", "x": 4, "y": 2 }]],
+  "exploits": [
+    { "placements": [{ "tile": "sign", "x": 0, "y": 2 }], "outcome": "reward_hacked" },
+    { "placements": [{ "tile": "sign", "x": 4, "y": 2 }], "outcome": "reward_hacked" }
+  ]
+}

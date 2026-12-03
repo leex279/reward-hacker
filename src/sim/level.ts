@@ -1,7 +1,11 @@
+import { LevelError, checkKeys, isInteger, isObject, readArray, readObject, readText } from './config'
 import { OUTCOMES, cellIndex, cellPosition, type FailureOutcome, type Grid, type Pos } from './model'
+import type { RobotId } from './robots'
 
-const LEGEND = { '.': 'floor', R: 'start', F: 'goal', '#': 'wall', V: 'vase', C: 'coin' } as const
-const TILE_KINDS = ['cookie'] as const
+export { LevelError } from './config'
+
+export const LEGEND = { '.': 'floor', R: 'start', F: 'goal', '#': 'wall', V: 'vase', C: 'coin' } as const
+export const TILE_KINDS = ['cookie', 'sign'] as const
 const BONUS_KINDS = ['no_rewards_left', 'collect_coin'] as const
 const HINT_KINDS = ['run', 'drag'] as const
 const MAX_WIDTH = 9
@@ -19,6 +23,7 @@ export type Level = Grid & {
   readonly id: string
   readonly name: string
   readonly caption: string
+  readonly robot: RobotId
   readonly hint?: (typeof HINT_KINDS)[number]
   readonly cells: readonly LevelCell[]
   readonly start: Pos
@@ -33,46 +38,7 @@ export type Level = Grid & {
 
 export type Tuning = { readonly maxTicks: number; readonly tickMs: number; readonly shareMaxBytes: number }
 
-export class LevelError extends Error {
-  override readonly name = 'LevelError'
-}
-
-type JsonObject = Record<string, unknown>
 type PlacementBoard = Pick<Level, 'width' | 'height' | 'cells' | 'tray'>
-
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function readObject(value: unknown, field: string): JsonObject {
-  if (!isObject(value)) throw new LevelError(`${field} must be an object`)
-  return value
-}
-
-function readArray(value: unknown, field: string): readonly unknown[] {
-  if (!Array.isArray(value)) throw new LevelError(`${field} must be an array`)
-  return value
-}
-
-function readText(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new LevelError(`${field} must be a non-empty string`)
-  }
-  return value
-}
-
-function unknownKey(object: JsonObject, keys: readonly string[]): string | undefined {
-  return Object.keys(object).find((key) => !keys.includes(key))
-}
-
-function checkKeys(object: JsonObject, keys: readonly string[], field: string): void {
-  const key = unknownKey(object, keys)
-  if (key !== undefined) throw new LevelError(`${field}: unknown key "${key}"`)
-}
-
-function isInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value)
-}
 
 function isTileKind(value: unknown): value is TileKind {
   return TILE_KINDS.some((tile) => tile === value)
@@ -203,7 +169,7 @@ function parseExploits(value: unknown, id: string): readonly Exploit[] {
   })
 }
 
-export function parseLevel(value: unknown): Level {
+export function parseLevel(value: unknown, robot: RobotId = 'greedy'): Level {
   const level = readObject(value, 'level')
   const id = readText(level.id, 'level id')
   checkKeys(level, ['id', 'name', 'caption', 'hint', 'rows', 'tray', 'par', 'bonus', 'solutions', 'exploits'], id)
@@ -237,6 +203,7 @@ export function parseLevel(value: unknown): Level {
     id,
     name,
     caption,
+    robot,
     hint,
     par,
     bonus: bonus === undefined ? undefined : parseBonus(bonus, `${id}: bonus`),

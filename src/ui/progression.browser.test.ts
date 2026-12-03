@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands } from 'vitest/browser'
 import { loadSave, openStore } from '../save/save'
-import { chapter1 } from '../sim/levels'
+import { chapter1, chapter2, levels } from '../sim/levels'
 import { copy } from './copy'
 import { deleteSaveDatabase } from './progression.browser-fixture'
 
@@ -11,8 +11,8 @@ function saved(current: string, stars: Record<string, number>, settings = {}) {
   return { version: 1, progress: { current }, stars, settings }
 }
 
-function chapterStars(...opening: string[]): string[] {
-  return chapter1.map((_, index) => opening[index] ?? '☆☆☆')
+function pickerStars(...opening: string[]): string[] {
+  return levels.map((_, index) => opening[index] ?? '☆☆☆')
 }
 
 it('marks the 15-star skin in forced colors and reloads it from native IndexedDB alone', async () => {
@@ -42,28 +42,30 @@ it('locks a playable chapter until the previous chapter is solved', { timeout: 1
   expect(chapter2Badge).toBe(true)
 })
 
-it('persists native wins across reload and preserves wins from another tab', async () => {
+it('unlocks real Chapter 2 when wins across two tabs clear Chapter 1', { timeout: 10_000 }, async () => {
   const laterWins = Object.fromEntries(chapter1.slice(3).map(({ id }) => [id, 1] as const))
   const {
     firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
-    twoWinPicker, lockedBeforeClear, previewAfterReload,
+    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
   } = await commands.playInTwoTabs(laterWins)
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
-  expect(firstArrival).toEqual({ stars: chapterStars('★★★'), current: 1, modal: false })
+  expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: 1, modal: false })
   expect(reloaded).toEqual(firstArrival)
   expect(refreshedTab).toEqual(firstArrival)
-  expect(twoWinPicker.stars).toEqual(chapterStars('★★★', '☆☆☆', '★★☆'))
+  expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★☆'))
   expect(lockedBeforeClear).toBe(true)
-  expect(allCleared).toEqual(saved(chapter1.at(-1)!.id, { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2, ...laterWins }))
+  expect(allCleared).toEqual(saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2, ...laterWins }))
   expect(clearingTeaser).toBe(copy.chapters.ch2.teaser)
   expect(replayTeaser).toBe(false)
   expect(reopened).toEqual({
-    stars: chapterStars('★★★', '★★☆', '★★☆', ...Object.keys(laterWins).map(() => '★☆☆')),
-    current: chapter1.length - 1,
+    stars: pickerStars('★★★', '★★☆', '★★☆', ...Object.keys(laterWins).map(() => '★☆☆')),
+    current: chapter1.length,
     modal: false,
   })
   expect(clearedReload).toEqual(reopened)
-  expect(previewAfterReload).toBe(true)
+  expect(unlockedAfterClear).toBe(true)
+  expect(unlockedAfterReload).toBe(true)
+  expect(openedChapter2).toBe(chapter2[0].caption)
 })
 
 it('keeps both overlapping wins in native IndexedDB', async () => {
@@ -81,10 +83,10 @@ it('keeps both overlapping wins in native IndexedDB', async () => {
 
 it('uses local progress after a native open error and recovers it when IndexedDB returns', async () => {
   const { blocked, empty, imported, older, merged } = await commands.recoverLocalProgress()
-  expect(blocked.stars).toEqual(chapterStars('★★★', '★☆☆'))
+  expect(blocked.stars).toEqual(pickerStars('★★★', '★☆☆'))
   expect(empty.stars).toEqual(blocked.stars)
   expect(imported).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 1 }, { sound: false }))
-  expect(older.stars).toEqual(chapterStars('★★★', '★★☆', '★★☆'))
+  expect(older.stars).toEqual(pickerStars('★★★', '★★☆', '★★☆'))
   expect(merged).toEqual(saved('ch1-04', { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2 }, { sound: false, speed: 2 }))
 })
 
@@ -92,5 +94,5 @@ it.each(['closed', 'aborted'] as const)('keeps wins after a %s IndexedDB write a
   const { database, stored, reloaded } = await commands.recoverAfterWriteFailure(failure)
   expect(database).toEqual(saved('ch1-02', helloWorld))
   expect(stored).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 2 }))
-  expect(reloaded.stars).toEqual(chapterStars('★★★', '★★☆'))
+  expect(reloaded.stars).toEqual(pickerStars('★★★', '★★☆'))
 })

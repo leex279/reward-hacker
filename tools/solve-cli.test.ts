@@ -47,7 +47,7 @@ function runSolve(args: string[], catalog?: readonly unknown[]) {
     }
     if (catalog !== undefined) {
       writeFileSync(join(project, 'src', 'sim', 'levels.ts'),
-        `import { parseLevel } from './level'\nexport const levels = ${JSON.stringify(catalog)}.map(parseLevel)\n`)
+        `import { parseLevel } from './level'\nexport const levels = ${JSON.stringify(catalog)}.map((source) => parseLevel(source))\n`)
     }
 
     const profile = join(project, 'profile')

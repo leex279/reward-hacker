@@ -188,10 +188,9 @@ export async function playChapterProgression(context: BrowserCommandContext) {
       (route) => route.fulfill({ contentType: 'text/javascript', body: `
         import { parseLevel } from './level.ts'
         import { chapters as catalog } from './levels.ts?original'
-        const level = parseLevel(${JSON.stringify(level)})
         export const chapters = catalog.map((chapter) => ({
           ...chapter,
-          levels: chapter.id === 'ch2' ? [level] : chapter.levels.slice(0, 3).map((entry) => ({
+          levels: chapter.id === 'ch2' ? [parseLevel(${JSON.stringify(level)}, chapter.robot)] : chapter.levels.slice(0, 3).map((entry) => ({
             ...entry, tray: { cookie: 1 }, par: 0, bonus: undefined,
           })),
         }))
@@ -272,6 +271,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
   return inGame(context, async (phone, app) => {
     const first = await phone.newPage()
     const second = await phone.newPage()
+    const chapter2Start = (page: Page) => chapterGroup(page, 'ch2').getByRole('button').first()
     await Promise.all([first.goto(app.href), second.goto(app.href)])
     await second.locator('#run').waitFor({ state: 'visible' })
 
@@ -290,7 +290,8 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await openLevel(first, /^Shiny/)
     await run(first, 'Solved!', { x: 2, y: 3 })
     const twoWinPicker = await tapLevels(first, '#result-levels')
-    const lockedBeforeClear = await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
+    const lockedBeforeClear = await chapter2Start(first).isDisabled() &&
+      await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
     const twoWinSave = await browserSave(first) as SaveData
     // Seed the later wins so the other tab's pending Detour is the clearing solve.
     await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
@@ -304,14 +305,15 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await run(second, 'Solved!')
     const replayTeaser = await teaser.isVisible()
     const reopened = await tapLevels(second, '#result-levels')
+    const unlockedAfterClear = await chapter2Start(second).isEnabled()
     await second.reload()
     const clearedReload = await picker(second)
-    const previewAfterReload = await isRendered(
-      chapterGroup(second, 'ch2').getByText(copy.chapters.ch2.teaser, { exact: true }),
-    )
+    const unlockedAfterReload = await chapter2Start(second).isEnabled()
+    await chapter2Start(second).tap()
+    const openedChapter2 = await second.locator('#caption').textContent()
     return {
       firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser,
-      reopened, clearedReload, twoWinPicker, lockedBeforeClear, previewAfterReload,
+      reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
     }
   })
 }

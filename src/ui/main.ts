@@ -1,4 +1,4 @@
-import { createBoard, rewardGlyph } from '../render/board'
+import { createBoard, tileGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { isCleared, isSolved, isUnlocked } from '../save/progress'
 import { loadSave, openStore } from '../save/save'
@@ -220,7 +220,7 @@ function renderApp(previous?: GameState): void {
   }
   for (const { tile, button } of view.trayButtons) {
     const count = remaining(view.level, placements, tile)
-    button.textContent = `${rewardGlyph[tile]} ×${count}`
+    button.textContent = `${tileGlyph[tile]} ×${count}`
     button.disabled = mode !== 'edit' || count === 0
     button.setAttribute('aria-label', `${tile}, ${count} remaining`)
     button.setAttribute('aria-pressed', String(!button.disabled && selected === tile))
@@ -260,7 +260,7 @@ function renderCue(): void {
     const source = view.trayButtons.find(({ tile }) => tile === target.tile)!.button
     ghostHand.style.setProperty('--from', center(source))
     ghostHand.style.setProperty('--to', center(view.board.cellElement(target)))
-    ghostHand.style.setProperty('--tile-glyph', `"${rewardGlyph[target.tile]}"`)
+    ghostHand.style.setProperty('--tile-glyph', `"${tileGlyph[target.tile]}"`)
   }
   ghostHand.hidden = !showHand
 }

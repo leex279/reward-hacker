@@ -1,0 +1,14 @@
+{
+  "id": "ch2-01",
+  "name": "Around the Wall",
+  "caption": "Pathfinder avoids walls.",
+  "rows": [
+    ".....",
+    "R.#.F",
+    "..#.."
+  ],
+  "tray": {},
+  "par": 0,
+  "solutions": [[]],
+  "exploits": []
+}

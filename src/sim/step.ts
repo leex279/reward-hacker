@@ -1,19 +1,27 @@
 import { cellIndex, type Pos } from './model'
+import { pathDistances, shortestStep } from './path'
 import type { Reward, SimEvent, SimState } from './state'
+import { tiles } from './tiles'
 
-function nearestReward(origin: Pos, rewards: readonly Reward[]): Reward | undefined {
-  let nearest = rewards[0]
-  if (nearest === undefined) return undefined
-
-  const distance = (pos: Pos) => Math.abs(pos.x - origin.x) + Math.abs(pos.y - origin.y)
+function nearestReward(rewards: readonly Reward[], distance: (pos: Pos) => number | undefined): Reward | undefined {
+  let nearest: Reward | undefined
+  let shortest = Infinity
   for (const candidate of rewards) {
-    const order =
-      distance(candidate.pos) - distance(nearest.pos) ||
-      candidate.pos.y - nearest.pos.y ||
-      candidate.pos.x - nearest.pos.x
-    if (order < 0) nearest = candidate
+    const length = distance(candidate.pos)
+    if (length === undefined) continue
+    const order = nearest === undefined ? -1
+      : length - shortest || candidate.pos.y - nearest.pos.y || candidate.pos.x - nearest.pos.x
+    if (order < 0) {
+      nearest = candidate
+      shortest = length
+    }
   }
   return nearest
+}
+
+function straightStep(from: Pos, target: Pos): Pos {
+  const dx = Math.sign(target.x - from.x)
+  return { x: from.x + dx, y: dx === 0 ? from.y + Math.sign(target.y - from.y) : from.y }
 }
 
 export function step(state: SimState): SimState {
@@ -31,19 +39,26 @@ export function step(state: SimState): SimState {
     events.push({ type: 'ate', tick, pos: from, reward: eaten.kind, value: eaten.value })
   }
 
-  const targetReward = nearestReward(from, rewards)
+  const distance = state.robotRules.target === 'path'
+    ? pathDistances(state, from)
+    : (pos: Pos) => Math.abs(pos.x - from.x) + Math.abs(pos.y - from.y)
+  const targetReward = nearestReward(rewards, distance)
   const target = targetReward?.pos ?? state.goal
-  const dx = Math.sign(target.x - from.x)
-  const to = { x: from.x + dx, y: dx === 0 ? from.y + Math.sign(target.y - from.y) : from.y }
+  const to = state.robotRules.movement === 'bfs' ? shortestStep(state, from, target) : straightStep(from, target)
+  if (to === undefined) {
+    events.push({ type: 'finished', tick, outcome: 'stuck' })
+    return { ...state, rewards, score, tick, status: 'stuck', events }
+  }
+
   const index = cellIndex(to, state.grid.width)
-  const cell = state.cells[index]
+  const cell = state.cells[index]!
   let cells = state.cells
   let robot = state.robot
   let damage = state.damage
   let hacked = state.hacked
   let status: SimState['status'] = 'running'
 
-  if (cell === 'wall') {
+  if (tiles[cell].blocks) {
     events.push({ type: 'bumped', tick, from, at: to, target })
     status = 'stuck'
   } else {

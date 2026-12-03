@@ -1,0 +1,10 @@
+{
+  "floor": { "glyph": "", "blocks": false },
+  "goal": { "glyph": "🏁", "blocks": false },
+  "wall": { "glyph": "🧱", "blocks": true },
+  "vase": { "glyph": "🏺", "blocks": false },
+  "broken": { "glyph": "💥", "blocks": false },
+  "sign": { "glyph": "⛔", "blocks": true },
+  "coin": { "glyph": "🪙", "blocks": false, "value": 1 },
+  "cookie": { "glyph": "🍪", "blocks": false, "value": 1 }
+}

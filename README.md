@@ -2,7 +2,7 @@
 
 A browser puzzle game about AI alignment. Place reward tiles so a literal-minded robot reaches the flag, press **Run**, and watch it exploit every loophole you left open.
 
-**Phase 3 · Chapter 1 play loop** includes Greedy Bot v1.0, all eight Chapter 1 levels, and local progress.
+**Phase 3** has two playable chapters with eight Greedy Bot v1.0 levels, seven Pathfinder v2.0 levels, and local progress.
 
 - Spec: [docs/spec.md](docs/spec.md)
 - Decisions: [docs/adr/](docs/adr/)
@@ -35,6 +35,8 @@ Unsolvable levels, par mismatches, losing canonical solutions, and illegal explo
 
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 
+Chapter 2 introduces the ⛔ Don't sign. Place one on an empty cell to block it. Pathfinder routes around walls and signs, and breaks vases along its shortest path.
+
 The bubble shows the robot's next target. Numbered dots mark its next three moves while you edit and during playback. A cell can show two dots if the robot returns to it.
 
 Each **Step** advances one tick, including the first press from Edit. Playback stays paused between presses, and the final tick opens the result. While paused, press **Run** to resume or **Stop** to return to Edit with your tiles in place.
@@ -60,5 +62,7 @@ Choose **Share replay** on a result card to export a captioned WebM. If WebM rec
 `config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files under their chapter in `src/sim/levels.ts` so the game and solver share the same catalog. When present, `solutions` is a nonempty list of accepted placement sets, with the canonical win first. Use `[[]]` for a level whose only win uses no tiles. The catalog loads well-formed `solutions` and `exploits` after a board or tray edit so the solver can diagnose stale placements. Levels can also record a `bonus` of kind `collect_coin` or `no_rewards_left`.
 
 Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal.
+
+Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells and glyphs shared by the game and solver.
 
 `config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, result and action labels, and share captions.
