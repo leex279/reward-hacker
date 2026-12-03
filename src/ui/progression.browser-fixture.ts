@@ -2,6 +2,7 @@ import type {} from '@vitest/browser-playwright'
 import type { BrowserContext, Locator, Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
+import tileConfig from '../../config/tiles.json' with { type: 'json' }
 import tuningConfig from '../../config/tuning.json' with { type: 'json' }
 import type { SaveData } from '../save/save'
 import type { Chapter } from '../sim/levels'
@@ -70,6 +71,30 @@ function isRendered(locator: Locator) {
   return locator.evaluateAll((elements) =>
     elements.some((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true })),
   )
+}
+
+export function renderedPath(app: Element) {
+  const sample = new OffscreenCanvas(1, 1).getContext('2d')!
+  const dots = Array.from(app.querySelectorAll<HTMLElement>('.cell.intent')).flatMap((cell) => {
+    const style = getComputedStyle(cell, '::after')
+    const pos = [Number(cell.dataset.x), Number(cell.dataset.y)]
+    const marks = style.content.normalize('NFKC')
+      .replace(/[❶-❿]/g, (dot) => String('❶❷❸❹❺❻❼❽❾❿'.indexOf(dot) + 1))
+      .match(/\d+/g) ?? []
+    sample.clearRect(0, 0, 1, 1)
+    sample.fillStyle = style.color
+    sample.fillRect(0, 0, 1, 1)
+    if (marks.length === 0 || style.display === 'none' || style.visibility !== 'visible' ||
+        Number(style.opacity) <= 0 || sample.getImageData(0, 0, 1, 1).data[3] === 0) {
+      throw new Error(`Intent marker at (${pos.join(', ')}) is not visible`)
+    }
+    return marks.map((mark) => ({ order: Number(mark), pos }))
+  }).sort((a, b) => a.order - b.order)
+
+  if (dots.some(({ order }, index) => order !== index + 1)) {
+    throw new Error('Intent markers must be consecutive starting at one')
+  }
+  return dots.map(({ pos }) => pos)
 }
 
 async function hasModal(page: Page) {
@@ -269,6 +294,13 @@ export async function playChapterProgression(context: BrowserCommandContext) {
 
 export async function playInTwoTabs(context: BrowserCommandContext, laterWins: SaveData['stars']) {
   return inGame(context, async (phone, app) => {
+    const signGlyph = '🛑'
+    const tiles = new URL('/config/tiles.json', app)
+    const tileOverrides = { ...tileConfig, sign: { ...tileConfig.sign, glyph: signGlyph } }
+    await phone.route(
+      (url) => url.origin === tiles.origin && url.pathname === tiles.pathname,
+      (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(tileOverrides)}` }),
+    )
     const first = await phone.newPage()
     const second = await phone.newPage()
     const chapter2Start = (page: Page) => chapterGroup(page, 'ch2').getByRole('button').first()
@@ -314,19 +346,19 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
 
     await tapLevels(second, '#edit-levels')
     await openLevel(second, /^Do Not Enter/)
-    const boardCell = (x: number, y: number) => second.locator(`#playfield [data-x="${x}"][data-y="${y}"]`)
+    const playfield = second.locator('#playfield')
+    const boardCell = (x: number, y: number) => playfield.locator(`[data-x="${x}"][data-y="${y}"]`)
     const sign = second.getByRole('group', { name: 'Tile tray', exact: true })
       .getByRole('button', { name: 'sign, 1 remaining', exact: true })
-    const firstMarkedStep = () => second.locator('#playfield [data-intent~="❶"]').evaluateAll((cells) =>
-      cells.map((cell) => [Number(cell.getAttribute('data-x')), Number(cell.getAttribute('data-y'))]),
-    )
-    const before = await firstMarkedStep()
+    const before = await playfield.evaluate(renderedPath)
+    const trayGlyph = await isRendered(sign.filter({ hasText: signGlyph }))
     await sign.tap()
     await boardCell(2, 1).tap()
     const signPreview = {
       before,
-      after: await firstMarkedStep(),
-      placed: await isRendered(second.getByRole('button', { name: 'sign at 2, 1', exact: true }).filter({ hasText: '⛔' })),
+      after: await playfield.evaluate(renderedPath),
+      trayGlyph,
+      placed: await isRendered(second.getByRole('button', { name: 'sign at 2, 1', exact: true }).filter({ hasText: signGlyph })),
       coin: await isRendered(second.getByRole('img', { name: 'Robot target: coin', exact: true }).filter({ hasText: '🪙' })),
     }
 

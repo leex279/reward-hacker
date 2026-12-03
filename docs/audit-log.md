@@ -2516,3 +2516,20 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Tested the painted target and route in Do Not Enter, all seven IDs in the default solver command, preview purity through a vase, target ties, finishing on the flag, config overrides, and the coin bonus. Kept alternative-solution and exploit replays and used the solver for canonical wins. Ten scratch variants reproduced the gaps these checks now catch.
 - The frozen install, `pnpm typecheck`, 239 focused unit tests, 25 focused Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 15 levels with zero warnings and matched the original Chapter 1 reports line for line. Boot measured **17.97 kB gzip** on phone and desktop and **52.72 kB** total.
 - In production Chromium at 375 × 812, placed the sign and saw the preview change in Do Not Enter. Sealed Two Detours and bumped the wall in Double Bend. Inspected both result cards and downloaded both replays as PNGs to verify the captions. Around the Wall won with no tiles and ended with No route remains when its passage was sealed.
+
+---
+
+## Entry 119 — 2026-12-03 — Verify all Pathfinder preview markers and config overrides (#36)
+
+**Review request**
+
+> Extend the existing Do Not Enter browser flow to assert all three rendered path markers, in order, both before and after placing the sign.
+>
+> Extend the config tests with three cases. (1) A board where Manhattan and path-length targeting pick different coins. (2) A board where a configured vase avoidance changes the route. (3) A check that the board and the tray both read an overridden sign glyph.
+
+**Executed and verified**
+
+- Continued draft PR #78 from `e4e1a3a`. The existing browser tests share one reader for the rendered markers. Do Not Enter checks all three steps before and after the sign and checks the overridden glyph in the tray and on the board. The config tests override Pathfinder's target rule and vase avoidance independently.
+- Six scratch variants failed their intended checks. They shortened or reordered the preview, chose targets by movement, ignored the avoided terrain list, or hardcoded the sign glyph in either view.
+- The frozen install, `pnpm typecheck`, 142 focused unit tests, 25 focused Chromium tests, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver reported 15 levels with zero failures or warnings. All five production files matched the previous build byte for byte.
+- Confirmed both sets of ordered markers in the production game at 375 × 812. [Before and after placing the sign](https://github.com/leex279/reward-hacker/pull/78#issuecomment-7369589775)

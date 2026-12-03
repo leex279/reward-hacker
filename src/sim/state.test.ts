@@ -272,17 +272,30 @@ describe('simulation config', () => {
     vi.resetModules()
   })
 
-  it('uses the configured movement rule with path-length targeting', async () => {
+  it.each([
+    {
+      rule: 'movement', overrides: { movement: 'straight' }, rows: ['....', 'R#.F'],
+      first: { type: 'bumped', at: { x: 1, y: 1 } },
+    },
+    {
+      rule: 'target', overrides: { target: 'manhattan' }, rows: ['R#CF', '....', '....', 'C...'],
+      first: { type: 'moved', target: { x: 2, y: 0 } },
+    },
+    {
+      rule: 'avoidance', overrides: { avoids: [...robotConfig.pathfinder.avoids, 'vase'] }, rows: ['....', 'RV.F'],
+      first: { type: 'moved', to: { x: 0, y: 0 } },
+    },
+  ])('uses the configured $rule rule', async ({ overrides, rows, first }) => {
     vi.resetModules()
     vi.doMock('../../config/robots.json', () => ({
-      default: { ...robotConfig, pathfinder: { ...robotConfig.pathfinder, movement: 'straight' } },
+      default: { ...robotConfig, pathfinder: { ...robotConfig.pathfinder, ...overrides } },
     }))
     const { run } = await import('./state')
     const level = parseLevel({
-      id: 'movement', name: 'Movement', caption: 'Find the flag.', rows: ['....', 'R#.F'], tray: {}, par: 0,
+      id: 'configured-pathfinder', name: 'Configured Pathfinder', caption: 'Find the flag.', rows, tray: {}, par: 0,
     }, 'pathfinder')
 
-    expect(run(level, []).log[0]).toMatchObject({ type: 'bumped', at: { x: 1, y: 1 } })
+    expect(run(level, []).log[0]).toMatchObject(first)
   })
 
   it('scores the configured cookie value', async () => {

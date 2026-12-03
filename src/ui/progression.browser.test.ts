@@ -66,7 +66,13 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   expect(unlockedAfterClear).toBe(true)
   expect(unlockedAfterReload).toBe(true)
   expect(openedChapter2).toBe(chapter2[0].caption)
-  expect(signPreview).toEqual({ before: [[1, 1]], after: [[0, 0]], placed: true, coin: true })
+  expect(signPreview).toEqual({
+    before: [[1, 1], [2, 1], [3, 1]],
+    after: [[0, 0], [1, 0], [2, 0]],
+    trayGlyph: true,
+    placed: true,
+    coin: true,
+  })
   expect(sealedOutcome).toBe('No route remains')
 })
 
