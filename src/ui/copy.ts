@@ -20,8 +20,9 @@ type Copy = {
   chapterCleared: string
   locked: string
   stars: string
+  starTotal: Record<'text' | 'label', string>
   bonus: string
-  skins: Record<'label' | 'cost' | 'locked', string>
+  skins: Record<'label' | 'cost' | 'locked', string> & { next: CountCopy }
 }
 
 export const copy: Copy = data satisfies Copy
@@ -36,6 +37,22 @@ export function damageLine(damage: number): string {
 
 export function bonusLine(caption: string): string {
   return copy.bonus.replace('{caption}', () => caption)
+}
+
+export function lockLine(chapterNumber: number): string {
+  return copy.locked.replace('{n}', String(chapterNumber))
+}
+
+export function starTotalLine(total: number, max: number): string {
+  return copy.starTotal.text.replace('{n}', String(total)).replace('{max}', String(max))
+}
+
+export function starTotalLabel(total: number, max: number): string {
+  return copy.starTotal.label.replace('{n}', String(total)).replace('{max}', String(max))
+}
+
+export function skinProgressLine(remaining: number, name: string): string {
+  return countText(copy.skins.next, remaining).replace('{name}', () => name)
 }
 
 function outcomeCopyKey({ events }: SimState, outcome: Outcome): OutcomeCopyKey {

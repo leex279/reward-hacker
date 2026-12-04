@@ -177,6 +177,9 @@ export async function chooseRobotSkin(context: BrowserCommandContext, mark: stri
     const costVisible = await ghost.getByText(/\b30\b/).evaluate((cost) =>
       cost.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
     )
+    const starTotal = await game.locator('#star-total').and(game.getByRole('img')).textContent()
+    const skinProgress = await game.locator('#skin-progress:visible').textContent()
+    const ghostPreview = await ghost.locator('.sprite').isVisible()
 
     const classic = choices.and(game.getByRole('button', { name: 'Classic', exact: true }))
     await game.emulateMedia({ forcedColors: 'active' })
@@ -205,11 +208,14 @@ export async function chooseRobotSkin(context: BrowserCommandContext, mark: stri
       style: `.robot-icon { background-image: url("${mark}"), ${bodyLayer} !important }`,
     })
     const paintedAlien = played.equals(await capture(`url("${body}")`)) && !played.equals(await capture('none'))
-    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien }
+    return {
+      enabled, locked, costVisible, starTotal, skinProgress, ghostPreview,
+      selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien,
+    }
   })
 }
 
-export async function playChapterProgression(context: BrowserCommandContext) {
+export async function playChapterProgression(context: BrowserCommandContext, expectedLockReason: string) {
   return inGame(context, async (phone, app) => {
     const level = {
       id: 'ch2-01', name: 'Pathfinder test level', caption: 'Find the flag, Pathfinder.',
@@ -238,7 +244,7 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     const pickerStatus = async () => ({
       chapter1Badge: await hasBadge('ch1'),
       chapter2Badge: await hasBadge('ch2'),
-      locked: await nextChapter.getByText(copy.locked, { exact: true }).isVisible(),
+      locked: await nextChapter.getByText(expectedLockReason, { exact: true }).isVisible(),
       disabled: await nextLevel.isDisabled(),
     })
 
@@ -300,7 +306,9 @@ export async function playChapterProgression(context: BrowserCommandContext) {
   }, { width: 320, height: 568 })
 }
 
-export async function playInTwoTabs(context: BrowserCommandContext, laterWins: SaveData['stars'], expectedStars: string) {
+export async function playInTwoTabs(
+  context: BrowserCommandContext, laterWins: SaveData['stars'], expectedStars: string, expectedLockReason: string,
+) {
   const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
   const starsInDescription = new RegExp(`\\b${expectedStars}\\b`)
   const checkResultStars = async (page: Page) => {
@@ -339,7 +347,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await checkResultStars(first)
     const twoWinPicker = await tapLevels(first, '#result-levels')
     const lockedBeforeClear = await chapter2Start(first).isDisabled() &&
-      await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
+      await isRendered(chapterGroup(first, 'ch2').getByText(expectedLockReason, { exact: true }))
     const twoWinSave = await browserSave(first) as SaveData
     // Seed the later wins so the other tab's pending Detour is the clearing solve.
     await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
@@ -466,8 +474,8 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
 declare module 'vitest/browser' {
   interface BrowserCommands {
     chooseRobotSkin(mark: string, body: string): ReturnType<typeof chooseRobotSkin>
-    playChapterProgression(): ReturnType<typeof playChapterProgression>
-    playInTwoTabs(laterWins: SaveData['stars'], expectedStars: string): ReturnType<typeof playInTwoTabs>
+    playChapterProgression(expectedLockReason: string): ReturnType<typeof playChapterProgression>
+    playInTwoTabs(laterWins: SaveData['stars'], expectedStars: string, expectedLockReason: string): ReturnType<typeof playInTwoTabs>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>
     recoverAfterWriteFailure(failure: WriteFailure): ReturnType<typeof recoverAfterWriteFailure>
   }

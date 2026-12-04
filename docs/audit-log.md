@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, Levels with chapter lock reasons and campaign star totals, cosmetic robot skins with unlock progress and dimmed previews, best stars and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2735,3 +2735,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Main now declares bonus objectives for Detour and Shiny. The existing Detour cleanup test failed on the automatic merge because its objective was visible. The test now opens Right Angle through Levels and verifies that the preceding objective is hidden and cleared. It caught stale text in a scratch regression probe.
 - The merged 320 × 568 walkthrough failed on Shiny's solved result. Focusing Next level scrolled 145 px and moved the objective above the viewport. The result now scrolls the focused action only as far as needed. In the production build, Shiny scrolled 64 px and kept its objective and Next level in view. Captured the [Shiny result](screenshots/73-shiny-result.png).
 - Passed 144 focused Node tests and all 27 focused Chromium tests, including the Chapter 1 touch walkthrough and cross-tab progression. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.52 kB gzip**.
+
+---
+
+## Entry 132 — 2026-12-04 — Show progression on Levels (#94)
+
+**Prompt**
+
+> Locked chapters say why: "Clear Chapter N to unlock".
+>
+> A total star count near the top, e.g. "★ 23 / 60".
+>
+> The skin picker shows progress to the next unlock, e.g. "7 more stars", and a preview of each locked skin (dimmed).
+
+**Executed and verified**
+
+- Built from `0f7714c`. Levels reads the chapter gate and skin thresholds from progression code and formats the three messages from `config/copy.json`. The total has an accessible name, and disabled skin buttons show their dimmed sprites.
+- Ran a frozen pnpm install and installed Chromium's headless shell in scratch. `pnpm test --project unit` passed 99 tests across six affected files. `pnpm test --project browser` passed 27 tests across five affected files, including the locked chapter and 15-star picker flows.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.81 kB gzip** on phone and desktop, and the total build occupied **64.14 kB**.
+- Played Hello World in the production build at 375 × 812. Levels updated from zero to three stars and showed both chapter lock reasons on one line. A 23-star save at 320 × 568 showed seven more stars for Ghost and a dimmed Ghost preview. Improving Around the Wall from one to two stars brought the total to 30, enabled Ghost, and hid the progress line. Captured the [locked chapter and star total](screenshots/94-levels-locked.png) and the [skin picker](screenshots/94-levels-skin-progress.png).

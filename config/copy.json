@@ -49,8 +49,14 @@
     }
   },
   "chapterCleared": "Chapter cleared",
-  "locked": "Locked",
+  "locked": "Clear Chapter {n} to unlock",
   "stars": "{n} of 3 stars",
+  "starTotal": { "text": "★ {n} / {max}", "label": "{n} of {max} stars" },
   "bonus": "Bonus: {caption}",
-  "skins": { "label": "Robot look", "cost": "{n} stars", "locked": "Locked, {n} stars" }
+  "skins": {
+    "label": "Robot look",
+    "cost": "{n} stars",
+    "locked": "Locked, {n} stars",
+    "next": { "one": "1 more star for {name}", "many": "{n} more stars for {name}" }
+  }
 }

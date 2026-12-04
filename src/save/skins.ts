@@ -19,6 +19,10 @@ export function unlockedSkins(total: number) {
   return skins.filter(({ requiredStars }) => total >= requiredStars)
 }
 
+export function nextSkin(total: number) {
+  return skins.find(({ requiredStars }) => total < requiredStars)
+}
+
 export function activeSkin(save: SaveData) {
   return unlockedSkins(totalStars(save.stars)).find(({ id }) => id === save.settings.skin) ?? defaultSkin
 }

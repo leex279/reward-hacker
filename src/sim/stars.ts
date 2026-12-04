@@ -1,6 +1,7 @@
 import type { Bonus, Level, Placement } from './level'
 import { run, type SimEvent, type SimState } from './state'
 
+export const MAX_STARS = 3
 export type StarResult = { solved: boolean; par: boolean; bonus: boolean; stars: 0 | 1 | 2 | 3 }
 
 function meetsBonus(kind: Bonus['kind'], state: SimState, log: readonly SimEvent[]): boolean {

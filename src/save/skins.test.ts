@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { emptySave } from './save'
-import { activeSkin, totalStars, unlockedSkins } from './skins'
+import { activeSkin, nextSkin, totalStars, unlockedSkins } from './skins'
 
 it.each([
   [0, ['classic']],
@@ -10,6 +10,19 @@ it.each([
   [30, ['classic', 'alien', 'ghost']],
 ])('offers the right skins at %i stars', (total, ids) => {
   expect(unlockedSkins(total).map(({ id }) => id)).toEqual(ids)
+})
+
+it.each([
+  [0, 'alien', 15],
+  [8, 'alien', 7],
+  [15, 'ghost', 15],
+  [29, 'ghost', 1],
+  [30, undefined, undefined],
+  [60, undefined, undefined],
+] as const)('reports the next skin and remaining stars at %i stars', (total, id, remaining) => {
+  const skin = nextSkin(total)
+  expect(skin?.id).toBe(id)
+  expect(skin && skin.requiredStars - total).toBe(remaining)
 })
 
 it('counts saved stars across levels before resolving the chosen skin', () => {

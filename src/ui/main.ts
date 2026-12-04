@@ -2,22 +2,24 @@ import { portal } from '../portal/portal'
 import { createBoard, tileGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { paintSprite } from '../render/sprites'
-import { isCleared, isSolved, isUnlocked } from '../save/progress'
+import { isCleared, isSolved, lockingChapter } from '../save/progress'
 import { loadSave, openStore } from '../save/save'
-import { activeSkin, skins, totalStars, unlockedSkins } from '../save/skins'
+import { activeSkin, nextSkin, skins, totalStars, unlockedSkins } from '../save/skins'
 import { placementError, type Level } from '../sim/level'
 import { chapters, levels } from '../sim/levels'
-import type { StarResult } from '../sim/stars'
+import { MAX_STARS, type StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { bonusLine, copy, damageLine, outcomeLine } from './copy'
+import { bonusLine, copy, damageLine, lockLine, outcomeLine, skinProgressLine, starTotalLabel, starTotalLine } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
 
 const levelsPanel = document.getElementById('levels')!
+const starTotal = document.getElementById('star-total')!
 const chapterList = document.getElementById('chapter-list')!
 const skinPicker = document.getElementById('skins')!
+const skinProgress = document.getElementById('skin-progress')!
 const gamePanel = document.getElementById('game')!
 const caption = document.getElementById('caption')!
 const bonus = document.getElementById('bonus')!
@@ -175,19 +177,25 @@ function center(element: HTMLElement): string {
 }
 
 function renderStars(element: HTMLElement, stars: StarResult['stars']): void {
-  element.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars)
+  element.textContent = '★'.repeat(stars) + '☆'.repeat(MAX_STARS - stars)
   element.setAttribute('aria-label', copy.stars.replace('{n}', String(stars)))
 }
 
 function renderLevels(): void {
   const current = progressIndex()
   const { stars: best } = save.data
+  const total = totalStars(best)
+  const max = levels.length * MAX_STARS
+  starTotal.textContent = starTotalLine(total, max)
+  starTotal.setAttribute('aria-label', starTotalLabel(total, max))
+
   for (const [index, { chapter, section, badge, entries, note }] of chapterEntries.entries()) {
-    const unlocked = isUnlocked(chapters, index, best)
+    const lockedBy = lockingChapter(chapters, index, best)
+    const unlocked = lockedBy === undefined
     section.toggleAttribute('data-locked', !unlocked)
     badge.hidden = !isCleared(chapter, best)
     const noteText = entries.length === 0 ? copy.chapters[chapter.id].teaser ?? '' : ''
-    note.textContent = unlocked ? noteText : copy.locked
+    note.textContent = unlocked ? noteText : lockLine(lockedBy + 1)
     note.hidden = note.textContent === ''
     for (const { button, stars, level, levelIndex } of entries) {
       button.disabled = !unlocked
@@ -195,7 +203,8 @@ function renderLevels(): void {
       renderStars(stars, best[level.id] ?? 0)
     }
   }
-  const available = unlockedSkins(totalStars(save.data.stars))
+
+  const available = unlockedSkins(total)
   const active = activeSkin(save.data)
   for (const { button, cost, lockedLabel, skin } of skinEntries) {
     const locked = !available.includes(skin)
@@ -204,6 +213,9 @@ function renderLevels(): void {
     button.setAttribute('aria-label', locked ? lockedLabel : skin.name)
     cost.hidden = !locked
   }
+  const next = nextSkin(total)
+  skinProgress.textContent = next === undefined ? '' : skinProgressLine(next.requiredStars - total, next.name)
+  skinProgress.hidden = next === undefined
 }
 
 function clearedChapterIndex(): number | undefined {

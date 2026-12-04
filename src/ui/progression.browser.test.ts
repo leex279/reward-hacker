@@ -3,10 +3,12 @@ import { commands } from 'vitest/browser'
 import { spriteUrl } from '../render/sprites'
 import { loadSave, openStore } from '../save/save'
 import { chapter1, chapter2, levels } from '../sim/levels'
-import { copy } from './copy'
+import { MAX_STARS } from '../sim/stars'
+import { copy, lockLine, skinProgressLine, starTotalLine } from './copy'
 import { deleteSaveDatabase } from './progression.browser-fixture'
 
 const helloWorld = { 'ch1-01': 3 }
+const chapter2LockReason = lockLine(1)
 
 function saved(current: string, stars: Record<string, number>, settings = {}) {
   return { version: 1, progress: { current }, stars, settings }
@@ -16,17 +18,20 @@ function pickerStars(...opening: string[]): string[] {
   return levels.map((_, index) => opening[index] ?? '☆☆☆')
 }
 
-it('marks the 15-star skin in forced colors and reloads it from native IndexedDB alone', async () => {
+it('shows skin progress at 15 stars and restores the forced-colors selection from IndexedDB alone', async () => {
   const { stored, ...picker } = await commands.chooseRobotSkin(spriteUrl('version-greedy'), spriteUrl('robot-alien'))
   expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
   expect(picker).toEqual({
     enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, paintedAlien: true,
+    starTotal: starTotalLine(15, levels.length * MAX_STARS),
+    skinProgress: skinProgressLine(15, 'Ghost'),
+    ghostPreview: true,
   })
 })
 
 it('locks a playable chapter until the previous chapter is solved', { timeout: 10_000 }, async () => {
   const { nextFromShiny, groups, locked, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge } =
-    await commands.playChapterProgression()
+    await commands.playChapterProgression(chapter2LockReason)
   expect(nextFromShiny).toBe(false)
   expect(groups).toEqual([
     { buttons: chapter1.slice(0, 3).map(({ name }) => expect.stringContaining(name)), titleMatches: 1 },
@@ -48,7 +53,7 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   const {
     firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
     twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
-  } = await commands.playInTwoTabs(laterWins, '3 of 3 stars')
+  } = await commands.playInTwoTabs(laterWins, '3 of 3 stars', chapter2LockReason)
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: 1, modal: false })
   expect(reloaded).toEqual(firstArrival)

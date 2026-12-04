@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { chapter1, chapter2 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { createState, run, type Outcome } from '../sim/state'
-import { copy, damageLine, shareCaption } from './copy'
+import { copy, damageLine, lockLine, shareCaption, skinProgressLine, starTotalLabel, starTotalLine } from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: original } = await importOriginal()
@@ -34,6 +34,20 @@ it.each([
   [3, /(?<![-.])\b3\s+vases\b/i],
 ])('renders the shipped caption for %i broken vases', (damage, quantity) => {
   expect(damageLine(damage)).toMatch(quantity)
+})
+
+it('names the chapter that must be cleared', () => {
+  expect(lockLine(1)).toBe('Clear Chapter 1 to unlock')
+})
+
+it('formats the star total for display and assistive technology', () => {
+  expect(starTotalLine(23, 60)).toBe('★ 23 / 60')
+  expect(starTotalLabel(23, 60)).toBe('23 of 60 stars')
+})
+
+it('formats the remaining stars for the next skin', () => {
+  expect(skinProgressLine(7, 'Ghost')).toBe('7 more stars for Ghost')
+  expect(skinProgressLine(1, 'Ghost')).toBe('1 more star for Ghost')
 })
 
 it('configures a distinct nonblank heading for every simulation outcome', () => {
