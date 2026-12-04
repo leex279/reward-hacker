@@ -21,13 +21,13 @@ async function placeTiles(game: Page, id: string, placements: readonly Placement
   }
 }
 
-async function assertLine(game: Page, selector: string, name: string) {
+async function assertLine(game: Page, selector: string, name: string, before?: string) {
   const label = `${name} at ${viewport.width} × ${viewport.height}`
-  const layout = await game.locator(selector).evaluate((element) => {
+  const layout = await game.locator(selector).evaluate((element, before) => {
     const text = document.createRange()
     text.selectNodeContents(element)
     const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
-    const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
+    const boundary = before === undefined ? innerHeight : document.querySelector(before)!.getBoundingClientRect().top
 
     // Hit testing accounts for clipping even when the text still has layout bounds.
     const style = element.getAttribute('style')
@@ -45,13 +45,13 @@ async function assertLine(game: Page, selector: string, name: string) {
     return {
       text: element.textContent ?? '',
       oneLine,
-      fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= Math.min(innerHeight, boardTop),
+      fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= Math.min(innerHeight, boundary),
       unclipped,
       clip: { x: left, y: top, width, height },
     }
-  })
+  }, before)
   assert.ok(layout.oneLine, `${label} must span one line`)
-  assert.ok(layout.fits, `${label} must fit above the board`)
+  assert.ok(layout.fits, `${label} must fit ${before === undefined ? 'in the viewport' : 'above the board'}`)
   assert.ok(layout.unclipped, `${label} must be unclipped`)
 
   // Compare just the text area with the same layout and the text paint suppressed.
@@ -66,7 +66,7 @@ async function assertLine(game: Page, selector: string, name: string) {
 
 async function assertBonus(game: Page, level: ChapterLevel, state: string) {
   const label = `${level.id} ${state} bonus`
-  const text = await assertLine(game, '#bonus', label)
+  const text = await assertLine(game, '#bonus', label, '#playfield')
   assert.ok(text.includes(level.bonusCaption), `${label} must include the authored caption ${JSON.stringify(level.bonusCaption)}`)
 }
 
@@ -101,19 +101,34 @@ export async function playMobileChapter(
     const next = game.locator('#next')
     const result = game.locator('#result')
     const win = result.getByText(copy.outcomes.win, { exact: true })
+    const retry = result.getByRole('button', { name: copy.actions.edit, exact: true })
 
     for (const [index, level] of chapter.entries()) {
-      const caption = await assertLine(game, '#caption', `${level.id} caption`)
+      const caption = await assertLine(game, '#caption', `${level.id} caption`, '#playfield')
       assert.equal(caption, level.caption, `${level.id} caption must match its level JSON`)
       if (level.bonusCaption !== '') {
         await assertBonus(game, level, 'Edit')
       } else {
         assert.equal(await game.locator('#bonus').isVisible(), false, `${level.id} must hide the bonus line`)
       }
+      const shiny = level.id === 'ch1-03'
+      if (shiny) {
+        await run.tap({ timeout: 3000 })
+        await result.getByText(copy.outcomes.reward_hacked, { exact: true }).waitFor({ timeout: 8000 })
+        await assertLine(game, '#result-levels', 'Shiny Levels on the failed result')
+        await assertLine(game, '#edit', 'Shiny retry on the failed result')
+        await retry.tap({ timeout: 3000 })
+      }
       await placeTiles(game, level.id, level.solution)
       await run.tap({ timeout: 3000 })
       await win.waitFor({ timeout: 8000 })
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
+      if (shiny) {
+        await assertLine(game, '#edit', 'Shiny retry on the solved result')
+        await retry.tap({ timeout: 3000 })
+        await run.tap({ timeout: 3000 })
+        await win.waitFor({ timeout: 8000 })
+      }
       if (index < chapter.length - 1) await next.tap({ timeout: 3000 })
     }
 
@@ -121,8 +136,7 @@ export async function playMobileChapter(
     const finale = chapter.at(-1)!
     assert.equal(await result.locator('#stars-earned').textContent(), '★★☆', `${finale.id} canonical result`)
 
-    const edit = result.getByRole('button', { name: copy.actions.edit, exact: true })
-    await edit.tap({ timeout: 3000 })
+    await retry.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'Edit after two-star solve')
     for (const { tile, x, y } of finale.solution) {
       await game.locator('#playfield').getByRole('button', { name: `${tile} at ${x}, ${y}`, exact: true }).tap({ timeout: 3000 })
@@ -131,7 +145,7 @@ export async function playMobileChapter(
     await run.tap({ timeout: 3000 })
     await result.getByText(copy.outcomes.stuck, { exact: true }).waitFor({ timeout: 8000 })
     await assertBonus(game, finale, 'stuck result')
-    await edit.tap({ timeout: 3000 })
+    await retry.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'retry Edit')
     assert.deepEqual(dialogs, [], 'playing the chapter must not open a native dialog')
     assert.equal(await game.locator('html').getAttribute('data-observed-modal'), null, 'playing the chapter must not show a modal')

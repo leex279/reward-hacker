@@ -262,6 +262,10 @@ body {
   cursor: pointer;
 }
 
+.result-actions .action {
+  padding-inline: 8px;
+}
+
 .action.primary {
   border-color: #3730a3;
   background: #3730a3;

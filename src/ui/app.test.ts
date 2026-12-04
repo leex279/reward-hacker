@@ -23,6 +23,7 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
         infinite_loop: 'Ticks expired',
       },
       damage: { one: oneVaseCaption, many: 'Glass vases lost ×{n}' },
+      actions: { ...original.actions, edit: 'Return to tiles' },
     },
   }
 })
@@ -231,7 +232,9 @@ async function openLevels(app: TestDocument, button = 'result-levels'): Promise<
 
 function visibleResult(app: TestDocument, hasNext = false): string {
   expect(app.getElementById('result').hidden).toBe(false)
-  expect(app.getElementById('edit').hidden).toBe(false)
+  const retry = app.getElementById('edit')
+  expect(retry.hidden).toBe(false)
+  expect(retry.textContent).toBe(copy.actions.edit)
   expect(app.getElementById('next').hidden).toBe(!hasNext)
   return app.getElementById('outcome').textContent
 }

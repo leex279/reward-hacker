@@ -2834,3 +2834,23 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Used an isolated Windows scratch copy for the frozen pnpm install and Playwright Chromium setup. Focused `pnpm test` runs passed 63 Node tests and 27 Chromium tests. Existing role queries use the configured name.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero warnings. Boot measured **20.52 kB gzip** on both viewports.
 - Played Shiny to a loss and a solve in the production build at 375 × 812 and 320 × 568. **Try again** fit on one line and reopened tile placement with the cookie kept after both outcomes. The loss focused **Try again** and the solve focused **Next level**. Captured the failed result at 375 × 812 and the solved result at both sizes for the PR comment.
+
+---
+
+## Entry 138 — 2026-12-04 — Keep result actions in view on small phones (#89)
+
+**Review request**
+
+> Keep the Levels button visible when the failed result opens at 320 × 568 (Shiny, no tiles).
+>
+> Add a test that the open result card displays the configured label.
+>
+> Extend the existing 320 × 568 walkthrough to measure the retry button's rendered text before tapping it, after both a solve and a loss.
+
+**Executed and verified**
+
+- Continued draft PR #97 from `3a22bc7`. Merged main at `5910555` and preserved both audit histories.
+- Set result button inline padding to 8 px. On Shiny's no-tile failure at 320 × 568, Levels moved from y=576 to y=524 and opened the picker on a direct touch at its on-screen position.
+- The app test rejected hardcoded visible text paired with the configured accessible name. The touch walkthrough rejected the original off-screen Levels button and a wrapped retry label in each outcome.
+- Used a frozen pnpm install and an isolated Chromium profile in scratch. Passed 63 focused Node tests and 38 Chromium tests. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.69 kB gzip**.
+- Played the production build at 320 × 568 and 375 × 812. **Try again** fit on one line and kept placed tiles after a failure and a solve. Captured Shiny's failed result at 320 × 568 and the solved result at both sizes for the [PR comment](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7421826931).
