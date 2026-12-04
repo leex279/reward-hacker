@@ -1,16 +1,14 @@
 import { expect, vi } from 'vitest'
-import type { Placement } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { prepareReplay } from './replay'
 
 export const detour = chapter1[1]
-export const detourHack = [{ tile: 'cookie', x: 3, y: 0 }] as const satisfies readonly Placement[]
 
 export async function downloadReplay(format: 'webm' | 'png'): Promise<File> {
   const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {}).mockClear()
   const createUrl = vi.spyOn(URL, 'createObjectURL').mockClear()
 
-  const share = await prepareReplay(detour, detourHack)
+  const share = await prepareReplay(detour, [{ tile: 'cookie', x: 3, y: 0 }])
   await share()
 
   expect(download).toHaveBeenCalledTimes(1)

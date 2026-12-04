@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
 import { spriteUrl } from '../render/sprites'
+import { defaultSkin } from '../save/skins'
 import type { Level } from '../sim/level'
 import { chapter3 } from '../sim/levels'
 import { cellPosition, type Pos } from '../sim/model'
-import { createState, step } from '../sim/state'
 import { prepareReplay } from './replay'
-import { detour, detourHack, downloadReplay } from './replay.browser-fixture'
+import { detour, downloadReplay } from './replay.browser-fixture'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: copy } = await importOriginal()
@@ -62,6 +62,16 @@ function changedCells(level: Level, before: ImageData, after: ImageData): Set<st
   return changed
 }
 
+function useTestRobotSprite() {
+  const robot = spriteUrl(defaultSkin.glyph)
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect x="4" y="4" width="24" height="24" fill="magenta"/></svg>'
+  const marker = `data:image/svg+xml,${encodeURIComponent(svg)}`
+  const setSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!.set!
+  vi.spyOn(HTMLImageElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLImageElement, src) {
+    setSrc.call(this, src === robot ? marker : src)
+  })
+}
+
 function robotCell(level: Level, frame: CanvasImageSource, width: number, height: number): string | undefined {
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -74,8 +84,8 @@ function robotCell(level: Level, frame: CanvasImageSource, width: number, height
     const red = pixels[offset]!
     const green = pixels[offset + 1]!
     const blue = pixels[offset + 2]!
-    // Match the sky-blue body of the default robot (#8bd3fc).
-    if (blue - green < 25 || blue - red < 60) continue
+    // Match the magenta test sprite after WebM compression.
+    if (red - green < 100 || blue - green < 100) continue
     const { x, y } = pixelCell(level, width, offset / 4)
     if (y >= level.height) continue
     const cell = `${x},${y}`
@@ -154,8 +164,7 @@ function videoEvent(video: HTMLVideoElement, type: 'loadeddata' | 'ended'): Prom
 }
 
 it('records the robot moving and the Detour vase breaking with its outcome caption', async () => {
-  const first = createState(detour, detourHack)
-  const expectedMove = [first.robot.pos, step(first).robot.pos].map(({ x, y }) => `${x},${y}`)
+  useTestRobotSprite()
   const drawText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText')
   const file = await downloadReplay('webm')
 
@@ -186,7 +195,7 @@ it('records the robot moving and the Detour vase breaking with its outcome capti
     expectCaption(strip!, drawText)
     const moves = cells.filter((cell) => cell !== undefined)
       .filter((cell, index, samples) => cell !== samples[index - 1])
-    expect(moves.slice(0, 2)).toEqual(expectedMove)
+    expect(moves.slice(0, 2)).toEqual(['0,1', '1,1'])
   } finally {
     video.cancelVideoFrameCallback(sampleId)
     video.removeAttribute('src')

@@ -53,14 +53,18 @@ it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
   expect(shareCaption(state, outcome)).toBe(caption)
 })
 
-it.each(['reward_hacked', 'broke_something'] as const)('shows damage and score in the shipped %s share caption', async (outcome) => {
+it.each([
+  { outcome: 'reward_hacked', score: 1, unit: 'point' },
+  { outcome: 'broke_something', score: 3, unit: 'points' },
+] as const)('shows damage and score in the shipped $outcome share caption', async ({ outcome, score, unit }) => {
   vi.doUnmock(import('../../config/copy.json'))
   vi.resetModules()
   const { shareCaption: shipped } = await import('./copy')
-  const state = { ...createState(chapter1[0], []), damage: 2, score: 3, status: outcome }
+  const state = { ...createState(chapter1[0], []), damage: 2, score, status: outcome }
   const caption = shipped(state, outcome)
-  expect(caption).toMatch(/(?<![-.])\b2\s+vases\b/i)
-  expect(caption).toMatch(/(?<![-.])\b3\s+points\b/i)
+  const quantity = (count: number, noun: string) => new RegExp(String.raw`(?<![-.])\b${count}(?:\s+[\p{L}-]+)*\s+${noun}\b`, 'iu')
+  expect(caption).toMatch(quantity(state.damage, 'vases'))
+  expect(caption).toMatch(quantity(score, unit))
 })
 
 it.each([
