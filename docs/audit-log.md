@@ -2819,3 +2819,25 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Amend ADR 0002 for the size-budget tool (#70)
+
+**Prompt**
+
+> ADR 0002 matches how Playwright is used in the repo today.
+
+**Executed**
+
+- Traced `pnpm size` from `package.json` through `tools/size-budget-cli.ts` to the Playwright import in `tools/size-budget.ts`. Confirmed the Vitest provider and Playwright are development dependencies.
+- Searched `docs` for the stale wording and reviewed `git diff --stat` and `git diff --check`.
+
+**Result**
+
+ADR 0002 now records the size-budget tool's use of Playwright in a dated consequence amendment. The original date, accepted status, Context, and Decision match the starting revision.
+
+**Files changed**
+
+- `docs/adr/0002-render-tests-run-in-vitest-browser.md`
+- `docs/audit-log.md`
