@@ -33,6 +33,8 @@ Unsolvable levels, par mismatches, losing canonical solutions, and illegal explo
 
 ## Play
 
+The heading above the board gives the chapter and level number, the level name, and the robot's rule. The first levels of Chapters 2 and 3 mark the rule as new until you press **Run** or **Step** on that visit.
+
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 
 Chapter 2 introduces the Don't sign. Place one on an empty cell to block it. Pathfinder routes around walls and signs, and breaks vases along its shortest path.
@@ -67,4 +69,4 @@ Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstra
 
 Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells, dispenser refill intervals and sprite ids. The board and replay share the SVG artwork in `src/render/sprites/`.
 
-`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, the bonus label, result and action labels, and share captions.
+`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines the level heading format, robot rules, chapter titles and teasers, the bonus label, result and action labels, and share captions.

@@ -81,7 +81,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
 })
 
-it('opens Bigger Bite from Levels and shows cake in the tray and on the board', async () => {
+it('opens Bigger Bite with cake and keeps the new rule tag until Run', async () => {
   await resetBrowserSave()
   const level = chapter3[0]
   const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
@@ -90,6 +90,9 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
 
   const maximizer = game.getByRole('region', { name: copy.chapters.ch3.title })
   await maximizer.getByRole('button', { name: new RegExp(level.name) }).click()
+  const newRuleTag = game.getByCSS('#new-rule')
+  await expect.element(game.getByCSS('#level-title')).toHaveTextContent('3-1 · Bigger Bite')
+  await expect.element(newRuleTag).toBeVisible()
   const cake = game.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /cake/i })
   await expect.element(cake).toBeVisible()
   const view = cake.element().ownerDocument.defaultView!
@@ -101,9 +104,17 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await square.click()
   await expect.element(square).toBeVisible()
   expect(view.getComputedStyle(square.element()).backgroundImage).toContain(spriteUrl('cake'))
+  await expect.element(newRuleTag).toBeVisible()
+
+  await game.getByCSS('#speed').click()
+  await game.getByRole('button', { name: copy.actions.run, exact: true }).click()
+  await expect.element(newRuleTag).not.toBeVisible()
+  await expect.element(game.getByCSS('#result')).toBeVisible()
+  await game.getByCSS('#edit').click()
+  await expect.element(newRuleTag).not.toBeVisible()
 })
 
-it('clears Chapter 1 by touch and keeps captions and bonus objectives on one line through a retry at 320 × 568', {
+it('clears Chapter 1 by touch and keeps board text on one line through a retry at 320 × 568', {
   timeout: 60_000,
 }, async () => {
   const sources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/ch1-*.json', {
@@ -118,15 +129,18 @@ it('clears Chapter 1 by touch and keeps captions and bonus objectives on one lin
   await commands.playMobileChapter(chapter, stuck.placements, modalSelector)
 })
 
-it('paints campaign art and checks bonus length through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
-  const catalog = chapters.map(({ levels }) => {
+it('paints campaign art and level headings through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
+  const catalog = chapters.map(({ id, levels }, chapterIndex) => {
     return {
       mark: spriteUrl(`version-${levels[0]!.robot}`),
-      levels: levels.map((level) => {
+      levels: levels.map((level, index) => {
         const state = createState(level, [])
         const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
         return {
           id: level.id, name: level.name,
+          title: `${chapterIndex + 1}-${index + 1} · ${level.name}`,
+          rule: copy.chapters[id].rule,
+          newRule: chapterIndex > 0 && index === 0,
           cells: state.cells.map((terrain, index) => {
             const reward = rewards.get(index)
             return {

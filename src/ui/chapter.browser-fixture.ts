@@ -6,7 +6,14 @@ import copy from '../../config/copy.json' with { type: 'json' }
 import type { Placement } from '../sim/level'
 
 type ChapterLevel = { id: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
-type CampaignLevel = { id: string; name: string; cells: readonly { sprite: string; badge: string }[] }
+type CampaignLevel = {
+  id: string
+  name: string
+  title: string
+  rule: string
+  newRule: boolean
+  cells: readonly { sprite: string; badge: string }[]
+}
 type CampaignChapter = { levels: readonly CampaignLevel[]; mark: string }
 
 const viewport = { width: 320, height: 568 }
@@ -22,7 +29,6 @@ async function placeTiles(game: Page, id: string, placements: readonly Placement
 }
 
 async function assertLine(game: Page, selector: string, name: string) {
-  const label = `${name} at ${viewport.width} × ${viewport.height}`
   const layout = await game.locator(selector).evaluate((element) => {
     const text = document.createRange()
     text.selectNodeContents(element)
@@ -44,12 +50,14 @@ async function assertLine(game: Page, selector: string, name: string) {
 
     return {
       text: element.textContent ?? '',
+      viewport: `${innerWidth} × ${innerHeight}`,
       oneLine,
       fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= Math.min(innerHeight, boardTop),
       unclipped,
       clip: { x: left, y: top, width, height },
     }
   })
+  const label = `${name} at ${layout.viewport}`
   assert.ok(layout.oneLine, `${label} must span one line`)
   assert.ok(layout.fits, `${label} must fit above the board`)
   assert.ok(layout.unclipped, `${label} must be unclipped`)
@@ -103,6 +111,8 @@ export async function playMobileChapter(
     const win = result.getByText(copy.outcomes.win, { exact: true })
 
     for (const [index, level] of chapter.entries()) {
+      await assertLine(game, '#level-title', `${level.id} title`)
+      await assertLine(game, '#robot-rule', `${level.id} rule`)
       const caption = await assertLine(game, '#caption', `${level.id} caption`)
       assert.equal(caption, level.caption, `${level.id} caption must match its level JSON`)
       if (level.bonusCaption !== '') {
@@ -212,13 +222,27 @@ export async function checkMobileCampaign(
     await ghost.tap()
     await ghost.and(game.locator('[aria-pressed="true"]')).waitFor()
     const bonus = game.locator('#bonus')
+    const ruleTag = game.locator('#new-rule')
     for (const { levels, mark } of chapters) {
       for (const [index, level] of levels.entries()) {
         await game.locator('.level-entry').filter({ has: game.getByText(level.name, { exact: true }) }).tap()
-        const words = (await bonus.innerText()).split(/\s+/).filter(Boolean)
-        assert.ok(words.length <= 8, `${level.id} bonus must be at most 8 words including the label`)
         await assertSprites(game, level)
         if (index === 0) await assertRobot(game, mark, skin, level.id)
+        const title = await assertLine(game, '#level-title', `${level.id} title`)
+        assert.equal(title, level.title, `${level.id} title must match the campaign order`)
+        await assertLine(game, '#robot-rule', `${level.id} rule`)
+        const rule = (await game.locator('#robot-rule').innerText()).trim()
+        assert.equal(rule, level.newRule ? `${copy.newRule} ${level.rule}` : level.rule, `${level.id} rule text`)
+        assert.ok(rule.split(/\s+/).length <= 8, `${level.id} rule must be at most 8 words including the tag`)
+        assert.equal(await ruleTag.isVisible(), level.newRule, `${level.id} New rule tag visibility`)
+        const words = (await bonus.innerText()).split(/\s+/).filter(Boolean)
+        assert.ok(words.length <= 8, `${level.id} bonus must be at most 8 words including the label`)
+        if (level.id === 'ch2-01') {
+          await game.locator('#run').tap()
+          assert.equal(await ruleTag.isVisible(), false, `${level.id} New rule tag must hide on Run`)
+          await game.locator('#edit').tap()
+          assert.equal(await ruleTag.isVisible(), false, `${level.id} New rule tag must stay hidden on Edit`)
+        }
         await game.locator('#edit-levels').tap()
       }
     }

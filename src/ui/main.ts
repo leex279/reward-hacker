@@ -10,7 +10,7 @@ import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { bonusLine, copy, damageLine, outcomeLine } from './copy'
+import { bonusLine, copy, damageLine, levelHeading, outcomeLine } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
@@ -19,6 +19,9 @@ const levelsPanel = document.getElementById('levels')!
 const chapterList = document.getElementById('chapter-list')!
 const skinPicker = document.getElementById('skins')!
 const gamePanel = document.getElementById('game')!
+const levelTitle = document.getElementById('level-title')!
+const ruleText = document.getElementById('rule-text')!
+const newRuleTag = document.getElementById('new-rule')!
 const caption = document.getElementById('caption')!
 const bonus = document.getElementById('bonus')!
 const playfield = document.getElementById('playfield')!
@@ -44,6 +47,7 @@ const muteButton = document.querySelector<HTMLButtonElement>('#mute')!
 const feedback = createFeedback()
 document.getElementById('levels-title')!.textContent = copy.levelsTitle
 document.getElementById('skin-label')!.textContent = copy.skins.label
+newRuleTag.textContent = copy.newRule
 stepButton.textContent = copy.actions.step
 stopButton.textContent = copy.actions.stop
 shareButton.textContent = copy.actions.share
@@ -140,6 +144,9 @@ function spriteSpan(id: string): HTMLSpanElement {
 }
 
 function mountLevel(level: Level) {
+  const heading = levelHeading(chapters, level)
+  levelTitle.textContent = heading.title
+  ruleText.textContent = heading.rule
   caption.textContent = level.caption
   bonus.textContent = level.bonus === undefined ? '' : bonusLine(level.bonus.caption)
   bonus.hidden = bonus.textContent === ''
@@ -166,7 +173,7 @@ function mountLevel(level: Level) {
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
   tray.hidden = trayButtons.length === 0
-  return { level, board, skin, trayButtons, handPlayed: false }
+  return { level, board, skin, trayButtons, handPlayed: false, newRule: heading.newRule }
 }
 
 function center(element: HTMLElement): string {
@@ -220,9 +227,10 @@ function renderTeaser(): void {
 }
 
 function renderApp(previous?: GameState): void {
-  const { mode, speed, placements, cursor, selected, sim, auto, outcome } = game
+  const { mode, speed, placements, cursor, selected, sim, auto, outcome, ran } = game
   levelsPanel.hidden = mode !== 'select'
   gamePanel.hidden = mode === 'select'
+  newRuleTag.hidden = !view.newRule || ran
   if (mode === 'select') renderLevels()
 
   const speedLabel = copy.actions[`speed${speed}`]

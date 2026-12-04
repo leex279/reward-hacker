@@ -31,6 +31,27 @@ body {
   gap: 12px;
 }
 
+.level-header {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+}
+
+.level-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.robot-rule {
+  margin: 0;
+  color: #334155;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
 .caption {
   margin: 0;
   text-align: center;
@@ -397,13 +418,18 @@ body {
   font-size: 1rem;
 }
 
-.chapter-badge {
+.chapter-badge,
+.rule-tag {
   padding: 2px 8px;
   border-radius: 12px;
   background: #e0e7ff;
   color: #3730a3;
   font-size: 0.75rem;
   font-weight: 650;
+}
+
+.rule-tag {
+  margin-inline-end: 6px;
 }
 
 .chapter-note,

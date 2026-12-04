@@ -42,6 +42,7 @@ describe('edit placements', () => {
       auto: false,
       speed: 1,
       fresh: true,
+      ran: false,
       cursor: chapter1[0].start,
       placements: [],
       history: [],
@@ -116,6 +117,10 @@ describe('edit placements', () => {
 })
 
 describe('game modes', () => {
+  it.each(['run', 'step'] as const)('records playback on the first %s of a visit', (type) => {
+    expect(play(initialState(chapter1), { type }).ran).toBe(true)
+  })
+
   it.each(['edit', 'running', 'paused', 'result'] as const)('toggles speed in %s without changing other state', (mode) => {
     const edit = play(
       initialState(chapter1, 1),
@@ -141,7 +146,7 @@ describe('game modes', () => {
     const stopped = play(running, { type: 'stop' })
 
     expect(running).toMatchObject({ mode: 'running', auto: true, sim: { tick: 0 } })
-    expect(stopped).toEqual(game)
+    expect(stopped).toEqual({ ...game, ran: true })
     expect(play(stopped, { type: 'tick' })).toBe(stopped)
     expect(play(stopped, { type: 'stop' })).toBe(stopped)
     expect(play(stopped, { type: 'edit' })).toBe(stopped)
@@ -189,7 +194,7 @@ describe('game modes', () => {
     })
     expect(canGoNext(chapter1, result)).toBe(false)
     expect(play(result, { type: 'next' })).toBe(result)
-    expect(play(result, { type: 'edit' })).toEqual(game)
+    expect(play(result, { type: 'edit' })).toEqual({ ...game, ran: true })
   })
 
   it('retains the winning attempt in Complete and starts the next level fresh', () => {
@@ -205,7 +210,7 @@ describe('game modes', () => {
     expect(complete).toMatchObject({
       mode: 'complete', outcome: 'win', stars: { solved: true, par: true, bonus: true, stars: 3 },
     })
-    expect(play(complete, { type: 'edit' })).toEqual(game)
+    expect(play(complete, { type: 'edit' })).toEqual({ ...game, ran: true })
     expect(canGoNext(chapter1, complete)).toBe(true)
     expect(play(complete, { type: 'next' })).toEqual({ ...initialState(chapter1, 2), speed: 2 })
   })
