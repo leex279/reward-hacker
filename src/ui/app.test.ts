@@ -75,6 +75,7 @@ class TestElement extends EventTarget {
   }
 
   focus(): void { this.document.activeElement = this }
+  scrollIntoView(): void {}
   getContext(): null { return null }
   getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 } }
   setAttribute(name: string, value: string): void { this.attributes.set(name.toLowerCase(), value) }
@@ -689,14 +690,28 @@ it.each(['levelComplete', 'chapterComplete'] as const)('keeps navigating when %s
   expect(portal[hook]).toHaveBeenCalledOnce()
 })
 
+it('clears the previous bonus on Right Angle', async () => {
+  const app = await mount()
+  const bonus = app.getElementById('bonus')
+  expect(bonus.textContent).toBeTruthy()
+
+  await openLevels(app, 'edit-levels')
+  const rightAngle = levelEntries(app).find((button) => button.children[0]?.textContent === 'Right Angle')!
+  app.spaceOn(rightAngle)
+  expect(bonus.hidden).toBe(true)
+  expect(bonus.textContent).toBe('')
+})
+
 it('scores the configured bonus and keeps the better result of a replay', async () => {
+  const bonusCaption = 'Eat every reward.'
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'replay', name: 'Replay', caption: 'Try a cookie.', rows: ['R..F'], tray: { cookie: 1 }, par: 0,
-      bonus: { kind: 'no_rewards_left', caption: 'Leave no rewards.' },
+      bonus: { kind: 'no_rewards_left', caption: bonusCaption },
     },
   }))
   const app = await mount()
+  expect(app.getElementById('bonus').textContent).toContain(bonusCaption)
   app.click('run')
   vi.runAllTimers()
   app.click('edit')
