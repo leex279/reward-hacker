@@ -60,6 +60,8 @@ body {
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
   aspect-ratio: var(--cols) / var(--rows);
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 .cell {
@@ -184,6 +186,21 @@ body {
   content: '';
 }
 
+.board-hint {
+  position: absolute;
+  z-index: 2;
+  left: var(--hint-x);
+  top: var(--hint-y);
+  translate: -50% -100%;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #172554;
+  color: #fff;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .bounce {
   --bounce: bounce var(--tick) ease-out;
 }
@@ -298,6 +315,10 @@ body {
   align-items: center;
   gap: 4px;
   touch-action: none;
+}
+
+.tray-name {
+  white-space: nowrap;
 }
 
 .sprite {
@@ -430,6 +451,12 @@ body {
 }
 
 @media (forced-colors: active) {
+  .board-hint {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
   .level-entry[aria-current='true'] {
     border-style: double;
     border-width: 4px;

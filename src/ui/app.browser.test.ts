@@ -194,7 +194,7 @@ function coordinates(cell: HTMLElement): [number, number] {
 function expectTarget(bubble: Element, tile: Element): void {
   expect(bubble).toBeVisible()
   const name = tile.getAttribute('aria-label')!.split(' at ')[0]
-  expect(bubble).toHaveAccessibleName(`Robot target: ${name}`)
+  expect(bubble).toHaveAccessibleName(`${copy.hints.target}: ${name}`)
 }
 
 async function tapAt(point: Point): Promise<void> {

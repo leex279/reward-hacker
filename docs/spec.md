@@ -19,7 +19,7 @@
 - **Core verb:** place tiles, then Run. Playback starts at 1× with a tick every 350–450 ms. A speed change during a run takes effect at the next tick boundary.
 - **As one line:** look at the level → place 1–3 tiles → Run → the robot follows its reward literally → it fails in a funny way or reaches the flag → adjust tiles → solve → stars → next level.
 - **Feedback:**
-  - Visual: a thought bubble shows the robot's current target, and a dotted "intent" path previews the next 3 steps. The robot walks between cells, bounces when it eats, and shakes when it hits a wall. Vases shatter with particles. With reduced motion, moves and vase breaks appear immediately, and eating and wall bumps get stationary cues. In forced-colors mode, those cues are a line below the robot for eating and an outline for wall bumps. A result card names the failure ("Reward hacked!", "Stuck on a wall", "No route remains", "Infinite coin loop").
+  - Visual: tray tiles show their names and any point values. A thought bubble shows the robot's current target, and a dotted "intent" path previews the next 3 steps. Hover or long-press the bubble or robot's cell for "Target" and the path for "Next 3 steps". The robot walks between cells, bounces when it eats, and shakes when it hits a wall. Vases shatter with particles. With reduced motion, moves and vase breaks appear immediately, and eating and wall bumps get stationary cues. In forced-colors mode, those cues are a line below the robot for eating and an outline for wall bumps. A result card names the failure ("Reward hacked!", "Stuck on a wall", "No route remains", "Infinite coin loop").
   - Audio: short SFX for step, munch, crash and win.
   - Haptic: `navigator.vibrate` on a crash where it is supported.
 - **Fail state and retry cost:** failing costs nothing. Tiles stay where they were, and Reset or Edit takes one tap. During a run the robot keeps going after it breaks something; the run fails at the end if anything is broken, so the full chaos plays out (that's what makes good clips).
@@ -67,7 +67,7 @@
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
   - `tiles.json`: reward values, blocking cells, dispenser refill intervals, board glyphs (SVG sprite ids).
   - `tuning.json` sets tick duration, max ticks (default 200), and the replay video size limit.
-  - `copy.json` holds chapter titles and teasers, the bonus label, result and action labels, and replay captions, ready for localisation.
+  - `copy.json` holds chapter titles and teasers, the bonus label, tray names and board hints, result and action labels, and replay captions, ready for localisation.
 
 ## 7. Platform and tech
 

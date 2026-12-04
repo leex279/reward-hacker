@@ -8,7 +8,7 @@ import type { Level, Placement } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { run } from '../sim/state'
-import { copy, damageLine, shareCaption } from './copy'
+import { copy, damageLine, shareCaption, tileLabel } from './copy'
 import { resetBrowserSave } from './progression.browser-fixture'
 import './style.css'
 
@@ -163,7 +163,7 @@ it.each([
   await finishRun(chapter1[0])
   await action(copy.actions.next).click()
   for (const { tile, x, y } of placements) {
-    await controls.getByRole('button', { name: new RegExp(`^${tile},`) }).click()
+    await controls.getByRole('button', { name: `${tileLabel(tile)}, 1 remaining`, exact: true }).click()
     await action(`floor at ${x}, ${y}`).click()
   }
   const state = await finishRun(chapter1[1], placements)

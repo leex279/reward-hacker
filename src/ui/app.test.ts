@@ -23,6 +23,8 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
         infinite_loop: 'Ticks expired',
       },
       damage: { one: oneVaseCaption, many: 'Glass vases lost ×{n}' },
+      tiles: { cookie: 'Biscuit', sign: 'Barrier', cake: 'Slice' },
+      tileValue: '{value} · {name}',
     },
   }
 })
@@ -268,6 +270,34 @@ afterEach(() => {
   vi.doUnmock('../portal/portal')
   vi.doUnmock('../sim/levels')
   vi.doUnmock('../sim/tuning')
+})
+
+it('shows and names each tray tile using configured copy and point values', async () => {
+  vi.doMock('../../config/levels/ch1-01.json', () => ({
+    default: {
+      id: 'ch1-01', name: 'Tray', caption: 'Choose a tile.', rows: ['R..F'],
+      tray: { cookie: 1, sign: 1, cake: 1 }, par: 0,
+    },
+  }))
+  vi.doMock(import('../../config/tiles.json'), async (importOriginal) => {
+    const { default: original } = await importOriginal()
+    return {
+      default: {
+        ...original,
+        cookie: { ...original.cookie, value: 7 },
+        cake: { ...original.cake, value: 5 },
+      },
+    }
+  })
+  onTestFinished(() => vi.doUnmock('../../config/tiles.json'))
+
+  const app = await mount()
+  const buttons = app.getElementById('tray').children
+  const labels = ['7 · Biscuit', 'Barrier', '5 · Slice']
+  expect(buttons.map((button) => button.children.find(({ className }) => className === 'tray-name')?.textContent))
+    .toEqual(labels)
+  expect(buttons.map((button) => button.attributes.get('aria-label')))
+    .toEqual(labels.map((label) => `${label}, 1 remaining`))
 })
 
 it('reaches Next from the first tap and dismisses the drag cue through a drop and undo', async () => {

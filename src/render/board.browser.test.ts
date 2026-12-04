@@ -1,10 +1,11 @@
 import type {} from '@vitest/browser-playwright'
-import { expect, it, onTestFinished } from 'vitest'
-import { cdp, commands, page } from 'vitest/browser'
+import { expect, it, onTestFinished, vi } from 'vitest'
+import { cdp, commands, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
 import { chapter1, chapter3 } from '../sim/levels'
 import { createState, run, step } from '../sim/state'
+import { copy } from '../ui/copy'
 import '../ui/style.css'
 import { createBoard } from './board'
 import { boardFixture, readBoardLayout } from './board.browser-fixture'
@@ -89,6 +90,79 @@ it('fits a 9 × 7 board at 320 × 568 without horizontal scroll', async () => {
   expect(layout.visualWidth).toBe(viewport.width)
   expect(layout.scrollWidth).toBeLessThanOrEqual(viewport.width)
   expectBoardLayout(layout, 9, 7, viewport.width)
+})
+
+function mountIntentBoard() {
+  const playfield = mountPlayfield()
+  const level = chapter3[4]
+  const state = createState(level, [])
+  const onCell = vi.fn()
+  const view = createBoard(playfield, level, onCell)
+  const repeated = { x: 2, y: 1 }
+  const edge = { x: 6, y: 1 }
+  view.paint(state, { target: level.goal, path: [repeated, edge, repeated] })
+  return {
+    board: playfield.querySelector('.board')!,
+    bubble: playfield.querySelector('.thought-bubble')!,
+    hint: playfield.querySelector('.board-hint')!,
+    robot: view.cellElement(state.robot.pos),
+    repeated: view.cellElement(repeated),
+    edge: view.cellElement(edge),
+    onCell,
+  }
+}
+
+it('names the target and the steps on each cell, including a return to the same cell', () => {
+  const { bubble, robot, edge, repeated } = mountIntentBoard()
+  expect(bubble).toHaveAccessibleName(`${copy.hints.target}: goal`)
+  expect(repeated).toHaveAttribute('data-intent', '❶ ❸')
+  expect(repeated).toHaveAccessibleName('floor at 2, 1, next step 1, 3')
+  expect(edge).toHaveAttribute('data-intent', '❷')
+  expect(edge).toHaveAccessibleName('floor at 6, 1, next step 2')
+  expect(robot).toHaveAccessibleName('floor at 1, 1, robot')
+})
+
+it('shows the path and target hints on hover and keeps the edge hint within the board', async () => {
+  const { board, hint, robot, edge } = mountIntentBoard()
+  await userEvent.hover(page.elementLocator(edge))
+  expect(hint).toBeVisible()
+  expect(hint).toHaveTextContent(copy.hints.intent)
+  const bounds = board.getBoundingClientRect()
+  const position = hint.getBoundingClientRect()
+  expect(position.left).toBeGreaterThanOrEqual(bounds.left)
+  expect(position.right).toBeLessThanOrEqual(bounds.right + 0.5)
+
+  const robotCell = page.elementLocator(robot)
+  await userEvent.hover(robotCell)
+  expect(hint).toHaveTextContent(copy.hints.target)
+  await userEvent.unhover(robotCell)
+  expect(hint).not.toBeVisible()
+})
+
+it('shows the path hint on a held touch and activates the cell on a quick tap', async () => {
+  const { hint, repeated, onCell } = mountIntentBoard()
+  const { x, y, width, height } = repeated.getBoundingClientRect()
+  const frame = window.frameElement?.getBoundingClientRect()
+  const point = { x: (frame?.x ?? 0) + x + width / 2, y: (frame?.y ?? 0) + y + height / 2 }
+  const session = cdp()
+  const touchStart = () => session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  const touchEnd = () => session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+
+  await touchStart()
+  try {
+    expect(hint).not.toBeVisible()
+    await expect.element(page.elementLocator(hint)).toBeVisible()
+  } finally {
+    await touchEnd()
+  }
+  expect(hint).toBeVisible()
+  expect(hint).toHaveTextContent(copy.hints.intent)
+  expect(onCell).not.toHaveBeenCalled()
+
+  await touchStart()
+  await touchEnd()
+  expect(hint).not.toBeVisible()
+  expect(onCell.mock.calls).toEqual([[{ x: 2, y: 1 }]])
 })
 
 const effectsLevel = parseLevel({

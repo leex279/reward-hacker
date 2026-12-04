@@ -52,5 +52,8 @@
   "locked": "Locked",
   "stars": "{n} of 3 stars",
   "bonus": "Bonus: {caption}",
+  "tiles": { "cookie": "Cookie", "sign": "Don't sign", "cake": "Cake" },
+  "tileValue": "{name} · {value}",
+  "hints": { "target": "Target", "intent": "Next 3 steps", "step": "next step {n}" },
   "skins": { "label": "Robot look", "cost": "{n} stars", "locked": "Locked, {n} stars" }
 }

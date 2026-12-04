@@ -14,10 +14,12 @@ const viewport = { width: 320, height: 568 }
 async function placeTiles(game: Page, id: string, placements: readonly Placement[]) {
   for (const { tile, x, y } of placements) {
     const cell = game.locator(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
-    const trayTile = game.locator('#tray').getByRole('button', { name: new RegExp(`^${tile},`) })
+    const trayTile = game.locator('#tray').getByRole('button', { name: copy.tiles[tile] })
     await trayTile.tap({ timeout: 3000 })
     await cell.tap({ timeout: 3000 })
-    assert.equal(await cell.getAttribute('aria-label'), `${tile} at ${x}, ${y}`, `${id} placement`)
+    const name = await cell.getAttribute('aria-label')
+    const placement = `${tile} at ${x}, ${y}`
+    assert.ok(name === placement || name?.startsWith(`${placement}, `), `${id} placement: ${name}`)
   }
 }
 
@@ -125,7 +127,7 @@ export async function playMobileChapter(
     await edit.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'Edit after two-star solve')
     for (const { tile, x, y } of finale.solution) {
-      await game.locator('#playfield').getByRole('button', { name: `${tile} at ${x}, ${y}`, exact: true }).tap({ timeout: 3000 })
+      await game.locator('#playfield').getByRole('button', { name: `${tile} at ${x}, ${y}` }).tap({ timeout: 3000 })
     }
     await placeTiles(game, finale.id, stuckPlacements)
     await run.tap({ timeout: 3000 })
