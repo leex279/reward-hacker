@@ -2640,3 +2640,23 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Passed 43 focused Node tests and 28 focused Chromium tests. Scratch mutations confirmed the checks catch extra current markers, a loss saved as a win, missing cross-tab wins, ignored legacy IndexedDB data, and a missing forced-colors marker.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver found zero failures or warnings across all 20 levels. Boot measured **20.35 kB gzip** on phone and desktop and the build occupied **62.56 kB**.
 - Won Hello World in the production build after forcing a localStorage quota error. Both startup and Levels restored the raw backup before IndexedDB was denied. The fallback reload showed all three stars. Captured Detour as the current level at 320 × 568 in normal and forced colors for the draft PR comment.
+
+---
+
+## Entry 126 — 2026-12-04 — Address the save backup review findings (#67)
+
+**Review request**
+
+> Restore reads of compatible newer-version saves.
+>
+> Make refresh write only when a copy actually needs updating.
+
+**Executed and verified**
+
+- Continued draft PR #88 from `184b0e3`. The expanded save tests reproduced four failures on that commit. The tests found write attempts for absent and current saves and lost progress from compatible newer payloads in both stores.
+- Used the same reconciliation check on read snapshots and during writes. A stale snapshot still goes through the existing locked IndexedDB update. Compatible newer payloads supply known fields while their own records remain protected.
+- Exercised a persistent localStorage quota error through the result card's Levels button and reloaded with IndexedDB denied. Unit cases cover score improvements at startup and on refresh, plus saving to either healthy backend beside a newer payload.
+- Compared the painted top stroke of the same unfocused level button with its current marker on and off. Progression waits on the result and earned stars and uses the board to identify opened levels.
+- Passed 61 focused Node tests and 28 focused Chromium tests. Six scratch regressions failed their focused checks. A safe quota retry and a variant with copy punctuation changes and absent false markers passed.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.39 kB gzip** on phone and desktop and the build occupied **62.70 kB**.
+- In the production build, fresh startup and clean Levels each used a read-only IndexedDB transaction and created no save records. Compatible v2 data in either store kept Hello World's three stars and Detour's current marker. Both quota recovery paths retained three stars after IndexedDB denial. The two 320 × 568 captures matched the images already posted to the draft.

@@ -51,7 +51,7 @@ export function migrate(raw: unknown, levelIds: readonly string[]): SaveData {
   const fallback = emptySave(levelIds[0]!)
   if (!isRecord(raw)) return fallback
   const start = versionOf(raw)
-  if (start === undefined || start > SAVE_VERSION) return fallback
+  if (start === undefined) return fallback
 
   let data = raw
   for (let version = start; version < SAVE_VERSION; version++) {
@@ -60,6 +60,9 @@ export function migrate(raw: unknown, levelIds: readonly string[]): SaveData {
   const { progress, stars, settings } = data
   if (isRecord(progress) && typeof progress.current === 'string' && isRecord(settings) && isRecord(stars) &&
       Object.values(stars).every((count) => count === 1 || count === 2 || count === 3)) {
+    if (start > SAVE_VERSION) {
+      return { version: SAVE_VERSION, progress: { current: progress.current }, stars: stars as SaveData['stars'], settings }
+    }
     return data as SaveData
   }
   return fallback
@@ -199,14 +202,16 @@ async function read(backend: Backend | undefined): Promise<unknown> {
 export async function loadSave({ indexed, local }: Backends, levelIds: readonly string[]): Promise<SaveStore> {
   let data = emptySave(levelIds[0]!)
 
+  function reconcile(raw: unknown, stored = migrate(raw, levelIds)): SaveData | undefined {
+    data = mergeSaves(stored, data, levelIds)
+    if (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION) return
+    // An absent record already represents an empty save.
+    if (data !== (raw === undefined ? stored : raw)) return data
+  }
+
   async function persist(backend: Backend | undefined): Promise<void> {
     try {
-      await backend?.update((raw) => {
-        // Preserve payloads written by a newer build.
-        if (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION) return
-        data = mergeSaves(migrate(raw, levelIds), data, levelIds)
-        if (data !== raw) return data
-      })
+      await backend?.update(reconcile)
     } catch { /* The other backend and the in-memory scores remain usable. */ }
   }
 
@@ -218,9 +223,13 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
 
   async function refresh(): Promise<void> {
     const [indexedRaw, localRaw] = await Promise.all([read(indexed), read(local)])
-    const recovered = mergeSaves(migrate(indexedRaw, levelIds), migrate(localRaw, levelIds), levelIds)
+    const stored = migrate(indexedRaw, levelIds)
+    const backup = migrate(localRaw, levelIds)
+    const recovered = mergeSaves(stored, backup, levelIds)
     data = mergeSaves(recovered, data, levelIds)
-    await commit()
+    // Check the snapshots first. Persist merges again against the record it would replace.
+    if (reconcile(indexedRaw, stored) !== undefined) await persist(indexed)
+    if (reconcile(localRaw, backup) !== undefined) await persist(local)
   }
 
   await refresh()

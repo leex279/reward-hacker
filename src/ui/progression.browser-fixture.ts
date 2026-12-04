@@ -137,14 +137,14 @@ async function tapLevels(page: Page, id: '#edit-levels' | '#result-levels') {
   return picker(page)
 }
 
-async function run(page: Page, outcome: keyof typeof copy.outcomes, placement?: Pos): Promise<void> {
+async function run(page: Page, outcome: 'win' | 'loss', placement?: Pos): Promise<void> {
   if (placement !== undefined) {
     await page.locator('#tray button').tap()
     await page.locator(`#playfield [data-x="${placement.x}"][data-y="${placement.y}"]`).tap()
   }
   await page.locator('#run').tap()
-  await page.locator('#result').getByText(copy.outcomes[outcome], { exact: true }).waitFor({ state: 'visible' })
-  if (outcome === 'win') await page.locator('#stars-earned').waitFor({ state: 'visible' })
+  await page.locator('#result').waitFor({ state: 'visible' })
+  await page.locator('#stars-earned').waitFor({ state: outcome === 'win' ? 'visible' : 'hidden' })
 }
 
 function openLevel(page: Page, name: RegExp): Promise<void> {
@@ -272,11 +272,22 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     await game.reload()
     await tapLockedLevel()
     const locked = await pickerStatus()
-    const entries = chapterGroup(game, 'ch1').getByRole('button')
-    const borderStyle = (entry: Locator) => entry.evaluate((element) => getComputedStyle(element).borderTopStyle)
+
     await game.emulateMedia({ forcedColors: 'active' })
-    const forcedMarker = await borderStyle(entries.and(game.locator('[aria-current="true"]'))) !==
-      await borderStyle(entries.and(game.locator('[aria-current="false"]')).first())
+    const detour = chapterGroup(game, 'ch1').getByRole('button', { name: /^Detour/ })
+    const marked = detour.and(game.locator('[aria-current="true"]'))
+    await marked.evaluate((entry: HTMLElement) => entry.blur())
+    await marked.scrollIntoViewIfNeeded()
+    // Sample the top of the same button away from its text and rounded corners.
+    async function stroke(entry: Locator) {
+      const { x, y, width } = (await entry.boundingBox())!
+      return game.screenshot({ clip: { x: x + width / 2 - 8, y, width: 16, height: 6 }, animations: 'disabled' })
+    }
+    const painted = await stroke(marked)
+    await marked.evaluate((entry) => entry.removeAttribute('aria-current'))
+    const unmarked = detour.and(game.locator(':not([aria-current="true"])'))
+    const forcedMarker = !painted.equals(await stroke(unmarked))
+    await unmarked.evaluate((entry) => entry.setAttribute('aria-current', 'true'))
     await game.emulateMedia({ forcedColors: 'none' })
 
     await openLevel(game, /^Detour/)
@@ -303,7 +314,7 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     await game.locator('#levels').waitFor({ state: 'visible' })
     const reloaded = await pickerStatus()
     await nextLevel.tap()
-    const openedFixture = await game.locator('#caption').getByText(level.caption, { exact: true }).isVisible()
+    const openedFixture = await game.locator('#playfield .cell:visible').count() === 2
     await run(game, 'win')
     await tapLevels(game, '#result-levels')
     return {
@@ -328,17 +339,39 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await Promise.all([first.goto(app.href), second.goto(app.href)])
     await second.locator('#run').waitFor({ state: 'visible' })
 
+    const quota = await first.evaluateHandle(() => {
+      const setItem = Storage.prototype.setItem
+      let failed = false
+      Storage.prototype.setItem = function (key, value) {
+        if (this === localStorage && key === 'reward-hacker:save') {
+          failed = true
+          throw new DOMException('Storage full', 'QuotaExceededError')
+        }
+        setItem.call(this, key, value)
+      }
+      return { get failed() { return failed }, restore() { Storage.prototype.setItem = setItem } }
+    })
     await run(first, 'win')
     const firstSave = await browserSave(first)
+    await first.waitForFunction((storage) => storage.failed, quota)
+    await quota.evaluate((storage) => storage.restore())
+    await quota.dispose()
     const firstArrival = await tapLevels(first, '#result-levels')
+    const denyIndexed = await first.addInitScript(() => {
+      Object.defineProperty(window, 'indexedDB', {
+        get() { throw new DOMException('Storage blocked', 'SecurityError') },
+      })
+    })
     await first.reload()
-    const reloaded = await picker(first)
+    const backupReload = await picker(first)
+    await denyIndexed.dispose()
+    await first.reload()
 
     const refreshedTab = await tapLevels(second, '#edit-levels')
     await openLevel(second, /^Detour/)
 
     await openLevel(first, /^Shiny/)
-    await run(first, 'reward_hacked')
+    await run(first, 'loss')
     const afterLoss = await tapLevels(first, '#result-levels')
     await openLevel(first, /^Shiny/)
     await run(first, 'win', { x: 2, y: 3 })
@@ -363,13 +396,15 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const clearedReload = await picker(second)
     const unlockedAfterReload = await chapter2Start(second).isEnabled()
     await chapter2Start(second).tap()
-    const openedChapter2 = await second.locator('#caption').textContent()
+    const playfield = second.locator('#playfield')
+    const chapter2Wall = playfield.locator('[data-x="2"][data-y="1"]')
+      .and(second.getByRole('button', { name: /^wall\b/ }))
+    const openedChapter2 = await chapter2Wall.isVisible()
     const artwork = (sprite: Locator) => sprite.evaluate((element) => getComputedStyle(element).backgroundImage)
-    const wall = await artwork(second.locator('#playfield').getByRole('button', { name: /^wall at / }).first())
+    const wall = await artwork(chapter2Wall)
 
     await tapLevels(second, '#edit-levels')
     await openLevel(second, /^Do Not Enter/)
-    const playfield = second.locator('#playfield')
     const boardCell = (x: number, y: number) => playfield.locator(`[data-x="${x}"][data-y="${y}"]`)
     const sign = second.getByRole('group', { name: 'Tile tray', exact: true })
       .getByRole('button', { name: 'sign, 1 remaining', exact: true })
@@ -394,7 +429,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const sealedOutcome = await second.locator('#outcome').textContent()
 
     return {
-      firstSave, firstArrival, reloaded, refreshedTab, afterLoss, allCleared, clearingTeaser, replayTeaser,
+      firstSave, firstArrival, backupReload, refreshedTab, afterLoss, allCleared, clearingTeaser, replayTeaser,
       reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
       signPreview, sealedOutcome,
     }

@@ -169,52 +169,85 @@ it('reads a full localStorage and keeps later wins in memory', async () => {
   expect(save.data.stars).toEqual({ first: 2, second: 3, last: 1 })
 })
 
-it.each(['boot', 'refresh'] as const)('repairs the backup after a quota failure on %s', async (entry) => {
+it.each([
+  ['absent', undefined],
+  ['current', { version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 3 }, settings: {} }],
+] as const)('leaves %s saves alone on boot and refresh', async (_state, stored) => {
   const localStorage = stubStorage()
-  const backends = { ...await openStore({ localStorage }), indexed: stubIndexed(undefined) }
-  const save = await loadSave(backends, levelIds)
-  const backupBeforeWin = localStorage.getItem(key)
-  localStorage.setItem.mockImplementationOnce(() => { throw new DOMException('Storage full', 'QuotaExceededError') })
-  await save.recordStars('first', 3)
-  expect(localStorage.getItem(key)).toBe(backupBeforeWin)
+  if (stored !== undefined) localStorage.setItem(key, JSON.stringify(stored))
+  localStorage.setItem.mockClear()
+  const indexed = stubIndexed(stored)
+  const save = await loadSave({ ...await openStore({ localStorage }), indexed }, levelIds)
 
-  if (entry === 'boot') await loadSave(backends, levelIds)
-  else await save.refresh()
+  await save.refresh()
 
-  expect(JSON.parse(localStorage.getItem(key) ?? 'null')).toMatchObject({ stars: { first: 3 } })
-  const reloaded = await loadSave({ ...backends, indexed: undefined }, levelIds)
-  expect(reloaded.data.stars).toEqual({ first: 3 })
+  expect(indexed.update).not.toHaveBeenCalled()
+  expect(localStorage.setItem).not.toHaveBeenCalled()
 })
 
-it.each(['indexed', 'local'] as const)('refreshes progress from %s and mirrors it to the other store', async (source) => {
+it.each([
+  ['boot', 0],
+  ['boot', 1],
+  ['refresh', 1],
+] as const)('repairs a backup on %s with %i prior stars after a quota failure', async (entry, priorStars) => {
+  const localStorage = stubStorage()
+  const previous = priorStars === 0 ? undefined : {
+    version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: priorStars }, settings: {},
+  }
+  if (previous !== undefined) localStorage.setItem(key, JSON.stringify(previous))
+  const backends = { ...await openStore({ localStorage }), indexed: stubIndexed(previous) }
+  const save = await loadSave(backends, levelIds)
+  const writer = await loadSave(backends, levelIds)
+  const backupBeforeWin = localStorage.getItem(key)
+  localStorage.setItem.mockImplementation(() => { throw new DOMException('Storage full', 'QuotaExceededError') })
+  await writer.recordStars('first', 3)
+  const win = { version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 3 }, settings: {} }
+  expect(await backends.indexed.read()).toEqual(win)
+  expect(localStorage.getItem(key)).toBe(backupBeforeWin)
+  localStorage.setItem.mockReset()
+
+  const repaired = entry === 'boot' ? await loadSave(backends, levelIds) : save
+  if (entry === 'refresh') await save.refresh()
+
+  expect(repaired.data).toEqual(win)
+  expect(JSON.parse(localStorage.getItem(key) ?? 'null')).toEqual(win)
+  const reloaded = await loadSave({ ...backends, indexed: undefined }, levelIds)
+  expect(reloaded.data).toEqual(win)
+})
+
+it('refreshes a committed localStorage win and repairs IndexedDB', async () => {
   const localStorage = stubStorage()
   const indexed = stubIndexed(undefined)
   const save = await loadSave({ ...await openStore({ localStorage }), indexed }, levelIds)
-  const win = recordStars(emptySave('first'), 'first', 2, levelIds)
-  if (source === 'indexed') await indexed.update(() => win)
-  else localStorage.setItem(key, JSON.stringify(win))
+  const win = { version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 }, settings: {} }
+  localStorage.setItem(key, JSON.stringify(win))
 
   await save.refresh()
 
   expect(save.data).toEqual(win)
   expect(await indexed.read()).toEqual(win)
-  expect(JSON.parse(localStorage.getItem(key) ?? 'null')).toEqual(win)
 })
 
-it('preserves a newer backup while saving wins to IndexedDB', async () => {
+it.each(['indexed', 'local'] as const)('reads and preserves a newer %s save while writing to the other store', async (source) => {
   const localStorage = stubStorage()
-  const indexed = stubIndexed(emptySave('first'))
-  const future = JSON.stringify({
-    ...emptySave('first'), version: SAVE_VERSION + 1,
-    stars: { last: 2 }, settings: { sound: false }, chapters: { unlocked: 2 },
-  })
-  localStorage.setItem(key, future)
-  const backends = { ...await openStore({ localStorage }), indexed }
-  const save = await loadSave(backends, levelIds)
-  await save.recordStars('first', 3)
+  const compatible = {
+    version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 }, settings: { sound: false },
+  }
+  const future = { ...compatible, version: SAVE_VERSION + 1, chapters: { unlocked: 2 } }
+  const original = JSON.stringify(future)
+  const indexed = stubIndexed(source === 'indexed' ? future : emptySave('first'))
+  localStorage.setItem(key, source === 'local' ? original : JSON.stringify(emptySave('first')))
+  const { local } = await openStore({ localStorage })
+  const save = await loadSave({ indexed, local }, levelIds)
 
-  const win = recordStars(emptySave('first'), 'first', 3, levelIds)
-  expect(await indexed.read()).toEqual(win)
-  expect((await loadSave(backends, levelIds)).data).toEqual(win)
-  expect(localStorage.getItem(key)).toBe(future)
+  expect(save.data).toEqual(compatible)
+  await save.recordStars('second', 3)
+
+  const localRaw = localStorage.getItem(key)
+  const indexedRaw = await indexed.read()
+  expect(source === 'indexed' ? JSON.stringify(indexedRaw) : localRaw).toBe(original)
+  const healthy = source === 'indexed' ? { indexed: undefined, local } : { indexed, local: undefined }
+  const win = { ...compatible, progress: { current: 'last' }, stars: { first: 2, second: 3 } }
+  expect(source === 'indexed' ? JSON.parse(localRaw!) : indexedRaw).toEqual(win)
+  expect((await loadSave(healthy, levelIds)).data).toEqual(win)
 })

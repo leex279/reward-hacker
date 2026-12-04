@@ -48,12 +48,12 @@ it('locks a playable chapter until the previous chapter is solved', { timeout: 1
 it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', { timeout: 10_000 }, async () => {
   const laterWins = Object.fromEntries(chapter1.slice(3).map(({ id }) => [id, 1] as const))
   const {
-    firstSave, firstArrival, reloaded, refreshedTab, afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
+    firstSave, firstArrival, backupReload, refreshedTab, afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
     twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
   } = await commands.playInTwoTabs(laterWins)
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
-  expect(reloaded).toEqual(firstArrival)
+  expect(backupReload).toEqual(firstArrival)
   expect(refreshedTab).toEqual(firstArrival)
   expect(afterLoss).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
   expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★☆'))
@@ -69,7 +69,7 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   expect(clearedReload).toEqual(reopened)
   expect(unlockedAfterClear).toBe(true)
   expect(unlockedAfterReload).toBe(true)
-  expect(openedChapter2).toBe(chapter2[0].caption)
+  expect(openedChapter2).toBe(true)
   expect(signPreview).toEqual({
     before: [[1, 1], [2, 1], [3, 1]],
     after: [[0, 0], [1, 0], [2, 0]],
