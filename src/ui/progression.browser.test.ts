@@ -5,7 +5,7 @@ import { loadSave, openStore } from '../save/save'
 import { chapter1, chapter2, levels } from '../sim/levels'
 import { MAX_STARS } from '../sim/stars'
 import { copy, lockLine, skinProgressLine, starTotalLine } from './copy'
-import { deleteSaveDatabase } from './progression.browser-fixture'
+import { deleteSaveDatabase, seedSaveDatabase } from './progression.browser-fixture'
 
 const helloWorld = { 'ch1-01': 3 }
 const chapter2LockReason = lockLine(1)
@@ -30,14 +30,16 @@ it('shows skin progress at 15 stars and restores the forced-colors selection fro
 })
 
 it('locks a playable chapter until the previous chapter is solved', { timeout: 10_000 }, async () => {
-  const { nextFromShiny, groups, locked, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge } =
-    await commands.playChapterProgression(chapter2LockReason)
+  const {
+    nextFromShiny, groups, locked, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge,
+  } = await commands.playChapterProgression(chapter2LockReason)
   expect(nextFromShiny).toBe(false)
   expect(groups).toEqual([
     { buttons: chapter1.slice(0, 3).map(({ name }) => expect.stringContaining(name)), titleMatches: 1 },
     { buttons: [expect.stringContaining('Pathfinder test level')], titleMatches: 1 },
   ])
   expect(locked).toEqual({ chapter1Badge: false, chapter2Badge: false, locked: true, disabled: true })
+  expect(markers).toEqual({ normal: true, forced: true })
   expect(clearingTeaser).toEqual({
     text: copy.chapters.ch2.teaser, lines: 1, width: 320, visible: true, fits: true, modal: false,
   })
@@ -51,13 +53,16 @@ it('locks a playable chapter until the previous chapter is solved', { timeout: 1
 it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', { timeout: 10_000 }, async () => {
   const laterWins = Object.fromEntries(chapter1.slice(3).map(({ id }) => [id, 1] as const))
   const {
-    firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
+    firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
+    afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
     twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
   } = await commands.playInTwoTabs(laterWins, '3 of 3 stars', chapter2LockReason)
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
-  expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: 1, modal: false })
-  expect(reloaded).toEqual(firstArrival)
+  expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
+  expect(resultBackupReload).toEqual(firstArrival)
   expect(refreshedTab).toEqual(firstArrival)
+  expect(editBackupReload).toEqual(firstArrival)
+  expect(afterLoss).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
   expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★★'))
   expect(lockedBeforeClear).toBe(true)
   expect(allCleared).toEqual(saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 3, 'ch1-03': 3, ...laterWins }))
@@ -65,13 +70,13 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   expect(replayTeaser).toBe(false)
   expect(reopened).toEqual({
     stars: pickerStars('★★★', '★★★', '★★★', ...Object.keys(laterWins).map(() => '★☆☆')),
-    current: chapter1.length,
+    current: [chapter1.length],
     modal: false,
   })
   expect(clearedReload).toEqual(reopened)
   expect(unlockedAfterClear).toBe(true)
   expect(unlockedAfterReload).toBe(true)
-  expect(openedChapter2).toBe(chapter2[0].caption)
+  expect(openedChapter2).toBe(true)
   expect(signPreview).toEqual({
     before: [[1, 1], [2, 1], [3, 1]],
     after: [[0, 0], [1, 0], [2, 0]],
@@ -79,7 +84,7 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
     placed: true,
     coin: true,
   })
-  expect(sealedOutcome).toBe('No route remains')
+  expect(sealedOutcome).toBe(copy.outcomes.no_route)
 })
 
 it('keeps both overlapping wins in native IndexedDB', async () => {
@@ -93,6 +98,23 @@ it('keeps both overlapping wins in native IndexedDB', async () => {
   await Promise.all([first.recordStars('first', 3), second.recordStars('second', 2)])
 
   expect((await open()).data).toEqual(saved('second', { first: 3, second: 2 }))
+})
+
+it('migrates a legacy save in native IndexedDB', async () => {
+  const name = 'reward-hacker-legacy'
+  await deleteSaveDatabase(name)
+  onTestFinished(() => deleteSaveDatabase(name))
+  const settings = { sound: false }
+  await seedSaveDatabase(name, { stars: { first: 2, second: 0 }, settings })
+  const env = { indexedDB: { open: (_name: string, version?: number) => indexedDB.open(name, version) } }
+  const ids = ['first', 'second', 'third']
+  const expected = saved('second', { first: 2 }, settings)
+
+  expect((await loadSave(await openStore(env), ids)).data).toEqual(expected)
+
+  const reopened = await openStore(env)
+  expect(await reopened.indexed?.read()).toEqual(expected)
+  expect((await loadSave(reopened, ids)).data).toEqual(expected)
 })
 
 it('uses local progress after a native open error and recovers it when IndexedDB returns', async () => {
