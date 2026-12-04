@@ -2841,3 +2841,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Reproduced the draft's Linux CI failure of 104 visible ordinal pixels against 111 with the robot hidden. Kept the robot sprite in both comparisons and hid only the bubble for the reference, which yielded 104 pixels in each comparison.
 - All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. Scratch probes accepted a wider empty marker box and caught a shifted ordinal, a bubble covering marker 1, a zero-size cookie glyph, a missing Shiny Edit forecast, and a disabled R shortcut.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in Windows scratch. All 20 levels solved with zero warnings. Boot measured **20.68 kB gzip** at both viewports and the build occupied **63.59 kB**.
+
+---
+
+## Entry 138 — 2026-12-05 — Cover the returned robot intent cases (#58)
+
+**Prompt**
+
+> Add a painted-pixel check of the goal (flag) bubble at a Detour checkpoint.
+>
+> Measure ordinal 1 by hiding only the ordinal on cell (4,2), using a mask scoped to that cell's `.cell.intent::after`.
+>
+> Use a Shiny placement that changes the opening route, such as cookie at (2,1) instead of (5,2).
+
+**Executed and verified**
+
+- Continued PR #124 from `b479cd3`. Reused the screenshot comparison for the flag at Detour's settled Step on (1,0) before enabling fake timers. Scoped the Shiny ordinal comparison to (4,2) and used the (2,1) cookie for the Edit forecast. The (5,2) cookie still supplies the return path.
+- The returned draft accepted all four reported mutations. The revised test rejected board clipping at 8 flag pixels and zero-size flag art at 0, under the 64-pixel minimum. Moving ordinal 2 into ordinal 1's cell left only 4 pixels from ordinal 1. Ignoring the placed cookie in Shiny failed the forecast comparison, whose clean third move reaches (2,1).
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. The wider marker box passed, and the overlap and zero-size cookie controls failed. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings.
+- Captured Detour's settled Step and Shiny's Edit preview at 375 × 812 for PR #124.

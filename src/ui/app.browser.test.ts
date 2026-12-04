@@ -307,10 +307,22 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
     for (const move of robot().getAnimations()) move.finish()
     return pose()
   }
-  const cell = (x: number, y: number) => app.querySelector<HTMLElement>(`.cell[data-x="${x}"][data-y="${y}"]`)!
+  const cellSelector = (x: number, y: number) => `.cell[data-x="${x}"][data-y="${y}"]`
+  const cell = (x: number, y: number) => app.querySelector<HTMLElement>(cellSelector(x, y))!
   const placeCookie = async (x: number, y: number) => {
     await page.getByRole('button', { name: /\bcookie\b/i, disabled: false }).click()
     await userEvent.click(cell(x, y))
+  }
+  const hideBubbleArt = '.thought-bubble { background-image: none !important }'
+  const minimumPaintedPixels = 64
+  async function paintedPixels(element: Element, hideArt: string, mask = '') {
+    const locator = page.elementLocator(element)
+    // The particle canvas keeps drawing after the robot stops.
+    const style = '.particles { visibility: hidden !important }' + mask
+    const before = await locator.screenshot({ save: false, style })
+    const after = await locator.screenshot({ save: false, style: style + hideArt })
+    const [painted] = await changedScreenshotPixels({ before, after })
+    return painted!
   }
   const goal = page.getByRole('img', { name: /\b(goal|flag)\b/i })
   const cookie = page.getByRole('img', { name: /\bcookie\b/i })
@@ -398,6 +410,13 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   expect(undoPath).toEqual(afterUndo)
   await stop.click()
   await placeCookie(1, 0)
+  stepButton.click()
+  stepButton.click()
+  for (const effect of robot().getAnimations({ subtree: true })) effect.finish()
+  expect(pose()).toEqual([1, 0])
+  expect(await paintedPixels(goal.element(), hideBubbleArt), 'Detour flag glyph at the cookie cell')
+    .toBeGreaterThanOrEqual(minimumPaintedPixels)
+  await stop.click()
 
   // Use synchronous clicks and key events under fake timers. Trusted input runs on real timers.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -430,7 +449,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   await next.click()
   speed.click()
 
-  await placeCookie(5, 2)
+  await placeCookie(2, 1)
   const shinyEdit = renderedPath(app)
   const opening = []
   for (let tick = 0; tick < 3; tick += 1) {
@@ -438,6 +457,11 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
     opening.push(position())
   }
   expect(shinyEdit).toEqual(opening)
+  await stop.click()
+  await userEvent.click(cell(2, 1))
+
+  await placeCookie(5, 2)
+  for (let tick = 0; tick < 3; tick += 1) await step.click()
   expect(position()).toEqual([3, 2])
   const returnPath = renderedPath(app)
   await step.click()
@@ -478,28 +502,18 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
 
   // Drop the pending playback tick so screenshots all sample the paused crossing.
   vi.useRealTimers()
-  // The particle canvas keeps drawing after the robot pauses.
-  const hideParticles = '.particles { visibility: hidden !important }'
-  async function exposure(element: Element, hideSelf: string, hideOthers: string) {
-    const locator = page.elementLocator(element)
-    const capture = (style = '') => locator.screenshot({ save: false, style: hideParticles + style })
-    const [visible] = await changedScreenshotPixels({ before: await capture(), after: await capture(hideSelf) })
-    const [isolated] = await changedScreenshotPixels({
-      before: await capture(hideOthers),
-      after: await capture(hideOthers + hideSelf),
-    })
-    return { visible: visible!, isolated: isolated! }
-  }
-
+  const marker = cell(4, 2)
+  const hideOrdinal = `${cellSelector(4, 2)}.intent::after { visibility: hidden !important }`
   const hideOrdinals = '.cell.intent::after { visibility: hidden !important }'
   const hideBubble = '.thought-bubble { visibility: hidden !important }'
-  const hideBubbleArt = '.thought-bubble { background-image: none !important }'
   // Keep the robot sprite in both comparisons to isolate the bubble's effect.
-  const ordinal = await exposure(cell(4, 2), hideOrdinals, hideBubble)
-  expect(ordinal.isolated, 'ordinal paint with the bubble hidden').toBeGreaterThanOrEqual(64)
-  expect(ordinal.visible, 'ordinal paint with the bubble visible').toBeGreaterThanOrEqual(ordinal.isolated)
-  const glyph = await exposure(target, hideBubbleArt, hideOrdinals)
-  expect(glyph.isolated, 'bubble glyph paint with ordinals hidden').toBeGreaterThanOrEqual(64)
-  expect(glyph.visible, 'bubble glyph paint with ordinals visible').toBeGreaterThanOrEqual(glyph.isolated)
+  const ordinal = await paintedPixels(marker, hideOrdinal, hideBubble)
+  expect(ordinal, 'ordinal paint with the bubble hidden').toBeGreaterThanOrEqual(minimumPaintedPixels)
+  expect(await paintedPixels(marker, hideOrdinal), 'ordinal paint with the bubble visible')
+    .toBeGreaterThanOrEqual(ordinal)
+  const glyph = await paintedPixels(target, hideBubbleArt, hideOrdinals)
+  expect(glyph, 'bubble glyph paint with ordinals hidden').toBeGreaterThanOrEqual(minimumPaintedPixels)
+  expect(await paintedPixels(target, hideBubbleArt), 'bubble glyph paint with ordinals visible')
+    .toBeGreaterThanOrEqual(glyph)
   await userEvent.keyboard('Escape')
 })
