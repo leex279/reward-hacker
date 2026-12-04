@@ -2834,3 +2834,18 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Captured Detour on first launch and after it became current, using its button role and `aria-current` in both color modes. Reset scroll before both captures because the locked-level tap moved the viewport by 26 px. The geometry check then compared the button at the same layout position.
 - In scratch, removing either marker rule or the forced-colors stroke width made the relevant paint check fail. Removing `aria-current` made the Detour lookup fail. Moving both paint selectors to `data-current` while preserving `aria-current` passed. Restored all production files after the probes.
 - In isolated WSL, the frozen install, `pnpm exec vitest run --project unit src/save/save.test.ts` (32 tests), `pnpm exec vitest run --project browser src/ui/progression.browser.test.ts` (8 tests), `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.66 kB gzip** on both viewports and the build occupied **63.40 kB**. Captured the production Levels screen with Detour current at 320 × 568 in both color modes.
+
+---
+
+## Entry 138 — 2026-12-05 — Check that the Levels marker belongs to the current row (#101)
+
+**Review request**
+
+> Catch paint shifted to the next row and accept omitted non-current ARIA attributes and valid row size changes.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `891c301`. Reproduced the passing next-row mutation and the failures when non-current rows omitted `aria-current`, current Detour grew to 48 px, or cleared Hello World grew to 52 px.
+- Sampled the midpoint of Detour's left edge in both states, with the cleared reference taken after the current row moves into Chapter 2. The sample follows Detour through size and position changes and excludes its title and earned stars.
+- The revised check rejected the next-row mutation in both color modes, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA. Removing both paint rules with a 48 px current row also failed. The two row height changes, omitted non-current attributes, and `data-current` styling all passed.
+- Both save tie cases still failed each merge mutation. After restoring scratch files, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in isolated WSL. The two fresh 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707).
