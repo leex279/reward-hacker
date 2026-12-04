@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2819,3 +2819,24 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Cover robot intent paint and Edit preview (#58)
+
+**Prompt**
+
+> Check that the bubble's target glyph actually paints, not just that the element exists.
+>
+> Guard Shiny's Edit-mode preview with an assertion.
+>
+> Make the fake-timer test use synchronous clicks, so it isn't flaky.
+>
+> Turn the geometry-only marker assertion into a painted-marker check.
+
+**Executed and verified**
+
+- Built from `5910555`. The app browser test compares the bubble and target sprites, matches Shiny's Edit forecast to the next three Steps, and dispatches the R shortcut synchronously while the playback timers are faked.
+- At the Shiny crossing, paused the robot and compared the first ordinal and cookie glyph with their isolated paint footprints. The particle canvas kept drawing after the pause and affected the pixel counts, so the test masks it in each capture. Captured the crossing at 375 × 812 for the draft.
+- All five app browser tests passed six consecutive Chromium runs. Scratch probes accepted a wider empty marker box and caught a shifted ordinal, a bubble covering marker 1, a zero-size cookie glyph, and a missing Shiny Edit forecast.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in Windows scratch. All 20 levels solved with zero warnings. Boot measured **20.68 kB gzip** at both viewports and the build occupied **63.59 kB**.
