@@ -35,7 +35,7 @@ it('loads legacy stars and settings, leaving zero scores uncleared', async () =>
 
 it.each([undefined, { version: 1, progress: null, stars: {}, settings: {} }])(
   'starts fresh with an unreadable save %j', (raw) => {
-    expect(migrate(raw, levelIds)).toEqual(emptySave('first'))
+    expect(migrate(raw, levelIds).data).toEqual(emptySave('first'))
   },
 )
 
@@ -215,32 +215,54 @@ it.each([
   expect(reloaded.data).toEqual(win)
 })
 
-it('refreshes a committed localStorage win and repairs IndexedDB', async () => {
+it('repairs IndexedDB from localStorage without losing a concurrent win', async () => {
   const localStorage = stubStorage()
   const indexed = stubIndexed(undefined)
   const save = await loadSave({ ...await openStore({ localStorage }), indexed }, levelIds)
   const win = { version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 }, settings: {} }
   localStorage.setItem(key, JSON.stringify(win))
+  const update = indexed.update.getMockImplementation()!
+  indexed.update.mockImplementationOnce(async (change) => {
+    // Another tab commits after the refresh read and before the repair.
+    await update(() => ({ ...emptySave('first'), stars: { second: 3 } }))
+    await update(change)
+  })
 
   await save.refresh()
 
-  expect(save.data).toEqual(win)
-  expect(await indexed.read()).toEqual(win)
+  const merged = { ...win, progress: { current: 'last' }, stars: { first: 2, second: 3 } }
+  expect(await indexed.read()).toEqual(merged)
+  expect(save.data).toEqual(merged)
 })
 
-it.each(['indexed', 'local'] as const)('reads and preserves a newer %s save while writing to the other store', async (source) => {
+it.each([
+  ['indexed', false],
+  ['local', false],
+  ['indexed', true],
+  ['local', true],
+] as const)('preserves a newer %s save and merges competing settings (revised skin: %s)', async (source, revised) => {
   const localStorage = stubStorage()
-  const compatible = {
-    version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 }, settings: { sound: false },
+  const olderSkin = revised ? { skin: 'classic', skinRevision: 2 } : { skin: 'classic' }
+  const newerSkin = revised ? { skin: 'alien', skinRevision: 1 } : { skin: 'alien' }
+  const newer = {
+    version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 },
+    settings: { ...newerSkin, sound: false, playback: { speed: 2 } },
   }
-  const future = { ...compatible, version: SAVE_VERSION + 1, chapters: { unlocked: 2 } }
+  const older = { ...emptySave('first'), settings: { ...olderSkin, sound: true, playback: { speed: 1 } } }
+  const future = { ...newer, version: SAVE_VERSION + 1, chapters: { unlocked: 2 } }
   const original = JSON.stringify(future)
-  const indexed = stubIndexed(source === 'indexed' ? future : emptySave('first'))
-  localStorage.setItem(key, source === 'local' ? original : JSON.stringify(emptySave('first')))
+  const indexed = stubIndexed(source === 'indexed' ? future : older)
+  localStorage.setItem(key, source === 'local' ? original : JSON.stringify(older))
   const { local } = await openStore({ localStorage })
   const save = await loadSave({ indexed, local }, levelIds)
 
+  const compatible = { ...newer, settings: { ...newer.settings, ...(revised ? olderSkin : newerSkin) } }
   expect(save.data).toEqual(compatible)
+  indexed.update.mockClear()
+  localStorage.setItem.mockClear()
+  await save.refresh()
+  expect(indexed.update).not.toHaveBeenCalled()
+  expect(localStorage.setItem).not.toHaveBeenCalled()
   await save.recordStars('second', 3)
 
   const localRaw = localStorage.getItem(key)

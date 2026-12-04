@@ -26,7 +26,7 @@ it('marks the 15-star skin in forced colors and reloads it from native IndexedDB
 
 it('locks a playable chapter until the previous chapter is solved', { timeout: 10_000 }, async () => {
   const {
-    nextFromShiny, groups, locked, forcedMarker, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge,
+    nextFromShiny, groups, locked, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge,
   } = await commands.playChapterProgression()
   expect(nextFromShiny).toBe(false)
   expect(groups).toEqual([
@@ -34,7 +34,7 @@ it('locks a playable chapter until the previous chapter is solved', { timeout: 1
     { buttons: [expect.stringContaining('Pathfinder test level')], titleMatches: 1 },
   ])
   expect(locked).toEqual({ chapter1Badge: false, chapter2Badge: false, locked: true, disabled: true })
-  expect(forcedMarker).toBe(true)
+  expect(markers).toEqual({ normal: true, forced: true })
   expect(clearingTeaser).toEqual({
     text: copy.chapters.ch2.teaser, lines: 1, width: 320, visible: true, fits: true, modal: false,
   })
@@ -48,13 +48,15 @@ it('locks a playable chapter until the previous chapter is solved', { timeout: 1
 it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', { timeout: 10_000 }, async () => {
   const laterWins = Object.fromEntries(chapter1.slice(3).map(({ id }) => [id, 1] as const))
   const {
-    firstSave, firstArrival, backupReload, refreshedTab, afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
+    firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
+    afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
     twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
   } = await commands.playInTwoTabs(laterWins)
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
-  expect(backupReload).toEqual(firstArrival)
+  expect(resultBackupReload).toEqual(firstArrival)
   expect(refreshedTab).toEqual(firstArrival)
+  expect(editBackupReload).toEqual(firstArrival)
   expect(afterLoss).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
   expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★☆'))
   expect(lockedBeforeClear).toBe(true)

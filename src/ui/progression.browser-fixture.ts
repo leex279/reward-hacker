@@ -137,6 +137,20 @@ async function tapLevels(page: Page, id: '#edit-levels' | '#result-levels') {
   return picker(page)
 }
 
+async function reloadFromBackup(page: Page) {
+  const denyIndexed = await page.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', {
+      get() { throw new DOMException('Storage blocked', 'SecurityError') },
+    })
+  })
+  try {
+    await page.reload()
+    return await picker(page)
+  } finally {
+    await denyIndexed.dispose()
+  }
+}
+
 async function run(page: Page, outcome: 'win' | 'loss', placement?: Pos): Promise<void> {
   if (placement !== undefined) {
     await page.locator('#tray button').tap()
@@ -273,21 +287,25 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     await tapLockedLevel()
     const locked = await pickerStatus()
 
-    await game.emulateMedia({ forcedColors: 'active' })
     const detour = chapterGroup(game, 'ch1').getByRole('button', { name: /^Detour/ })
-    const marked = detour.and(game.locator('[aria-current="true"]'))
-    await marked.evaluate((entry: HTMLElement) => entry.blur())
-    await marked.scrollIntoViewIfNeeded()
-    // Sample the top of the same button away from its text and rounded corners.
-    async function stroke(entry: Locator) {
-      const { x, y, width } = (await entry.boundingBox())!
-      return game.screenshot({ clip: { x: x + width / 2 - 8, y, width: 16, height: 6 }, animations: 'disabled' })
+    async function paintsMarker(forcedColors: 'none' | 'active') {
+      await game.emulateMedia({ forcedColors })
+      const marked = detour.and(game.locator('[aria-current="true"]'))
+      await marked.evaluate((entry: HTMLElement) => entry.blur())
+      await marked.scrollIntoViewIfNeeded()
+      const { x, y, width, height } = (await marked.boundingBox())!
+      const margin = 4
+      const clip = { x: x - margin, y: y - margin, width: width + margin * 2, height: height + margin * 2 }
+      const capture = () => game.screenshot({ clip, animations: 'disabled' })
+      const painted = await capture()
+      await marked.evaluate((entry) => entry.removeAttribute('aria-current'))
+      const unmarked = detour.and(game.locator(':not([aria-current="true"])'))
+      await unmarked.waitFor({ state: 'visible' })
+      const distinct = !painted.equals(await capture())
+      await unmarked.evaluate((entry) => entry.setAttribute('aria-current', 'true'))
+      return distinct
     }
-    const painted = await stroke(marked)
-    await marked.evaluate((entry) => entry.removeAttribute('aria-current'))
-    const unmarked = detour.and(game.locator(':not([aria-current="true"])'))
-    const forcedMarker = !painted.equals(await stroke(unmarked))
-    await unmarked.evaluate((entry) => entry.setAttribute('aria-current', 'true'))
+    const markers = { normal: await paintsMarker('none'), forced: await paintsMarker('active') }
     await game.emulateMedia({ forcedColors: 'none' })
 
     await openLevel(game, /^Detour/)
@@ -318,7 +336,7 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     await run(game, 'win')
     await tapLevels(game, '#result-levels')
     return {
-      nextFromShiny, groups, locked, forcedMarker, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture,
+      nextFromShiny, groups, locked, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture,
       chapter2Badge: await hasBadge('ch2'),
     }
   }, { width: 320, height: 568 })
@@ -357,17 +375,13 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await quota.evaluate((storage) => storage.restore())
     await quota.dispose()
     const firstArrival = await tapLevels(first, '#result-levels')
-    const denyIndexed = await first.addInitScript(() => {
-      Object.defineProperty(window, 'indexedDB', {
-        get() { throw new DOMException('Storage blocked', 'SecurityError') },
-      })
-    })
-    await first.reload()
-    const backupReload = await picker(first)
-    await denyIndexed.dispose()
-    await first.reload()
+    const resultBackupReload = await reloadFromBackup(first)
 
+    // Reset the stale copy so the edit button has to repair it independently.
+    await second.evaluate(() => localStorage.removeItem('reward-hacker:save'))
     const refreshedTab = await tapLevels(second, '#edit-levels')
+    const editBackupReload = await reloadFromBackup(second)
+    await Promise.all([first.reload(), second.reload()])
     await openLevel(second, /^Detour/)
 
     await openLevel(first, /^Shiny/)
@@ -429,7 +443,8 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const sealedOutcome = await second.locator('#outcome').textContent()
 
     return {
-      firstSave, firstArrival, backupReload, refreshedTab, afterLoss, allCleared, clearingTeaser, replayTeaser,
+      firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
+      afterLoss, allCleared, clearingTeaser, replayTeaser,
       reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
       signPreview, sealedOutcome,
     }

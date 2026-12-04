@@ -2660,3 +2660,20 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Passed 61 focused Node tests and 28 focused Chromium tests. Six scratch regressions failed their focused checks. A safe quota retry and a variant with copy punctuation changes and absent false markers passed.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.39 kB gzip** on phone and desktop and the build occupied **62.70 kB**.
 - In the production build, fresh startup and clean Levels each used a read-only IndexedDB transaction and created no save records. Compatible v2 data in either store kept Hello World's three stars and Detour's current marker. Both quota recovery paths retained three stars after IndexedDB denial. The two 320 × 568 captures matched the images already posted to the draft.
+
+---
+
+## Entry 127 — 2026-12-04 — Preserve skin choices across save versions (#67)
+
+**Review request**
+
+> Resolve conflicting compatible newer settings in the shared merge using the source version and the existing skin-revision rule, before writing the supported format to the writable store.
+
+**Executed and verified**
+
+- Continued draft PR #88 from `b52ed92`. Four compatibility cases with competing settings failed against the starting code. They exercised both store arrangements and both legacy and revised skins.
+- Kept the source version alongside the projected save during merging. A higher version supplies conflicting settings and the existing skin revision comparison selects the latest skin. Writes use the supported format and preserve the original newer payload. Equal JSON settings keep clean refreshes read-only.
+- Extended the existing tests to recover the backup through Edit → Levels as well as Result → Levels, preserve a concurrent IndexedDB win during repair, and compare the entire unfocused current button with its marker on and off in each color mode.
+- Passed 63 focused Node tests and 28 focused Chromium tests. Six scratch regressions failed their focused checks. The paint comparison accepted a left-edge marker and an outline.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.54 kB gzip** on phone and desktop and the build occupied **63.07 kB**.
+- In the production build, both backend arrangements preserved Alien and the improved Hello World score on fallback-only reload. Startup and both Levels buttons recovered three stars after a quota failure. Captured Coin Chain with the restored Alien skin and Detour's marker in both color modes at 320 × 568.
