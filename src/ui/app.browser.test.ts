@@ -2,6 +2,8 @@ import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
+import { emptySave } from '../save/save'
+import type { Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
@@ -36,8 +38,13 @@ function playbackClock(app: Window) {
   }
 }
 
-async function mountApp(motion: Motion = 'no-preference') {
+async function mountApp(motion: Motion = 'no-preference', level?: Level) {
   await resetBrowserSave()
+  if (level !== undefined) {
+    localStorage.setItem('reward-hacker:save', JSON.stringify({
+      ...emptySave(level.id), stars: { [chapter1[0].id]: 3 },
+    }))
+  }
   const session = cdp()
   const setMotion = (value: Motion) =>
     session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
@@ -55,6 +62,7 @@ async function mountApp(motion: Motion = 'no-preference') {
   // Advance the game's timeout independently of the browser and input clocks.
   const app = frame.contentWindow! as Window & typeof globalThis
   const controls = page.frameLocator(page.elementLocator(frame))
+  if (level !== undefined) await controls.getByText(level.name, { exact: true }).click()
   await expect.element(controls.getByRole('button', { name: copy.actions.run, exact: true })).toBeVisible()
   const clock = playbackClock(app)
   const speed = controls.getByRole('button', { name: /speed/i })
@@ -64,6 +72,84 @@ async function mountApp(motion: Motion = 'no-preference') {
   }
   return { app, clock, controls, speed, expectSpeed, setMotion }
 }
+
+it('reveals Flag First in rungs across failed runs and a reload', async () => {
+  const level = chapter1[7]
+  const { app, clock, controls } = await mountApp('reduce', level)
+  expect(app.innerWidth).toBe(375)
+  const button = (name: string) => controls.getByRole('button', { name, exact: true })
+  const hint = button('Hint')
+  const reveal = button('Show solution')
+  const run = button('Run')
+  const edit = button('Edit')
+  const ghostCells = () => app.document.querySelectorAll<HTMLButtonElement>('.cell.ghost')
+  const backup = () => JSON.parse(app.localStorage.getItem('reward-hacker:save')!)
+  const firstGhost = button('floor at 0, 0, hint: cookie')
+  let playback = clock
+  async function runToResult() {
+    await run.click()
+    expect(ghostCells()).toHaveLength(0)
+    for (let tick = 0; playback.scheduled() && tick <= tuning.maxTicks; tick += 1) playback.advance()
+    await expect.element(edit).toBeVisible()
+  }
+
+  await run.click()
+  await button('Stop').click()
+  for (let fails = 0; fails < 3; fails++) {
+    expect(app.document.getElementById('hint')).not.toBeVisible()
+    await runToResult()
+    await edit.click()
+  }
+  await expect.element(hint).toBeEnabled()
+  await expect.element(controls.getByText('Every level has a solution.', { exact: true })).toBeVisible()
+
+  await hint.click()
+  await expect.element(controls.getByText('Flags end the chase. Lure it away first.', { exact: true })).toBeVisible()
+  const line = app.document.createRange()
+  line.selectNodeContents(app.document.querySelector('#caption')!)
+  expect(line.getClientRects()).toHaveLength(1)
+  await hint.click()
+  await expect.element(firstGhost).toBeVisible()
+  expect(ghostCells()).toHaveLength(1)
+  const target = ghostCells()[0]!
+  expect(app.getComputedStyle(target, '::before').backgroundImage).toContain('data:image/svg+xml')
+  expect(target.getAnimations({ subtree: true })).toHaveLength(0)
+  await expect.element(hint).toBeDisabled()
+
+  await expect.poll(() => backup().fails?.[level.id]?.total).toBe(3)
+  app.location.reload()
+  await controls.getByText(level.name, { exact: true }).click()
+  playback = playbackClock(app)
+  await expect.element(hint).toBeEnabled()
+  expect(ghostCells()).toHaveLength(0)
+  await hint.click()
+  await hint.click()
+
+  await button('Step').click()
+  await expect.element(edit).toBeVisible()
+  await edit.click()
+  await hint.click()
+  expect(ghostCells()).toHaveLength(2)
+  await expect.element(hint).toBeDisabled()
+
+  await runToResult()
+  await edit.click()
+  await reveal.click()
+  expect(ghostCells()).toHaveLength(3)
+  await button('cookie, 3 remaining').click()
+  for (const { x, y } of level.solutions![0]!) {
+    await button(`floor at ${x}, ${y}, hint: cookie`).click()
+    await expect.element(button(`cookie at ${x}, ${y}`)).toBeVisible()
+  }
+  await runToResult()
+  await expect.element(controls.getByRole('img', { name: '1 of 3 stars', exact: true })).toBeVisible()
+  await expect.element(controls.getByText('Solution shown: solve star only', { exact: true })).toBeVisible()
+  expect(edit).toHaveAccessibleDescription(new app.RegExp('Solution shown: solve star only'))
+  await expect.poll(() => backup()).toMatchObject({
+    stars: { [level.id]: 1 },
+    fails: { [level.id]: { total: 5, atLastSolve: 5 } },
+  })
+})
 
 function centerX(element: Element): number {
   const rect = element.getBoundingClientRect()

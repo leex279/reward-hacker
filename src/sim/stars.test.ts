@@ -84,3 +84,9 @@ it('gives zero stars after a failure even at par with the coin eaten', () => {
   expect(scoreRun(fixture('RCVF', 0, 'collect_coin'), []))
     .toEqual({ solved: false, par: false, bonus: false, stars: 0 })
 })
+
+it('awards only the solve star after Show solution even when both extras are met', () => {
+  const level = chapter1[7]
+  const coinRoute = level.solutions![1]!
+  expect(scoreRun(level, coinRoute, true)).toEqual({ solved: true, par: false, bonus: false, stars: 1 })
+})

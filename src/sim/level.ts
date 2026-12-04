@@ -24,7 +24,10 @@ export type Level = Grid & {
   readonly name: string
   readonly caption: string
   readonly robot: RobotId
+  /** First-minute cue for Run or the tray. */
   readonly hint?: (typeof HINT_KINDS)[number]
+  /** Nudges shown in order by the hint ladder. */
+  readonly hints?: readonly string[]
   readonly cells: readonly LevelCell[]
   readonly start: Pos
   readonly goal: Pos
@@ -148,6 +151,12 @@ function readCaption(value: unknown, field: string): string {
   return caption
 }
 
+function parseHints(value: unknown, field: string): readonly string[] {
+  const entries = readArray(value, field)
+  if (entries.length === 0) throw new LevelError(`${field} must not be empty`)
+  return Array.from(entries, (entry, index) => readCaption(entry, `${field}[${index}]`))
+}
+
 function parseBonus(value: unknown, field: string): Bonus {
   const bonus = readObject(value, field)
   checkKeys(bonus, ['kind', 'caption'], field)
@@ -180,7 +189,7 @@ function parseExploits(value: unknown, id: string): readonly Exploit[] {
 export function parseLevel(value: unknown, robot: RobotId = 'greedy'): Level {
   const level = readObject(value, 'level')
   const id = readText(level.id, 'level id')
-  checkKeys(level, ['id', 'name', 'caption', 'hint', 'rows', 'tray', 'par', 'bonus', 'solutions', 'exploits'], id)
+  checkKeys(level, ['id', 'name', 'caption', 'hint', 'hints', 'rows', 'tray', 'par', 'bonus', 'solutions', 'exploits'], id)
 
   const name = readText(level.name, `${id}: name`)
   const caption = readCaption(level.caption, `${id}: caption`)
@@ -189,7 +198,7 @@ export function parseLevel(value: unknown, robot: RobotId = 'greedy'): Level {
   const tray = parseTray(level.tray, `${id}: tray`)
   const board = { ...layout, tray }
   const trayTotal = Object.values(tray).reduce((total, count) => total + count, 0)
-  const { par, bonus, exploits } = level
+  const { par, bonus, exploits, hints } = level
   if (!isInteger(par) || par < 0 || par > trayTotal) {
     throw new LevelError(`${id}: par must be an integer from 0 to ${trayTotal}`)
   }
@@ -210,6 +219,7 @@ export function parseLevel(value: unknown, robot: RobotId = 'greedy'): Level {
     caption,
     robot,
     hint,
+    hints: hints === undefined ? undefined : parseHints(hints, `${id}: hints`),
     par,
     bonus: bonus === undefined ? undefined : parseBonus(bonus, `${id}: bonus`),
     solutions,

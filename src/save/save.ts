@@ -3,12 +3,14 @@ import type { StarResult } from '../sim/stars'
 export const SAVE_VERSION = 1
 type EarnedStars = Exclude<StarResult['stars'], 0>
 type JsonRecord = Record<string, unknown>
+type FailCount = { total: number; atLastSolve: number }
 
 export type SaveData = {
   version: typeof SAVE_VERSION
   progress: { current: string }
   stars: Record<string, EarnedStars>
   settings: JsonRecord
+  fails?: Record<string, FailCount>
 }
 
 type VersionedSave = { sourceVersion: number; data: SaveData }
@@ -24,6 +26,27 @@ function isRecord(value: unknown): value is JsonRecord {
 function versionOf(raw: JsonRecord): number | undefined {
   const { version = 0 } = raw
   return typeof version === 'number' && Number.isSafeInteger(version) && version >= 0 ? version : undefined
+}
+
+function isCounter(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function isFailEntry(entry: [string, unknown]): entry is [string, FailCount] {
+  const [, value] = entry
+  return isRecord(value) && isCounter(value.total) && isCounter(value.atLastSolve)
+}
+
+function readFails(value: unknown): SaveData['fails'] {
+  if (!isRecord(value)) return
+  const entries = Object.entries(value)
+  const valid = entries.filter(isFailEntry)
+  if (valid.length === entries.length && valid.every(([, count]) => count.atLastSolve <= count.total)) {
+    return value as SaveData['fails']
+  }
+  return Object.fromEntries(valid.map(([id, { total, atLastSolve }]) =>
+    [id, { total, atLastSolve: Math.min(total, atLastSolve) }],
+  ))
 }
 
 function currentLevel(levelIds: readonly string[], stars: SaveData['stars']): string {
@@ -62,12 +85,15 @@ export function migrate(raw: unknown, levelIds: readonly string[]): VersionedSav
   const { progress, stars, settings } = data
   if (isRecord(progress) && typeof progress.current === 'string' && isRecord(settings) && isRecord(stars) &&
       Object.values(stars).every((count) => count === 1 || count === 2 || count === 3)) {
-    return {
-      sourceVersion: start,
-      data: start > SAVE_VERSION
-        ? { version: SAVE_VERSION, progress: { current: progress.current }, stars: stars as SaveData['stars'], settings }
-        : data as SaveData,
+    const fails = readFails(data.fails)
+    if (start > SAVE_VERSION || fails !== data.fails) {
+      data = start > SAVE_VERSION
+        ? { version: SAVE_VERSION, progress: { current: progress.current }, stars, settings }
+        : { ...data }
+      if (fails === undefined) delete data.fails
+      else data.fails = fails
     }
+    return { sourceVersion: start, data: data as SaveData }
   }
   return fallback
 }
@@ -75,7 +101,9 @@ export function migrate(raw: unknown, levelIds: readonly string[]): VersionedSav
 export function recordStars(
   save: SaveData, levelId: string, earned: EarnedStars, levelIds: readonly string[],
 ): SaveData {
-  return withStars(save, { [levelId]: earned }, levelIds)
+  const scored = withStars(save, { [levelId]: earned }, levelIds)
+  const total = save.fails?.[levelId]?.total
+  return total === undefined ? scored : withFails(scored, { [levelId]: { total, atLastSolve: total } })
 }
 
 function withStars(save: SaveData, earned: SaveData['stars'], levelIds: readonly string[]): SaveData {
@@ -87,6 +115,24 @@ function withStars(save: SaveData, earned: SaveData['stars'], levelIds: readonly
   return stars === save.stars && current === save.progress.current
     ? save
     : { ...save, stars, progress: { ...save.progress, current } }
+}
+
+function recordFail(save: SaveData, levelId: string): SaveData {
+  const total = (save.fails?.[levelId]?.total ?? 0) + 1
+  return withFails(save, { [levelId]: { total: Math.min(total, Number.MAX_SAFE_INTEGER), atLastSolve: 0 } })
+}
+
+function withFails(save: SaveData, incoming: SaveData['fails']): SaveData {
+  // Both counters grow, so a stale copy cannot undo a recorded solve.
+  const changes = Object.entries(incoming ?? {}).flatMap(([id, count]) => {
+    const previous = save.fails?.[id]
+    const total = Math.max(previous?.total ?? 0, count.total)
+    const atLastSolve = Math.max(previous?.atLastSolve ?? 0, count.atLastSolve)
+    return previous?.total === total && previous.atLastSolve === atLastSolve
+      ? []
+      : [[id, { total, atLastSolve }] as const]
+  })
+  return changes.length === 0 ? save : { ...save, fails: { ...save.fails, ...Object.fromEntries(changes) } }
 }
 
 function skinRevision(settings: JsonRecord): number {
@@ -123,13 +169,14 @@ function mergeSaves(base: VersionedSave, incoming: VersionedSave, levelIds: read
   const changed = Object.entries(settings).some(([key, value]) =>
     !Object.hasOwn(data.settings, key) || !sameSetting(data.settings[key], value),
   )
-  const merged = withStars(changed ? { ...data, settings } : data, incoming.data.stars, levelIds)
-  return { sourceVersion: primary.sourceVersion, data: merged }
+  const scored = withStars(changed ? { ...data, settings } : data, incoming.data.stars, levelIds)
+  return { sourceVersion: primary.sourceVersion, data: withFails(scored, incoming.data.fails) }
 }
 
 export interface SaveStore {
   readonly data: SaveData
   refresh(): Promise<void>
+  recordFail(levelId: string): Promise<void>
   recordStars(levelId: string, earned: EarnedStars): Promise<void>
   setSkin(id: string): Promise<void>
 }
@@ -253,6 +300,10 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
   return {
     get data() { return save.data },
     refresh,
+    async recordFail(levelId) {
+      save.data = recordFail(save.data, levelId)
+      await commit()
+    },
     async recordStars(levelId, earned) {
       save.data = recordStars(save.data, levelId, earned, levelIds)
       await commit()

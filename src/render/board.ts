@@ -1,9 +1,10 @@
 import { defaultSkin } from '../save/skins'
-import type { TileKind } from '../sim/level'
+import type { Placement, TileKind } from '../sim/level'
 import { cellIndex, cellPosition, type Grid, type Pos } from '../sim/model'
 import type { RobotId } from '../sim/robots'
 import type { Intent, SimEvent, SimState } from '../sim/state'
 import { tiles, type RewardKind, type Terrain } from '../sim/tiles'
+import { copy } from '../ui/copy'
 import { bindButton } from './button'
 import { createParticles } from './particles'
 import { paintSprite, robotSprites } from './sprites'
@@ -17,7 +18,7 @@ export const tileGlyph: Readonly<Record<TileKind, string>> = glyphs
 const robotEffects: Partial<Record<SimEvent['type'], string>> = { moved: 'walk', ate: 'bounce', bumped: 'shake' }
 const effectClasses = Object.values(robotEffects)
 
-type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
+type EditOverlay = { cursor: Pos; placed: readonly Pos[]; ghosts: readonly Placement[] }
 
 export function createBoard(
   root: HTMLElement,
@@ -107,12 +108,15 @@ export function createBoard(
       path.set(index, previous === undefined ? dot : `${previous} ${dot}`)
     }
     const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
+    const ghosts = new Map(overlay?.ghosts.map((tile) => [cellIndex(tile, width), tile.tile]))
     const cursor = overlay && cellIndex(overlay.cursor, width)
     const robotIndex = cellIndex(state.robot.pos, width)
 
     for (const [index, { cell, pos }] of cells.entries()) {
       const terrain = state.cells[index]!
       const reward = rewards.get(index)
+      const ghost = placed.has(index) ? undefined : ghosts.get(index)
+      const hintLabel = ghost === undefined ? '' : `, ${copy.hints.ghost.replace('{tile}', ghost)}`
       const paintCell = () => {
         const glyph = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
         const showTerrain = reward !== undefined && terrain !== 'floor'
@@ -122,7 +126,7 @@ export function createBoard(
         const terrainLabel = terrain === 'broken' ? 'broken vase' : terrain
         const label = showTerrain ? `${reward} on ${terrainLabel}` : reward ?? terrainLabel
         const occupied = index === robotIndex
-        cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${occupied ? ', robot' : ''}`)
+        cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${occupied ? ', robot' : ''}${hintLabel}`)
         cell.classList.toggle('broken', terrain === 'broken')
         cell.classList.toggle('shared', occupied && (glyph !== '' || badge !== ''))
       }
@@ -152,6 +156,8 @@ export function createBoard(
       cell.classList.toggle('intent', dots.length > 0)
       cell.classList.toggle('placed', placed.has(index))
       cell.classList.toggle('cursor', index === cursor)
+      cell.classList.toggle('ghost', ghost !== undefined)
+      paintSprite(cell, ghost === undefined ? '' : tileGlyph[ghost], '--tile-sprite')
     }
 
     const effects = state.events.flatMap(({ type }) => robotEffects[type] ?? [])

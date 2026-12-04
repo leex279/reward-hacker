@@ -54,6 +54,16 @@ body {
   flex: 1;
 }
 
+.game-heading:has(.hint-line) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.game-heading .hint-line {
+  flex: 1 0 max-content;
+  max-width: 100%;
+}
+
 .board {
   position: relative;
   display: grid;
@@ -242,8 +252,16 @@ body {
   flex: 1;
 }
 
-.play-actions #step {
+.play-actions #hint[hidden] ~ #step {
   flex: 0 0 calc(100% / 3);
+}
+
+.play-actions:has(#hint:not([hidden])) .action {
+  padding-inline: 8px;
+}
+
+.play-actions #hint {
+  white-space: nowrap;
 }
 
 .play-actions #speed {
@@ -335,15 +353,27 @@ body {
 }
 
 .ghost-hand::before {
-  position: absolute;
   bottom: 65%;
   left: 50%;
   translate: -50%;
   inline-size: 1.25rem;
   aspect-ratio: 1;
+}
+
+.ghost-hand::before,
+.cell.ghost::before {
+  position: absolute;
   background: var(--tile-sprite, none) center / contain no-repeat;
   content: '';
   opacity: 0.8;
+}
+
+.cell.ghost::before {
+  inset: 3px;
+  inline-size: auto;
+  aspect-ratio: auto;
+  border-radius: 4px;
+  outline: 1px dashed #6366f1;
 }
 
 @keyframes ghost-drag {
@@ -430,6 +460,10 @@ body {
 }
 
 @media (forced-colors: active) {
+  .cell.ghost::before {
+    outline: 2px dashed CanvasText;
+  }
+
   .level-entry[aria-current='true'] {
     border-style: double;
     border-width: 4px;
@@ -471,6 +505,10 @@ body {
 #stars-earned {
   margin: 0 0 12px;
   font-size: 1.5rem;
+}
+
+#revealed-note {
+  margin: 0 0 12px;
 }
 
 [hidden] {

@@ -1,11 +1,13 @@
 import { placementError, type Level, type Placement, type TileKind } from '../sim/level'
 import { scoreRun, type StarResult } from '../sim/stars'
 import { createState, step, type Outcome, type Pos, type SimState } from '../sim/state'
+import { noHint, takeHint, type Hint } from './hints'
 
 export type GameState = {
   readonly levelIndex: number
   readonly speed: 1 | 2
   readonly fresh: boolean
+  readonly hint: Hint
   readonly placements: readonly Placement[]
   readonly history: readonly (readonly Placement[])[]
   readonly cursor: Pos
@@ -25,6 +27,7 @@ export type Action =
   | { type: 'place'; pos: Pos; tile: TileKind }
   | { type: 'moveCursor'; dx: number; dy: number }
   | { type: 'undo' }
+  | { type: 'hint'; fails: number }
   | { type: 'run' }
   | { type: 'step' }
   | { type: 'tick' }
@@ -41,6 +44,7 @@ export function initialState(levels: readonly Level[], levelIndex = 0, mode: 'ed
     auto: false,
     speed: 1,
     fresh: true,
+    hint: noHint,
     placements: [],
     history: [],
     cursor: levels[levelIndex]!.start,
@@ -106,7 +110,7 @@ function advance(level: Level, state: GameState, sim: SimState, auto: boolean): 
   const next = sim.status === 'running' ? step(sim) : sim
   // Automatic playback holds the final pose for one interval.
   if (next.status !== 'running' && (!auto || sim.status !== 'running')) {
-    const stars = scoreRun(level, state.placements)
+    const stars = scoreRun(level, state.placements, state.hint.revealed)
     return { ...state, mode: stars.solved ? 'complete' : 'result', sim: next, auto: false, outcome: next.status, stars }
   }
   return { ...state, mode: 'running', sim: next, auto, outcome: undefined, stars: undefined }
@@ -145,6 +149,10 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
   }
 
   switch (action.type) {
+    case 'hint': {
+      const hint = takeHint(level, state.hint, state.placements, action.fails)
+      return hint === state.hint ? state : { ...state, hint }
+    }
     case 'run':
     case 'step': {
       const sim = createState(level, state.placements)

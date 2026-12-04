@@ -2,6 +2,7 @@
   "id": "ch2-05",
   "name": "Two Detours",
   "caption": "Lure, then block.",
+  "hints": ["Lure past one vase. Block the shortcut."],
   "rows": [
     "...#....",
     "RV....VF",

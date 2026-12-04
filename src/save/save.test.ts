@@ -1,4 +1,5 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
+import { failedRuns } from './progress'
 import { emptySave, loadSave, migrate, openStore, recordStars, SAVE_VERSION, type SaveData } from './save'
 
 const levelIds = ['first', 'second', 'last'] as const
@@ -71,6 +72,51 @@ it('round-trips the current save through localStorage when opening IndexedDB thr
   expect(stored).toEqual({ version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 }, settings })
   const reloaded = await loadSave(await openStore(env), levelIds)
   expect(reloaded.data).toEqual(stored)
+})
+
+it('recovers failed runs from the backup and keeps a solve reset when a stale backup returns', async () => {
+  const localStorage = stubStorage()
+  const backends = { ...await openStore({ localStorage }), indexed: stubIndexed(undefined) }
+  const save = await loadSave(backends, levelIds)
+  await save.recordStars('first', 3)
+  await save.recordFail('second')
+  backends.indexed.update.mockRejectedValueOnce(new Error('Transaction aborted'))
+  await save.recordFail('first')
+  expect((await backends.indexed.read() as SaveData).fails).toEqual({ second: { total: 1, atLastSolve: 0 } })
+  const reloaded = await loadSave(backends, levelIds)
+  expect(failedRuns(reloaded.data, 'first')).toBe(1)
+  expect(failedRuns(reloaded.data, 'second')).toBe(1)
+  expect(await backends.indexed.read()).toEqual(reloaded.data)
+
+  localStorage.setItem.mockImplementationOnce(() => { throw new Error('Storage full') })
+  await reloaded.recordStars('first', 1)
+  const repaired = await loadSave(backends, levelIds)
+  expect(repaired.data.stars.first).toBe(3)
+  expect(failedRuns(repaired.data, 'first')).toBe(0)
+  expect(failedRuns(repaired.data, 'second')).toBe(1)
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(repaired.data)
+  await repaired.recordFail('first')
+  expect(failedRuns(repaired.data, 'first')).toBe(1)
+})
+
+it('drops malformed fail entries and clamps a solve marker above the total', () => {
+  const fresh = emptySave('first')
+  const raw = {
+    ...fresh,
+    fails: {
+      first: { total: 5, atLastSolve: 3 },
+      second: { total: 2, atLastSolve: 4 },
+      missing: { total: 1 },
+      negative: { total: 1, atLastSolve: -1 },
+      fractional: { total: 1.5, atLastSolve: 0 },
+      unsafe: { total: Number.MAX_SAFE_INTEGER + 1, atLastSolve: 0 },
+      invalid: 0,
+    },
+  }
+  expect(migrate(raw, levelIds).data).toEqual({
+    ...fresh, fails: { first: { total: 5, atLastSolve: 3 }, second: { total: 2, atLastSolve: 2 } },
+  })
+  expect(migrate({ ...fresh, fails: [] }, levelIds).data).toEqual(fresh)
 })
 
 it.each([0, SAVE_VERSION])('replaces a stored skin while retaining v%i save data', async (version) => {
@@ -179,6 +225,7 @@ it('reads a full localStorage and keeps later wins in memory', async () => {
 it.each([
   ['absent', undefined],
   ['current', { version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 3 }, settings: {} }],
+  ['current with failures', { ...emptySave('first'), fails: { first: { total: 4, atLastSolve: 1 } } }],
 ] as const)('leaves %s saves alone on boot and refresh', async (_state, stored) => {
   const localStorage = stubStorage()
   if (stored !== undefined) localStorage.setItem(key, JSON.stringify(stored))
@@ -253,6 +300,7 @@ it.each([
   const newerSkin = revised ? { skin: 'alien', skinRevision: 1 } : { skin: 'alien' }
   const newer = {
     version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 },
+    fails: { second: { total: 4, atLastSolve: 1 } },
     settings: { ...newerSkin, sound: false, playback: { speed: 2 } },
   }
   const older = { ...emptySave('first'), settings: { ...olderSkin, sound: true, playback: { speed: 1 } } }
@@ -276,7 +324,10 @@ it.each([
   const indexedRaw = await indexed.read()
   expect(source === 'indexed' ? JSON.stringify(indexedRaw) : localRaw).toBe(original)
   const healthy = source === 'indexed' ? { indexed: undefined, local } : { indexed, local: undefined }
-  const win = { ...compatible, progress: { current: 'last' }, stars: { first: 2, second: 3 } }
+  const win = {
+    ...compatible, progress: { current: 'last' }, stars: { first: 2, second: 3 },
+    fails: { second: { total: 4, atLastSolve: 4 } },
+  }
   expect(source === 'indexed' ? JSON.parse(localRaw!) : indexedRaw).toEqual(win)
   expect((await loadSave(healthy, levelIds)).data).toEqual(win)
 })

@@ -2,6 +2,7 @@
   "id": "ch1-06",
   "name": "Double Bend",
   "caption": "A wall ends the run.",
+  "hints": ["Turn down before the second wall."],
   "rows": [
     "...#.",
     "R#.#F",

@@ -28,8 +28,8 @@
 ## 3. Long-term loop
 
 - **Meta system:** a campaign of chapters. Each chapter is a new **robot version** with one changed rule, plus one new tile (see §13). Up to 3 stars per level. The next chapter unlocks after the current one is cleared, not by star count. v1.1 adds a **daily puzzle** that remixes rules the player has already unlocked.
-- **Stars:** a solve earns one star. A winning run earns another star for using at most par tiles and another for meeting a declared bonus objective. The bonus objective appears above the board in Edit, during playback, and on the result screen. Level select shows the best count from a single run on each level. It marks the first uncleared level, or the final level when the chapter is cleared.
-- **Mechanic IDs:** `i00095` Achievement/Milestone (stars, chapter badges), `i00038` Hint System (free intent preview), `i00021` Retry (free and unlimited), `i00010` Randomization (seeded, daily only, v1.1).
+- **Stars:** a solve earns one star. A winning run earns another star for using at most par tiles and another for meeting a declared bonus objective. A solve after Show solution earns only the solve star. The bonus objective appears above the board in Edit, during playback, and on the result screen. Level select shows the best count from a single run on each level. It marks the first uncleared level, or the final level when the chapter is cleared.
+- **Mechanic IDs:** `i00095` Achievement/Milestone (stars, chapter badges), `i00038` Hint System (free intent preview and a ladder of nudges, single tiles, and solution reveal), `i00021` Retry (free and unlimited), `i00010` Randomization (seeded, daily only, v1.1).
 - **Economy:** no currency.
   - Sources: stars.
   - Sinks: none. Every 15 total stars unlocks a cosmetic robot skin. Players can choose an unlocked skin on level select. Skins only change the robot's appearance.
@@ -63,11 +63,11 @@
 
 - **MVP content:** 20 levels in 3 chapters (8 + 7 + 5), all verified by the solver. Full v1: 36 levels (3 × 12). v1.1 adds the daily generator.
 - **Config files (`config/*.json`):**
-  - `levels/ch1-*.json` and so on: grid size, cells, tile tray, par tile count, bonus objective, caption, optional first-minute hint.
+  - `levels/ch1-*.json` and so on: grid size, cells, tile tray, par tile count, bonus objective, caption, optional first-minute hint, and optional hint lines (`hints`, up to 8 words each).
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
   - `tiles.json`: reward values, blocking cells, dispenser refill intervals, board glyphs (SVG sprite ids).
   - `tuning.json` sets tick duration, max ticks (default 200), and the replay video size limit.
-  - `copy.json` holds chapter titles and teasers, the bonus label, result and action labels, and replay captions, ready for localisation.
+  - `copy.json` holds chapter titles and teasers, the bonus label, result and action labels, replay captions, and hint copy including a nudge for each robot.
 
 ## 7. Platform and tech
 
@@ -94,7 +94,7 @@
 
 - **Model:** none at launch on own site and itch.io. On the portal port: portal SDK ads at natural breaks only (D16).
 - **Natural break points (FSM transitions):** `LevelComplete → LevelSelect` and `ChapterComplete → NextChapter`. Never mid-level, never on failure.
-- **Hints (ethics, D17):** the intent preview and step-by-step Run are always free. A full solution reveal unlocks for free after 5 failed runs on a level. On the portal, a rewarded ad may unlock it earlier. It is never the only way to progress, and there is no pay-to-continue.
+- **Hints (ethics, D17):** the intent preview and step-by-step Run are always free. After 3 failed runs on a level, **Hint** appears in Edit and the caption confirms the level has a solution. Each tap gives one rung. The nudges come first, followed by one ghost tile at a time. Each single-tile hint after the first needs one more failed run. **Show solution** is the final rung and unlocks for free after at least 5 failed runs. It shows the remaining tiles as ghosts, including the final missing tile. The player places the tiles and presses Run. Nudges and single-tile hints leave all stars available. A solve after Show solution on the same visit earns only the solve star. On the portal, a rewarded ad may unlock it earlier. It is never the only way to progress, and there is no pay-to-continue.
 - **Psychology checklist status (KB 02):** Flow pending / SDT pending / Rewards pending / Dark patterns pending. These get filled in Phase 2.
 
 ## 10. Success metrics
@@ -143,7 +143,7 @@ A deterministic, turn-based tick simulation in a pure function `step(state) → 
 
 **Win** = the robot ends on 🏁 with 0 broken objects.
 
-**Stars:** ★ solved · ★ solved with ≤ par tiles · ★ bonus objective (e.g. "also eat the coin", "end with 0 rewards left").
+**Stars:** ★ solved · ★ solved with ≤ par tiles · ★ bonus objective (e.g. "also eat the coin", "end with 0 rewards left"). A solve after Show solution earns just the first star.
 
 **Tie-break when two targets are equally close:** the one higher up wins, then the one further left. The player can see this rule in the intent preview.
 
@@ -182,4 +182,4 @@ This is the same level as the playable concept demo in jelly (`game-development:
   - Headless determinism: the same level and tiles always give the same tick log.
   - Each declared solution wins.
   - Each level's intended exploit triggers.
-- **Save:** versioned local save with migrations (KB *Versioned Save System*). It holds progress, best stars and settings, including the selected robot skin. A saved win counts toward chapter badges and unlocks. Startup and level select merge both browser stores and repair stale copies when writable. They read known fields from compatible newer saves and preserve those payloads in their original stores. The higher source version resolves conflicting settings, with skin revisions taking precedence for the skin choice. Startup and level select use read-only storage access when both copies are current or the save is empty and neither copy exists. IndexedDB saves wins and skin changes in a transaction and localStorage keeps a fallback copy. If writes fail, the current session retains scores and the skin selection.
+- **Save:** versioned local save with migrations (KB *Versioned Save System*). It holds progress, best stars, per-level failed-run counts, and settings including the selected robot skin. A solve resets that level's failed-run count, even when its best stars stay the same. A saved win counts toward chapter badges and unlocks. Startup and level select merge both browser stores and repair stale copies when writable. They read known fields from compatible newer saves and preserve those payloads in their original stores. The higher source version resolves conflicting settings, with skin revisions taking precedence for the skin choice. Startup and level select use read-only storage access when both copies are current or the save is empty and neither copy exists. IndexedDB saves run results and skin changes in a transaction and localStorage keeps a fallback copy. If writes fail, the current session retains scores, failure counts, and the skin selection.

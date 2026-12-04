@@ -222,7 +222,7 @@ const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(r
 it('lifts the robot with transforms on consecutive steps and draws shards at each vase arrival', async () => {
   await setReducedMotion('no-preference')
   const { view, robot, icon, vases: [firstVase, secondVase], canvas } = mountEffectsBoard()
-  onTestFinished(() => view.paint(start, emptyIntent, { cursor: start.robot.pos, placed: [] }))
+  onTestFinished(() => view.paint(start, emptyIntent, { cursor: start.robot.pos, placed: [], ghosts: [] }))
 
   view.paint(start, emptyIntent)
   const idle = iconGeometry(icon, robot)

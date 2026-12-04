@@ -2,7 +2,7 @@ import { portal } from '../portal/portal'
 import { createBoard, tileGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { paintSprite } from '../render/sprites'
-import { isCleared, isSolved, isUnlocked } from '../save/progress'
+import { failedRuns, isCleared, isSolved, isUnlocked } from '../save/progress'
 import { loadSave, openStore } from '../save/save'
 import { activeSkin, skins, totalStars, unlockedSkins } from '../save/skins'
 import { placementError, type Level } from '../sim/level'
@@ -13,6 +13,7 @@ import { tuning } from '../sim/tuning'
 import { bonusLine, copy, damageLine, outcomeLine } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
+import { hintLine, hintUnlocked, nextHint } from './hints'
 import './style.css'
 
 const levelsPanel = document.getElementById('levels')!
@@ -28,9 +29,11 @@ const result = document.getElementById('result')!
 const outcomeHeading = document.getElementById('outcome')!
 const damage = document.getElementById('damage')!
 const starsEarned = document.getElementById('stars-earned')!
+const revealedNote = document.getElementById('revealed-note')!
 const teaser = document.getElementById('teaser')!
 const shareStatus = document.getElementById('share-status')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
+const hintButton = document.querySelector<HTMLButtonElement>('#hint')!
 const editLevelsButton = document.querySelector<HTMLButtonElement>('#edit-levels')!
 const stepButton = document.querySelector<HTMLButtonElement>('#step')!
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
@@ -140,7 +143,6 @@ function spriteSpan(id: string): HTMLSpanElement {
 }
 
 function mountLevel(level: Level) {
-  caption.textContent = level.caption
   bonus.textContent = level.bonus === undefined ? '' : bonusLine(level.bonus.caption)
   bonus.hidden = bonus.textContent === ''
   const skin = activeSkin(save.data).glyph
@@ -220,10 +222,16 @@ function renderTeaser(): void {
 }
 
 function renderApp(previous?: GameState): void {
-  const { mode, speed, placements, cursor, selected, sim, auto, outcome } = game
+  const { mode, speed, placements, cursor, selected, sim, auto, outcome, hint } = game
   levelsPanel.hidden = mode !== 'select'
   gamePanel.hidden = mode === 'select'
   if (mode === 'select') renderLevels()
+
+  const fails = failedRuns(save.data, view.level.id)
+  const line = hintLine(view.level, hint, fails)
+  const text = line ?? view.level.caption
+  if (caption.textContent !== text) caption.textContent = text
+  caption.classList.toggle('hint-line', line !== undefined)
 
   const speedLabel = copy.actions[`speed${speed}`]
   speedButton.textContent = speedLabel
@@ -232,7 +240,7 @@ function renderApp(previous?: GameState): void {
 
   if (mode !== 'select' && (mode === 'edit' || sim !== previous?.sim)) {
     const snapshot = sim ?? createState(view.level, placements)
-    const overlay = mode === 'edit' ? { cursor, placed: placements } : undefined
+    const overlay = mode === 'edit' ? { cursor, placed: placements, ghosts: hint.ghosts } : undefined
     view.board.paint(snapshot, preview(snapshot, 3), overlay)
     if (sim !== undefined) {
       feedback.play(sim.events.filter(({ type }) => type !== 'broke' && type !== 'finished'))
@@ -250,6 +258,10 @@ function renderApp(previous?: GameState): void {
   editLevelsButton.hidden = mode !== 'edit'
   runButton.textContent = auto ? copy.actions.stop : copy.actions.run
   runButton.hidden = finished
+  hintButton.hidden = mode !== 'edit' || !hintUnlocked(hint, fails)
+  const rung = hintButton.hidden ? undefined : nextHint(view.level, hint, placements, fails)
+  hintButton.disabled = rung === undefined
+  hintButton.textContent = rung?.kind === 'reveal' ? copy.actions.reveal : copy.actions.hint
   stepButton.hidden = finished
   stopButton.hidden = mode !== 'running' || auto
   result.hidden = !finished
@@ -258,6 +270,9 @@ function renderApp(previous?: GameState): void {
   damage.textContent = damageLine(vaseCount)
   damage.hidden = vaseCount === 0
   starsEarned.hidden = mode !== 'complete'
+  const solutionShown = mode === 'complete' && hint.revealed
+  revealedNote.hidden = !solutionShown
+  revealedNote.textContent = solutionShown ? copy.hints.revealed : ''
   if (mode === 'complete') {
     renderStars(starsEarned, game.stars.stars)
   } else {
@@ -315,6 +330,7 @@ function dispatch(action: Action): void {
   }
   if (action.type === 'run' || action.type === 'step') feedback.unlock()
 
+  if (game.mode === 'result' && previous.mode !== 'result') void save.recordFail(view.level.id)
   if (game.mode === 'complete' && previous.mode !== 'complete' && game.stars.stars !== 0) {
     const levelId = view.level.id
     // Record whether this solve is new before merging it with saved wins from other tabs.
@@ -399,6 +415,7 @@ document.addEventListener('keydown', (event) => {
 })
 
 bindButton(runButton, () => dispatch({ type: game.auto ? 'stop' : 'run' }))
+bindButton(hintButton, () => dispatch({ type: 'hint', fails: failedRuns(save.data, view.level.id) }))
 bindButton(muteButton, () => {
   feedback.toggleMute()
   feedback.unlock()

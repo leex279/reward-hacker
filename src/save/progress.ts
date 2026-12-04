@@ -1,6 +1,11 @@
 import type { Chapter } from '../sim/levels'
 import type { SaveData } from './save'
 
+export function failedRuns(save: SaveData, levelId: string): number {
+  const { total = 0, atLastSolve = 0 } = save.fails?.[levelId] ?? {}
+  return total - atLastSolve
+}
+
 export function isSolved(stars: SaveData['stars'], levelId: string): boolean {
   return Object.hasOwn(stars, levelId)
 }

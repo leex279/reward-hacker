@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, #86 third-star objectives for the remaining levels, and #116 stale declared hint solutions. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2819,3 +2819,23 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Add the hint ladder and solution reveal (#108)
+
+**Request**
+
+> Hint ladder for stuck players: nudge, then single tiles, then the solution reveal from spec D17
+
+**Changes and decisions**
+
+- Counted completed failures per level. The total and the total at the last solve merge by maximum across the two stores. A replayed win resets the count even with an existing higher score.
+- Added nudges for ten levels and fallback copy for each robot. Each ghost tile comes from the declared solution with the most matching tiles. The last missing tile belongs to Show solution at five failures or later, and the scorer awards one star after a reveal on that visit.
+- Used the cell's terrain badge layer for the ghost sprite so intent ordinals can share the cell. The caption and play controls fit a 320 px screen. Updated the spec and README, and filed stale declared solution validation as #116.
+
+**Executed and verified**
+
+- Installed locked dependencies and the Chromium headless shell in scratch. Passed `pnpm typecheck`, 258 focused Node tests, 39 focused Chromium tests, and `pnpm build`. `pnpm solve` confirmed zero failures and zero warnings across 20 levels, with two winning placements for Flag First.
+- `pnpm size` measured **22.25 kB gzip** at phone and desktop startup and **68.20 kB** total.
+- Played Flag First on the production build at 375 × 812 through five failed runs, touch drags onto the ghost cells, the one-star result, and a reload. Checked 13 configured and fallback nudges at 320 × 568, the four play controls with Show solution visible, and the static ghost outline in forced colors and reduced motion. Captured [unlock](screenshots/108-flag-first-hint-unlocked.png), [single tile](screenshots/108-flag-first-ghost-tile.png), and [revealed solve](screenshots/108-flag-first-revealed-solve.png).
