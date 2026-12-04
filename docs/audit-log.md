@@ -2819,3 +2819,18 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Cover save repair ties and the current-level marker (#101)
+
+**Request**
+
+> Test which unrevised skin wins an equal-version save conflict and make the Levels marker test independent of the CSS selector.
+
+**Executed and verified**
+
+- Started from `main` at `5910555`. Extended the save conflict table with both equal-version skin arrangements and checked the IndexedDB winner in the session and on each single-store reload. Both rows failed when the merge comparison became strict and when the refresh merge arguments were reversed in scratch.
+- Captured Detour on first launch and after it became current, using its button role and `aria-current` in both color modes. Reset scroll before both captures because the locked-level tap moved the viewport by 26 px. The geometry check then compared the button at the same layout position.
+- In scratch, removing either marker rule or the forced-colors stroke width made the relevant paint check fail. Removing `aria-current` made the Detour lookup fail. Moving both paint selectors to `data-current` while preserving `aria-current` passed. Restored all production files after the probes.
+- In isolated WSL, the frozen install, `pnpm exec vitest run --project unit src/save/save.test.ts` (32 tests), `pnpm exec vitest run --project browser src/ui/progression.browser.test.ts` (8 tests), `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.66 kB gzip** on both viewports and the build occupied **63.40 kB**. Captured the production Levels screen with Detour current at 320 × 568 in both color modes.
