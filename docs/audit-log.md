@@ -2819,3 +2819,18 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Cover switching back to Classic (#75)
+
+**Prompt**
+
+> Add a test (about 20 lines, `src/ui/app.test.ts`) that unlocks a skin, selects it, selects Classic again, and checks that Classic is applied and saved.
+
+**Executed and verified**
+
+- Added one app test that selects Alien at 15 stars, switches back to Classic, and checks the picker and robot sprite after a reload.
+- Ran `pnpm install --frozen-lockfile` in a scratch copy. `pnpm exec vitest run --project unit src/ui/app.test.ts` passed all 26 app tests. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver verified all 20 levels with zero failures or warnings.
+- The new test caught a skipped Classic save, an active skin that never chose Classic, a Classic choice lost on reload, and a board that drew Alien. The app tests passed again after reverting the scratch edits.
+- Scored each level's declared solutions with `scoreRun`. They earn 20 stars in Chapter 1, 36 through Chapter 2, and 48 overall. Alien is earnable after Double Bend at 15 stars and Ghost after Up First at 30.

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import copy from '../../config/copy.json'
+import { spriteUrl } from '../render/sprites'
 import { skins } from '../save/skins'
 import { parseLevel } from '../sim/level'
 import { fakeAudio } from './feedback.test-support'
@@ -764,6 +765,26 @@ it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 sta
   await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
   expect(alien.disabled).toBe(false)
   expect(alien.attributes.get('aria-label')).toBe('Alien')
+})
+
+it('switches back to Classic after another skin and keeps it after a reload', async () => {
+  seedSkinSave([3, 3, 3, 3, 3])
+  const app = await mount()
+  const button = (document: TestDocument, name: string) =>
+    document.getElementById('skins').children.find((entry) => entry.attributes.get('aria-label') === name)!
+  const pressed = (document: TestDocument) =>
+    document.getElementById('skins').children.map((entry) => entry.attributes.get('aria-pressed'))
+
+  app.spaceOn(button(app, 'Alien'))
+  await vi.waitFor(() => expect(pressed(app)).toEqual(['false', 'true', 'false']))
+  app.spaceOn(button(app, 'Classic'))
+  await vi.waitFor(() => expect(pressed(app)).toEqual(['true', 'false', 'false']))
+
+  const reloaded = await mount()
+  expect(pressed(reloaded)).toEqual(['true', 'false', 'false'])
+  const sprite = reloaded.robot.children[0]!.style.setProperty.mock.lastCall?.[1]
+  expect(sprite).toContain(spriteUrl('robot-classic'))
+  expect(sprite).not.toContain(spriteUrl('robot-alien'))
 })
 
 it.each([
