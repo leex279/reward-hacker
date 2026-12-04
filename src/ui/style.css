@@ -234,13 +234,17 @@ body {
 .play-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   touch-action: manipulation;
+}
+
+.play-actions .action,
+.result-actions .action {
+  padding-inline: 8px;
 }
 
 .play-actions .action {
   flex: 1;
-  padding-inline: 10px;
 }
 
 .play-actions #step {
