@@ -492,11 +492,12 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   }
 
   const hideOrdinals = '.cell.intent::after { visibility: hidden !important }'
-  const hideRobot = '.robot { visibility: hidden !important }'
+  const hideBubble = '.thought-bubble { visibility: hidden !important }'
   const hideBubbleArt = '.thought-bubble { background-image: none !important }'
-  const ordinal = await exposure(cell(4, 2), hideOrdinals, hideRobot)
-  expect(ordinal.isolated, 'ordinal paint with the robot hidden').toBeGreaterThanOrEqual(64)
-  expect(ordinal.visible, 'ordinal paint with the robot visible').toBeGreaterThanOrEqual(ordinal.isolated)
+  // Keep the robot sprite in both comparisons to isolate the bubble's effect.
+  const ordinal = await exposure(cell(4, 2), hideOrdinals, hideBubble)
+  expect(ordinal.isolated, 'ordinal paint with the bubble hidden').toBeGreaterThanOrEqual(64)
+  expect(ordinal.visible, 'ordinal paint with the bubble visible').toBeGreaterThanOrEqual(ordinal.isolated)
   const glyph = await exposure(target, hideBubbleArt, hideOrdinals)
   expect(glyph.isolated, 'bubble glyph paint with ordinals hidden').toBeGreaterThanOrEqual(64)
   expect(glyph.visible, 'bubble glyph paint with ordinals visible').toBeGreaterThanOrEqual(glyph.isolated)

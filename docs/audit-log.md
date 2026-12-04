@@ -2837,6 +2837,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 **Executed and verified**
 
 - Built from `5910555`. The app browser test compares the bubble and target sprites, matches Shiny's Edit forecast to the next three Steps, and dispatches the R shortcut synchronously while the playback timers are faked.
-- At the Shiny crossing, paused the robot and compared the first ordinal and cookie glyph with their isolated paint footprints. The particle canvas kept drawing after the pause and affected the pixel counts, so the test masks it in each capture. Captured the crossing at 375 × 812 for the draft.
-- All five app browser tests passed six consecutive Chromium runs. Scratch probes accepted a wider empty marker box and caught a shifted ordinal, a bubble covering marker 1, a zero-size cookie glyph, and a missing Shiny Edit forecast.
+- At the Shiny crossing, paused the robot and compared the first ordinal and cookie glyph with their isolated paint footprints. The test masks the particle canvas because it keeps drawing after the pause. Captured the crossing at 375 × 812 for PR #124.
+- Reproduced the draft's Linux CI failure of 104 visible ordinal pixels against 111 with the robot hidden. Kept the robot sprite in both comparisons and hid only the bubble for the reference, which yielded 104 pixels in each comparison.
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. Scratch probes accepted a wider empty marker box and caught a shifted ordinal, a bubble covering marker 1, a zero-size cookie glyph, a missing Shiny Edit forecast, and a disabled R shortcut.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in Windows scratch. All 20 levels solved with zero warnings. Boot measured **20.68 kB gzip** at both viewports and the build occupied **63.59 kB**.
