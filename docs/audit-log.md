@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-04)
+## Project state (updated 2026-12-05)
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #61 unused browser tap registration, #66 result-card test coverage, #86 third-star objectives for the remaining levels, #105 unused boot test interval override, and #106 first-minute and chapter playback deadlines. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #61 unused browser tap registration, #66 result-card test coverage, #86 third-star objectives for the remaining levels, and #106 first-minute and chapter playback deadlines. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2836,6 +2836,26 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - At shipped tuning, blocking the first tick failed the move poll after 1,406 ms. Blocking only the final tick of the second run failed the result visibility assertion after 3,002 ms. A stalled reducer failed while deriving the deadlines. Restored all scratch edits before the focused checks.
 - Passed 56 focused tests in the browser app, Node app, and game reducer files. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels with zero failures and zero warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
 - Filed #105 for the existing interval override and #106 for the remaining fixed waits. The first-minute test reproduced its own result timeout at 1,500 ms.
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts` and this audit log.
+
+---
+
+## Entry 138 — 2026-12-05 — Check rendered playback position before Stop (#60)
+
+**Review request**
+
+> Repair the boot test so healthy playback is not rejected. Poll the robot's distance from the start cell with a small pixel tolerance, in place of comparing the transform string with `not.toBe(start)`. Let the first run reach its expected first move on the real clock. Then hold later playback callbacks until the touch Stop check completes, and restore the clock for the result run. Keep the derived deadlines.
+
+**Executed and verified**
+
+- Continued draft PR #107 from `ef21b61` in a scratch Chromium copy with its own home and browser profile. An equivalent CSS `translate` transition failed the first-move poll. A one-move Hello World at 40 ms failed all three runs at Stop visibility or reset.
+- Measured the distance between the robot's center and the start cell with a one-pixel tolerance. The game iframe runs the derived first-move tick on the real clock, holds later callbacks through the touch reset, and restores normal scheduling for the result run.
+- All five app browser tests passed with `translate`. The one-move level passed three runs at 40 ms. The shipped level passed at 1,500 ms and took 18.33 s at 3,000 ms.
+- Suppressing movement failed the move poll after 1,413 ms. Ignoring the Stop tap failed reset after 1,006 ms. Blocking the final tick failed result visibility after 3,002 ms. Restored the scratch edits before the focused checks.
+- Passed 56 focused tests and `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop.
 
 **Files changed**
 

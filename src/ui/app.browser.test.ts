@@ -238,6 +238,7 @@ const resultTimeout = resultTick * interval + paintSlack
 const bootTimeout = mountTimeout + firstMoveTimeout + resetTimeout + resultTimeout + paintSlack
 
 it('boots the first level and plays it with keyboard and touch', { timeout: bootTimeout }, async () => {
+  const level = chapter1[0]
   await resetBrowserSave()
   const iframe = document.createElement('iframe')
   iframe.width = '375'
@@ -249,7 +250,7 @@ it('boots the first level and plays it with keyboard and touch', { timeout: boot
   await expect.poll(
     () => iframe.contentDocument?.querySelectorAll('#playfield .board .cell').length,
     { timeout: mountTimeout },
-  ).toBe(chapter1[0].cells.length)
+  ).toBe(level.cells.length)
 
   const gameDocument = iframe.contentDocument!
   const caption = gameDocument.querySelector('#caption')!
@@ -268,16 +269,27 @@ it('boots the first level and plays it with keyboard and touch', { timeout: boot
   expect(tray.checkVisibility(visibility)).toBe(false)
 
   const robot = board.querySelector<HTMLElement>('.robot')!
+  const { start } = level
+  const startCell = board.querySelector(`.cell[data-x="${start.x}"][data-y="${start.y}"]`)!
+  const distanceFromStart = () => {
+    const robotCenter = center(robot)
+    const cellCenter = center(startCell)
+    return Math.hypot(robotCenter.x - cellCenter.x, robotCenter.y - cellCenter.y)
+  }
+  const positionTolerancePx = 1
   const gameWindow = iframe.contentWindow!
-  const robotTransform = () => gameWindow.getComputedStyle(robot).transform
-  const start = robotTransform()
-  const setInterval = gameWindow.setInterval
-  // Give the first tick its normal delay and hold playback there for the tap.
-  gameWindow.setInterval = gameWindow.setTimeout
+  const setTimeout = gameWindow.setTimeout
+  let ticksUntilMove = firstMoveTick
+  // Keep the real clock through the first move, then hold playback for the tap.
+  gameWindow.setTimeout = (handler, delay, ...args) => {
+    if (ticksUntilMove === 0) return 0
+    ticksUntilMove -= 1
+    return setTimeout.call(gameWindow, handler, delay, ...args)
+  }
 
   runButton.focus()
   await userEvent.keyboard(' ')
-  await expect.poll(robotTransform, { timeout: firstMoveTimeout }).not.toBe(start)
+  await expect.poll(distanceFromStart, { timeout: firstMoveTimeout }).toBeGreaterThan(positionTolerancePx)
   expect(runButton.checkVisibility(visibility)).toBe(true)
   // Chromium takes touch coordinates in the top-level viewport.
   const { left, top, width, height } = runButton.getBoundingClientRect()
@@ -289,9 +301,9 @@ it('boots the first level and plays it with keyboard and touch', { timeout: boot
   const session = cdp()
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await expect.poll(robotTransform, { timeout: resetTimeout }).toBe(start)
+  await expect.poll(distanceFromStart, { timeout: resetTimeout }).toBeLessThanOrEqual(positionTolerancePx)
 
-  gameWindow.setInterval = setInterval
+  gameWindow.setTimeout = setTimeout
   runButton.focus()
   await userEvent.keyboard(' ')
   const result = gameDocument.querySelector('#result')!
