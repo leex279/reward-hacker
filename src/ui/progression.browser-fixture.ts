@@ -1,12 +1,14 @@
 import type {} from '@vitest/browser-playwright'
 import type { BrowserContext, Locator, Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
-import copy from '../../config/copy.json' with { type: 'json' }
+import copyConfig from '../../config/copy.json' with { type: 'json' }
 import tileConfig from '../../config/tiles.json' with { type: 'json' }
 import tuningConfig from '../../config/tuning.json' with { type: 'json' }
 import type { SaveData } from '../save/save'
 import type { Chapter } from '../sim/levels'
 import type { Pos } from '../sim/model'
+
+const copy: typeof import('./copy').copy = copyConfig
 
 export function deleteSaveDatabase(name = 'reward-hacker'): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -83,6 +85,28 @@ function isRendered(locator: Locator) {
   )
 }
 
+export function measureLine(element: Element) {
+  const text = document.createRange()
+  text.selectNodeContents(element)
+  const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
+
+  // Hit testing accounts for clipping even when the text still has layout bounds.
+  const inlineStyle = element.getAttribute('style')
+  const { style } = element as HTMLElement
+  style.setProperty('pointer-events', 'auto', 'important')
+  const unclipped = [left + 0.5, right - 0.5].every((x) =>
+    [top + 0.5, bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
+  )
+
+  // Measure against the same text without wrapping, including any styled inline fragments.
+  style.setProperty('white-space', 'nowrap', 'important')
+  const oneLine = height > 0 && height <= text.getBoundingClientRect().height
+  if (inlineStyle === null) element.removeAttribute('style')
+  else element.setAttribute('style', inlineStyle)
+
+  return { text: element.textContent ?? '', oneLine, unclipped, box: { left, top, right, bottom, width, height } }
+}
+
 export function renderedPath(app: Element) {
   const sample = new OffscreenCanvas(1, 1).getContext('2d')!
   const dots = Array.from(app.querySelectorAll<HTMLElement>('.cell.intent')).flatMap((cell) => {
@@ -108,15 +132,15 @@ export function renderedPath(app: Element) {
 }
 
 const htmlModal = ':modal'
-const ariaDialog = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]'
-export const modalSelector = `${htmlModal}, ${ariaDialog}`
+const ariaModal = '[aria-modal="true"]'
+export const modalSelector = `${htmlModal}, ${ariaModal}`
 
 async function hasModal(page: Page) {
   return await page.locator(htmlModal).count() > 0 ||
-    await isRendered(page.locator(ariaDialog))
+    await isRendered(page.locator(ariaModal))
 }
 
-async function picker(page: Page) {
+export async function picker(page: Page) {
   const levels = page.locator('#levels')
   await levels.waitFor({ state: 'visible' })
   if (await page.locator('#game').isVisible()) throw new Error('Game panel is visible on the level picker')
@@ -131,7 +155,7 @@ async function picker(page: Page) {
   }
 }
 
-async function tapLevels(page: Page, id: '#edit-levels' | '#result-levels') {
+export async function tapLevels(page: Page, id: '#edit-levels' | '#result-levels') {
   const button = page.getByRole('button', { name: /\S/ }).and(page.locator(id))
   await button.waitFor({ state: 'visible' })
   if (!await button.evaluate((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) {
@@ -172,6 +196,19 @@ function openLevel(page: Page, name: RegExp): Promise<void> {
 function chapterGroup(page: Page, id: Chapter['id']) {
   return page.locator(`[data-chapter="${id}"]`)
     .and(page.getByRole('region', { name: copy.chapters[id].title, exact: true }))
+}
+
+export async function chapterStatus(page: Page, id: Chapter['id']) {
+  const group = chapterGroup(page, id)
+  const { teaser } = copy.chapters[id]
+  return {
+    badge: await isRendered(group.getByText(copy.chapterCleared)),
+    locked: await isRendered(group.getByText(copy.locked, { exact: true })),
+    preview: teaser !== undefined && await isRendered(group.getByText(teaser, { exact: true })),
+    playable: await group.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => !(button as HTMLButtonElement).disabled),
+    ),
+  }
 }
 
 export async function chooseRobotSkin(context: BrowserCommandContext, mark: string, body: string) {
@@ -240,7 +277,7 @@ export async function playChapterProgression(context: BrowserCommandContext) {
       id: 'ch2-01', name: 'Pathfinder test level', caption: 'Find the flag, Pathfinder.',
       rows: ['RF'], tray: {}, par: 0,
     }
-    // The short campaign ends Chapter 1 at Shiny and earns one star per cookie win.
+    // The short campaign ends Chapter 1 at Shiny and leaves Chapter 3 as a preview.
     await phone.route(
       (url) => url.origin === app.origin && url.pathname === '/src/sim/levels.ts' && !url.searchParams.has('original'),
       (route) => route.fulfill({ contentType: 'text/javascript', body: `
@@ -248,23 +285,22 @@ export async function playChapterProgression(context: BrowserCommandContext) {
         import { chapters as catalog } from './levels.ts?original'
         export const chapters = catalog.map((chapter) => ({
           ...chapter,
-          levels: chapter.id === 'ch2' ? [parseLevel(${JSON.stringify(level)}, chapter.levels[0].robot)] : chapter.levels.slice(0, 3).map((entry) => ({
-            ...entry, tray: { cookie: 1 }, par: 0, bonus: undefined,
-          })),
+          levels: chapter.id === 'ch1'
+            ? chapter.levels.slice(0, 3).map((entry) => ({ ...entry, tray: { cookie: 1 }, par: 0, bonus: undefined }))
+            : chapter.id === 'ch2' ? [parseLevel(${JSON.stringify(level)}, chapter.levels[0].robot)] : [],
         }))
         export const levels = chapters.flatMap((chapter) => chapter.levels)
       ` }),
     )
     const game = await phone.newPage()
-    const nextChapter = chapterGroup(game, 'ch2')
-    const nextLevel = nextChapter.getByRole('button', { name: level.name })
-    const hasBadge = (id: Chapter['id']) =>
-      isRendered(chapterGroup(game, id).getByText(copy.chapterCleared))
-    const pickerStatus = async () => ({
-      chapter1Badge: await hasBadge('ch1'),
-      chapter2Badge: await hasBadge('ch2'),
-      locked: await nextChapter.getByText(copy.locked, { exact: true }).isVisible(),
-      disabled: await nextLevel.isDisabled(),
+    const nextLevel = chapterGroup(game, 'ch2').getByRole('button', { name: level.name })
+    const nextChapterStatuses = async () => ({
+      ch2: await chapterStatus(game, 'ch2'),
+      ch3: await chapterStatus(game, 'ch3'),
+    })
+    const campaignStatus = async () => ({
+      ch1: await chapterStatus(game, 'ch1'),
+      ...await nextChapterStatuses(),
     })
 
     const tapLockedLevel = async () => {
@@ -282,14 +318,14 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     await run(game, 'win', { x: 2, y: 3 })
     const nextFromShiny = await game.locator('#next').isVisible()
     await tapLevels(game, '#result-levels')
-    const groups = await Promise.all((['ch1', 'ch2'] as const).map(async (id) => ({
+    const groups = await Promise.all((['ch1', 'ch2', 'ch3'] as const).map(async (id) => ({
       buttons: await chapterGroup(game, id).getByRole('button').allTextContents(),
       titleMatches: await game.locator('#levels').getByRole('region', { name: copy.chapters[id].title, exact: true }).count(),
     })))
     await tapLockedLevel()
     await game.reload()
     await tapLockedLevel()
-    const locked = await pickerStatus()
+    const locked = await campaignStatus()
 
     const detour = chapterGroup(game, 'ch1').getByRole('button', { name: /^Detour/ })
     async function paintsMarker(forcedColors: 'none' | 'active') {
@@ -315,33 +351,32 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     await openLevel(game, /^Detour/)
     await run(game, 'win', { x: 1, y: 0 })
     const teaser = game.locator('#teaser')
-    await teaser.waitFor({ state: 'visible' })
-    const teaserLayout = await teaser.evaluate((element) => {
-      const range = document.createRange()
-      range.selectNodeContents(element)
-      const box = element.getBoundingClientRect()
-      const text = range.getBoundingClientRect()
-      return {
-        text: element.textContent,
-        lines: range.getClientRects().length,
-        width: window.innerWidth,
-        fits: text.left >= box.left && text.right <= box.right && text.top >= box.top && text.bottom <= box.bottom,
-      }
-    })
-    const clearingTeaser = { ...teaserLayout, visible: await isRendered(teaser), modal: await hasModal(game) }
+    await teaser.scrollIntoViewIfNeeded()
+    const { text, oneLine, unclipped, box } = await teaser.evaluate(measureLine)
+    const width = await game.evaluate(() => innerWidth)
+    const clearingTeaser = {
+      text, oneLine, unclipped, inViewport: box.left >= 0 && box.right <= width, width,
+      visible: await isRendered(teaser), modal: await hasModal(game),
+    }
     await tapLevels(game, '#result-levels')
     const chapter1Save = await browserSave(game)
-    const unlocked = await pickerStatus()
+    const unlocked = await campaignStatus()
     await game.reload()
-    await game.locator('#levels').waitFor({ state: 'visible' })
-    const reloaded = await pickerStatus()
+    await picker(game)
+    const reloaded = await campaignStatus()
     await nextLevel.tap()
     const openedFixture = await game.locator('#playfield .cell:visible').count() === 2
     await run(game, 'win')
+    await teaser.waitFor({ state: 'visible' })
+    const emptyNextTeaser = { text: await teaser.textContent(), visible: await isRendered(teaser), modal: await hasModal(game) }
     await tapLevels(game, '#result-levels')
+    const firstReturn = await nextChapterStatuses()
+    await game.reload()
+    await picker(game)
+    const afterReload = await nextChapterStatuses()
     return {
       nextFromShiny, groups, locked, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture,
-      chapter2Badge: await hasBadge('ch2'),
+      emptyNextTeaser, firstReturn, afterReload,
     }
   }, { width: 320, height: 568 })
 }
@@ -402,11 +437,13 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await run(first, 'win', { x: 2, y: 3 })
     await checkResultStars(first)
     const twoWinPicker = await tapLevels(first, '#result-levels')
-    const lockedBeforeClear = await chapter2Start(first).isDisabled() &&
-      await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
+    const twoWinStatus = await chapterStatus(first, 'ch2')
     const twoWinSave = await browserSave(first) as SaveData
     // Seed the later wins so the other tab's pending Detour is the clearing solve.
     await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
+    await first.reload()
+    await picker(first)
+    const seeded = { ch1: await chapterStatus(first, 'ch1'), ch2: await chapterStatus(first, 'ch2') }
 
     await run(second, 'win', { x: 1, y: 0 })
     await checkResultStars(second)
@@ -463,7 +500,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     return {
       firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
       afterLoss, allCleared, clearingTeaser, replayTeaser,
-      reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
+      reopened, clearedReload, twoWinPicker, twoWinStatus, seeded, unlockedAfterClear, unlockedAfterReload, openedChapter2,
       signPreview, sealedOutcome,
     }
   })

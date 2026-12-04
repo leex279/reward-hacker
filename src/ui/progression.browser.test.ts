@@ -26,23 +26,41 @@ it('marks the 15-star skin in forced colors and reloads it from native IndexedDB
 
 it('locks a playable chapter until the previous chapter is solved', { timeout: 10_000 }, async () => {
   const {
-    nextFromShiny, groups, locked, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge,
+    nextFromShiny, groups, locked, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture,
+    emptyNextTeaser, firstReturn, afterReload,
   } = await commands.playChapterProgression()
   expect(nextFromShiny).toBe(false)
   expect(groups).toEqual([
     { buttons: chapter1.slice(0, 3).map(({ name }) => expect.stringContaining(name)), titleMatches: 1 },
     { buttons: [expect.stringContaining('Pathfinder test level')], titleMatches: 1 },
+    { buttons: [], titleMatches: 1 },
   ])
-  expect(locked).toEqual({ chapter1Badge: false, chapter2Badge: false, locked: true, disabled: true })
+  expect(locked).toEqual({
+    ch1: { badge: false, locked: false, preview: false, playable: [true, true, true] },
+    ch2: { badge: false, locked: true, preview: false, playable: [false] },
+    ch3: { badge: false, locked: true, preview: false, playable: [] },
+  })
   expect(markers).toEqual({ normal: true, forced: true })
-  expect(clearingTeaser).toEqual({
-    text: copy.chapters.ch2.teaser, lines: 1, width: 320, visible: true, fits: true, modal: false,
+  expect(clearingTeaser, 'Detour result teaser').toEqual({
+    text: copy.chapters.ch2.teaser, oneLine: true, unclipped: true, inViewport: true, width: 320,
+    visible: true, modal: false,
   })
   expect(chapter1Save).toMatchObject({ stars: { 'ch1-01': 1, 'ch1-02': 1, 'ch1-03': 1 } })
-  expect(unlocked).toEqual({ chapter1Badge: true, chapter2Badge: false, locked: false, disabled: false })
+  expect(unlocked).toEqual({
+    ch1: { ...locked.ch1, badge: true },
+    ch2: { badge: false, locked: false, preview: false, playable: [true] },
+    ch3: locked.ch3,
+  })
   expect(reloaded).toEqual(unlocked)
   expect(openedFixture).toBe(true)
-  expect(chapter2Badge).toBe(true)
+  expect(emptyNextTeaser, 'Chapter 2 clearing result').toEqual({
+    text: copy.chapters.ch3.teaser, visible: true, modal: false,
+  })
+  expect(firstReturn, 'Levels on first return after clearing Chapter 2').toEqual({
+    ch2: { ...unlocked.ch2, badge: true },
+    ch3: { badge: false, locked: false, preview: true, playable: [] },
+  })
+  expect(afterReload).toEqual(firstReturn)
 })
 
 it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', { timeout: 10_000 }, async () => {
@@ -50,7 +68,7 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   const {
     firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
     afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
-    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
+    twoWinPicker, twoWinStatus, seeded, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
   } = await commands.playInTwoTabs(laterWins, '3 of 3 stars')
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
@@ -59,7 +77,12 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   expect(editBackupReload).toEqual(firstArrival)
   expect(afterLoss).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
   expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★★'))
-  expect(lockedBeforeClear).toBe(true)
+  const lockedPathfinder = { badge: false, locked: true, preview: false, playable: chapter2.map(() => false) }
+  expect(twoWinStatus).toEqual(lockedPathfinder)
+  expect(seeded, 'Levels with seven Chapter 1 wins and eleven stars').toEqual({
+    ch1: { badge: false, locked: false, preview: false, playable: chapter1.map(() => true) },
+    ch2: lockedPathfinder,
+  })
   expect(allCleared).toEqual(saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 3, 'ch1-03': 3, ...laterWins }))
   expect(clearingTeaser).toBe(copy.chapters.ch2.teaser)
   expect(replayTeaser).toBe(false)

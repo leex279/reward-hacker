@@ -115,7 +115,10 @@ it('clears Chapter 1 by touch and keeps captions and bonus objectives on one lin
     return { id, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
   })
   const stuck = chapter1.at(-1)!.exploits!.find(({ outcome }) => outcome === 'stuck')!
-  await commands.playMobileChapter(chapter, stuck.placements, modalSelector)
+  await commands.playMobileChapter(chapter, stuck.placements, modalSelector, {
+    cleared: chapters[0]!.id,
+    next: chapters[1]!.id,
+  })
 })
 
 it('paints campaign art and checks bonus length through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
