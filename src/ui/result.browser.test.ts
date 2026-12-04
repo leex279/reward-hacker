@@ -6,21 +6,75 @@ import { emptySave } from '../save/save'
 import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
 import { chapter1 } from '../sim/levels'
-import { OUTCOMES } from '../sim/model'
 import { run } from '../sim/state'
 import { copy, damageLine, shareCaption } from './copy'
 import { resetBrowserSave } from './progression.browser-fixture'
 import './style.css'
 
 const visibilityOptions = { opacityProperty: true, visibilityProperty: true }
+const layoutTolerance = 0.5
 
-function expectVisibleSingleLine(element: HTMLElement): DOMRect {
-  expect(element.checkVisibility(visibilityOptions), element.id).toBe(true)
-  const text = document.createRange()
+function paddingBox(element: Element) {
+  const borderBox = element.getBoundingClientRect()
+  const left = borderBox.left + element.clientLeft
+  const top = borderBox.top + element.clientTop
+  return { left, top, right: left + element.clientWidth, bottom: top + element.clientHeight }
+}
+
+function expectOneVisibleLine(element: HTMLElement, card: HTMLElement): DOMRect {
+  const name = `#${element.id} “${element.textContent}”`
+  expect(element.checkVisibility(visibilityOptions), name).toBe(true)
+  const view = element.ownerDocument.defaultView!
+  const text = element.ownerDocument.createRange()
   text.selectNodeContents(element)
-  const lines = text.getClientRects()
-  expect(lines.length, element.textContent).toBe(1)
-  return lines[0]!
+
+  // A styled first letter can split one line into several rectangles.
+  const rects = Array.from(text.getClientRects())
+    .filter((rect) => rect.width > 0 && rect.height > 0)
+    .sort((a, b) => a.top - b.top)
+  let lineCount = 0
+  let lineBottom = -Infinity
+  for (const rect of rects) {
+    if (rect.top >= lineBottom - layoutTolerance) {
+      lineCount += 1
+      lineBottom = rect.bottom
+    } else {
+      lineBottom = Math.max(lineBottom, rect.bottom)
+    }
+  }
+  expect(lineCount, name).toBe(1)
+
+  // The result can sit below the fold, so the viewport only limits the width.
+  let { left, top, right, bottom } = paddingBox(card)
+  left = Math.max(left, 0)
+  right = Math.min(right, view.innerWidth)
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const { overflowX, overflowY } = view.getComputedStyle(node)
+    if (overflowX === 'visible' && overflowY === 'visible') continue
+    const clip = paddingBox(node)
+    if (overflowX !== 'visible') {
+      left = Math.max(left, clip.left)
+      right = Math.min(right, clip.right)
+    }
+    if (overflowY !== 'visible') {
+      top = Math.max(top, clip.top)
+      bottom = Math.min(bottom, clip.bottom)
+    }
+  }
+
+  const bounds = text.getBoundingClientRect()
+  expect(bounds.left, name).toBeGreaterThanOrEqual(left - layoutTolerance)
+  expect(bounds.right, name).toBeLessThanOrEqual(right + layoutTolerance)
+  expect(bounds.top, name).toBeGreaterThanOrEqual(top - layoutTolerance)
+  expect(bounds.bottom, name).toBeLessThanOrEqual(bottom + layoutTolerance)
+  return bounds
+}
+
+function expectNoOverlap(heading: DOMRect, caption: DOMRect) {
+  const horizontalOverlap = Math.min(heading.right, caption.right) - Math.max(heading.left, caption.left)
+  const verticalOverlap = Math.min(heading.bottom, caption.bottom) - Math.max(heading.top, caption.top)
+  expect(Math.min(horizontalOverlap, verticalOverlap), 'Result heading and damage caption overlap')
+    .toBeLessThanOrEqual(layoutTolerance)
 }
 
 it('starts hidden and renders result copy on one line at 375 px', () => {
@@ -35,17 +89,14 @@ it('starts hidden and renders result copy on one line at 375 px', () => {
 
   expect(result.checkVisibility(visibilityOptions)).toBe(false)
   result.hidden = false
-  for (const outcome of OUTCOMES) {
-    heading.textContent = copy.outcomes[outcome]
-    expectVisibleSingleLine(heading)
-  }
-  damage.hidden = false
-  for (const count of [1, 2]) {
-    damage.textContent = damageLine(count)
-    const line = expectVisibleSingleLine(damage)
-    const { left, right } = damage.getBoundingClientRect()
-    expect(line.left).toBeGreaterThanOrEqual(left)
-    expect(line.right).toBeLessThanOrEqual(right)
+  for (const outcome of Object.values(copy.outcomes)) {
+    heading.textContent = outcome
+    for (const count of [0, 1, 2]) {
+      damage.textContent = damageLine(count)
+      damage.hidden = count === 0
+      const headingBounds = expectOneVisibleLine(heading, result)
+      if (count > 0) expectNoOverlap(headingBounds, expectOneVisibleLine(damage, result))
+    }
   }
 })
 
@@ -60,7 +111,8 @@ async function mountGame() {
   await loaded
 
   const app = frame.contentWindow! as Window & typeof globalThis
-  const share = app.document.querySelector<HTMLButtonElement>('#share')!
+  const card = app.document.querySelector<HTMLElement>('#result')!
+  const share = card.querySelector<HTMLButtonElement>('#share')!
   expect(share.checkVisibility(visibilityOptions)).toBe(false)
   // Vitest wraps dynamic imports even in the app iframe, which has no test runner.
   Object.defineProperty(app, '__vitest_browser_runner__', {
@@ -72,7 +124,12 @@ async function mountGame() {
     const { state } = run(level, placements)
     for (let tick = 0; tick < state.tick; tick += 1) await action(copy.actions.step).click()
     expect(share.textContent).toBe(copy.actions.share)
-    expectVisibleSingleLine(share)
+    expectOneVisibleLine(share, card)
+    const heading = expectOneVisibleLine(card.querySelector<HTMLElement>('#outcome')!, card)
+    if (state.damage > 0) {
+      const damage = card.querySelector<HTMLElement>('#damage')!
+      expectNoOverlap(heading, expectOneVisibleLine(damage, card))
+    }
     return state
   }
   return { app, controls, share, action, finishRun }

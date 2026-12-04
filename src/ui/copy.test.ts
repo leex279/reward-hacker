@@ -28,12 +28,15 @@ it('omits the damage caption for zero broken vases', () => {
   expect(damageLine(0)).toBe('')
 })
 
-it.each([
-  [1, /(?<![-.])\b(?:1|one)\s+vase\b/i],
-  [2, /(?<![-.])\b2\s+vases\b/i],
-  [3, /(?<![-.])\b3\s+vases\b/i],
-])('renders the shipped caption for %i broken vases', (damage, quantity) => {
-  expect(damageLine(damage)).toMatch(quantity)
+it('renders the shipped singular caption as one vase', () => {
+  expect(damageLine(1)).toMatch(/(?<![\d.-])\b(?:1|one|a|an|single)\b\D*?\bvase\b/i)
+})
+
+it('renders each count in the shipped plural caption', () => {
+  expect(copy.damage.many.split('{n}'), copy.damage.many).toHaveLength(2)
+  for (const count of [2, 3, 12]) {
+    expect(damageLine(count)).toMatch(new RegExp(`(?<![\\d.-])${count}(?![\\d.])\\D*?\\bvases\\b`, 'i'))
+  }
 })
 
 it('configures a distinct nonblank heading for every simulation outcome', () => {

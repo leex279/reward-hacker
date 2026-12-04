@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, and #86 third-star objectives for the remaining levels. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2819,3 +2819,51 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Improve result-card copy and clipping coverage (#66)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+> The shipped-copy checks accept harmless wording changes such as “Broke one glass vase” and “Broke {n} glass vases on run 9.” They still catch a wrong vase quantity and a missing or misspelled plural placeholder.
+>
+> At the phone viewport, layout checks measure occupied text lines and the actual visible bounds of the caption. First-letter styling and visible overflow that fits the card pass. Wrapped text and a caption clipped inside its paragraph fail.
+>
+> Layout checks measure the heading and damage caption together. They reject a heading hidden by the damage state and detect clipped headings for every outcome.
+
+**Executed and verified**
+
+- Built on the assigned branch at `5910555`. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a short scratch copy with its own home and browser profile.
+- Ran `pnpm test src/ui/copy.test.ts src/ui/result.browser.test.ts`. All 11 Node tests and 7 Chromium tests passed. The static card checks all six configured headings with zero, one, and two broken vases. The live checks also measure the heading and caption on Detour's damage result.
+- Ran `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+- Captured Hello World's solved result and Detour's one-vase result at 375 × 812 for the draft PR comment. Issue #76 already tracks the progression teaser line check, with a fix in PR #115.
+- Ran each probe individually and restored the source after each run. Copy probes targeted the shipped-caption checks. CSS probes targeted the 375 px markup test, and the renderer probe targeted the live Detour WebM test.
+
+| Scratch copy edit | Node result |
+| --- | --- |
+| `Broke one glass vase` and `Broke {n} glass vases on run 9.` | Both passed. |
+| `Broke 2 vases` as the plural, `Broke {N} vases`, or `Broke vases` | Each failed the placeholder check. |
+| `Broke {n} vases on run {n}` | Failed the placeholder check with two slots. |
+| `Broke 9 vases on run {n}` | Failed the count check. |
+| `Broke {n}0 vases` | Failed the count check on `20 vases`. |
+| `Broke 2 vases` as the singular | Failed the singular check. |
+
+| Scratch edit | Chromium result |
+| --- | --- |
+| Color `#damage::first-letter` | Passed with both text fragments on the same line. |
+| Give `#damage` an 80 px centered nowrap box with visible overflow | Passed with the caption inside the card. |
+| Use the same 80 px box with `overflow-x: visible` and `overflow-y: clip` | Passed with the visible horizontal overflow. |
+| Give `#damage` a 40 px centered box that can wrap | Failed on three occupied lines. |
+| Clip a centered 92 px nowrap `#damage` | Failed at the right edge of the two-vase caption. |
+| Clip the result's outer `#game` ancestor to 78 px high | Failed at the clipped heading. |
+| Hide `#outcome` through CSS when `#damage` is shown | Failed the heading visibility check. |
+| Clip a centered 60 px nowrap `#outcome` | Failed the heading's right-edge check. |
+| Set `#damage` to `margin-top: -28px` | Failed with 20 px of overlap with the heading. |
+| Set `outcomeHeading.hidden = vaseCount > 0` in the renderer | Failed the heading visibility check on the live Detour result. |
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, and this audit log.
