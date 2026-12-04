@@ -21,6 +21,13 @@ function stubIndexed(stored: unknown) {
   }
 }
 
+async function seedStores(database: object, backup: object) {
+  const localStorage = stubStorage()
+  localStorage.setItem(key, JSON.stringify(backup))
+  const { local } = await openStore({ localStorage })
+  return { indexed: stubIndexed(database), local }
+}
+
 it('loads legacy stars and settings, leaving zero scores uncleared', async () => {
   const localStorage = stubStorage()
   const settings = { sound: false }
@@ -272,4 +279,44 @@ it.each([
   const win = { ...compatible, progress: { current: 'last' }, stars: { first: 2, second: 3 } }
   expect(source === 'indexed' ? JSON.parse(localRaw!) : indexedRaw).toEqual(win)
   expect((await loadSave(healthy, levelIds)).data).toEqual(win)
+})
+
+it.each((['indexed', 'local'] as const).flatMap((source) => [
+  {
+    source, name: 'repairs a skin conflict at equal stars',
+    settings: { skin: 'classic' }, expected: { skin: 'alien' },
+  },
+  {
+    source, name: 'keeps settings unique to the older save',
+    settings: { skin: 'classic', sound: false }, expected: { skin: 'alien', sound: false },
+  },
+]))('$name with the newer save in $source', async ({ source, settings, expected }) => {
+  const older = {
+    ...emptySave('last'),
+    stars: { first: 3, second: 3, retired1: 3, retired2: 3, retired3: 3 },
+    settings,
+  }
+  const newer = { ...older, version: SAVE_VERSION + 1, settings: { skin: 'alien' } }
+  const { indexed, local } = await seedStores(
+    source === 'indexed' ? newer : older,
+    source === 'local' ? newer : older,
+  )
+
+  const merged = { ...older, settings: expected }
+  expect((await loadSave({ indexed, local }, levelIds)).data).toEqual(merged)
+  const writable = source === 'indexed' ? { indexed: undefined, local } : { indexed, local: undefined }
+  expect((await loadSave(writable, levelIds)).data).toEqual(merged)
+})
+
+it.each(['indexed', 'local'] as const)('keeps the v1 skin when the unversioned save is in %s', async (legacyStore) => {
+  const alien = { ...emptySave('second'), stars: { first: 2 }, settings: { skin: 'alien' } }
+  const classic = { stars: { first: 1 }, settings: { skin: 'classic' } }
+  const { indexed, local } = await seedStores(
+    legacyStore === 'indexed' ? classic : alien,
+    legacyStore === 'local' ? classic : alien,
+  )
+
+  expect((await loadSave({ indexed, local }, levelIds)).data).toEqual(alien)
+  expect((await loadSave({ indexed, local: undefined }, levelIds)).data).toEqual(alien)
+  expect((await loadSave({ indexed: undefined, local }, levelIds)).data).toEqual(alien)
 })

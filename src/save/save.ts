@@ -50,7 +50,7 @@ const migrations: readonly ((raw: JsonRecord, levelIds: readonly string[]) => Js
 ]
 
 export function migrate(raw: unknown, levelIds: readonly string[]): VersionedSave {
-  const fallback = { sourceVersion: SAVE_VERSION, data: emptySave(levelIds[0]!) }
+  const fallback = { sourceVersion: 0, data: emptySave(levelIds[0]!) }
   if (!isRecord(raw)) return fallback
   const start = versionOf(raw)
   if (start === undefined) return fallback
@@ -63,7 +63,7 @@ export function migrate(raw: unknown, levelIds: readonly string[]): VersionedSav
   if (isRecord(progress) && typeof progress.current === 'string' && isRecord(settings) && isRecord(stars) &&
       Object.values(stars).every((count) => count === 1 || count === 2 || count === 3)) {
     return {
-      sourceVersion: Math.max(start, SAVE_VERSION),
+      sourceVersion: start,
       data: start > SAVE_VERSION
         ? { version: SAVE_VERSION, progress: { current: progress.current }, stars: stars as SaveData['stars'], settings }
         : data as SaveData,
@@ -110,19 +110,20 @@ function sameSetting(left: unknown, right: unknown): boolean {
   try { return JSON.stringify(left) === JSON.stringify(right) } catch { return false }
 }
 
-function mergeSaves(preferred: VersionedSave, other: VersionedSave, levelIds: readonly string[]): VersionedSave {
-  const [primary, secondary] = other.sourceVersion > preferred.sourceVersion ? [other, preferred] : [preferred, other]
+function mergeSaves(base: VersionedSave, incoming: VersionedSave, levelIds: readonly string[]): VersionedSave {
+  // Keep the base object for the write check. Incoming settings break version ties.
+  const [primary, secondary] = incoming.sourceVersion >= base.sourceVersion ? [incoming, base] : [base, incoming]
   const first = primary.data.settings
   const second = secondary.data.settings
   const newerSkin = hasNewerSkin(second, first)
     ? { skin: second.skin, skinRevision: second.skinRevision }
     : undefined
   const settings = { ...second, ...first, ...newerSkin }
-  const { data } = preferred
+  const { data } = base
   const changed = Object.entries(settings).some(([key, value]) =>
     !Object.hasOwn(data.settings, key) || !sameSetting(data.settings[key], value),
   )
-  const merged = withStars(changed ? { ...data, settings } : data, other.data.stars, levelIds)
+  const merged = withStars(changed ? { ...data, settings } : data, incoming.data.stars, levelIds)
   return { sourceVersion: primary.sourceVersion, data: merged }
 }
 
@@ -241,8 +242,8 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
     const [indexedRaw, localRaw] = await Promise.all([read(indexed), read(local)])
     const stored = migrate(indexedRaw, levelIds)
     const backup = migrate(localRaw, levelIds)
-    const recovered = mergeSaves(stored, backup, levelIds)
-    save = mergeSaves(recovered, save, levelIds)
+    const recovered = mergeSaves(backup, stored, levelIds)
+    save = mergeSaves(save, recovered, levelIds)
     // Check the snapshots first. Persist merges again against the record it would replace.
     if (reconcile(indexedRaw, stored) !== undefined) await persist(indexed)
     if (reconcile(localRaw, backup) !== undefined) await persist(local)

@@ -2722,3 +2722,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Passed 63 focused Node tests and 28 focused Chromium tests. Six scratch regressions failed their focused checks. The paint comparison accepted a left-edge marker and an outline.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.54 kB gzip** on phone and desktop and the build occupied **63.07 kB**.
 - In the production build, both backend arrangements preserved Alien and the improved Hello World score on fallback-only reload. Startup and both Levels buttons recovered three stars after a quota failure. Captured Coin Chain with the restored Alien skin and Detour's marker in both color modes at 320 × 568.
+
+---
+
+## Entry 131 — 2026-12-04 — Preserve legacy save precedence during repair (#67)
+
+**Review direction**
+
+> Add the two named save tests plus the Alien/Classic fixture and its reverse.
+
+**Executed and verified**
+
+- Merged main at `503e7d9` into draft PR #88 from `fc41880`. Preserved both audit histories and combined #87's three-star and accessibility checks with this PR's progression checks.
+- Reproduced the Alien/Classic conflict in both store arrangements before the fix. Migration now keeps v0's source version. Initial merge resolves settings from both stores, and the same winner breaks ties during repair of either copy. The skin revision rule still takes precedence.
+- Added immediate writable-store reload assertions for equal stars with conflicting skins and for settings found only in the older save. Tested v1 Alien against unversioned Classic in both arrangements and on each single-store reload. Three scratch mutations failed the corresponding checks.
+- Passed 154 focused Node tests, 28 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.54 kB gzip** on phone and desktop and the build occupied **63.17 kB**.
+- In the production build, both mixed-version arrangements and an equal-version conflict kept Alien and the best score when either store was unavailable. Startup and both Levels buttons still recovered three stars after a quota failure.
