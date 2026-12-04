@@ -2850,7 +2850,8 @@ Review also found that the stationary eat and bump cues blended into idle with f
 **Executed and verified**
 
 - Continued draft PR #97 from `3a22bc7`. Merged main at `5910555` and preserved both audit histories.
-- Set result button inline padding to 8 px. On Shiny's no-tile failure at 320 × 568, Levels moved from y=576 to y=524 and opened the picker on a direct touch at its on-screen position.
+- Linux CI at `ced0d3f` reproduced the wrap. Ubuntu Chromium measured 325 px of actions in a row with 288 px available.
+- Set the result card and its buttons to 4 px of inline padding. The three actions use 301 px of the 304 px row in Ubuntu Chromium. On Shiny's no-tile failure at 320 × 568, Levels moved from y=576 to y=524 and opened the picker on a direct touch.
 - The app test rejected hardcoded visible text paired with the configured accessible name. The touch walkthrough rejected the original off-screen Levels button and a wrapped retry label in each outcome.
-- Used a frozen pnpm install and an isolated Chromium profile in scratch. Passed 63 focused Node tests and 38 Chromium tests. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.69 kB gzip**.
-- Played the production build at 320 × 568 and 375 × 812. **Try again** fit on one line and kept placed tiles after a failure and a solve. Captured Shiny's failed result at 320 × 568 and the solved result at both sizes for the [PR comment](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7421826931).
+- Used frozen pnpm installs and isolated Chromium profiles in scratch. Passed 63 focused Node tests in Windows and 38 Chromium tests in Ubuntu. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver covered all 20 levels with zero warnings. Boot measured **20.70 kB gzip**.
+- Played the production build at 320 × 568 and 375 × 812 in Ubuntu and Windows. **Try again** fit on one line and kept placed tiles after a failure and a solve. Captured Shiny's failed result at 320 × 568 and the solved result at both sizes for the [PR comment](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7421826931).

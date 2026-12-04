@@ -263,7 +263,7 @@ body {
 }
 
 .result-actions .action {
-  padding-inline: 8px;
+  padding-inline: 4px;
 }
 
 .action.primary {
@@ -357,7 +357,7 @@ body {
 }
 
 .result {
-  padding: 12px;
+  padding: 12px 4px;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #fff;
