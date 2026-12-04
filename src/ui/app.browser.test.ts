@@ -239,13 +239,24 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   const gameWindow = iframe.contentWindow!
   const robotTransform = () => gameWindow.getComputedStyle(robot).transform
   const start = robotTransform()
-  const setInterval = gameWindow.setInterval
-  // Give the first tick its normal delay and hold playback there for the tap.
-  gameWindow.setInterval = gameWindow.setTimeout
+  const setTimeout = gameWindow.setTimeout
+  let heldTimerId = 0
+  // Use the browser clock for the first tick and reserve negative IDs for held timers.
+  gameWindow.setTimeout = (...args) => {
+    gameWindow.setTimeout = () => --heldTimerId
+    return setTimeout.apply(gameWindow, args)
+  }
 
   runButton.focus()
   await userEvent.keyboard(' ')
   await expect.poll(robotTransform).not.toBe(start)
+  // Let finite fades on Stop and its ancestors finish before checking visibility.
+  await Promise.allSettled(
+    gameDocument.getAnimations()
+      .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+      .map((animation) => animation.finished),
+  )
+  expect(heldTimerId, 'a later playback tick is held').toBeLessThan(0)
   expect(runButton.checkVisibility(visibility)).toBe(true)
   // Chromium takes touch coordinates in the top-level viewport.
   const { left, top, width, height } = runButton.getBoundingClientRect()
@@ -259,7 +270,7 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect.poll(robotTransform).toBe(start)
 
-  gameWindow.setInterval = setInterval
+  gameWindow.setTimeout = setTimeout
   runButton.focus()
   await userEvent.keyboard(' ')
   const result = gameDocument.querySelector('#result')!

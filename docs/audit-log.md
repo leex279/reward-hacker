@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2819,3 +2819,18 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Catch slower Stop fades during playback (#59)
+
+**Prompt**
+
+> Add a browser regression that rejects the slower fade and passes against the healthy game. Keep playback active for the touch check.
+
+**Executed and verified**
+
+- Built from `5910555` on the assigned branch. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home and browser profile.
+- Updated the existing Chromium startup test to let the first playback timeout fire on the browser clock, hold the next tick, and wait for finite document animations before checking Stop and tapping it. The robot returns to its starting position after the tap, then a second Run plays to the win on the browser clock.
+- With scratch opacity fades on Stop, the original test rejected 450 ms on this run and passed at 700 ms. The updated test rejected both at the Stop visibility assertion. Restored the scratch game source before running the healthy checks.
+- Ran `pnpm test src/ui/app.browser.test.ts` three times against the healthy game. All five Chromium tests passed each time. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved with zero warnings, and startup measured **20.68 kB gzip** on phone and desktop.
