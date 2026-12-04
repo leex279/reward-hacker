@@ -112,6 +112,17 @@ class TestDocument extends EventTarget {
   }
 
   querySelector(selector: string): TestElement { return this.getElementById(selector.slice(1)) }
+
+  panelHierarchy() {
+    const childrenOf = (element: TestElement): unknown[] => element.children.map(childrenOf)
+    // The fixture keeps each static id as its own root.
+    const roots = [...this.elements].filter(([, element]) => element.children.length > 0)
+    return {
+      body: childrenOf(this.body),
+      roots: Object.fromEntries(roots.map(([id, element]) => [id, childrenOf(element)])),
+    }
+  }
+
   elementFromPoint(x: number, y: number): TestElement | null {
     return this.hits.find(({ clientX, clientY }) => x === clientX && y === clientY)?.element ?? null
   }
@@ -186,14 +197,6 @@ function levelEntries(app: TestDocument): TestElement[] {
   return app.getElementById('chapter-list').children.flatMap(({ children }) =>
     children.find(({ className }) => className === 'level-list')?.children ?? [],
   )
-}
-
-// The fake keeps static panels separate, so check each level-independent container.
-function panelHierarchy(app: TestDocument): unknown {
-  const shape = ({ className, children }: TestElement): unknown => [className, children.map(shape)]
-  const panels = ['levels', 'chapter-list', 'skins', 'game', 'play-actions', 'result']
-    .map((id) => app.getElementById(id))
-  return [app.body, ...panels].map(shape)
 }
 
 function mockPortal() {
@@ -546,19 +549,32 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
 it('keeps session stars and both panels usable with NullPortal and no browser storage', async () => {
   mockCampaign()
   vi.stubGlobal('localStorage', undefined)
-  const app = await mount()
-  const [first, , successor] = levelEntries(app)
-  const panels = panelHierarchy(app)
 
-  clearOpeningChapter(app)
-  await openLevels(app)
-  expect(first!.children[1]!.textContent).toBe('★★★')
+  async function visitPanels() {
+    const app = await mount()
+    const atStartup = app.panelHierarchy()
+    const [first, , successor] = levelEntries(app)
 
-  app.spaceOn(successor!)
-  expect(app.getElementById('game').hidden).toBe(false)
-  await vi.runAllTimersAsync()
-  expect(panelHierarchy(app)).toEqual(panels)
-  solve(app)
+    clearOpeningChapter(app)
+    await openLevels(app)
+    expect(first!.children[1]!.textContent).toBe('★★★')
+    const levelsOpened = app.panelHierarchy()
+    await vi.runAllTimersAsync()
+    const levelsSettled = app.panelHierarchy()
+
+    app.spaceOn(successor!)
+    expect(app.getElementById('game').hidden).toBe(false)
+    await vi.runAllTimersAsync()
+    const successorOpened = app.panelHierarchy()
+    solve(app)
+    return { atStartup, levelsOpened, levelsSettled, successorOpened }
+  }
+
+  // Get the game's expected hierarchy with the portal module stubbed before import.
+  mockPortal()
+  const expected = await visitPanels()
+  vi.doUnmock('../portal/portal')
+  expect(await visitPanels()).toEqual(expected)
 })
 
 it('notifies the portal when leaving a solved level for Levels', async () => {
@@ -673,6 +689,7 @@ it('skips the chapter hook when returning to Chapter 1 after clearing Chapter 2'
   await openLevels(app)
   app.spaceOn(first!)
   expect(app.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
   expect(chapterComplete.mock.calls).toEqual([['ch1']])
 })
 
@@ -686,6 +703,7 @@ it('skips the chapter hook after leaving a clear through Edit', async () => {
   await openLevels(app, 'edit-levels')
   app.spaceOn(levelEntries(app)[2]!)
   expect(app.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
   expect(chapterComplete).not.toHaveBeenCalled()
 })
 
@@ -704,6 +722,7 @@ it('keeps the chapter hook quiet when reopening the successor after reload', asy
   expect(reloaded.getElementById('levels').hidden).toBe(false)
   reloaded.spaceOn(levelEntries(reloaded)[2]!)
   expect(reloaded.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
   expect(chapterComplete).toHaveBeenCalledExactlyOnceWith('ch1')
 })
 

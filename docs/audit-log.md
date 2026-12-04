@@ -2838,3 +2838,24 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Ran `pnpm vitest run --project unit src/ui/app.test.ts`. Scratch mutations failed the intended assertions for direct, nested and queued panel insertions and for all three transitions. A backward mutation limited to clears with a successor failed only the new Chapter 1 return test. All 28 app tests passed again after restoration.
 - Ran `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in the isolated copy. The solver covered all 20 levels with zero failures or warnings. GitHub Actions runs the full suite and the size budget check.
 - Filed the reducer boundary observed in the earlier NullPortal review as [#112](https://github.com/leex279/reward-hacker/issues/112).
+
+---
+
+## Entry 138 — 2026-12-05 — Check NullPortal startup and queued completion work (#79)
+
+**Review request**
+
+> The panel check must cover descendants of #game as shipped, including the board container #playfield (nested under #game in index.html:22). Observe after queued work settles in Levels and after entering the successor.
+>
+> Restore both checks (body children and Levels-open panel contents) and keep a single final hierarchy assertion.
+>
+> In all three new chapter-transition tests, add `await vi.runAllTimersAsync()` after the final navigation and before the final `chapterComplete` assertion. Then assert the same chapter ID and exact call count.
+>
+> Make the hierarchy comparison independent of when game-owned controls get their CSS classes.
+
+**Executed and verified**
+
+- Continued draft PR #113 from `601cf29`. Reproduced eight escaped regressions in scratch. Moving the same level-button class assignment to the picker render failed the original comparison.
+- Ran the same walkthrough with a stubbed portal module to get the expected game-owned hierarchy. Compared element trees at startup, at Levels entry and after its queued work, and after entering the successor. The comparison includes the board and tray and uses child structure alone.
+- Drained timers and microtasks before the final chapter-hook call assertion in each of the three transition tests.
+- The revised tests rejected 16 scratch regressions and accepted the class-assignment move. All 28 app tests passed with `pnpm vitest run --project unit src/ui/app.test.ts` after restoration. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver covered all 20 levels with zero failures or warnings.
