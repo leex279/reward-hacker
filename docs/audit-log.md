@@ -2819,3 +2819,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Cover NullPortal nested panels and chapter exits (#79)
+
+**Prompt**
+
+> 1. **Nested panels.** The NullPortal test counts direct children only. It misses an ad inserted inside the real panels (`#chapter-list`, `#play-actions`, `#game`). Replace the two child-count checks with one check on the nested panel hierarchy, run after the timers finish.
+> 2. **Chapter transitions.** Add three cases: return to Chapter 1 after clearing Chapter 2, leave through Edit, and reload. Each should check that `chapterComplete` is called exactly once (or not at all), so a wrong or duplicate call fails.
+>
+> Scope: tests only.
+
+**Executed and verified**
+
+- Built from `5910555`. The no-storage test now compares the mounted panel hierarchy before either hook runs and after timers and microtasks drain. It still checks the session stars and solves the successor.
+- Added exact `chapterComplete` call checks for a return to Chapter 1 after clearing Chapter 2, a clear exited through Edit, and a successor reopened after reload.
+- Ran `pnpm vitest run --project unit src/ui/app.test.ts`. Scratch mutations failed the intended assertions for direct, nested and queued panel insertions and for all three transitions. A backward mutation limited to clears with a successor failed only the new Chapter 1 return test. All 28 app tests passed again after restoration.
+- Ran `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in the isolated copy. The solver covered all 20 levels with zero failures or warnings. GitHub Actions runs the full suite and the size budget check.
+- Filed the reducer boundary observed in the earlier NullPortal review as [#112](https://github.com/leex279/reward-hacker/issues/112).

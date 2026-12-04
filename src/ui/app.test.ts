@@ -188,6 +188,14 @@ function levelEntries(app: TestDocument): TestElement[] {
   )
 }
 
+// The fake keeps static panels separate, so check each level-independent container.
+function panelHierarchy(app: TestDocument): unknown {
+  const shape = ({ className, children }: TestElement): unknown => [className, children.map(shape)]
+  const panels = ['levels', 'chapter-list', 'skins', 'game', 'play-actions', 'result']
+    .map((id) => app.getElementById(id))
+  return [app.body, ...panels].map(shape)
+}
+
 function mockPortal() {
   const portal = { levelComplete: vi.fn(), chapterComplete: vi.fn() }
   vi.doMock(import('../portal/portal'), () => ({ portal }))
@@ -540,16 +548,16 @@ it('keeps session stars and both panels usable with NullPortal and no browser st
   vi.stubGlobal('localStorage', undefined)
   const app = await mount()
   const [first, , successor] = levelEntries(app)
+  const panels = panelHierarchy(app)
 
   clearOpeningChapter(app)
   await openLevels(app)
   expect(first!.children[1]!.textContent).toBe('★★★')
-  expect([...app.body.children, ...app.getElementById('levels').children]).toHaveLength(0)
 
   app.spaceOn(successor!)
-  const game = app.getElementById('game')
-  expect(game.hidden).toBe(false)
-  expect([...app.body.children, ...game.children]).toHaveLength(0)
+  expect(app.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
+  expect(panelHierarchy(app)).toEqual(panels)
   solve(app)
 })
 
@@ -647,6 +655,56 @@ it.each([
     expect(app.getElementById('game').hidden).toBe(false)
     expect(chapterComplete).not.toHaveBeenCalled()
   }
+})
+
+it('skips the chapter hook when returning to Chapter 1 after clearing Chapter 2', async () => {
+  mockCampaign()
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+  const [first, , successor] = levelEntries(app)
+
+  clearOpeningChapter(app)
+  await openLevels(app)
+  app.spaceOn(successor!)
+  solve(app)
+  app.click('next')
+  solve(app)
+
+  await openLevels(app)
+  app.spaceOn(first!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  expect(chapterComplete.mock.calls).toEqual([['ch1']])
+})
+
+it('skips the chapter hook after leaving a clear through Edit', async () => {
+  mockCampaign()
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+
+  clearOpeningChapter(app)
+  app.click('edit')
+  await openLevels(app, 'edit-levels')
+  app.spaceOn(levelEntries(app)[2]!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  expect(chapterComplete).not.toHaveBeenCalled()
+})
+
+it('keeps the chapter hook quiet when reopening the successor after reload', async () => {
+  mockCampaign()
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+
+  clearOpeningChapter(app)
+  await openLevels(app)
+  app.spaceOn(levelEntries(app)[2]!)
+  await vi.waitFor(() => expect(app.getElementById('game').hidden).toBe(false))
+  expect(chapterComplete).toHaveBeenCalledExactlyOnceWith('ch1')
+
+  const reloaded = await mount()
+  expect(reloaded.getElementById('levels').hidden).toBe(false)
+  reloaded.spaceOn(levelEntries(reloaded)[2]!)
+  expect(reloaded.getElementById('game').hidden).toBe(false)
+  expect(chapterComplete).toHaveBeenCalledExactlyOnceWith('ch1')
 })
 
 it('skips portal hooks on Edit, Next level, and the Levels exits from editing or failure', async () => {
