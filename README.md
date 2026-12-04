@@ -45,7 +45,7 @@ Each **Step** advances one tick, including the first press from Edit. Playback s
 
 Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place.
 
-After a win, choose **Next level** to continue within the chapter or **Levels** to see your best stars and pick a level. A clean solve earns one star. The run can earn one more for staying at or below par and one more for meeting a declared bonus objective.
+After a win, choose **Next level** to continue within the chapter or **Levels** to see your best stars and pick a level. A clean solve earns one star. The run can earn one more for staying at or below par and one more for meeting a declared bonus objective. Look for the **Bonus** line above the board when placing tiles or reviewing the result.
 
 Solve every level in a chapter to earn its badge and unlock the next chapter. The clearing result teases the next robot, and the teaser stays in Levels while that chapter is empty. Your first visit opens on Hello World. After your first solve, reloads open Levels with your saved stars and chapter progress.
 
@@ -61,10 +61,10 @@ Choose **Share replay** on a result card to export a captioned WebM. If recordin
 
 `src/save/` keeps progress, best stars and settings in a versioned save. At startup and when you open Levels, it merges the best scores and latest skin choice from IndexedDB and localStorage. The game writes wins and skin changes to both stores when available and repairs older skin copies after a store recovers. If writes fail, the current session retains the scores and selection.
 
-`config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files under their chapter in `src/sim/levels.ts` so the game and solver share the same catalog. When present, `solutions` is a nonempty list of accepted placement sets, with the canonical win first. Use `[[]]` for a level whose only win uses no tiles. The catalog loads well-formed `solutions` and `exploits` after a board or tray edit so the solver can diagnose stale placements. Levels can also record a `bonus` of kind `collect_coin` or `no_rewards_left`.
+`config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files under their chapter in `src/sim/levels.ts` so the game and solver share the same catalog. When present, `solutions` is a nonempty list of accepted placement sets, with the canonical win first. Use `[[]]` for a level whose only win uses no tiles. The catalog loads well-formed `solutions` and `exploits` after a board or tray edit so the solver can diagnose stale placements. Levels can also record a `bonus` of kind `collect_coin` or `no_rewards_left`. Captions above the board can have up to eight words, including the bonus label.
 
 Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal.
 
 Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells, dispenser refill intervals and sprite ids. The board and replay share the SVG artwork in `src/render/sprites/`.
 
-`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, result and action labels, and share captions.
+`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, the bonus label, result and action labels, and share captions.

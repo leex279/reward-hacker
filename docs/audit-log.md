@@ -2668,3 +2668,70 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Continued draft PR #87 from `c87e3f7`. The existing two-tab flow checks the star images, the focused Result action's description after each win, and the completed Levels button's name after reload. The same literal “3 of 3 stars” drives each Playwright matcher.
 - The preceding assertions passed with four combined regressions in scratch touch Chromium. The revised test rejected each edit independently. Shiny's controls announced four available stars, and Detour's controls omitted the count. Restoring the app made the test pass. The matchers wait up to two seconds on the rendered controls so failures identify the incorrect description or name within the test's timeout.
 - Passed 61 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. The solver reported zero failures or warnings across all 20 levels. All five production files matched the preceding draft byte for byte. [Result and Levels screenshots](https://github.com/leex279/reward-hacker/pull/87#issuecomment-7395561803)
+
+---
+
+## Entry 128 — 2026-12-04 — Show declared bonus objectives (#73)
+
+**Prompt**
+
+> Expected: let players read the declared bonus objective while deciding how to place tiles or retry. Keep the copy short and avoid modal tutorials, in line with `docs/spec.md` §3, §5, §6, and §13.
+
+**Executed and verified**
+
+- Built from `2d18ea6`. The game mounts the declared objective above the board with the other level copy. The line stays visible through playback and results. The Edit button includes it in its accessible description. One parser check limits both authored captions to eight words.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in an isolated Windows scratch copy. Passed 107 focused Node tests and 16 Chromium tests. The 320 × 568 Chapter 1 touch walk checks the painted captions and bonus objectives. A scratch CSS change that hid the bonus text on results failed the paint check.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver found zero failures or warnings across all 20 levels. Boot measured **20.48 kB gzip** on phone and desktop and the build occupied **62.93 kB**.
+- Played Flag First from Levels in the production build at 320 × 568. With cookies at (0,0), (2,2), and (6,0), the objective and Edit button fit alongside the two-star result. Chromium's accessibility tree included the objective in Edit's description. Moving the last cookie to (6,3) on retry earned three stars. Captured [Edit](screenshots/73-flag-first-edit.png) and the [two-star result](screenshots/73-flag-first-two-stars.png).
+
+---
+
+## Entry 129 — 2026-12-04 — Cover the bonus objective on retry (#73)
+
+**Review request**
+
+> Add a focused phone playthrough that checks the declared objective on a failed (stuck) result and again after tapping Edit.
+>
+> In the existing phone playthrough, record native dialogs and assert that none opened.
+
+**Executed and verified**
+
+- Continued draft PR #85 from `2733ffd`. The app replay and phone walkthrough check rendered text against the authored caption. The Detour test sets up an existing caption and checks that the next level hides and clears it.
+- The Chapter 1 touch walkthrough checks the two-star Flag First result, then follows the declared stuck route and checks the objective after tapping Edit. It checks the complete displayed line against the eight-word limit and records and dismisses native dialogs. The layout check compares the text height with wrapping disabled and keeps the clipping and paint checks.
+- Seven scratch regressions failed their focused assertions, covering the placeholder typo, stale text on Detour, the nine-word line, hidden text on the stuck result, hidden text after Edit, the native alert, and wrapping. A larger first letter and a reworded eight-word line both passed. Restored the scratch files after the probes.
+- Passed 107 focused Node tests and 20 Chromium tests in scratch. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.48 kB gzip** on both viewports.
+- Opened all six levels with bonuses in production Chromium at 320 × 568. Their complete bonus lines fit on one row and contain four to seven words. Captured the [Flag First stuck result](screenshots/73-flag-first-stuck.png) and verified the objective stayed in view after tapping Edit.
+
+---
+
+## Entry 130 — 2026-12-04 — Check bonus copy across the campaign (#73)
+
+**Review request**
+
+> Keep the limit in one campaign-wide assertion.
+>
+> Call the existing bonus assertion straight after tapping Edit from Flag First's two-star result, before moving any tiles.
+>
+> Record visible HTML and ARIA modal openings during the phone walkthrough and assert that none occurred.
+
+**Executed and verified**
+
+- Continued draft PR #85 from `838348a`. Moved the rendered word count to the level picker walkthrough, which opens all 20 levels. The Chapter 1 walk checks the objective as soon as Edit reopens Flag First after the two-star solve.
+- Shared the progression fixture's modal selectors. The phone page records the first visible HTML or ARIA modal in a browser frame and retains it through the final assertion. The walkthrough also observes and dismisses native JavaScript dialogs.
+- Scratch Chromium caught Do Not Enter's nine-word line, the longer configured label on Flag First, and a hidden objective after Edit from the two-star result. Visible HTML and ARIA modals that vanished at the result failed the modal assertion. A modeless HTML dialog and hidden ARIA markup passed. Restored the scratch sources after the probes.
+- Passed 107 focused Node tests and a 27-test Chromium run. The final rerun of the main and progression browser files passed all 11 tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels passed the solver with zero warnings. Reviewed the three [inline Flag First captures](https://github.com/leex279/reward-hacker/pull/85#issuecomment-7395481249).
+
+---
+
+## Entry 131 — 2026-12-04 — Integrate main into the bonus objectives change (#73)
+
+**Review request**
+
+> Update the existing PR with main and resolve the audit-log conflict, preserving both histories.
+
+**Executed and verified**
+
+- Merged `origin/main` at `503e7d9` into PR #85 from `b25fcfb`. `git merge-tree` reproduced the audit-log conflict. Kept main's Project state and entries 125–127, then appended the three #73 entries as 128–130.
+- Main now declares bonus objectives for Detour and Shiny. The existing Detour cleanup test failed on the automatic merge because its objective was visible. The test now opens Right Angle through Levels and verifies that the preceding objective is hidden and cleared. It caught stale text in a scratch regression probe.
+- The merged 320 × 568 walkthrough failed on Shiny's solved result. Focusing Next level scrolled 145 px and moved the objective above the viewport. The result now scrolls the focused action only as far as needed. In the production build, Shiny scrolled 64 px and kept its objective and Next level in view. Captured the [Shiny result](screenshots/73-shiny-result.png).
+- Passed 144 focused Node tests and all 27 focused Chromium tests, including the Chapter 1 touch walkthrough and cross-tab progression. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.52 kB gzip**.

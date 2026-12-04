@@ -118,6 +118,7 @@ it.each([
   ['a par above the tray total', { par: 2 }],
   ['an unknown bonus', { bonus: { kind: 'score', caption: 'Earn points.' } }],
   ['a missing bonus caption', { bonus: { kind: 'no_rewards_left' } }],
+  ['a long bonus caption', { bonus: { kind: 'collect_coin', caption: 'one two three four five six seven eight nine' } }],
   ['a non-array exploit list', { exploits: {} }],
   ['a winning exploit', { exploits: [{ placements: [], outcome: 'win' }] }],
   ['an unknown exploit outcome', { exploits: [{ placements: [], outcome: 'lost' }] }],

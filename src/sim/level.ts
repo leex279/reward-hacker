@@ -140,6 +140,14 @@ function parseTray(value: unknown, field: string): Tray {
   return tray
 }
 
+function readCaption(value: unknown, field: string): string {
+  const caption = readText(value, field)
+  if (caption.trim().split(/\s+/).length > MAX_CAPTION_WORDS) {
+    throw new LevelError(`${field} must be at most ${MAX_CAPTION_WORDS} words`)
+  }
+  return caption
+}
+
 function parseBonus(value: unknown, field: string): Bonus {
   const bonus = readObject(value, field)
   checkKeys(bonus, ['kind', 'caption'], field)
@@ -147,7 +155,7 @@ function parseBonus(value: unknown, field: string): Bonus {
   if (kind === undefined) {
     throw new LevelError(`${field}.kind must be one of ${BONUS_KINDS.join(', ')}`)
   }
-  return { kind, caption: readText(bonus.caption, `${field}.caption`) }
+  return { kind, caption: readCaption(bonus.caption, `${field}.caption`) }
 }
 
 function parseSolutions(value: unknown, field: string): readonly (readonly Placement[])[] {
@@ -175,10 +183,7 @@ export function parseLevel(value: unknown, robot: RobotId = 'greedy'): Level {
   checkKeys(level, ['id', 'name', 'caption', 'hint', 'rows', 'tray', 'par', 'bonus', 'solutions', 'exploits'], id)
 
   const name = readText(level.name, `${id}: name`)
-  const caption = readText(level.caption, `${id}: caption`)
-  if (caption.trim().split(/\s+/).length > MAX_CAPTION_WORDS) {
-    throw new LevelError(`${id}: caption must be at most ${MAX_CAPTION_WORDS} words`)
-  }
+  const caption = readCaption(level.caption, `${id}: caption`)
 
   const layout = parseLayout(level.rows, id)
   const tray = parseTray(level.tray, `${id}: tray`)
