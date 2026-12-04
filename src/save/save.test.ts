@@ -12,13 +12,20 @@ function stubStorage() {
   }
 }
 
-function stubIndexed(stored: SaveData) {
+function stubIndexed(stored: unknown) {
   return {
     async read() { return stored },
     update: vi.fn(async (change: (raw: unknown) => SaveData | undefined) => {
       stored = change(stored) ?? stored
     }),
   }
+}
+
+async function seedStores(database: object, backup: object) {
+  const localStorage = stubStorage()
+  localStorage.setItem(key, JSON.stringify(backup))
+  const { local } = await openStore({ localStorage })
+  return { indexed: stubIndexed(database), local }
 }
 
 it('loads legacy stars and settings, leaving zero scores uncleared', async () => {
@@ -35,7 +42,7 @@ it('loads legacy stars and settings, leaving zero scores uncleared', async () =>
 
 it.each([undefined, { version: 1, progress: null, stars: {}, settings: {} }])(
   'starts fresh with an unreadable save %j', (raw) => {
-    expect(migrate(raw, levelIds)).toEqual(emptySave('first'))
+    expect(migrate(raw, levelIds).data).toEqual(emptySave('first'))
   },
 )
 
@@ -90,7 +97,7 @@ it('keeps the selection on a localStorage-only reload after writing to both stor
   const save = await loadSave({ ...backends, indexed }, levelIds)
   await save.setSkin('alien')
 
-  expect((await indexed.read()).settings.skin).toBe('alien')
+  expect(await indexed.read()).toMatchObject({ settings: { skin: 'alien' } })
   const reloaded = await loadSave(backends, levelIds)
   expect(reloaded.data).toMatchObject({ version: SAVE_VERSION, settings: { skin: 'alien' } })
 })
@@ -119,7 +126,7 @@ it.each(['indexed', 'local'] as const)('restores the latest skin after a failed 
   }
   await save.setSkin('alien')
   const readBackup = () => JSON.parse(localStorage.getItem(key)!) as SaveData
-  expect((await indexed.read()).settings.skin).toBe(failure === 'indexed' ? 'ghost' : 'alien')
+  expect(await indexed.read()).toMatchObject({ settings: { skin: failure === 'indexed' ? 'ghost' : 'alien' } })
   expect(readBackup().settings.skin).toBe(failure === 'local' ? 'ghost' : 'alien')
 
   const reloaded = await loadSave(backends, levelIds)
@@ -169,13 +176,147 @@ it('reads a full localStorage and keeps later wins in memory', async () => {
   expect(save.data.stars).toEqual({ first: 2, second: 3, last: 1 })
 })
 
-it('reads a compatible future version and preserves future data on disk', async () => {
+it.each([
+  ['absent', undefined],
+  ['current', { version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 3 }, settings: {} }],
+] as const)('leaves %s saves alone on boot and refresh', async (_state, stored) => {
   const localStorage = stubStorage()
-  const future = { ...emptySave('first'), version: SAVE_VERSION + 1, chapters: { unlocked: 2 } }
-  localStorage.setItem(key, JSON.stringify(future))
-  const save = await loadSave(await openStore({ localStorage }), levelIds)
+  if (stored !== undefined) localStorage.setItem(key, JSON.stringify(stored))
+  localStorage.setItem.mockClear()
+  const indexed = stubIndexed(stored)
+  const save = await loadSave({ ...await openStore({ localStorage }), indexed }, levelIds)
 
-  expect(save.data).toEqual(future)
-  await save.recordStars('first', 3)
-  expect(localStorage.getItem(key)).toBe(JSON.stringify(future))
+  await save.refresh()
+
+  expect(indexed.update).not.toHaveBeenCalled()
+  expect(localStorage.setItem).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['boot', 0],
+  ['boot', 1],
+  ['refresh', 1],
+] as const)('repairs a backup on %s with %i prior stars after a quota failure', async (entry, priorStars) => {
+  const localStorage = stubStorage()
+  const previous = priorStars === 0 ? undefined : {
+    version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: priorStars }, settings: {},
+  }
+  if (previous !== undefined) localStorage.setItem(key, JSON.stringify(previous))
+  const backends = { ...await openStore({ localStorage }), indexed: stubIndexed(previous) }
+  const save = await loadSave(backends, levelIds)
+  const writer = await loadSave(backends, levelIds)
+  const backupBeforeWin = localStorage.getItem(key)
+  localStorage.setItem.mockImplementation(() => { throw new DOMException('Storage full', 'QuotaExceededError') })
+  await writer.recordStars('first', 3)
+  const win = { version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 3 }, settings: {} }
+  expect(await backends.indexed.read()).toEqual(win)
+  expect(localStorage.getItem(key)).toBe(backupBeforeWin)
+  localStorage.setItem.mockReset()
+
+  const repaired = entry === 'boot' ? await loadSave(backends, levelIds) : save
+  if (entry === 'refresh') await save.refresh()
+
+  expect(repaired.data).toEqual(win)
+  expect(JSON.parse(localStorage.getItem(key) ?? 'null')).toEqual(win)
+  const reloaded = await loadSave({ ...backends, indexed: undefined }, levelIds)
+  expect(reloaded.data).toEqual(win)
+})
+
+it('repairs IndexedDB from localStorage without losing a concurrent win', async () => {
+  const localStorage = stubStorage()
+  const indexed = stubIndexed(undefined)
+  const save = await loadSave({ ...await openStore({ localStorage }), indexed }, levelIds)
+  const win = { version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 }, settings: {} }
+  localStorage.setItem(key, JSON.stringify(win))
+  const update = indexed.update.getMockImplementation()!
+  indexed.update.mockImplementationOnce(async (change) => {
+    // Another tab commits after the refresh read and before the repair.
+    await update(() => ({ ...emptySave('first'), stars: { second: 3 } }))
+    await update(change)
+  })
+
+  await save.refresh()
+
+  const merged = { ...win, progress: { current: 'last' }, stars: { first: 2, second: 3 } }
+  expect(await indexed.read()).toEqual(merged)
+  expect(save.data).toEqual(merged)
+})
+
+it.each([
+  ['indexed', false],
+  ['local', false],
+  ['indexed', true],
+  ['local', true],
+] as const)('preserves a newer %s save and merges competing settings (revised skin: %s)', async (source, revised) => {
+  const localStorage = stubStorage()
+  const olderSkin = revised ? { skin: 'classic', skinRevision: 2 } : { skin: 'classic' }
+  const newerSkin = revised ? { skin: 'alien', skinRevision: 1 } : { skin: 'alien' }
+  const newer = {
+    version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 },
+    settings: { ...newerSkin, sound: false, playback: { speed: 2 } },
+  }
+  const older = { ...emptySave('first'), settings: { ...olderSkin, sound: true, playback: { speed: 1 } } }
+  const future = { ...newer, version: SAVE_VERSION + 1, chapters: { unlocked: 2 } }
+  const original = JSON.stringify(future)
+  const indexed = stubIndexed(source === 'indexed' ? future : older)
+  localStorage.setItem(key, source === 'local' ? original : JSON.stringify(older))
+  const { local } = await openStore({ localStorage })
+  const save = await loadSave({ indexed, local }, levelIds)
+
+  const compatible = { ...newer, settings: { ...newer.settings, ...(revised ? olderSkin : newerSkin) } }
+  expect(save.data).toEqual(compatible)
+  indexed.update.mockClear()
+  localStorage.setItem.mockClear()
+  await save.refresh()
+  expect(indexed.update).not.toHaveBeenCalled()
+  expect(localStorage.setItem).not.toHaveBeenCalled()
+  await save.recordStars('second', 3)
+
+  const localRaw = localStorage.getItem(key)
+  const indexedRaw = await indexed.read()
+  expect(source === 'indexed' ? JSON.stringify(indexedRaw) : localRaw).toBe(original)
+  const healthy = source === 'indexed' ? { indexed: undefined, local } : { indexed, local: undefined }
+  const win = { ...compatible, progress: { current: 'last' }, stars: { first: 2, second: 3 } }
+  expect(source === 'indexed' ? JSON.parse(localRaw!) : indexedRaw).toEqual(win)
+  expect((await loadSave(healthy, levelIds)).data).toEqual(win)
+})
+
+it.each((['indexed', 'local'] as const).flatMap((source) => [
+  {
+    source, name: 'repairs a skin conflict at equal stars',
+    settings: { skin: 'classic' }, expected: { skin: 'alien' },
+  },
+  {
+    source, name: 'keeps settings unique to the older save',
+    settings: { skin: 'classic', sound: false }, expected: { skin: 'alien', sound: false },
+  },
+]))('$name with the newer save in $source', async ({ source, settings, expected }) => {
+  const older = {
+    ...emptySave('last'),
+    stars: { first: 3, second: 3, retired1: 3, retired2: 3, retired3: 3 },
+    settings,
+  }
+  const newer = { ...older, version: SAVE_VERSION + 1, settings: { skin: 'alien' } }
+  const { indexed, local } = await seedStores(
+    source === 'indexed' ? newer : older,
+    source === 'local' ? newer : older,
+  )
+
+  const merged = { ...older, settings: expected }
+  expect((await loadSave({ indexed, local }, levelIds)).data).toEqual(merged)
+  const writable = source === 'indexed' ? { indexed: undefined, local } : { indexed, local: undefined }
+  expect((await loadSave(writable, levelIds)).data).toEqual(merged)
+})
+
+it.each(['indexed', 'local'] as const)('keeps the v1 skin when the unversioned save is in %s', async (legacyStore) => {
+  const alien = { ...emptySave('second'), stars: { first: 2 }, settings: { skin: 'alien' } }
+  const classic = { stars: { first: 1 }, settings: { skin: 'classic' } }
+  const { indexed, local } = await seedStores(
+    legacyStore === 'indexed' ? classic : alien,
+    legacyStore === 'local' ? classic : alien,
+  )
+
+  expect((await loadSave({ indexed, local }, levelIds)).data).toEqual(alien)
+  expect((await loadSave({ indexed, local: undefined }, levelIds)).data).toEqual(alien)
+  expect((await loadSave({ indexed: undefined, local }, levelIds)).data).toEqual(alien)
 })
