@@ -47,9 +47,8 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   const laterWins = Object.fromEntries(chapter1.slice(3).map(({ id }) => [id, 1] as const))
   const {
     firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
-    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload,
-    openedChapter2, signPreview, sealedOutcome, starImages,
-  } = await commands.playInTwoTabs(laterWins)
+    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
+  } = await commands.playInTwoTabs(laterWins, '3 of 3 stars')
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: 1, modal: false })
   expect(reloaded).toEqual(firstArrival)
@@ -65,11 +64,6 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
     modal: false,
   })
   expect(clearedReload).toEqual(reopened)
-  const threeStars = expect.stringMatching(/^- img "3 of 3 stars"(?::|$)/)
-  expect(starImages).toEqual({
-    result: { detour: threeStars, shiny: threeStars },
-    levels: { detour: threeStars, shiny: threeStars },
-  })
   expect(unlockedAfterClear).toBe(true)
   expect(unlockedAfterReload).toBe(true)
   expect(openedChapter2).toBe(chapter2[0].caption)

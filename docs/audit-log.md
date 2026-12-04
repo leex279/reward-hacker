@@ -2654,3 +2654,17 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Continued draft PR #87 from `f816c5f`. The existing two-tab progression test now checks the name “3 of 3 stars” on both Result cards and both Levels rows after reload.
 - Ran the progression test with touch Chromium in scratch. The previous test passed with the copy template set to four available stars. The new assertion reported “3 of 4 stars” on all four images and passed after the template was restored.
 - Passed 61 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. The solver checked all 20 levels with zero failures or warnings. All five production files matched the preceding draft byte for byte. [Result and Levels screenshots](https://github.com/leex279/reward-hacker/pull/87#issuecomment-7395561803)
+
+---
+
+## Entry 127 — 2026-12-04 — Check star counts on focused controls (#72)
+
+**Review request**
+
+> Extend the existing Chromium progression test to also check three earned and three available in the focused Result action's accessible description and in each completed Levels button's accessible name, for Detour and Shiny. Keep the expected counts independent of the copy template in config/copy.json. Playwright's accessible-name and accessible-description matchers worked in the check's scratch probe, and the description matcher rejected the four-star announcement.
+
+**Executed and verified**
+
+- Continued draft PR #87 from `c87e3f7`. The existing two-tab flow checks the star images, the focused Result action's description after each win, and the completed Levels button's name after reload. The same literal “3 of 3 stars” drives each Playwright matcher.
+- The preceding assertions passed with four combined regressions in scratch touch Chromium. The revised test rejected each edit independently. Shiny's controls announced four available stars, and Detour's controls omitted the count. Restoring the app made the test pass. The matchers wait up to two seconds on the rendered controls so failures identify the incorrect description or name within the test's timeout.
+- Passed 61 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. The solver reported zero failures or warnings across all 20 levels. All five production files matched the preceding draft byte for byte. [Result and Levels screenshots](https://github.com/leex279/reward-hacker/pull/87#issuecomment-7395561803)
