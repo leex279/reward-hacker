@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel, type Level } from '../sim/level'
 import { chapter1 } from '../sim/levels'
-import { run } from '../sim/state'
+import { createState, run } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { canGoNext, cue, initialState, reduce, remaining, type Action, type GameState } from './game'
+import { canGoNext, canReset, cue, initialState, reduce, remaining, trayKinds, type Action, type GameState } from './game'
 
 const practice = parseLevel({
   id: 'practice',
@@ -146,6 +146,35 @@ describe('game modes', () => {
     expect(play(stopped, { type: 'stop' })).toBe(stopped)
     expect(play(stopped, { type: 'edit' })).toBe(stopped)
     expect(play(stopped, { type: 'next' })).toBe(stopped)
+  })
+
+  it('resets all placed tiles from Edit or a failed result and can undo the reset', () => {
+    const start = initialState(practiceLevels)
+    const selected = reduce(practiceLevels, start, { type: 'select', tile: 'cookie' })
+    const first = reduce(practiceLevels, selected, { type: 'toggle', pos: floor })
+    const placed = reduce(practiceLevels, first, { type: 'toggle', pos: { x: 3, y: 0 } })
+    expect(placed.placements).toHaveLength(2)
+    const running = reduce(practiceLevels, placed, { type: 'run' })
+    const result = finishRun(practiceLevels, running)
+    expect(result).toMatchObject({ mode: 'result', outcome: 'stuck' })
+    const select = reduce(practiceLevels, placed, { type: 'levels' })
+    const reset = { type: 'reset' } as const
+
+    for (const before of [start, running, select]) {
+      expect(canReset(before)).toBe(false)
+      expect(reduce(practiceLevels, before, reset)).toBe(before)
+    }
+
+    for (const before of [placed, result]) {
+      expect(canReset(before)).toBe(true)
+      const cleared = reduce(practiceLevels, before, reset)
+      expect(cleared).toMatchObject({ mode: 'edit', placements: [], sim: undefined, outcome: undefined, stars: undefined })
+      expect(createState(practice, cleared.placements)).toEqual(createState(practice, []))
+      for (const tile of trayKinds(practice)) {
+        expect(remaining(practice, cleared.placements, tile)).toBe(practice.tray[tile])
+      }
+      expect(reduce(practiceLevels, cleared, { type: 'undo' })).toEqual(placed)
+    }
   })
 
   it('locks editing and a second run during Running, Result and Complete', () => {

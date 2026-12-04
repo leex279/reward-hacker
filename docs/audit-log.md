@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -2735,3 +2735,18 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Main now declares bonus objectives for Detour and Shiny. The existing Detour cleanup test failed on the automatic merge because its objective was visible. The test now opens Right Angle through Levels and verifies that the preceding objective is hidden and cleared. It caught stale text in a scratch regression probe.
 - The merged 320 × 568 walkthrough failed on Shiny's solved result. Focusing Next level scrolled 145 px and moved the objective above the viewport. The result now scrolls the focused action only as far as needed. In the production build, Shiny scrolled 64 px and kept its objective and Next level in view. Captured the [Shiny result](screenshots/73-shiny-result.png).
 - Passed 144 focused Node tests and all 27 focused Chromium tests, including the Chapter 1 touch walkthrough and cross-tab progression. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.52 kB gzip**.
+
+---
+
+## Entry 132 — 2026-12-04 — Return all placed tiles with Reset (#90)
+
+**Prompt**
+
+> A **Reset** action returns every placed tile to the tray and puts the level back to its starting board, in one tap. It is available while placing tiles and on the result card. It never changes saved stars.
+
+**Executed and verified**
+
+- Built from `0f7714c`. Reset clears placements through the existing undo history. Edit and the result card use the shared label from `config/copy.json` and return focus to the board after Reset.
+- Tightened the play controls and reduced Step's width to make room for Reset. Step holds its position between Edit and paused playback at 320 px and 375 px.
+- Installed the locked dependencies and Chromium in scratch. Passed 64 focused Node tests and 44 Chromium tests covering the reducer, app, board, and replay. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 20 levels with zero failures or warnings. Boot measured **20.68 kB gzip**.
+- Played Detour in the production build at 375 × 812 and 320 × 568. A touch Reset restored the board and tray from a failed result. Space and Enter activated Reset, and undo restored the cookie placement. A solved Detour kept its three saved stars after Reset and reload. Captured both Reset buttons at 375 × 812 for the draft PR.

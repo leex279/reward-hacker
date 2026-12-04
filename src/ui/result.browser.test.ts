@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
@@ -11,6 +11,12 @@ import { run } from '../sim/state'
 import { copy, damageLine, shareCaption } from './copy'
 import { resetBrowserSave } from './progression.browser-fixture'
 import './style.css'
+
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    tap(selector: string): Promise<void>
+  }
+}
 
 const visibilityOptions = { opacityProperty: true, visibilityProperty: true }
 
@@ -77,6 +83,29 @@ async function mountGame() {
   }
   return { app, controls, share, action, finishRun }
 }
+
+it('taps Reset on a failed Detour result and returns to the starting board', async () => {
+  const { app, controls, action, finishRun } = await mountGame()
+  await finishRun(chapter1[0])
+  await action(copy.actions.next).click()
+
+  const cookie = action('cookie, 1 remaining')
+  const reset = action(copy.actions.reset)
+  await cookie.click()
+  await action('floor at 3, 0').click()
+  await finishRun(chapter1[1], [{ tile: 'cookie', x: 3, y: 0 }])
+  const failed = controls.getByText(copy.outcomes.reward_hacked, { exact: true })
+  await expect.element(failed).toBeVisible()
+  await commands.tap(reset.selector)
+
+  expect(app.document.getElementById('result')!.checkVisibility(visibilityOptions)).toBe(false)
+  await expect.element(cookie).toBeEnabled()
+  await expect.element(action('vase at 2, 1')).toBeVisible()
+  await expect.element(action('floor at 0, 1, robot')).toBeVisible()
+  await expect.element(reset).toBeDisabled()
+  expect(app.document.querySelector('.cell.placed')).toBeNull()
+  expect(app.document.activeElement).toBe(app.document.querySelector('.board'))
+})
 
 it.each([
   { leave: copy.actions.edit, level: chapter1[0], key: ' ', tabs: 1 },

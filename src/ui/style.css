@@ -240,14 +240,17 @@ body {
 
 .play-actions .action {
   flex: 1;
+  padding-inline: 10px;
 }
 
 .play-actions #step {
-  flex: 0 0 calc(100% / 3);
+  flex: 0 1 20%;
 }
 
+.play-actions #reset,
 .play-actions #speed {
   flex: none;
+  min-width: 44px;
 }
 
 .action {
