@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, #67 progression storage and coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2738,7 +2738,91 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 132 — 2026-12-04 — Return all placed tiles with Reset (#90)
+## Entry 132 — 2026-12-04 — Repair the progress backup (#67)
+
+**Prompt**
+
+> Repair the progress backup when localStorage falls behind IndexedDB (from PR #57)
+
+**Executed and verified**
+
+- Built from `2d18ea6` on the assigned branch. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home and browser profile.
+- Ran the new save tests against the starting code. Four failed at the expected assertions, including both quota-recovery paths and saving to IndexedDB alongside a newer localStorage payload.
+- Reused the save commit path on startup and Levels so each store repairs its own stale copy. Migration reads supported versions. The write guard protects only the store holding a newer payload.
+- Passed 43 focused Node tests and 28 focused Chromium tests. Scratch mutations confirmed the checks catch extra current markers, a loss saved as a win, missing cross-tab wins, ignored legacy IndexedDB data, and a missing forced-colors marker.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver found zero failures or warnings across all 20 levels. Boot measured **20.35 kB gzip** on phone and desktop and the build occupied **62.56 kB**.
+- Won Hello World in the production build after forcing a localStorage quota error. Both startup and Levels restored the raw backup before IndexedDB was denied. The fallback reload showed all three stars. Captured Detour as the current level at 320 × 568 in normal and forced colors for the draft PR comment.
+
+---
+
+## Entry 133 — 2026-12-04 — Address the save backup review findings (#67)
+
+**Review request**
+
+> Restore reads of compatible newer-version saves.
+>
+> Make refresh write only when a copy actually needs updating.
+
+**Executed and verified**
+
+- Continued draft PR #88 from `184b0e3`. The expanded save tests reproduced four failures on that commit. The tests found write attempts for absent and current saves and lost progress from compatible newer payloads in both stores.
+- Used the same reconciliation check on read snapshots and during writes. A stale snapshot still goes through the existing locked IndexedDB update. Compatible newer payloads supply known fields while their own records remain protected.
+- Exercised a persistent localStorage quota error through the result card's Levels button and reloaded with IndexedDB denied. Unit cases cover score improvements at startup and on refresh, plus saving to either healthy backend beside a newer payload.
+- Compared the painted top stroke of the same unfocused level button with its current marker on and off. Progression waits on the result and earned stars and uses the board to identify opened levels.
+- Passed 61 focused Node tests and 28 focused Chromium tests. Six scratch regressions failed their focused checks. A safe quota retry and a variant with copy punctuation changes and absent false markers passed.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.39 kB gzip** on phone and desktop and the build occupied **62.70 kB**.
+- In the production build, fresh startup and clean Levels each used a read-only IndexedDB transaction and created no save records. Compatible v2 data in either store kept Hello World's three stars and Detour's current marker. Both quota recovery paths retained three stars after IndexedDB denial. The two 320 × 568 captures matched the images already posted to the draft.
+
+---
+
+## Entry 134 — 2026-12-04 — Preserve skin choices across save versions (#67)
+
+**Review request**
+
+> Resolve conflicting compatible newer settings in the shared merge using the source version and the existing skin-revision rule, before writing the supported format to the writable store.
+
+**Executed and verified**
+
+- Continued draft PR #88 from `b52ed92`. Four compatibility cases with competing settings failed against the starting code. They exercised both store arrangements and both legacy and revised skins.
+- Kept the source version alongside the projected save during merging. A higher version supplies conflicting settings and the existing skin revision comparison selects the latest skin. Writes use the supported format and preserve the original newer payload. Equal JSON settings keep clean refreshes read-only.
+- Extended the existing tests to recover the backup through Edit → Levels as well as Result → Levels, preserve a concurrent IndexedDB win during repair, and compare the entire unfocused current button with its marker on and off in each color mode.
+- Passed 63 focused Node tests and 28 focused Chromium tests. Six scratch regressions failed their focused checks. The paint comparison accepted a left-edge marker and an outline.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.54 kB gzip** on phone and desktop and the build occupied **63.07 kB**.
+- In the production build, both backend arrangements preserved Alien and the improved Hello World score on fallback-only reload. Startup and both Levels buttons recovered three stars after a quota failure. Captured Coin Chain with the restored Alien skin and Detour's marker in both color modes at 320 × 568.
+
+---
+
+## Entry 135 — 2026-12-04 — Preserve legacy save precedence during repair (#67)
+
+**Review direction**
+
+> Add the two named save tests plus the Alien/Classic fixture and its reverse.
+
+**Executed and verified**
+
+- Merged main at `503e7d9` into draft PR #88 from `fc41880`. Preserved both audit histories and combined #87's three-star and accessibility checks with this PR's progression checks.
+- Reproduced the Alien/Classic conflict in both store arrangements before the fix. Migration now keeps v0's source version. Initial merge resolves settings from both stores, and the same winner breaks ties during repair of either copy. The skin revision rule still takes precedence.
+- Added immediate writable-store reload assertions for equal stars with conflicting skins and for settings found only in the older save. Tested v1 Alien against unversioned Classic in both arrangements and on each single-store reload. Three scratch mutations failed the corresponding checks.
+- Passed 154 focused Node tests, 28 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.54 kB gzip** on phone and desktop and the build occupied **63.17 kB**.
+- In the production build, both mixed-version arrangements and an equal-version conflict kept Alien and the best score when either store was unavailable. Startup and both Levels buttons still recovered three stars after a quota failure.
+
+---
+
+## Entry 136 — 2026-12-04 — Integrate main into the progress backup change (#67)
+
+**Review request**
+
+> Merge current main and resolve the audit-log conflict, preserving both histories and the approved change.
+
+**Executed and verified**
+
+- Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
+- Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
+- Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Return all placed tiles with Reset (#90)
 
 **Prompt**
 
@@ -2750,3 +2834,6 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Linux CI caught a third row of buttons on Detour's solved result at 320 px. Reproduced the bonus scrolling out of view when Next received focus. Shared compact padding keeps the result buttons in two rows. Smaller toolbar gaps and a narrower Step button give Reset room and keep Step in place at 320 px and 375 px.
 - Installed the locked dependencies and Chromium in scratch. Passed 64 focused Node tests and 45 focused Linux Chromium tests, including the 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 20 levels with zero failures or warnings. Boot measured **20.69 kB gzip**.
 - Played Detour in production builds on Windows and Linux at 375 × 812 and 320 × 568. A touch Reset restored the board and tray from a failed result. Space and Enter activated Reset, and undo restored the cookie placement. A solved Detour kept its three saved stars after Reset and reload. Captured both Reset buttons at 375 × 812 for draft PR #98.
+- Merged `origin/main` at `5910555` into draft PR #98 from `dbfd54b`. The audit log was the only conflict. Kept entries 132–136 from main and moved the Reset entry to 137.
+- Rechecked the merged tree in scratch. Passed 94 focused Node tests and 39 Chromium tests, including the failed-run Reset test and 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.85 kB gzip** on phone and desktop.
+- Played Detour in the merged production build at 375 × 812 and 320 × 568. The controls fit on one row during placement. Touch Reset restored the starting board and tray after a loss. Space and Enter worked from Edit and the solved result. Undo returned the cookie to the board. Both browser stores held the same three-star Detour save after Reset and reload.
