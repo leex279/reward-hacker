@@ -2640,3 +2640,17 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Passed 178 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. All 20 levels passed with zero solver warnings. The solver report matched the base byte for byte.
 - Played the production build by touch at 375 × 812. Both Result cards and the reloaded Levels picker showed ★★★ with the accessible label “3 of 3 stars.” The boot assets measured **20.38 kB gzip** at both budget viewports and **62.69 kB** total.
 - Tracked the 12 remaining levels without bonuses in [#86](https://github.com/leex279/reward-hacker/issues/86).
+
+---
+
+## Entry 126 — 2026-12-04 — Check the accessible three-star maximum (#72)
+
+**Review request**
+
+> Add an assertion in the existing Chromium progression test for the star image's accessible name on each level's Result card and Levels row, for Detour and Shiny. It must show three earned and three available. Write the expectation independent of the copy template in config/copy.json.
+
+**Executed and verified**
+
+- Continued draft PR #87 from `f816c5f`. The existing two-tab progression test now checks the name “3 of 3 stars” on both Result cards and both Levels rows after reload.
+- Ran the progression test with touch Chromium in scratch. The previous test passed with the copy template set to four available stars. The new assertion reported “3 of 4 stars” on all four images and passed after the template was restored.
+- Passed 61 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. The solver checked all 20 levels with zero failures or warnings. All five production files matched the preceding draft byte for byte. [Result and Levels screenshots](https://github.com/leex279/reward-hacker/pull/87#issuecomment-7395561803)

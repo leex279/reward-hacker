@@ -325,6 +325,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await tapLevels(first, '#result-levels')
     await openLevel(first, /^Shiny/)
     await run(first, 'Solved!', { x: 2, y: 3 })
+    const shinyResultStars = await first.locator('#stars-earned').ariaSnapshot()
     const twoWinPicker = await tapLevels(first, '#result-levels')
     const lockedBeforeClear = await chapter2Start(first).isDisabled() &&
       await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
@@ -333,6 +334,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
 
     await run(second, 'Solved!', { x: 1, y: 0 })
+    const detourResultStars = await second.locator('#stars-earned').ariaSnapshot()
     const allCleared = await browserSave(second)
     const teaser = second.locator('#teaser')
     await teaser.waitFor({ state: 'visible' })
@@ -344,6 +346,12 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const unlockedAfterClear = await chapter2Start(second).isEnabled()
     await second.reload()
     const clearedReload = await picker(second)
+    const savedStarImage = (name: RegExp) =>
+      second.locator('#levels').getByRole('button', { name }).getByRole('img').ariaSnapshot()
+    const savedStarImages = {
+      detour: await savedStarImage(/^Detour\b/),
+      shiny: await savedStarImage(/^Shiny\b/),
+    }
     const unlockedAfterReload = await chapter2Start(second).isEnabled()
     await chapter2Start(second).tap()
     const openedChapter2 = await second.locator('#caption').textContent()
@@ -380,6 +388,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
       firstSave, firstArrival, reloaded, refreshedTab, allCleared, clearingTeaser, replayTeaser,
       reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
       signPreview, sealedOutcome,
+      starImages: { result: { detour: detourResultStars, shiny: shinyResultStars }, levels: savedStarImages },
     }
   })
 }
