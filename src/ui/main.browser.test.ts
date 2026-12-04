@@ -8,7 +8,7 @@ import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { cellIndex, type Pos } from '../sim/model'
 import { createState } from '../sim/state'
 import { tiles } from '../sim/tiles'
-import { bonusLine, copy } from './copy'
+import { copy } from './copy'
 import { resetBrowserSave } from './progression.browser-fixture'
 
 declare module 'vitest/browser' {
@@ -103,15 +103,19 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   expect(view.getComputedStyle(square.element()).backgroundImage).toContain(spriteUrl('cake'))
 })
 
-it('clears Chapter 1 by touch and paints captions and bonus objectives on one line at 320 × 568', { timeout: 45_000 }, async () => {
+it('clears Chapter 1 by touch and keeps captions and bonus objectives on one line through a retry at 320 × 568', {
+  timeout: 60_000,
+}, async () => {
   const sources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/ch1-*.json', {
     eager: true,
     import: 'default',
   })
-  await commands.playMobileChapter(chapter1.map(({ id, solutions }) => {
+  const chapter = chapter1.map(({ id, solutions }) => {
     const { caption, bonus } = sources[`../../config/levels/${id}.json`]!
-    return { id, caption, bonus: bonus === undefined ? '' : bonusLine(bonus.caption), solution: solutions![0]! }
-  }))
+    return { id, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
+  })
+  const stuck = chapter1.at(-1)!.exploits!.find(({ outcome }) => outcome === 'stuck')!
+  await commands.playMobileChapter(chapter, stuck.placements)
 })
 
 it('paints campaign art through the level picker at 375 × 812', { timeout: 30_000 }, async () => {

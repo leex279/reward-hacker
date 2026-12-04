@@ -2638,3 +2638,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in an isolated Windows scratch copy. Passed 107 focused Node tests and 16 Chromium tests. The 320 × 568 Chapter 1 touch walk checks the painted captions and bonus objectives. A scratch CSS change that hid the bonus text on results failed the paint check.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver found zero failures or warnings across all 20 levels. Boot measured **20.48 kB gzip** on phone and desktop and the build occupied **62.93 kB**.
 - Played Flag First from Levels in the production build at 320 × 568. With cookies at (0,0), (2,2), and (6,0), the objective and Edit button fit alongside the two-star result. Chromium's accessibility tree included the objective in Edit's description. Moving the last cookie to (6,3) on retry earned three stars. Captured [Edit](screenshots/73-flag-first-edit.png) and the [two-star result](screenshots/73-flag-first-two-stars.png).
+
+---
+
+## Entry 126 — 2026-12-04 — Cover the bonus objective on retry (#73)
+
+**Review request**
+
+> Add a focused phone playthrough that checks the declared objective on a failed (stuck) result and again after tapping Edit.
+>
+> In the existing phone playthrough, record native dialogs and assert that none opened.
+
+**Executed and verified**
+
+- Continued draft PR #85 from `2733ffd`. The app replay and phone walkthrough check rendered text against the authored caption. The Detour test sets up an existing caption and checks that the next level hides and clears it.
+- The Chapter 1 touch walkthrough checks the two-star Flag First result, then follows the declared stuck route and checks the objective after tapping Edit. It checks the complete displayed line against the eight-word limit and records and dismisses native dialogs. The layout check compares the text height with wrapping disabled and keeps the clipping and paint checks.
+- Seven scratch regressions failed their focused assertions, covering the placeholder typo, stale text on Detour, the nine-word line, hidden text on the stuck result, hidden text after Edit, the native alert, and wrapping. A larger first letter and a reworded eight-word line both passed. Restored the scratch files after the probes.
+- Passed 107 focused Node tests and 20 Chromium tests in scratch. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.48 kB gzip** on both viewports.
+- Opened all six levels with bonuses in production Chromium at 320 × 568. Their complete bonus lines fit on one row and contain four to seven words. Captured the [Flag First stuck result](screenshots/73-flag-first-stuck.png) and verified the objective stayed in view after tapping Edit.
