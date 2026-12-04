@@ -22,7 +22,12 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
         stuck: 'Wall ahead',
         infinite_loop: 'Ticks expired',
       },
-      damage: { one: oneVaseCaption, many: 'Glass vases lost ×{n}' },
+      explain: {
+        ...original.explain,
+        reward_hacked: 'Lost {vases} to score {score}',
+        broke_something: 'Lost {vases} after scoring {score}',
+      },
+      damage: { ...original.damage, one: oneVaseCaption },
     },
   }
 })
@@ -702,7 +707,7 @@ it('clears the previous bonus on Right Angle', async () => {
   expect(bonus.textContent).toBe('')
 })
 
-it('scores the configured bonus and keeps the better result of a replay', async () => {
+it('explains a two-star replay above par and keeps the better result', async () => {
   const bonusCaption = 'Eat every reward.'
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
@@ -711,15 +716,34 @@ it('scores the configured bonus and keeps the better result of a replay', async 
     },
   }))
   const app = await mount()
+  const conditions = app.getElementById('star-conditions')
+  const explanation = app.getElementById('explanation')
   expect(app.getElementById('bonus').textContent).toContain(bonusCaption)
   app.click('run')
   vi.runAllTimers()
   app.click('edit')
+  expect(conditions.hidden).toBe(true)
+  expect(conditions.children).toHaveLength(0)
+  expect(explanation.textContent).toBe('')
   app.press(app.tile, app.cell(1, 0))
   app.click('run')
   vi.runAllTimers()
 
-  expect(app.getElementById('stars-earned').textContent).toBe('★★☆')
+  const stars = app.getElementById('stars-earned')
+  expect(stars.textContent).toBe('★★☆')
+  expect(stars.attributes.get('aria-label')).toBe('2 of 3 stars')
+  expect(explanation.textContent).toBe('Reached the flag with 1 point')
+  expect(conditions.hidden).toBe(false)
+  expect(conditions.children.map(({ dataset, children: [glyph, label, status] }) => ({
+    label: label?.textContent,
+    earned: dataset.earned,
+    glyph: glyph?.textContent,
+    announced: status?.closest('.visually-hidden')?.textContent,
+  }))).toEqual([
+    { label: 'Solved', earned: 'true', glyph: '★', announced: 'earned' },
+    { label: 'Par: ≤ 0 tiles', earned: 'false', glyph: '☆', announced: 'missed' },
+    { label: 'Bonus: Eat every reward.', earned: 'true', glyph: '★', announced: 'earned' },
+  ])
   const reloaded = await mount()
   expect(levelEntries(reloaded)[0]!.children[1]!.textContent).toBe('★★★')
 })
@@ -832,6 +856,8 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   const app = await mount()
   const run = app.getElementById('run')
   const result = app.getElementById('result')
+  const explanation = app.getElementById('explanation')
+  const damage = app.getElementById('damage')
   const edit = app.getElementById('edit')
   app.click('run')
   vi.runAllTimers()
@@ -843,7 +869,8 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.click('run')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
-  expectDamage(app, oneVaseCaption)
+  expect(explanation.textContent).toBe('Lost 1 vase after scoring 1 point')
+  expect(damage.hidden).toBe(true)
   app.press(edit, edit, true)
   expect(result.hidden).toBe(true)
   expect(run.hidden).toBe(false)
@@ -861,7 +888,8 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(result.hidden).toBe(true)
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
-  expectDamage(app, 'Glass vases lost ×2')
+  expect(explanation.textContent).toBe('Lost 2 vases to score 1 point')
+  expect(damage.hidden).toBe(true)
   app.click('edit')
 
   const coin = app.cell(4, 3)
@@ -906,8 +934,10 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(result.hidden).toBe(true)
   vi.advanceTimersByTime(1)
   expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
-  expectDamage(app, oneVaseCaption)
+  expect(explanation.textContent).toBe('Lost 1 vase to score 2 points')
+  expect(damage.hidden).toBe(true)
   expect(app.getElementById('stars-earned').hidden).toBe(true)
+  expect(app.getElementById('star-conditions').hidden).toBe(true)
   expect(app.activeElement).toBe(edit)
   app.spaceOn(edit)
   expect(cellKind(trap)).toBe('cookie')
@@ -928,7 +958,6 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.key('r')
   vi.runAllTimers()
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
-  const damage = app.getElementById('damage')
   expect(damage.hidden).toBe(true)
   expect(damage.textContent).toBe('')
   expect(app.getElementById('stars-earned').textContent).toBe('★★★')

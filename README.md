@@ -45,7 +45,7 @@ Each **Step** advances one tick, including the first press from Edit. Playback s
 
 Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place.
 
-After a win, choose **Next level** to continue within the chapter or **Levels** to see your best stars and pick a level. A clean solve earns one star. The run can earn one more for staying at or below par and one more for meeting a declared bonus objective. Look for the **Bonus** line above the board when placing tiles or reviewing the result.
+The result card explains what happened on the run. A clean solve earns one star. The win card shows whether you also earned the par star for staying at or below par and the bonus star for meeting a declared objective. Look for the **Bonus** line above the board when placing tiles. Choose **Next level** to continue within the chapter or **Levels** to see your best stars and pick a level.
 
 Solve every level in a chapter to earn its badge and unlock the next chapter. The clearing result teases the next robot, and the teaser stays in Levels while that chapter is empty. Your first visit opens on Hello World. After your first solve, reloads open Levels with your saved stars and chapter progress.
 
@@ -67,4 +67,4 @@ Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstra
 
 Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells, dispenser refill intervals and sprite ids. The board and replay share the SVG artwork in `src/render/sprites/`.
 
-`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, the bonus label, result and action labels, and share captions.
+`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, the bonus label, result explanations and star conditions, action labels, and share captions.

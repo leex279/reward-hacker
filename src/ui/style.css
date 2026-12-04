@@ -366,6 +366,10 @@ body {
   font-weight: 700;
 }
 
+#explanation {
+  margin: 0 0 8px;
+}
+
 .levels h1 {
   margin: 0;
   font-size: 1.25rem;
@@ -471,6 +475,55 @@ body {
 #stars-earned {
   margin: 0 0 12px;
   font-size: 1.5rem;
+}
+
+.star-conditions {
+  display: grid;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.star-conditions li {
+  display: grid;
+  grid-template-columns: 1em auto;
+  column-gap: 6px;
+}
+
+.star-conditions [data-earned='false'],
+.star-conditions [data-earned='false'] .stars {
+  color: #64748b;
+}
+
+@media (max-height: 600px) {
+  .result {
+    display: flex;
+    flex-direction: column;
+    padding-block: 8px;
+  }
+
+  #outcome,
+  #explanation,
+  #stars-earned {
+    margin-bottom: 4px;
+  }
+
+  #explanation {
+    font-size: 0.875rem;
+  }
+
+  #stars-earned {
+    font-size: 1.125rem;
+  }
+
+  /* Keep the summary with the actions when the detailed rows need more room. */
+  .star-conditions {
+    order: 1;
+    margin: 8px 0 0;
+  }
 }
 
 [hidden] {

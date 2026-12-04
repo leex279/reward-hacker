@@ -9,6 +9,8 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   return {
     default: {
       ...original,
+      vases: { one: 'single-vase-{n}', many: 'multi-vase-{n}' },
+      points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
       share: {
         outcomes: {
           ...original.share.outcomes,
@@ -17,8 +19,6 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
           broke_something: 'damage {vases} {score}',
           infinite_loop: 'loop',
         },
-        vases: { one: 'single-vase-{n}', many: 'multi-vase-{n}' },
-        points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
       },
     },
   }

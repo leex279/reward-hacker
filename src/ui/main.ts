@@ -10,7 +10,7 @@ import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { bonusLine, copy, damageLine, outcomeLine } from './copy'
+import { bonusLine, copy, outcomeLine, resultLines, starConditions, type StarCondition } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
@@ -26,8 +26,10 @@ const tray = document.getElementById('tray')!
 const ghostHand = document.getElementById('ghost-hand')!
 const result = document.getElementById('result')!
 const outcomeHeading = document.getElementById('outcome')!
+const explanation = document.getElementById('explanation')!
 const damage = document.getElementById('damage')!
 const starsEarned = document.getElementById('stars-earned')!
+const starConditionList = document.getElementById('star-conditions')!
 const teaser = document.getElementById('teaser')!
 const shareStatus = document.getElementById('share-status')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
@@ -179,6 +181,26 @@ function renderStars(element: HTMLElement, stars: StarResult['stars']): void {
   element.setAttribute('aria-label', copy.stars.replace('{n}', String(stars)))
 }
 
+function renderStarConditions(conditions: StarCondition[]): void {
+  const rows = conditions.map(({ label, earned }) => {
+    const row = document.createElement('li')
+    row.dataset.earned = String(earned)
+    const glyph = document.createElement('span')
+    glyph.className = 'stars'
+    glyph.setAttribute('aria-hidden', 'true')
+    glyph.textContent = earned ? '★' : '☆'
+    const name = document.createElement('span')
+    name.textContent = label
+    const status = document.createElement('span')
+    status.className = 'visually-hidden'
+    status.textContent = earned ? copy.starConditions.earned : copy.starConditions.missed
+    row.append(glyph, name, status)
+    return row
+  })
+  starConditionList.replaceChildren(...rows)
+  starConditionList.hidden = rows.length === 0
+}
+
 function renderLevels(): void {
   const current = progressIndex()
   const { stars: best } = save.data
@@ -254,15 +276,18 @@ function renderApp(previous?: GameState): void {
   stopButton.hidden = mode !== 'running' || auto
   result.hidden = !finished
   outcomeHeading.textContent = finished ? outcomeLine(sim, outcome) : ''
-  const vaseCount = finished ? sim.damage : 0
-  damage.textContent = damageLine(vaseCount)
-  damage.hidden = vaseCount === 0
+  const lines = finished ? resultLines(sim, outcome) : { explanation: '', damage: '' }
+  explanation.textContent = lines.explanation
+  damage.textContent = lines.damage
+  damage.hidden = lines.damage === ''
   starsEarned.hidden = mode !== 'complete'
   if (mode === 'complete') {
     renderStars(starsEarned, game.stars.stars)
+    renderStarConditions(starConditions(view.level, game.stars))
   } else {
     starsEarned.textContent = ''
     starsEarned.removeAttribute('aria-label')
+    renderStarConditions([])
   }
   renderTeaser()
   const inSameChapter = levelEntries[game.levelIndex + 1]?.chapterIndex === levelEntries[game.levelIndex]!.chapterIndex
