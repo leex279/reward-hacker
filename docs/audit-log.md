@@ -2735,3 +2735,18 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Main now declares bonus objectives for Detour and Shiny. The existing Detour cleanup test failed on the automatic merge because its objective was visible. The test now opens Right Angle through Levels and verifies that the preceding objective is hidden and cleared. It caught stale text in a scratch regression probe.
 - The merged 320 × 568 walkthrough failed on Shiny's solved result. Focusing Next level scrolled 145 px and moved the objective above the viewport. The result now scrolls the focused action only as far as needed. In the production build, Shiny scrolled 64 px and kept its objective and Next level in view. Captured the [Shiny result](screenshots/73-shiny-result.png).
 - Passed 144 focused Node tests and all 27 focused Chromium tests, including the Chapter 1 touch walkthrough and cross-tab progression. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.52 kB gzip**.
+
+---
+
+## Entry 132 — 2026-12-04 — Rename the result card action (#89)
+
+**Issue request**
+
+> Rename the button so its label says what happens.
+
+**Executed and verified**
+
+- Built on `0f7714c`. Changed `actions.edit` in `config/copy.json` to **Try again** for both outcomes. Updated the README and spec §2 and §14 to match.
+- Used an isolated Windows scratch copy for the frozen pnpm install and Playwright Chromium setup. Focused `pnpm test` runs passed 63 Node tests and 27 Chromium tests. Existing role queries use the configured name.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero warnings. Boot measured **20.52 kB gzip** on both viewports.
+- Played Shiny to a loss and a solve in the production build at 375 × 812 and 320 × 568. **Try again** fit on one line and reopened tile placement with the cookie kept after both outcomes. The loss focused **Try again** and the solve focused **Next level**. Captured the failed result at 375 × 812 and the solved result at both sizes for the PR comment.

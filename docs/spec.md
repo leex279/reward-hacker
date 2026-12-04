@@ -22,7 +22,7 @@
   - Visual: a thought bubble shows the robot's current target, and a dotted "intent" path previews the next 3 steps. The robot walks between cells, bounces when it eats, and shakes when it hits a wall. Vases shatter with particles. With reduced motion, moves and vase breaks appear immediately, and eating and wall bumps get stationary cues. In forced-colors mode, those cues are a line below the robot for eating and an outline for wall bumps. A result card names the failure ("Reward hacked!", "Stuck on a wall", "No route remains", "Infinite coin loop").
   - Audio: short SFX for step, munch, crash and win.
   - Haptic: `navigator.vibrate` on a crash where it is supported.
-- **Fail state and retry cost:** failing costs nothing. Tiles stay where they were, and Reset or Edit takes one tap. During a run the robot keeps going after it breaks something; the run fails at the end if anything is broken, so the full chaos plays out (that's what makes good clips).
+- **Fail state and retry cost:** failing costs nothing. Tiles stay where they were, and Reset or Try again takes one tap. During a run the robot keeps going after it breaks something; the run fails at the end if anything is broken, so the full chaos plays out (that's what makes good clips).
 - **Mechanic IDs (max 2 unique):** `i00028` Puzzle Mechanic, `i00102` Emergent Gameplay (the robot's exploits are designed outcomes of simple rules).
 
 ## 3. Long-term loop
@@ -176,7 +176,7 @@ This is the same level as the playable concept demo in jelly (`game-development:
 ## 14. Architecture notes (for Phase 3)
 
 - **Sim/render split:** `src/sim/` is pure TS with no DOM. `src/render/` holds the DOM board and animations. `src/ui/` manages playback and menus. Playback passes each tick's snapshot to the board and its events to sound and haptics.
-- **FSM for app state** (KB *Finite State Machine*): `Boot` loads progress and opens `LevelSelect` for returning players. A new player enters `Edit` on L1. From `LevelSelect`, picking a level enters `Edit`. `Edit ⇄ Running` supports Stop. A failed run opens `Result` and a solve opens `LevelComplete` on the same result card. Both offer Edit and Levels. A solve also offers Next level when the chapter has another level.
+- **FSM for app state** (KB *Finite State Machine*): `Boot` loads progress and opens `LevelSelect` for returning players. A new player enters `Edit` on L1. From `LevelSelect`, picking a level enters `Edit`. `Edit ⇄ Running` supports Stop. A failed run opens `Result` and a solve opens `LevelComplete` on the same result card. Both offer Try again (back to `Edit`, tiles kept) and Levels. A solve also offers Next level when the chapter has another level.
 - **Solver** (`tools/solve.ts`): brute force over tray placements on empty cells (small boards keep this feasible). It reports whether a level is solvable, the minimum tile count (par) and all solutions. It runs in CI on every level file. It warns with the placements for every stale solution declaration and gives the count of undeclared wins. A losing canonical solution or an illegal exploit placement fails the check.
 - **Tests:**
   - Headless determinism: the same level and tiles always give the same tick log.
