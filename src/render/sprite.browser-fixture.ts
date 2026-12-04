@@ -2,7 +2,12 @@ export type Region = { x: number; y: number; width: number; height: number }
 
 export const boardEmoji = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u20e3\ufe0f]/u
 
-export function renderedBoardText(doc = document): string {
+export function svgText(source: string): string {
+  const svg = new DOMParser().parseFromString(source, 'image/svg+xml')
+  return Array.from(svg.querySelectorAll('text'), (label) => label.textContent).join(' ')
+}
+
+export async function renderedBoardText(doc = document): Promise<string> {
   const view = doc.defaultView!
   const elements = doc.querySelectorAll('#playfield, #playfield *, #tray, #tray *, #ghost-hand')
   const text: (string | null)[] = []
@@ -16,14 +21,11 @@ export function renderedBoardText(doc = document): string {
     }
   }
 
-  const prefix = 'data:image/svg+xml,'
-  const parser = new DOMParser()
-  for (const url of images) {
-    if (!url.startsWith(prefix)) throw new Error(`Unscanned board image: ${url.slice(0, 60)}`)
-    const svg = parser.parseFromString(decodeURIComponent(url.slice(prefix.length)), 'image/svg+xml')
-    for (const label of svg.querySelectorAll('text')) text.push(label.textContent)
-  }
-  return text.join(' ')
+  const labels = await Promise.all(Array.from(images, async (url) => {
+    if (!/^data:image\/svg\+xml(?:;[^,]*)?,/i.test(url)) throw new Error(`Unscanned board image: ${url.slice(0, 60)}`)
+    return svgText(await (await fetch(url)).text())
+  }))
+  return [...text, ...labels].join(' ')
 }
 
 export async function decodeScreenshot(png: string): Promise<ImageData> {

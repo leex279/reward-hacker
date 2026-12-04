@@ -178,7 +178,7 @@ async function assertSprites(game: Page, level: CampaignLevel) {
   const emoji = await game.evaluate(async () => {
     const fixture = '/src/render/sprite.browser-fixture.ts'
     const { boardEmoji, renderedBoardText } = await import(fixture) as typeof import('../render/sprite.browser-fixture')
-    return renderedBoardText().match(boardEmoji)?.[0]
+    return (await renderedBoardText()).match(boardEmoji)?.[0]
   })
   assert.equal(emoji, undefined, `${level.id} contains an emoji`)
 
@@ -222,11 +222,15 @@ async function assertRobot(game: Page, { mark, skin }: RobotArt, id: string, ver
     before: first.screenshot, after: second.screenshot, label: `${id} ${first.name} vs ${second.name}`,
   })))
   const [markChanges, ...versionChanges] = await pixelChanges(game, [{ before: actual, after: bodyOnly }, ...pairs])
-  const area = await robot.evaluate((icon) => icon.clientWidth * icon.clientHeight)
-  // Shipped marks paint 573/3600 and 297/1849 pixels, and Greedy and Pathfinder differ by 140/3600.
-  assert.ok(markChanges![0]! >= 0.08 * area, `${id} version mark must paint a readable area`)
+  const { cellArea, iconArea } = await robot.evaluate((icon) => {
+    const cell = icon.closest('.board')!.querySelector('.cell')!.getBoundingClientRect()
+    return { cellArea: cell.width * cell.height, iconArea: icon.clientWidth * icon.clientHeight }
+  })
+  // Flag First paints 169 pixels in a 41 × 41 cell. Greedy and Pathfinder differ by 140/3600 icon pixels.
+  const markPixels = markChanges![0]!
+  assert.ok(markPixels >= 0.05 * cellArea, `${id} version mark must paint a readable area (painted ${markPixels} px)`)
   for (const [index, { label }] of pairs.entries()) {
-    assert.ok(versionChanges[index]![0]! >= 0.015 * area, `${label} marks must differ visibly`)
+    assert.ok(versionChanges[index]![0]! >= 0.015 * iconArea, `${label} marks must differ visibly`)
   }
 }
 
@@ -238,9 +242,13 @@ async function assertPageSurface(game: Page) {
     const fixture = '/src/render/sprite.browser-fixture.ts'
     const { decodeScreenshot, lightness } = await import(fixture) as typeof import('../render/sprite.browser-fixture')
     const { width, height, data } = await decodeScreenshot(screenshot)
-    // The corner samples sit in the shipped body's padding.
+    const bounds = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    const centre = Math.floor(width / 2)
+    // Sample the body's padding and the exposed gaps near the instructions and controls.
     return ([
       [2, 2], [width - 3, 2], [2, height - 3], [width - 3, height - 3],
+      [centre, Math.floor((bounds('.game-heading').bottom + bounds('#bonus').top) / 2)],
+      [centre, Math.floor((bounds('#playfield').bottom + bounds('#play-actions').top) / 2)],
       [Math.floor(floor.x + floor.width / 2), Math.floor(floor.y + floor.height / 2)],
     ] as const).map(([x, y]) => ({ x, y, value: lightness(data, (y * width + x) * 4) }))
   }, { screenshot, floor })
@@ -278,7 +286,9 @@ export async function checkMobileCampaign(
         assert.ok(words.length <= 8, `${level.id} bonus must be at most 8 words including the label`)
         await assertSprites(game, level)
         if (level === first) await assertPageSurface(game)
-        if (index === 0) await assertRobot(game, { mark, skin }, level.id, versions)
+        if (index === 0 || level.id === 'ch1-08') {
+          await assertRobot(game, { mark, skin }, level.id, index === 0 ? versions : [])
+        }
         await game.locator('#edit-levels').tap()
       }
     }

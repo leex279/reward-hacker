@@ -230,7 +230,12 @@ export async function chooseRobotSkin(context: BrowserCommandContext, mark: stri
       style: `.robot-icon { background-image: url("${mark}"), ${bodyLayer} !important }`,
     })
     const paintedAlien = played.equals(await capture(`url("${body}")`)) && !played.equals(await capture('none'))
-    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien }
+    const emoji = await game.evaluate(async () => {
+      const fixture = '/src/render/sprite.browser-fixture.ts'
+      const { boardEmoji, renderedBoardText } = await import(/* @vite-ignore */ fixture) as typeof import('../render/sprite.browser-fixture')
+      return (await renderedBoardText()).match(boardEmoji)?.[0]
+    })
+    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien, emoji }
   })
 }
 
