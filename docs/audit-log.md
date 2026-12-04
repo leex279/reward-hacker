@@ -2656,3 +2656,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Seven scratch regressions failed their focused assertions, covering the placeholder typo, stale text on Detour, the nine-word line, hidden text on the stuck result, hidden text after Edit, the native alert, and wrapping. A larger first letter and a reworded eight-word line both passed. Restored the scratch files after the probes.
 - Passed 107 focused Node tests and 20 Chromium tests in scratch. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.48 kB gzip** on both viewports.
 - Opened all six levels with bonuses in production Chromium at 320 × 568. Their complete bonus lines fit on one row and contain four to seven words. Captured the [Flag First stuck result](screenshots/73-flag-first-stuck.png) and verified the objective stayed in view after tapping Edit.
+
+---
+
+## Entry 127 — 2026-12-04 — Check bonus copy across the campaign (#73)
+
+**Review request**
+
+> Keep the limit in one campaign-wide assertion.
+>
+> Call the existing bonus assertion straight after tapping Edit from Flag First's two-star result, before moving any tiles.
+>
+> Record visible HTML and ARIA modal openings during the phone walkthrough and assert that none occurred.
+
+**Executed and verified**
+
+- Continued draft PR #85 from `838348a`. Moved the rendered word count to the level picker walkthrough, which opens all 20 levels. The Chapter 1 walk checks the objective as soon as Edit reopens Flag First after the two-star solve.
+- Shared the progression fixture's modal selectors. The phone page records the first visible HTML or ARIA modal in a browser frame and retains it through the final assertion. The walkthrough also observes and dismisses native JavaScript dialogs.
+- Scratch Chromium caught Do Not Enter's nine-word line, the longer configured label on Flag First, and a hidden objective after Edit from the two-star result. Visible HTML and ARIA modals that vanished at the result failed the modal assertion. A modeless HTML dialog and hidden ARIA markup passed. Restored the scratch sources after the probes.
+- Passed 107 focused Node tests and a 27-test Chromium run. The final rerun of the main and progression browser files passed all 11 tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels passed the solver with zero warnings. Reviewed the three [inline Flag First captures](https://github.com/leex279/reward-hacker/pull/85#issuecomment-7395481249).

@@ -97,9 +97,13 @@ export function renderedPath(app: Element) {
   return dots.map(({ pos }) => pos)
 }
 
+const htmlModal = ':modal'
+const ariaDialog = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+export const modalSelector = `${htmlModal}, ${ariaDialog}`
+
 async function hasModal(page: Page) {
-  return await page.locator(':modal').count() > 0 ||
-    await isRendered(page.locator('[role="dialog"], [role="alertdialog"], [aria-modal="true"]'))
+  return await page.locator(htmlModal).count() > 0 ||
+    await isRendered(page.locator(ariaDialog))
 }
 
 async function picker(page: Page) {

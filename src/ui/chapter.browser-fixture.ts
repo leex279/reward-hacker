@@ -68,11 +68,11 @@ async function assertBonus(game: Page, level: ChapterLevel, state: string) {
   const label = `${level.id} ${state} bonus`
   const text = await assertLine(game, '#bonus', label)
   assert.ok(text.includes(level.bonusCaption), `${label} must include the authored caption ${JSON.stringify(level.bonusCaption)}`)
-  assert.ok(text.trim().split(/\s+/).length <= 8, `${label} must be at most 8 words including the label`)
 }
 
 export async function playMobileChapter(
   { context, page }: BrowserCommandContext, chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[],
+  modalSelector: string,
 ) {
   const phone = await context.browser()!.newContext({ isMobile: true, hasTouch: true, viewport, reducedMotion: 'reduce' })
   try {
@@ -82,6 +82,17 @@ export async function playMobileChapter(
       dialogs.push(dialog.message())
       await dialog.dismiss()
     })
+    await game.addInitScript((selector) => {
+      // Remember the first visible modal even if playback removes it before the result.
+      function recordVisibleModal() {
+        const modal = Array.from(document.querySelectorAll(selector)).find((element) =>
+          element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        )
+        if (modal === undefined) requestAnimationFrame(recordVisibleModal)
+        else document.documentElement.dataset.observedModal = modal.getAttribute('role') ?? modal.localName
+      }
+      requestAnimationFrame(recordVisibleModal)
+    }, modalSelector)
     await game.goto(new URL('/index.html', page.url()).href)
     await game.locator('#playfield .board').waitFor({ timeout: 3000 })
     assert.deepEqual(await game.evaluate(() => [innerWidth, innerHeight]), [viewport.width, viewport.height])
@@ -112,6 +123,7 @@ export async function playMobileChapter(
 
     const edit = result.getByRole('button', { name: copy.actions.edit, exact: true })
     await edit.tap({ timeout: 3000 })
+    await assertBonus(game, finale, 'Edit after two-star solve')
     for (const { tile, x, y } of finale.solution) {
       await game.locator('#playfield').getByRole('button', { name: `${tile} at ${x}, ${y}`, exact: true }).tap({ timeout: 3000 })
     }
@@ -122,6 +134,7 @@ export async function playMobileChapter(
     await edit.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'retry Edit')
     assert.deepEqual(dialogs, [], 'playing the chapter must not open a native dialog')
+    assert.equal(await game.locator('html').getAttribute('data-observed-modal'), null, 'playing the chapter must not show a modal')
   } finally {
     await phone.close()
   }
@@ -198,9 +211,12 @@ export async function checkMobileCampaign(
     const ghost = game.locator('#skins').getByRole('button', { name: 'Ghost', exact: true })
     await ghost.tap()
     await ghost.and(game.locator('[aria-pressed="true"]')).waitFor()
+    const bonus = game.locator('#bonus')
     for (const { levels, mark } of chapters) {
       for (const [index, level] of levels.entries()) {
         await game.locator('.level-entry').filter({ has: game.getByText(level.name, { exact: true }) }).tap()
+        const words = (await bonus.innerText()).split(/\s+/).filter(Boolean)
+        assert.ok(words.length <= 8, `${level.id} bonus must be at most 8 words including the label`)
         await assertSprites(game, level)
         if (index === 0) await assertRobot(game, mark, skin, level.id)
         await game.locator('#edit-levels').tap()
@@ -213,7 +229,7 @@ export async function checkMobileCampaign(
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    playMobileChapter(chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[]): Promise<void>
+    playMobileChapter(chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[], modalSelector: string): Promise<void>
     checkMobileCampaign(chapters: readonly CampaignChapter[], skin: string): Promise<void>
   }
 }

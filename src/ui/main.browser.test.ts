@@ -9,7 +9,7 @@ import { cellIndex, type Pos } from '../sim/model'
 import { createState } from '../sim/state'
 import { tiles } from '../sim/tiles'
 import { copy } from './copy'
-import { resetBrowserSave } from './progression.browser-fixture'
+import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
 
 declare module 'vitest/browser' {
   interface LocatorSelectors {
@@ -115,10 +115,10 @@ it('clears Chapter 1 by touch and keeps captions and bonus objectives on one lin
     return { id, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
   })
   const stuck = chapter1.at(-1)!.exploits!.find(({ outcome }) => outcome === 'stuck')!
-  await commands.playMobileChapter(chapter, stuck.placements)
+  await commands.playMobileChapter(chapter, stuck.placements, modalSelector)
 })
 
-it('paints campaign art through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
+it('paints campaign art and checks bonus length through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
   const catalog = chapters.map(({ levels }) => {
     return {
       mark: spriteUrl(`version-${levels[0]!.robot}`),
