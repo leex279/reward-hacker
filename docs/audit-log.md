@@ -2819,3 +2819,36 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Investigate Node 22 startup in deep Windows checkouts (#62)
+
+**Prompt**
+
+> Investigate the path/runtime interaction before choosing a dependency, runtime, or documentation fix.
+
+**Planning reproduction**
+
+The planning run used `git archive HEAD` to make clean copies at several path depths on Windows 11 with `LongPathsEnabled=1`. With a scratch home and store, it ran `pnpm install --frozen-lockfile --ignore-scripts --store-dir <scratch-store>` and `pnpm dev` using pnpm 10.29.2 and locked Vite 8.4.0.
+
+| Checkout path length | Installed Vite `package.json` path length | `pnpm dev` on Node 22.17.0 |
+| ---: | ---: | --- |
+| 131 | 214 | Served |
+| 160 | 244 | Served |
+| 166 | 250 | Served |
+| 170 | 254 | Served |
+| 176 | 260 | `ERR_PACKAGE_IMPORT_NOT_DEFINED` |
+| 184 | 268 | `ERR_PACKAGE_IMPORT_NOT_DEFINED` |
+| 214 | 298 | `ERR_PACKAGE_IMPORT_NOT_DEFINED` |
+
+At the 260-character Windows path limit, Node 22 failed to find Vite's `package.json` during package import resolution, leaving the `#module-sync-enabled` entry in `imports` unavailable. At the 298-character package path, Node 22.12.0 failed with the same error and Node 26.1.0 served the same dependency tree. An install without `--ignore-scripts` at the failing depth reproduced the error.
+
+**Build verification**
+
+`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed on Windows with Node 22.17.0 in a short checkout with a scratch home and store. The solver covered all 20 levels with zero failures or warnings.
+
+**Files changed**
+
+- `README.md` documents the Windows setup next to the Node 22 requirement. pnpm's install layout added about 84 characters to reach Vite's package file, so the checkout guidance uses about 170 characters.
+- `docs/audit-log.md` records the reproduction and conclusion.

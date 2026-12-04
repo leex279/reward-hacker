@@ -11,6 +11,8 @@ A browser puzzle game about AI alignment. Place tiles so a literal-minded robot 
 
 Use Node.js 22 LTS (22.12.0 or later) and pnpm 10.
 
+On Windows with Node 22, keep the full checkout path to about 170 characters or less. `pnpm dev` can fail with `ERR_PACKAGE_IMPORT_NOT_DEFINED` when the installed path to Vite's `package.json` reaches 260 characters.
+
 ```sh
 pnpm install
 pnpm dev
