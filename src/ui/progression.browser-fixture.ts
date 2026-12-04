@@ -1,5 +1,5 @@
 import type {} from '@vitest/browser-playwright'
-import type { BrowserContext, Locator, Page } from 'playwright'
+import type { BrowserContext, Locator, Page, ViewportSize } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import tileConfig from '../../config/tiles.json' with { type: 'json' }
@@ -469,15 +469,60 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
   })
 }
 
+async function seedLocalSave(page: Page, app: URL, save: SaveData) {
+  const seed = new URL('/save-fixture.html', app)
+  await page.route(seed.href, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
+  await page.goto(seed.href)
+  await page.evaluate((data) => localStorage.setItem('reward-hacker:save', JSON.stringify(data)), save)
+}
+
+export async function upgradeSavedStars(context: BrowserCommandContext, viewport: ViewportSize) {
+  return inGame(context, async (phone, app) => {
+    const game = await phone.newPage()
+    await seedLocalSave(game, app, {
+      version: 1, progress: { current: 'ch1-04' },
+      stars: { 'ch1-01': 3, 'ch1-02': 3, 'ch1-03': 3, 'ch1-04': 2 }, settings: {},
+    })
+    await game.goto(app.href)
+    const before = await picker(game)
+    const rightAngle = /^Right Angle\b/
+    await openLevel(game, rightAngle)
+    await run(game, 'win', { x: 1, y: 3 })
+    const result = await game.evaluate(() => {
+      const stars = document.getElementById('stars-earned')!
+      const bonus = document.getElementById('bonus')!
+      const focus = document.activeElement!
+      const bonusBounds = bonus.getBoundingClientRect()
+      const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
+      const focusBounds = focus.getBoundingClientRect()
+      const visibility = { opacityProperty: true, visibilityProperty: true }
+      return {
+        stars: stars.textContent,
+        label: stars.getAttribute('aria-label'),
+        starsVisible: stars.checkVisibility(visibility),
+        bonus: bonus.textContent,
+        bonusVisible: bonus.checkVisibility(visibility),
+        bonusInView: bonusBounds.top >= 0 && bonusBounds.bottom <= Math.min(boardTop, innerHeight),
+        focus: focus.id,
+        // Chromium snaps scroll offsets to whole pixels.
+        focusInView: focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
+      }
+    })
+
+    await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
+    await game.reload()
+    const reloaded = await picker(game)
+    const savedStars = game.locator('#levels').getByRole('button', { name: rightAngle }).getByRole('img')
+    return { before, result, reloaded: { ...reloaded, label: await savedStars.getAttribute('aria-label') } }
+  }, viewport)
+}
+
 export async function recoverLocalProgress(context: BrowserCommandContext) {
   return inGame(context, async (phone, app) => {
     const game = await phone.newPage()
-    const seed = new URL('/save-fixture.html', app)
-    await game.route(seed.href, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
-    await game.goto(seed.href)
-    await game.evaluate(() => localStorage.setItem('reward-hacker:save', JSON.stringify({
+    await seedLocalSave(game, app, {
       version: 1, progress: { current: 'ch1-03' }, stars: { 'ch1-01': 3, 'ch1-02': 1 }, settings: { sound: false },
-    })))
+    })
     await browserSave(game, 2)
     // The app opens schema v1, so a native v2 database rejects it with VersionError.
     await game.goto(app.href)
@@ -535,6 +580,7 @@ declare module 'vitest/browser' {
     chooseRobotSkin(mark: string, body: string): ReturnType<typeof chooseRobotSkin>
     playChapterProgression(): ReturnType<typeof playChapterProgression>
     playInTwoTabs(laterWins: SaveData['stars'], expectedStars: string): ReturnType<typeof playInTwoTabs>
+    upgradeSavedStars(viewport: ViewportSize): ReturnType<typeof upgradeSavedStars>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>
     recoverAfterWriteFailure(failure: WriteFailure): ReturnType<typeof recoverAfterWriteFailure>
   }

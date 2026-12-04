@@ -2835,3 +2835,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - At 320 × 568, focusing Next level on a Right Angle win scrolled the new caption offscreen. Reduced the vertical gaps on short Result screens so the caption and focused action fit together. The existing Chapter 1 walkthrough passed with the same assertions.
 - After rebasing, passed 247 focused Node and Chromium tests in 11 files, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.73 kB gzip** at both budget viewports and the build occupied **64.06 kB**.
 - At 375 × 812, all seven bonus lines fit above the board in Edit. Right Angle and Up First upgraded saved two-star scores to three on the Result and in Levels after reload. A failed Right Angle replay kept the best score. Captured Right Angle in [Edit](screenshots/96-right-angle-edit.png), on the [Result](screenshots/96-right-angle-result.png), and in [Levels after reload](screenshots/96-right-angle-levels-reloaded.png).
+
+---
+
+## Entry 138 — 2026-12-05 — Keep six bonus objectives visible on short phones (#96)
+
+**Review request**
+
+> Keep the objective caption visible on the Result screen when Next level takes focus on a short phone (focus scroll at `src/ui/main.ts:357-360`).
+
+**Executed and verified**
+
+- Continued draft PR #104 from `4665d43` on the assigned branch. Replayed all nine declared Around the Wall wins. Each started and ended with zero rewards, so every win met `no_rewards_left` and none met `collect_coin`. Restored the level file to match `main` and moved the objective decision to [#86](https://github.com/leex279/reward-hacker/issues/86#issuecomment-7427385368).
+- The new browser cases reproduced the missing Right Angle caption at 375 × 568 and 375 × 601 before the fix. Result now hides the disabled tray through `renderApp` and uses compact gaps through 640 px of viewport height. Edit restores the tray with the previous placements.
+- In touch Chromium, all six changed levels and Long Way Round kept the objective and Next level in view at 375 × 568, 375 × 601, 414 × 600, 390 × 620, and 414 × 640. The objective started at least 13 px below the top. Next level's bottom was within half a pixel of the viewport edge when Chromium rounded the scroll offset.
+- The headless tests assert the ten named three-star placements and zero stars on all 28 declared exploits. Deleting the six declarations failed all six scoring cases in scratch. Allowing a bonus on a damage-free failure failed on Double Bend's declared exploit.
+- The browser tests cover every level's Edit bonus, later chapter captions at 320 × 568, and the objective during an active Step. The two short-phone replays check the three-star result, the focused action, and the saved score and accessible label after reload.
+- Passed 254 focused Node and Chromium tests in 12 files, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver verified all 20 levels with zero failures or warnings. Boot measured **20.73 kB gzip** at both budget viewports and the build occupied **64.02 kB**.
+- Recaptured Right Angle on the [Result](screenshots/96-right-angle-result.png) and in [Levels after reload](screenshots/96-right-angle-levels-reloaded.png) at 375 × 568. The [Edit capture](screenshots/96-right-angle-edit.png) shows the placement at 375 × 812.

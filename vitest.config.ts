@@ -3,7 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import { measureMobileBoard } from './src/render/board.browser-fixture.ts'
 import { checkMobileCampaign, playMobileChapter } from './src/ui/chapter.browser-fixture.ts'
 import {
-  chooseRobotSkin, playChapterProgression, playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress,
+  chooseRobotSkin, playChapterProgression, playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress, upgradeSavedStars,
 } from './src/ui/progression.browser-fixture.ts'
 
 export default defineConfig({
@@ -34,6 +34,7 @@ export default defineConfig({
               playInTwoTabs,
               recoverAfterWriteFailure,
               recoverLocalProgress,
+              upgradeSavedStars,
               tap: ({ iframe }, selector: string) => iframe.locator(selector).tap(),
             },
           },

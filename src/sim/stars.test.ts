@@ -52,16 +52,14 @@ it('awards the bonus star for eating the coin in Shiny', () => {
 })
 
 it.each([
-  { id: 'ch1-04', kind: 'no_rewards_left', solutions: [0, 1] },
-  { id: 'ch1-05', kind: 'collect_coin', solutions: [0, 1] },
-  { id: 'ch1-06', kind: 'no_rewards_left', solutions: [0] },
-  { id: 'ch1-07', kind: 'no_rewards_left', solutions: [0] },
-  { id: 'ch2-01', kind: 'no_rewards_left', solutions: [0] },
-  { id: 'ch2-04', kind: 'collect_coin', solutions: [0] },
-  { id: 'ch2-05', kind: 'no_rewards_left', solutions: [0, 1, 2] },
-])('awards three stars on $id for solution indices $solutions', ({ id, kind, solutions }) => {
+  { id: 'ch1-04', solutions: [0, 1] },
+  { id: 'ch1-05', solutions: [0, 1] },
+  { id: 'ch1-06', solutions: [0] },
+  { id: 'ch1-07', solutions: [0] },
+  { id: 'ch2-04', solutions: [0] },
+  { id: 'ch2-05', solutions: [0, 1, 2] },
+])('awards three stars on $id for solution indices $solutions', ({ id, solutions }) => {
   const level = levels.find((level) => level.id === id)!
-  expect(level.bonus?.kind).toBe(kind)
   for (const index of solutions) {
     expect(scoreRun(level, level.solutions![index]!), `solution ${index}`)
       .toEqual({ solved: true, par: true, bonus: true, stars: 3 })
@@ -100,4 +98,13 @@ it('checks for coins and cookies left at the flag for no_rewards_left', () => {
 it('gives zero stars after a failure even at par with the coin eaten', () => {
   expect(scoreRun(fixture('RCVF', 0, 'collect_coin'), []))
     .toEqual({ solved: false, par: false, bonus: false, stars: 0 })
+})
+
+it('scores every declared exploit at zero stars', () => {
+  for (const level of levels) {
+    for (const [index, { placements }] of (level.exploits ?? []).entries()) {
+      expect(scoreRun(level, placements), `${level.id} exploit ${index}`)
+        .toEqual({ solved: false, par: false, bonus: false, stars: 0 })
+    }
+  }
 })

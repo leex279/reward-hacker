@@ -165,7 +165,6 @@ function mountLevel(level: Level) {
   })
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
-  tray.hidden = trayButtons.length === 0
   return { level, board, skin, trayButtons, handPlayed: false }
 }
 
@@ -247,6 +246,7 @@ function renderApp(previous?: GameState): void {
   }
 
   const finished = outcome !== undefined
+  tray.hidden = view.trayButtons.length === 0 || finished
   editLevelsButton.hidden = mode !== 'edit'
   runButton.textContent = auto ? copy.actions.stop : copy.actions.run
   runButton.hidden = finished

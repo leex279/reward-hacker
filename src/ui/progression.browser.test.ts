@@ -82,6 +82,21 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   expect(sealedOutcome).toBe(copy.outcomes.no_route)
 })
 
+it.each([{ width: 375, height: 568 }, { width: 375, height: 601 }])(
+  'upgrades a saved Right Angle score with the bonus in view at $width × $height', async (viewport) => {
+    const { before, result, reloaded } = await commands.upgradeSavedStars(viewport)
+    const label = copy.stars.replace('{n}', '3')
+    expect(before.stars).toEqual(pickerStars('★★★', '★★★', '★★★', '★★☆'))
+    expect(result).toEqual({
+      stars: '★★★', label, starsVisible: true,
+      bonus: expect.stringContaining(chapter1[3].bonus!.caption), bonusVisible: true, bonusInView: true,
+      focus: 'next', focusInView: true,
+    })
+    expect(reloaded.stars).toEqual(pickerStars('★★★', '★★★', '★★★', '★★★'))
+    expect(reloaded.label).toBe(label)
+  },
+)
+
 it('keeps both overlapping wins in native IndexedDB', async () => {
   const name = 'reward-hacker-overlap'
   await deleteSaveDatabase(name)
