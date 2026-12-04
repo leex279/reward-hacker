@@ -690,7 +690,12 @@ it.each(['levelComplete', 'chapterComplete'] as const)('keeps navigating when %s
   expect(portal[hook]).toHaveBeenCalledOnce()
 })
 
-it('clears the previous bonus on Right Angle', async () => {
+it('clears the previous bonus on a level mocked without one', async () => {
+  vi.doMock('../../config/levels/ch1-04.json', async (importOriginal) => {
+    const { bonus: _, ...level } = (await importOriginal<{ default: Record<string, unknown> }>()).default
+    return { default: level }
+  })
+  onTestFinished(() => vi.doUnmock('../../config/levels/ch1-04.json'))
   const app = await mount()
   const bonus = app.getElementById('bonus')
   expect(bonus.textContent).toBeTruthy()

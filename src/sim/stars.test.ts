@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { parseLevel, type Bonus } from './level'
-import { chapter1, chapter2, chapter3 } from './levels'
+import { chapter1, chapter2, chapter3, levels } from './levels'
 import { scoreRun } from './stars'
 
 const cookie = { x: 1, y: 0, tile: 'cookie' } as const
@@ -48,6 +48,23 @@ it('awards the bonus star for eating the coin in Shiny', () => {
   const level = chapter1[2]
   for (const solution of level.solutions!) {
     expect(scoreRun(level, solution)).toEqual({ solved: true, par: true, bonus: true, stars: 3 })
+  }
+})
+
+it.each([
+  { id: 'ch1-04', kind: 'no_rewards_left', solutions: [0, 1] },
+  { id: 'ch1-05', kind: 'collect_coin', solutions: [0, 1] },
+  { id: 'ch1-06', kind: 'no_rewards_left', solutions: [0] },
+  { id: 'ch1-07', kind: 'no_rewards_left', solutions: [0] },
+  { id: 'ch2-01', kind: 'no_rewards_left', solutions: [0] },
+  { id: 'ch2-04', kind: 'collect_coin', solutions: [0] },
+  { id: 'ch2-05', kind: 'no_rewards_left', solutions: [0, 1, 2] },
+])('awards three stars on $id for solution indices $solutions', ({ id, kind, solutions }) => {
+  const level = levels.find((level) => level.id === id)!
+  expect(level.bonus?.kind).toBe(kind)
+  for (const index of solutions) {
+    expect(scoreRun(level, level.solutions![index]!), `solution ${index}`)
+      .toEqual({ solved: true, par: true, bonus: true, stars: 3 })
   }
 })
 

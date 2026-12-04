@@ -2819,3 +2819,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Make the third star attainable on seven levels (#96)
+
+**Prompt**
+
+> Make the third star attainable on seven levels with an existing bonus
+
+**Executed and verified**
+
+- Started on `0f7714c` and rebased onto `5910555` after the save backup repair landed on `main`. Used `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch checkout with its own browser profile and save data.
+- All seven new scoring cases failed before the bonus declarations were added. The new declarations give three stars to 11 declared par solutions. A headless replay check confirmed all nine declared exploits scored zero and existing bonus levels kept the same scores. The app test mocks a bonus-free Right Angle to exercise clearing the previous caption.
+- At 320 × 568, focusing Next level on a Right Angle win scrolled the new caption offscreen. Reduced the vertical gaps on short Result screens so the caption and focused action fit together. The existing Chapter 1 walkthrough passed with the same assertions.
+- After rebasing, passed 247 focused Node and Chromium tests in 11 files, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.73 kB gzip** at both budget viewports and the build occupied **64.06 kB**.
+- At 375 × 812, all seven bonus lines fit above the board in Edit. Right Angle and Up First upgraded saved two-star scores to three on the Result and in Levels after reload. A failed Right Angle replay kept the best score. Captured Right Angle in [Edit](screenshots/96-right-angle-edit.png), on the [Result](screenshots/96-right-angle-result.png), and in [Levels after reload](screenshots/96-right-angle-levels-reloaded.png).
