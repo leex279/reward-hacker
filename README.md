@@ -33,7 +33,7 @@ Unsolvable levels, par mismatches, losing canonical solutions, and illegal explo
 
 ## Play
 
-The heading above the board gives the chapter and level number, the level name, and the robot's rule. The first levels of Chapters 2 and 3 mark the rule as new until you press **Run** or **Step** on that visit.
+The heading above the board gives the chapter and level number, the level name, and the robot's rule. The first levels of Chapters 2 and 3 mark the rule as new until you press **Run** on that visit.
 
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 

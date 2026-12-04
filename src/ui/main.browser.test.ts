@@ -2,7 +2,6 @@ import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
 import { boardEmoji, renderedBoardText } from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
-import { emptySave } from '../save/save'
 import type { Level } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { cellIndex, type Pos } from '../sim/model'
@@ -18,6 +17,16 @@ declare module 'vitest/browser' {
 }
 
 locators.extend({ getByCSS: (selector) => `css=${selector}` })
+
+const levelSources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/*.json', {
+  eager: true,
+  import: 'default',
+})
+
+function walkthroughLevel({ id, name, solutions }: Level) {
+  const { caption, bonus } = levelSources[`../../config/levels/${id}.json`]!
+  return { id, name, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
+}
 
 function mountGame() {
   const frame = document.createElement('iframe')
@@ -81,52 +90,21 @@ it('plays through to L3 and shows its win and trap results', async () => {
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
 })
 
-it('opens Bigger Bite with cake and keeps the new rule tag until Run', async () => {
-  await resetBrowserSave()
-  const level = chapter3[0]
-  const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
-  localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(level.id), stars }))
-  const { game } = mountGame()
-
-  const maximizer = game.getByRole('region', { name: copy.chapters.ch3.title })
-  await maximizer.getByRole('button', { name: new RegExp(level.name) }).click()
-  const newRuleTag = game.getByCSS('#new-rule')
-  await expect.element(game.getByCSS('#level-title')).toHaveTextContent('3-1 · Bigger Bite')
-  await expect.element(newRuleTag).toBeVisible()
-  const cake = game.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /cake/i })
-  await expect.element(cake).toBeVisible()
-  const view = cake.element().ownerDocument.defaultView!
-  expect(view.getComputedStyle(cake.element().querySelector('.sprite')!).backgroundImage).toContain(spriteUrl('cake'))
-  await cake.click()
-
-  const { x, y } = level.solutions![0]![0]!
-  const square = game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
-  await square.click()
-  await expect.element(square).toBeVisible()
-  expect(view.getComputedStyle(square.element()).backgroundImage).toContain(spriteUrl('cake'))
-  await expect.element(newRuleTag).toBeVisible()
-
-  await game.getByCSS('#speed').click()
-  await game.getByRole('button', { name: copy.actions.run, exact: true }).click()
-  await expect.element(newRuleTag).not.toBeVisible()
-  await expect.element(game.getByCSS('#result')).toBeVisible()
-  await game.getByCSS('#edit').click()
-  await expect.element(newRuleTag).not.toBeVisible()
+it('keeps new rules and level copy visible through play at 375 × 812', { timeout: 30_000 }, async () => {
+  const ids = chapters.flatMap(({ levels }) => levels.map(({ id }) => id))
+  await commands.playMobileRules(ids, {
+    pathfinder: walkthroughLevel(chapter2[0]),
+    maximizer: walkthroughLevel(chapter3[0]),
+    longWayRound: walkthroughLevel(chapter2[2]),
+    coinLoop: walkthroughLevel(chapter3[1]),
+  }, spriteUrl('cake'))
 })
 
 it('clears Chapter 1 by touch and keeps board text on one line through a retry at 320 × 568', {
   timeout: 60_000,
 }, async () => {
-  const sources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/ch1-*.json', {
-    eager: true,
-    import: 'default',
-  })
-  const chapter = chapter1.map(({ id, solutions }) => {
-    const { caption, bonus } = sources[`../../config/levels/${id}.json`]!
-    return { id, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
-  })
   const stuck = chapter1.at(-1)!.exploits!.find(({ outcome }) => outcome === 'stuck')!
-  await commands.playMobileChapter(chapter, stuck.placements, modalSelector)
+  await commands.playMobileChapter(chapter1.map(walkthroughLevel), stuck.placements, modalSelector)
 })
 
 it('paints campaign art and level headings through the level picker at 375 × 812', { timeout: 30_000 }, async () => {

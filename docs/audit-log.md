@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-04)
+## Project state (updated 2026-12-05)
 
 | | |
 |---|---|
@@ -2835,3 +2835,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Both chapter opener tests failed in scratch when the tag was left visible after Run and passed after the dismissal was restored.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.92 kB gzip** on phone and desktop and the build occupied **64.39 kB**.
 - Played the production build at both viewports. Run, Edit, reopening, Step, and Stop gave the expected tag state. Captured [Shiny in Edit](screenshots/92-shiny-edit.png), [Around the Wall with the tag](screenshots/92-around-the-wall-new-rule.png), and [Around the Wall after Run and Edit](screenshots/92-around-the-wall-after-run.png).
+
+---
+
+## Entry 138 — 2026-12-05 — Keep rules visible through Step and fit phone results (#92)
+
+**Review request**
+
+> Step must not dismiss the New rule tag.
+>
+> Make the solved Long Way Round screen fit inside 375 × 812 again, so the whole Mute control shows without scrolling.
+
+**Executed and verified**
+
+- Continued draft PR #100 from `14c8356` and merged `origin/main` at `5910555`. Preserved main's save-backup history and moved the original #92 entry to 137.
+- Reproduced the tag dismissal on Step, an 843 px solved Long Way Round screen, and a 431 px document on Bigger Bite at 24 px text. Run now records dismissal from Edit or from a paused Step. The game uses 6 px row gaps, and header text can wrap when the player's text size requires it.
+- Opened both chapter starters in Chromium and checked the painted cue through Step, Stop, Run, the result, and Edit. The walkthroughs check title updates on Next, nested rule and caption lines, native dialogs, Coin Loop's authored caption and bonus, and distinct replacement rule copy for each chapter.
+- Nineteen scratch regressions failed their focused checks. A seven-word level name passed the word-limit test, which counts the numeric prefix and skips standalone punctuation. Restored the tested sources afterward.
+- Played the production build at 375 × 812 and 320 × 568. The solved Long Way Round document stayed 812 px tall, with Mute ending at y=795. Bigger Bite stayed 375 px wide at 24 px text. Refreshed the three board captures, including [Around the Wall after Step and Stop](screenshots/92-around-the-wall-new-rule.png).
+- Passed 110 focused Node tests and 38 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.09 kB gzip** on phone and desktop and the build occupied **64.90 kB**.

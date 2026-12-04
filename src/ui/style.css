@@ -31,9 +31,14 @@ body {
   gap: 12px;
 }
 
+.game {
+  gap: 6px;
+}
+
 .level-header {
   display: grid;
   gap: 2px;
+  overflow-wrap: anywhere;
   text-align: center;
 }
 
@@ -41,7 +46,6 @@ body {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 700;
-  white-space: nowrap;
 }
 
 .robot-rule {
@@ -49,7 +53,6 @@ body {
   color: #334155;
   font-size: 0.875rem;
   line-height: 1.5;
-  white-space: nowrap;
 }
 
 .caption {
@@ -430,6 +433,7 @@ body {
 
 .rule-tag {
   margin-inline-end: 6px;
+  white-space: nowrap;
 }
 
 .chapter-note,

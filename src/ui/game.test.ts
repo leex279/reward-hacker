@@ -117,8 +117,10 @@ describe('edit placements', () => {
 })
 
 describe('game modes', () => {
-  it.each(['run', 'step'] as const)('records playback on the first %s of a visit', (type) => {
-    expect(play(initialState(chapter1), { type }).ran).toBe(true)
+  it('keeps the first Run pending after Step and Stop', () => {
+    const stepped = play(initialState(chapter1), { type: 'step' })
+    expect(stepped.ran).toBe(false)
+    expect(play(stepped, { type: 'stop' }).ran).toBe(false)
   })
 
   it.each(['edit', 'running', 'paused', 'result'] as const)('toggles speed in %s without changing other state', (mode) => {
@@ -256,7 +258,8 @@ describe('game modes', () => {
     }
 
     expect(stepped).toMatchObject({ mode: outcome === 'win' ? 'complete' : 'result', auto: false, sim: expected, outcome })
-    expect(stepped).toEqual(finishRun(levels, reduce(levels, game, { type: 'run' })))
+    const automatic = finishRun(levels, reduce(levels, game, { type: 'run' }))
+    expect(stepped).toEqual({ ...automatic, ran: false })
   })
 })
 

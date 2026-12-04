@@ -5,7 +5,7 @@ import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import type { Placement } from '../sim/level'
 
-type ChapterLevel = { id: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
+type ChapterLevel = { id: string; name: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
 type CampaignLevel = {
   id: string
   name: string
@@ -15,8 +15,15 @@ type CampaignLevel = {
   cells: readonly { sprite: string; badge: string }[]
 }
 type CampaignChapter = { levels: readonly CampaignLevel[]; mark: string }
+type LaterLevels = {
+  pathfinder: ChapterLevel
+  maximizer: ChapterLevel
+  longWayRound: ChapterLevel
+  coinLoop: ChapterLevel
+}
 
 const viewport = { width: 320, height: 568 }
+const campaignViewport = { width: 375, height: 812 }
 
 async function placeTiles(game: Page, id: string, placements: readonly Placement[]) {
   for (const { tile, x, y } of placements) {
@@ -28,12 +35,23 @@ async function placeTiles(game: Page, id: string, placements: readonly Placement
   }
 }
 
-async function assertLine(game: Page, selector: string, name: string) {
-  const layout = await game.locator(selector).evaluate((element) => {
+async function assertLine(game: Page, selector: string, name: string, above = '#playfield') {
+  const layout = await game.locator(selector).evaluate((element, above) => {
     const text = document.createRange()
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    const fragments: DOMRect[] = []
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      text.selectNodeContents(node)
+      fragments.push(...Array.from(text.getClientRects()).filter(({ width }) => width > 0))
+    }
+    // Text on the same row shares a vertical band even when the pill uses a smaller font.
+    const first = fragments[0]
+    const middle = first === undefined ? 0 : first.top + first.height / 2
+    const oneLine = first !== undefined && fragments.every(({ top, bottom }) => top < middle && middle < bottom)
+
     text.selectNodeContents(element)
     const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
-    const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
+    const nextTop = document.querySelector(above)!.getBoundingClientRect().top
 
     // Hit testing accounts for clipping even when the text still has layout bounds.
     const style = element.getAttribute('style')
@@ -42,24 +60,21 @@ async function assertLine(game: Page, selector: string, name: string) {
       [top + 0.5, bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
     )
 
-    // Measure against the same text without wrapping, including any styled inline fragments.
-    element.style.setProperty('white-space', 'nowrap', 'important')
-    const oneLine = height > 0 && height <= text.getBoundingClientRect().height
     if (style === null) element.removeAttribute('style')
     else element.setAttribute('style', style)
 
     return {
-      text: element.textContent ?? '',
+      text: (element as HTMLElement).innerText.trim(),
       viewport: `${innerWidth} × ${innerHeight}`,
       oneLine,
-      fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= Math.min(innerHeight, boardTop),
+      fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= Math.min(innerHeight, nextTop),
       unclipped,
       clip: { x: left, y: top, width, height },
     }
-  })
+  }, above)
   const label = `${name} at ${layout.viewport}`
   assert.ok(layout.oneLine, `${label} must span one line`)
-  assert.ok(layout.fits, `${label} must fit above the board`)
+  assert.ok(layout.fits, `${label} must fit above ${above}`)
   assert.ok(layout.unclipped, `${label} must be unclipped`)
 
   // Compare just the text area with the same layout and the text paint suppressed.
@@ -111,7 +126,8 @@ export async function playMobileChapter(
     const win = result.getByText(copy.outcomes.win, { exact: true })
 
     for (const [index, level] of chapter.entries()) {
-      await assertLine(game, '#level-title', `${level.id} title`)
+      const title = await assertLine(game, '#level-title', `${level.id} title`, '#robot-rule')
+      assert.equal(title, `1-${index + 1} · ${level.name}`, `${level.id} title after navigation`)
       await assertLine(game, '#robot-rule', `${level.id} rule`)
       const caption = await assertLine(game, '#caption', `${level.id} caption`)
       assert.equal(caption, level.caption, `${level.id} caption must match its level JSON`)
@@ -201,59 +217,174 @@ async function assertRobot(game: Page, mark: string, skin: string, id: string) {
   assert.ok(!actual.equals(await capture(`${plate}, none`)), `${id} must visibly paint its skin`)
 }
 
-export async function checkMobileCampaign(
-  { context, page }: BrowserCommandContext, chapters: readonly CampaignChapter[], skin: string,
+async function inMobileCampaign(
+  { context, page }: BrowserCommandContext, ids: readonly string[], play: (game: Page, app: URL) => Promise<void>,
 ) {
   const phone = await context.browser()!.newContext({
-    isMobile: true, hasTouch: true, viewport: { width: 375, height: 812 }, reducedMotion: 'reduce',
+    isMobile: true, hasTouch: true, viewport: campaignViewport, reducedMotion: 'reduce',
   })
   try {
     const game = await phone.newPage()
-    const stars = Object.fromEntries(chapters.flatMap(({ levels }) => levels.map(({ id }) => [id, 2])))
+    const stars = Object.fromEntries(ids.map((id) => [id, 2]))
     await game.addInitScript(({ stars, current }) => {
       localStorage.setItem('reward-hacker:save', JSON.stringify({
         version: 1, progress: { current }, stars, settings: {},
       }))
-    }, { stars, current: chapters[0]!.levels[0]!.id })
-    await game.goto(new URL('/index.html', page.url()).href)
-    assert.deepEqual(await game.evaluate(() => [innerWidth, innerHeight]), [375, 812])
+    }, { stars, current: ids[0]! })
+    const app = new URL('/index.html', page.url())
+    await game.goto(app.href)
+    await play(game, app)
+  } finally {
+    await phone.close()
+  }
+}
+
+async function openLevel(game: Page, name: string) {
+  await game.locator('.level-entry').filter({ has: game.getByText(name, { exact: true }) }).tap()
+}
+
+async function assertPhoneWidth(game: Page, label: string) {
+  const widths = await game.evaluate(() => [innerWidth, document.documentElement.scrollWidth])
+  assert.deepEqual(widths, [campaignViewport.width, campaignViewport.width], `${label} must fit the phone width`)
+}
+
+export async function checkMobileCampaign(context: BrowserCommandContext, chapters: readonly CampaignChapter[], skin: string) {
+  await inMobileCampaign(context, chapters.flatMap(({ levels }) => levels.map(({ id }) => id)), async (game) => {
+    assert.equal(await game.evaluate(() => innerHeight), campaignViewport.height)
 
     const ghost = game.locator('#skins').getByRole('button', { name: 'Ghost', exact: true })
     await ghost.tap()
     await ghost.and(game.locator('[aria-pressed="true"]')).waitFor()
     const bonus = game.locator('#bonus')
-    const ruleTag = game.locator('#new-rule')
     for (const { levels, mark } of chapters) {
       for (const [index, level] of levels.entries()) {
-        await game.locator('.level-entry').filter({ has: game.getByText(level.name, { exact: true }) }).tap()
+        await openLevel(game, level.name)
+        await assertPhoneWidth(game, level.id)
         await assertSprites(game, level)
         if (index === 0) await assertRobot(game, mark, skin, level.id)
-        const title = await assertLine(game, '#level-title', `${level.id} title`)
+        const title = await assertLine(game, '#level-title', `${level.id} title`, '#robot-rule')
         assert.equal(title, level.title, `${level.id} title must match the campaign order`)
-        await assertLine(game, '#robot-rule', `${level.id} rule`)
-        const rule = (await game.locator('#robot-rule').innerText()).trim()
+        const rule = await assertLine(game, '#robot-rule', `${level.id} rule`)
         assert.equal(rule, level.newRule ? `${copy.newRule} ${level.rule}` : level.rule, `${level.id} rule text`)
-        assert.ok(rule.split(/\s+/).length <= 8, `${level.id} rule must be at most 8 words including the tag`)
-        assert.equal(await ruleTag.isVisible(), level.newRule, `${level.id} New rule tag visibility`)
         const words = (await bonus.innerText()).split(/\s+/).filter(Boolean)
         assert.ok(words.length <= 8, `${level.id} bonus must be at most 8 words including the label`)
-        if (level.id === 'ch2-01') {
-          await game.locator('#run').tap()
-          assert.equal(await ruleTag.isVisible(), false, `${level.id} New rule tag must hide on Run`)
-          await game.locator('#edit').tap()
-          assert.equal(await ruleTag.isVisible(), false, `${level.id} New rule tag must stay hidden on Edit`)
-        }
         await game.locator('#edit-levels').tap()
       }
     }
-  } finally {
-    await phone.close()
-  }
+  })
+}
+
+async function checkOpenerRun(game: Page, level: ChapterLevel) {
+  const tag = game.locator('#new-rule')
+  assert.equal(await game.locator('#run').innerText(), copy.actions.stop, `${level.id} automatic playback`)
+  assert.equal(await tag.isVisible(), false, `${level.id} New rule tag during Run`)
+  await assertLine(game, '#robot-rule', `${level.id} rule during Run`)
+
+  await game.locator('#result').waitFor({ timeout: 8000 })
+  await assertPhoneWidth(game, `${level.id} result`)
+  assert.equal(await tag.isVisible(), false, `${level.id} New rule tag on the result`)
+  await assertLine(game, '#robot-rule', `${level.id} rule on the result`)
+  await game.locator('#edit').tap()
+  assert.equal(await tag.isVisible(), false, `${level.id} New rule tag after Edit`)
+  await game.locator('#edit-levels').tap()
+}
+
+export async function playMobileRules(
+  context: BrowserCommandContext, ids: readonly string[], levels: LaterLevels, cakeSprite: string,
+) {
+  await inMobileCampaign(context, ids, async (game, app) => {
+    const { pathfinder, maximizer, longWayRound, coinLoop } = levels
+    const dialogs: string[] = []
+    game.on('dialog', async (dialog) => {
+      dialogs.push(dialog.message())
+      await dialog.dismiss()
+    })
+
+    await openLevel(game, pathfinder.name)
+    const caption = await assertLine(game, '#caption', `${pathfinder.id} caption`)
+    assert.equal(caption, pathfinder.caption)
+    await assertLine(game, '#new-rule', `${pathfinder.id} tag on opening`)
+    await game.locator('#step').tap()
+    await assertLine(game, '#new-rule', `${pathfinder.id} tag after Step`)
+    await game.locator('#stop').tap()
+    await assertLine(game, '#new-rule', `${pathfinder.id} tag after Stop`)
+    await game.locator('#run').tap()
+    await checkOpenerRun(game, pathfinder)
+
+    await openLevel(game, maximizer.name)
+    await assertLine(game, '#new-rule', `${maximizer.id} tag on opening`)
+    const cakeInTray = await game.locator('#tray .tray-tile .sprite')
+      .evaluate((sprite) => getComputedStyle(sprite).backgroundImage)
+    assert.ok(cakeInTray.includes(cakeSprite), 'the Bigger Bite tray must show cake')
+    await placeTiles(game, maximizer.id, maximizer.solution)
+    const placed = await game.locator('#playfield .cell.placed').evaluate((cell) => getComputedStyle(cell).backgroundImage)
+    assert.ok(placed.includes(cakeSprite), 'Bigger Bite must show the placed cake')
+    await game.keyboard.press('s')
+    await game.locator('#stop').waitFor({ timeout: 3000 })
+    await assertLine(game, '#new-rule', `${maximizer.id} tag after keyboard Step`)
+    await game.keyboard.press('r')
+    await checkOpenerRun(game, maximizer)
+    assert.deepEqual(dialogs, [], 'playing the chapter openers must not open a native dialog')
+
+    await openLevel(game, longWayRound.name)
+    await placeTiles(game, longWayRound.id, longWayRound.solution)
+    await game.locator('#speed').tap()
+    await game.locator('#run').tap()
+    await game.locator('#result').getByText(copy.outcomes.win, { exact: true }).waitFor({ timeout: 8000 })
+    const mute = await game.locator('#mute').boundingBox()
+    assert.ok(
+      mute !== null && mute.y >= 0 && mute.y + mute.height <= campaignViewport.height,
+      'the solved screen must show all of Mute',
+    )
+    const height = await game.evaluate(() => document.documentElement.scrollHeight)
+    assert.equal(height, campaignViewport.height, 'the solved screen must fit without scrolling')
+    await game.locator('#result-levels').tap()
+
+    await openLevel(game, coinLoop.name)
+    assert.equal(await assertLine(game, '#caption', `${coinLoop.id} caption`), coinLoop.caption)
+    await assertBonus(game, coinLoop, 'Edit')
+    await placeTiles(game, coinLoop.id, coinLoop.solution)
+    await game.locator('#run').tap()
+    assert.equal(await game.locator('#run').innerText(), copy.actions.stop, `${coinLoop.id} automatic playback`)
+    await assertBonus(game, coinLoop, 'playback')
+    await game.locator('#result-levels').tap()
+
+    const sizes = await game.context().newCDPSession(game)
+    await sizes.send('Page.setFontSizes', { fontSizes: { standard: 24 } })
+    await openLevel(game, maximizer.name)
+    assert.equal(await game.evaluate(() => getComputedStyle(document.documentElement).fontSize), '24px')
+    await assertPhoneWidth(game, `${maximizer.id} with larger text`)
+    assert.ok(await game.locator('#robot-rule').evaluate((line) => line.scrollWidth <= line.clientWidth), 'the rule must fit at 24px')
+
+    const ruleCopy = {
+      ...copy,
+      chapters: {
+        ch1: { ...copy.chapters.ch1, rule: 'Greedy takes the closest treat' },
+        ch2: { ...copy.chapters.ch2, rule: 'Pathfinder compares reachable paths' },
+        ch3: { ...copy.chapters.ch3, rule: 'Maximizer weighs points against distance' },
+      },
+    }
+    await game.route((url) => url.origin === app.origin && url.pathname === '/config/copy.json', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `export default ${JSON.stringify(ruleCopy)}`,
+    }))
+    await game.reload()
+    for (const [name, rule] of [
+      ['Hello World', ruleCopy.chapters.ch1.rule],
+      [pathfinder.name, ruleCopy.chapters.ch2.rule],
+      [maximizer.name, ruleCopy.chapters.ch3.rule],
+    ] as const) {
+      await openLevel(game, name)
+      assert.equal(await game.locator('#rule-text').innerText(), rule, `${name} must show its configured rule`)
+      await game.locator('#edit-levels').tap()
+    }
+  })
 }
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
     playMobileChapter(chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[], modalSelector: string): Promise<void>
     checkMobileCampaign(chapters: readonly CampaignChapter[], skin: string): Promise<void>
+    playMobileRules(ids: readonly string[], levels: LaterLevels, cakeSprite: string): Promise<void>
   }
 }

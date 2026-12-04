@@ -125,7 +125,7 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
   const level = levels[state.levelIndex]!
   if (state.mode === 'running') {
     if (action.type === 'stop') return { ...state, mode: 'edit', sim: undefined, auto: false }
-    if (action.type === 'run') return state.auto ? state : { ...state, auto: true }
+    if (action.type === 'run') return state.auto ? state : { ...state, auto: true, ran: true }
     if (action.type === 'step' || (action.type === 'tick' && state.auto)) {
       return advance(level, state, state.sim, action.type === 'tick')
     }
@@ -151,10 +151,9 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
     case 'step': {
       const sim = createState(level, state.placements)
       const fresh = state.fresh && level.hint === 'drag'
-      const started = { ...state, fresh, ran: true }
       return action.type === 'run'
-        ? { ...started, mode: 'running', sim, auto: true }
-        : advance(level, started, sim, false)
+        ? { ...state, fresh, mode: 'running', sim, auto: true, ran: true }
+        : advance(level, { ...state, fresh }, sim, false)
     }
     case 'select':
       return state.selected === action.tile || remaining(level, state.placements, action.tile) === 0
