@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px, 375 px, 1366 × 768, and 1920 × 1080. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, #86 third-star objectives for the remaining levels, and #121 result-card layout shift in phone portrait. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2819,3 +2819,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Scale the desktop board and reserve room for results (#95)
+
+**Request**
+
+> On wide viewports the board scales up to use the available height (keep cells square; phone portrait unchanged).
+>
+> Showing the result card does not move the board or the action buttons (reserve the space or overlay it).
+
+**Executed and verified**
+
+- Fast-forwarded the assigned branch to `5910555`. The 480 px game width capped Hello World at 288 px tall, and vertical centering moved the board up 79 px when the result appeared on desktop. The wide landscape grid sizes the board from its playfield and reserves a row for the result next to it.
+- In production Chromium the Hello World board reached 606 px at 1366 × 768 and 938 px at 1920 × 1080, with 0 px movement of the board, playback row, Speed, and Mute. At 900 × 600, Flag First's chapter clear result fit above Mute without scrolling. The 375 × 812 Edit and result captures matched the baseline byte for byte. Filed the 105 px portrait jump in #121.
+- Ran a frozen pnpm install and installed Playwright's Chromium headless shell in scratch. `pnpm typecheck` and 65 focused `pnpm test` checks across the Node and Chromium projects passed. The two desktop cases failed on the old stylesheet and detected a scratch change that removed the reserved row.
+- `pnpm solve` verified all 20 levels with zero failures or warnings. `pnpm build` and `pnpm size` passed. Boot measured **20.95 kB gzip** at both budget viewports and the build occupied **64.38 kB**.
+- Captured Hello World in [Edit at 1366 × 768](screenshots/95-l1-edit-1366x768.png), [Result at 1366 × 768](screenshots/95-l1-result-1366x768.png), and [Result at 1920 × 1080](screenshots/95-l1-result-1920x1080.png).

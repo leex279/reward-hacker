@@ -5,6 +5,7 @@ import { checkMobileCampaign, playMobileChapter } from './src/ui/chapter.browser
 import {
   chooseRobotSkin, playChapterProgression, playInTwoTabs, recoverAfterWriteFailure, recoverLocalProgress,
 } from './src/ui/progression.browser-fixture.ts'
+import { measureResultLayout } from './src/ui/result.browser-fixture.ts'
 
 export default defineConfig({
   test: {
@@ -27,6 +28,7 @@ export default defineConfig({
             viewport: { width: 375, height: 812 },
             commands: {
               measureMobileBoard,
+              measureResultLayout,
               chooseRobotSkin,
               playChapterProgression,
               checkMobileCampaign,

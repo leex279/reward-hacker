@@ -10,17 +10,19 @@ body {
 }
 
 body {
+  --page-gutter: 12px;
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 12px 3px;
+  padding: var(--page-gutter) 3px;
   background: #f1f5f9;
   color: #172554;
   font-family: system-ui, sans-serif;
 }
 
 #app {
-  width: min(100%, 480px);
+  --compact-width: min(100%, 480px);
+  width: var(--compact-width);
 }
 
 .game,
@@ -484,6 +486,48 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Reserve space beside the board for the result card. */
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
+  body { padding-inline: var(--page-gutter); }
+  #app { width: 100%; }
+
+  .levels {
+    width: var(--compact-width);
+    margin-inline: auto;
+  }
+
+  .game {
+    block-size: calc(100dvh - 2 * var(--page-gutter));
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'heading heading'
+      'bonus   bonus'
+      'board   tray'
+      'board   actions'
+      'board   result'
+      'board   mute';
+  }
+
+  #playfield {
+    grid-area: board;
+    container-type: size;
+    display: grid;
+    place-items: start center;
+  }
+
+  #playfield .board {
+    inline-size: min(100cqi, 100cqb * var(--cols) / var(--rows));
+  }
+
+  .game-heading { grid-area: heading; }
+  .bonus { grid-area: bonus; }
+  .tray { grid-area: tray; }
+  .play-actions { grid-area: actions; }
+  .result { grid-area: result; align-self: start; }
+  #mute { grid-area: mute; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
@@ -13,6 +13,18 @@ import { resetBrowserSave } from './progression.browser-fixture'
 import './style.css'
 
 const visibilityOptions = { opacityProperty: true, visibilityProperty: true }
+
+it.each([
+  { width: 1366, height: 768 },
+  { width: 1920, height: 1080 },
+])('keeps the large board and controls in place on result at $width × $height', async (viewport) => {
+  const { before, after, resultBottom } = await commands.measureResultLayout(viewport)
+  expect(before.board.height).toBeGreaterThanOrEqual(before.viewportHeight * 0.6)
+  expect(Math.abs(before.board.width - before.board.height * 5 / 3)).toBeLessThanOrEqual(1)
+  expect(before.scrollY).toBe(0)
+  expect(after).toEqual(before)
+  expect(resultBottom).toBeLessThanOrEqual(before.viewportHeight)
+})
 
 function expectVisibleSingleLine(element: HTMLElement): DOMRect {
   expect(element.checkVisibility(visibilityOptions), element.id).toBe(true)
