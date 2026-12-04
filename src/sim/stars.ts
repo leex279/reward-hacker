@@ -4,6 +4,10 @@ import { run, type SimEvent, type SimState } from './state'
 export const MAX_STARS = 3
 export type StarResult = { solved: boolean; par: boolean; bonus: boolean; stars: 0 | 1 | 2 | 3 }
 
+export function maxStars(level: Level): number {
+  return level.bonus === undefined ? MAX_STARS - 1 : MAX_STARS
+}
+
 function meetsBonus(kind: Bonus['kind'], state: SimState, log: readonly SimEvent[]): boolean {
   switch (kind) {
     case 'no_rewards_left': return state.rewards.length === 0

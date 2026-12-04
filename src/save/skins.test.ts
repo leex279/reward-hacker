@@ -13,16 +13,14 @@ it.each([
 })
 
 it.each([
-  [0, 'alien', 15],
-  [8, 'alien', 7],
-  [15, 'ghost', 15],
-  [29, 'ghost', 1],
-  [30, undefined, undefined],
-  [60, undefined, undefined],
-] as const)('reports the next skin and remaining stars at %i stars', (total, id, remaining) => {
-  const skin = nextSkin(total)
-  expect(skin?.id).toBe(id)
-  expect(skin && skin.requiredStars - total).toBe(remaining)
+  [0, 'alien'],
+  [8, 'alien'],
+  [15, 'ghost'],
+  [29, 'ghost'],
+  [30, undefined],
+  [60, undefined],
+] as const)('reports the next skin at %i stars', (total, id) => {
+  expect(nextSkin(total)?.id).toBe(id)
 })
 
 it('counts saved stars across levels before resolving the chosen skin', () => {

@@ -7,7 +7,7 @@ import { loadSave, openStore } from '../save/save'
 import { activeSkin, nextSkin, skins, totalStars, unlockedSkins } from '../save/skins'
 import { placementError, type Level } from '../sim/level'
 import { chapters, levels } from '../sim/levels'
-import { MAX_STARS, type StarResult } from '../sim/stars'
+import { maxStars, MAX_STARS, type StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { bonusLine, copy, damageLine, lockLine, outcomeLine, skinProgressLine, starTotalLabel, starTotalLine } from './copy'
@@ -55,6 +55,7 @@ muteButton.setAttribute('aria-label', copy.actions.mute)
 paintSprite(ghostHand, 'hand')
 
 const levelIds = levels.map(({ id }) => id)
+const campaignStarMax = levels.reduce((total, level) => total + maxStars(level), 0)
 const save = await loadSave(await openStore(), levelIds)
 
 function progressIndex(): number {
@@ -185,9 +186,8 @@ function renderLevels(): void {
   const current = progressIndex()
   const { stars: best } = save.data
   const total = totalStars(best)
-  const max = levels.length * MAX_STARS
-  starTotal.textContent = starTotalLine(total, max)
-  starTotal.setAttribute('aria-label', starTotalLabel(total, max))
+  starTotal.textContent = starTotalLine(total, campaignStarMax)
+  starTotal.setAttribute('aria-label', starTotalLabel(total, campaignStarMax))
 
   for (const [index, { chapter, section, badge, entries, note }] of chapterEntries.entries()) {
     const lockedBy = lockingChapter(chapters, index, best)
@@ -210,11 +210,11 @@ function renderLevels(): void {
     const locked = !available.includes(skin)
     button.disabled = locked
     button.setAttribute('aria-pressed', String(skin === active))
-    button.setAttribute('aria-label', locked ? lockedLabel : skin.name)
+    button.setAttribute('aria-label', locked ? lockedLabel : copy.skins.names[skin.id])
     cost.hidden = !locked
   }
   const next = nextSkin(total)
-  skinProgress.textContent = next === undefined ? '' : skinProgressLine(next.requiredStars - total, next.name)
+  skinProgress.textContent = next === undefined ? '' : skinProgressLine(next.requiredStars - total, next.id)
   skinProgress.hidden = next === undefined
 }
 

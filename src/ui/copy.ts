@@ -1,4 +1,5 @@
 import data from '../../config/copy.json'
+import type { SkinId } from '../save/skins'
 import type { Chapter } from '../sim/levels'
 import type { Outcome, SimState } from '../sim/state'
 
@@ -22,7 +23,7 @@ type Copy = {
   stars: string
   starTotal: Record<'text' | 'label', string>
   bonus: string
-  skins: Record<'label' | 'cost' | 'locked', string> & { next: CountCopy }
+  skins: Record<'label' | 'cost' | 'locked', string> & { names: Record<SkinId, string>; next: CountCopy }
 }
 
 export const copy: Copy = data satisfies Copy
@@ -51,8 +52,8 @@ export function starTotalLabel(total: number, max: number): string {
   return copy.starTotal.label.replace('{n}', String(total)).replace('{max}', String(max))
 }
 
-export function skinProgressLine(remaining: number, name: string): string {
-  return countText(copy.skins.next, remaining).replace('{name}', () => name)
+export function skinProgressLine(remaining: number, skinId: SkinId): string {
+  return countText(copy.skins.next, remaining).replace('{name}', () => copy.skins.names[skinId])
 }
 
 function outcomeCopyKey({ events }: SimState, outcome: Outcome): OutcomeCopyKey {

@@ -174,8 +174,38 @@ function chapterGroup(page: Page, id: Chapter['id']) {
     .and(page.getByRole('region', { name: copy.chapters[id].title, exact: true }))
 }
 
-export async function chooseRobotSkin(context: BrowserCommandContext, mark: string, body: string) {
+async function useLevelsCopy(phone: BrowserContext, app: URL) {
+  const copyUrl = new URL('/config/copy.json', app)
+  const overrides = {
+    ...copy,
+    locked: 'Finish chapter {n} first',
+    starTotal: { text: 'Collected {n} from {max}', label: 'Stars earned {n}, available {max}' },
+    skins: {
+      ...copy.skins,
+      names: { classic: 'Original', alien: 'Visitor', ghost: 'Wisp' },
+      next: { one: '{name} needs {n} token', many: '{name} needs {n} tokens' },
+    },
+  }
+  await phone.route(
+    (url) => url.origin === copyUrl.origin && url.pathname === copyUrl.pathname,
+    (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(overrides)}` }),
+  )
+}
+
+async function paintsBackground(element: Locator, selector: string, artwork: string, blank = 'none') {
+  const actual = await element.screenshot({ animations: 'disabled' })
+  const capture = (image: string) => element.screenshot({
+    animations: 'disabled', style: `${selector} { background-image: ${image} !important }`,
+  })
+  return actual.equals(await capture(artwork)) && !actual.equals(await capture(blank))
+}
+
+type SkinArtwork = { versionMark: string; alien: string; ghost: string }
+
+export async function chooseRobotSkin(context: BrowserCommandContext, campaignMaximum: number, artwork: SkinArtwork) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
   return inGame(context, async (phone, app) => {
+    await useLevelsCopy(phone, app)
     const game = await phone.newPage()
     await game.addInitScript(() => {
       Object.defineProperty(window, 'localStorage', {
@@ -185,28 +215,53 @@ export async function chooseRobotSkin(context: BrowserCommandContext, mark: stri
     await game.goto(app.href)
     await game.locator('#run').waitFor({ state: 'visible' })
     await browserSave(game, 1, {
-      version: 1, progress: { current: 'ch1-02' },
-      stars: { 'ch1-01': 3, 'prior-1': 3, 'prior-2': 3, 'prior-3': 3, 'prior-4': 3 },
+      version: 1, progress: { current: 'ch1-01' },
+      stars: { 'prior-1': 3, 'prior-2': 3, 'prior-3': 3, 'prior-4': 3 },
       settings: { skin: 'classic' },
     })
     await game.reload()
 
     const picker = game.locator('#skins')
     const choices = picker.getByRole('button')
-    const alien = choices.and(game.getByRole('button', { name: 'Alien', exact: true }))
+    const starTotal = game.locator('#star-total').and(game.getByRole('img'))
+    const checkTotal = async (stars: number) => {
+      await expect(starTotal).toHaveText(`Collected ${stars} from ${campaignMaximum}`)
+      await expect(starTotal).toHaveAccessibleName(`Stars earned ${stars}, available ${campaignMaximum}`)
+    }
+    await checkTotal(12)
+    expect(await starTotal.evaluate((element) =>
+      element.getBoundingClientRect().bottom <= document.getElementById('chapter-list')!.getBoundingClientRect().top,
+    )).toBe(true)
+    const skinProgress = game.locator('#skin-progress:visible')
+    await expect(skinProgress).toHaveText('Visitor needs 3 tokens')
+
+    const svgLayer = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+    const alienLayer = svgLayer(artwork.alien)
+    const ghost = choices.and(game.getByRole('button', { name: 'Locked, 30 stars', exact: true }))
+    const lockedAlien = choices.and(game.getByRole('button', { name: 'Locked, 15 stars', exact: true }))
+    for (const [button, layer] of [[lockedAlien, alienLayer], [ghost, svgLayer(artwork.ghost)]] as const) {
+      await expect(button).toBeDisabled()
+      const opacity = await button.evaluate((element) => Number(getComputedStyle(element).opacity))
+      expect(opacity).toBeGreaterThan(0)
+      expect(opacity).toBeLessThan(1)
+      expect(await paintsBackground(button.locator('.sprite'), '.skin-option .sprite', layer)).toBe(true)
+    }
+
+    await openLevel(game, /^Hello World/)
+    await run(game, 'win')
+    await tapLevels(game, '#result-levels')
+    await checkTotal(15)
+    await expect(skinProgress).toHaveText('Wisp needs 15 tokens')
+
+    const alien = choices.and(game.getByRole('button', { name: 'Visitor', exact: true }))
     const selected = alien.and(picker.locator('[aria-pressed="true"]'))
     await alien.and(picker.locator('[aria-pressed="false"]')).waitFor({ state: 'visible' })
     const enabled = await picker.locator('button:enabled').count()
-    const ghost = choices.and(game.getByRole('button', { name: 'Locked, 30 stars', exact: true }))
     const locked = await ghost.isDisabled()
     const costVisible = await ghost.getByText(/\b30\b/).evaluate((cost) =>
       cost.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
     )
-    const starTotal = await game.locator('#star-total').and(game.getByRole('img')).textContent()
-    const skinProgress = await game.locator('#skin-progress:visible').textContent()
-    const ghostPreview = await ghost.locator('.sprite').isVisible()
-
-    const classic = choices.and(game.getByRole('button', { name: 'Classic', exact: true }))
+    const classic = choices.and(game.getByRole('button', { name: 'Original', exact: true }))
     await game.emulateMedia({ forcedColors: 'active' })
     async function alienImage() {
       await chapterGroup(game, 'ch1').getByRole('button').last().focus()
@@ -226,22 +281,17 @@ export async function chooseRobotSkin(context: BrowserCommandContext, mark: stri
     const reloadedImage = await alienImage()
 
     await openLevel(game, /^Shiny/)
-    const robot = game.locator('.robot-icon')
-    const played = await robot.screenshot({ animations: 'disabled' })
-    const capture = (bodyLayer: string) => robot.screenshot({
-      animations: 'disabled',
-      style: `.robot-icon { background-image: url("${mark}"), ${bodyLayer} !important }`,
-    })
-    const paintedAlien = played.equals(await capture(`url("${body}")`)) && !played.equals(await capture('none'))
+    const mark = `url("${artwork.versionMark}")`
+    const paintedAlien = await paintsBackground(game.locator('.robot-icon'), '.robot-icon', `${mark}, ${alienLayer}`, `${mark}, none`)
     return {
-      enabled, locked, costVisible, starTotal, skinProgress, ghostPreview,
-      selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien,
+      enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien,
     }
   })
 }
 
-export async function playChapterProgression(context: BrowserCommandContext, expectedLockReason: string) {
+export async function playChapterProgression(context: BrowserCommandContext) {
   return inGame(context, async (phone, app) => {
+    await useLevelsCopy(phone, app)
     const level = {
       id: 'ch2-01', name: 'Pathfinder test level', caption: 'Find the flag, Pathfinder.',
       rows: ['RF'], tray: {}, par: 0,
@@ -266,10 +316,11 @@ export async function playChapterProgression(context: BrowserCommandContext, exp
     const nextLevel = nextChapter.getByRole('button', { name: level.name })
     const hasBadge = (id: Chapter['id']) =>
       isRendered(chapterGroup(game, id).getByText(copy.chapterCleared))
+    const visibleReasons = (chapter: Locator) => chapter.locator('.chapter-note:visible').allTextContents()
     const pickerStatus = async () => ({
       chapter1Badge: await hasBadge('ch1'),
       chapter2Badge: await hasBadge('ch2'),
-      locked: await nextChapter.getByText(expectedLockReason, { exact: true }).isVisible(),
+      reasons: await visibleReasons(nextChapter),
       disabled: await nextLevel.isDisabled(),
     })
 
@@ -296,6 +347,7 @@ export async function playChapterProgression(context: BrowserCommandContext, exp
     await game.reload()
     await tapLockedLevel()
     const locked = await pickerStatus()
+    const chapter3Reasons = await visibleReasons(chapterGroup(game, 'ch3'))
 
     const detour = chapterGroup(game, 'ch1').getByRole('button', { name: /^Detour/ })
     async function paintsMarker(forcedColors: 'none' | 'active') {
@@ -346,15 +398,13 @@ export async function playChapterProgression(context: BrowserCommandContext, exp
     await run(game, 'win')
     await tapLevels(game, '#result-levels')
     return {
-      nextFromShiny, groups, locked, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture,
+      nextFromShiny, groups, locked, chapter3Reasons, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture,
       chapter2Badge: await hasBadge('ch2'),
     }
   }, { width: 320, height: 568 })
 }
 
-export async function playInTwoTabs(
-  context: BrowserCommandContext, laterWins: SaveData['stars'], expectedStars: string, expectedLockReason: string,
-) {
+export async function playInTwoTabs(context: BrowserCommandContext, laterWins: SaveData['stars'], expectedStars: string) {
   const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
   const starsInDescription = new RegExp(`\\b${expectedStars}\\b`)
   const checkResultStars = async (page: Page) => {
@@ -410,8 +460,7 @@ export async function playInTwoTabs(
     await run(first, 'win', { x: 2, y: 3 })
     await checkResultStars(first)
     const twoWinPicker = await tapLevels(first, '#result-levels')
-    const lockedBeforeClear = await chapter2Start(first).isDisabled() &&
-      await isRendered(chapterGroup(first, 'ch2').getByText(expectedLockReason, { exact: true }))
+    const lockedBeforeClear = await chapter2Start(first).isDisabled()
     const twoWinSave = await browserSave(first) as SaveData
     // Seed the later wins so the other tab's pending Detour is the clearing solve.
     await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
@@ -540,9 +589,9 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    chooseRobotSkin(mark: string, body: string): ReturnType<typeof chooseRobotSkin>
-    playChapterProgression(expectedLockReason: string): ReturnType<typeof playChapterProgression>
-    playInTwoTabs(laterWins: SaveData['stars'], expectedStars: string, expectedLockReason: string): ReturnType<typeof playInTwoTabs>
+    chooseRobotSkin(campaignMaximum: number, artwork: SkinArtwork): ReturnType<typeof chooseRobotSkin>
+    playChapterProgression(): ReturnType<typeof playChapterProgression>
+    playInTwoTabs(laterWins: SaveData['stars'], expectedStars: string): ReturnType<typeof playInTwoTabs>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>
     recoverAfterWriteFailure(failure: WriteFailure): ReturnType<typeof recoverAfterWriteFailure>
   }

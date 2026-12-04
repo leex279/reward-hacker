@@ -1,14 +1,15 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands } from 'vitest/browser'
 import { spriteUrl } from '../render/sprites'
+import alien from '../render/sprites/robot-alien.svg?raw'
+import ghost from '../render/sprites/robot-ghost.svg?raw'
 import { loadSave, openStore } from '../save/save'
 import { chapter1, chapter2, levels } from '../sim/levels'
-import { MAX_STARS } from '../sim/stars'
-import { copy, lockLine, skinProgressLine, starTotalLine } from './copy'
+import { scoreRun } from '../sim/stars'
+import { copy } from './copy'
 import { deleteSaveDatabase, seedSaveDatabase } from './progression.browser-fixture'
 
 const helloWorld = { 'ch1-01': 3 }
-const chapter2LockReason = lockLine(1)
 
 function saved(current: string, stars: Record<string, number>, settings = {}) {
   return { version: 1, progress: { current }, stars, settings }
@@ -18,33 +19,35 @@ function pickerStars(...opening: string[]): string[] {
   return levels.map((_, index) => opening[index] ?? '☆☆☆')
 }
 
-it('shows skin progress at 15 stars and restores the forced-colors selection from IndexedDB alone', async () => {
-  const { stored, ...picker } = await commands.chooseRobotSkin(spriteUrl('version-greedy'), spriteUrl('robot-alien'))
+it('updates Levels after a win, paints locked skins and restores the selected skin', { timeout: 10_000 }, async () => {
+  // Replay authored wins to establish how many stars the catalog can actually award.
+  const campaignMaximum = levels.reduce((total, level) =>
+    total + Math.max(...level.solutions!.map((solution) => scoreRun(level, solution).stars)), 0,
+  )
+  const { stored, ...picker } = await commands.chooseRobotSkin(campaignMaximum, { versionMark: spriteUrl('version-greedy'), alien, ghost })
   expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
   expect(picker).toEqual({
     enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, paintedAlien: true,
-    starTotal: starTotalLine(15, levels.length * MAX_STARS),
-    skinProgress: skinProgressLine(15, 'Ghost'),
-    ghostPreview: true,
   })
 })
 
 it('locks a playable chapter until the previous chapter is solved', { timeout: 10_000 }, async () => {
   const {
-    nextFromShiny, groups, locked, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge,
-  } = await commands.playChapterProgression(chapter2LockReason)
+    nextFromShiny, groups, locked, chapter3Reasons, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge,
+  } = await commands.playChapterProgression()
   expect(nextFromShiny).toBe(false)
   expect(groups).toEqual([
     { buttons: chapter1.slice(0, 3).map(({ name }) => expect.stringContaining(name)), titleMatches: 1 },
     { buttons: [expect.stringContaining('Pathfinder test level')], titleMatches: 1 },
   ])
-  expect(locked).toEqual({ chapter1Badge: false, chapter2Badge: false, locked: true, disabled: true })
+  expect(locked).toEqual({ chapter1Badge: false, chapter2Badge: false, reasons: ['Finish chapter 1 first'], disabled: true })
+  expect(chapter3Reasons).toEqual(['Finish chapter 2 first'])
   expect(markers).toEqual({ normal: true, forced: true })
   expect(clearingTeaser).toEqual({
     text: copy.chapters.ch2.teaser, lines: 1, width: 320, visible: true, fits: true, modal: false,
   })
   expect(chapter1Save).toMatchObject({ stars: { 'ch1-01': 1, 'ch1-02': 1, 'ch1-03': 1 } })
-  expect(unlocked).toEqual({ chapter1Badge: true, chapter2Badge: false, locked: false, disabled: false })
+  expect(unlocked).toEqual({ chapter1Badge: true, chapter2Badge: false, reasons: [], disabled: false })
   expect(reloaded).toEqual(unlocked)
   expect(openedFixture).toBe(true)
   expect(chapter2Badge).toBe(true)
@@ -56,7 +59,7 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
     firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
     afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
     twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
-  } = await commands.playInTwoTabs(laterWins, '3 of 3 stars', chapter2LockReason)
+  } = await commands.playInTwoTabs(laterWins, '3 of 3 stars')
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
   expect(resultBackupReload).toEqual(firstArrival)

@@ -208,7 +208,7 @@ export async function checkMobileCampaign(
     await game.goto(new URL('/index.html', page.url()).href)
     assert.deepEqual(await game.evaluate(() => [innerWidth, innerHeight]), [375, 812])
 
-    const ghost = game.locator('#skins').getByRole('button', { name: 'Ghost', exact: true })
+    const ghost = game.locator('#skins').getByRole('button', { name: copy.skins.names.ghost, exact: true })
     await ghost.tap()
     await ghost.and(game.locator('[aria-pressed="true"]')).waitFor()
     const bonus = game.locator('#bonus')

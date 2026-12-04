@@ -57,6 +57,7 @@
     "label": "Robot look",
     "cost": "{n} stars",
     "locked": "Locked, {n} stars",
-    "next": { "one": "1 more star for {name}", "many": "{n} more stars for {name}" }
+    "names": { "classic": "Classic", "alien": "Alien", "ghost": "Ghost" },
+    "next": { "one": "{n} more star for {name}", "many": "{n} more stars for {name}" }
   }
 }

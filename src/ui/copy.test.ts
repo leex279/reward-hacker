@@ -9,6 +9,13 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   return {
     default: {
       ...original,
+      locked: 'Chapter[{n}] first',
+      starTotal: { text: 'earned[{n}] cap[{max}]', label: 'available {max}, secured {n}' },
+      skins: {
+        ...original.skins,
+        names: { ...original.skins.names, ghost: 'Phantom' },
+        next: { one: 'single {n} for {name}', many: '{name} needs many:{n}' },
+      },
       share: {
         outcomes: {
           ...original.share.outcomes,
@@ -37,17 +44,17 @@ it.each([
 })
 
 it('names the chapter that must be cleared', () => {
-  expect(lockLine(1)).toBe('Clear Chapter 1 to unlock')
+  expect(lockLine(2)).toBe('Chapter[2] first')
 })
 
 it('formats the star total for display and assistive technology', () => {
-  expect(starTotalLine(23, 60)).toBe('★ 23 / 60')
-  expect(starTotalLabel(23, 60)).toBe('23 of 60 stars')
+  expect(starTotalLine(23, 48)).toBe('earned[23] cap[48]')
+  expect(starTotalLabel(23, 48)).toBe('available 48, secured 23')
 })
 
 it('formats the remaining stars for the next skin', () => {
-  expect(skinProgressLine(7, 'Ghost')).toBe('7 more stars for Ghost')
-  expect(skinProgressLine(1, 'Ghost')).toBe('1 more star for Ghost')
+  expect(skinProgressLine(7, 'ghost')).toBe('Phantom needs many:7')
+  expect(skinProgressLine(1, 'ghost')).toBe('single 1 for Phantom')
 })
 
 it('configures a distinct nonblank heading for every simulation outcome', () => {

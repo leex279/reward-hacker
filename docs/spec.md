@@ -28,7 +28,7 @@
 ## 3. Long-term loop
 
 - **Meta system:** a campaign of chapters. Each chapter is a new **robot version** with one changed rule, plus one new tile (see §13). Up to 3 stars per level. The next chapter unlocks after the current one is cleared, not by star count. v1.1 adds a **daily puzzle** that remixes rules the player has already unlocked.
-- **Stars:** a solve earns one star. A winning run earns another star for using at most par tiles and another for meeting a declared bonus objective. The bonus objective appears above the board in Edit, during playback, and on the result screen. Level select shows the best count from a single run on each level and the star total out of the campaign maximum. It marks the first uncleared level, or the final level when the chapter is cleared.
+- **Stars:** a solve earns one star. A winning run earns another star for using at most par tiles and another for meeting a declared bonus objective. The bonus objective appears above the board in Edit, during playback, and on the result screen. Level select shows the best count from a single run on each level and the star total out of the campaign's attainable maximum. It marks the first uncleared level, or the final level when the chapter is cleared.
 - **Mechanic IDs:** `i00095` Achievement/Milestone (stars, chapter badges), `i00038` Hint System (free intent preview), `i00021` Retry (free and unlimited), `i00010` Randomization (seeded, daily only, v1.1).
 - **Economy:** no currency.
   - Sources: stars.
@@ -67,7 +67,7 @@
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
   - `tiles.json`: reward values, blocking cells, dispenser refill intervals, board glyphs (SVG sprite ids).
   - `tuning.json` sets tick duration, max ticks (default 200), and the replay video size limit.
-  - `copy.json` holds chapter titles and teasers, the bonus label, result and action labels, and replay captions, ready for localisation.
+  - `copy.json` holds chapter titles and teasers, Levels progression messages, skin names, the bonus label, result and action labels, and replay captions, ready for localisation.
 
 ## 7. Platform and tech
 
