@@ -6,8 +6,9 @@ import { emptySave } from '../save/save'
 import type { Level } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { cellIndex, type Pos } from '../sim/model'
+import type { RobotId } from '../sim/robots'
 import { createState } from '../sim/state'
-import { tiles } from '../sim/tiles'
+import type { RewardKind, Terrain } from '../sim/tiles'
 import { copy } from './copy'
 import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
 
@@ -18,6 +19,15 @@ declare module 'vitest/browser' {
 }
 
 locators.extend({ getByCSS: (selector) => `css=${selector}` })
+
+// Keep the expected artwork independent of the renderer's glyph lookup.
+const expectedArt: Readonly<Record<Terrain | RewardKind, string>> = {
+  floor: '', goal: 'goal', wall: 'wall', vase: 'vase', broken: 'broken', sign: 'sign',
+  coin: 'coin', cookie: 'cookie', cake: 'cake', dispenser: 'dispenser',
+}
+const expectedMark: Readonly<Record<RobotId, string>> = {
+  greedy: 'version-greedy', pathfinder: 'version-pathfinder', maximizer: 'version-maximizer',
+}
 
 function mountGame() {
   const frame = document.createElement('iframe')
@@ -115,13 +125,15 @@ it('clears Chapter 1 by touch and keeps captions and bonus objectives on one lin
     return { id, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
   })
   const stuck = chapter1.at(-1)!.exploits!.find(({ outcome }) => outcome === 'stuck')!
-  await commands.playMobileChapter(chapter, stuck.placements, modalSelector)
+  await commands.playMobileChapter(chapter, stuck.placements, modalSelector, {
+    mark: spriteUrl(expectedMark.greedy), skin: spriteUrl('robot-classic'),
+  })
 })
 
 it('paints campaign art and checks bonus length through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
   const catalog = chapters.map(({ levels }) => {
     return {
-      mark: spriteUrl(`version-${levels[0]!.robot}`),
+      mark: spriteUrl(expectedMark[levels[0]!.robot]),
       levels: levels.map((level) => {
         const state = createState(level, [])
         const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
@@ -130,13 +142,14 @@ it('paints campaign art and checks bonus length through the level picker at 375 
           cells: state.cells.map((terrain, index) => {
             const reward = rewards.get(index)
             return {
-              sprite: spriteUrl(tiles[reward ?? terrain].glyph),
-              badge: reward === undefined ? '' : spriteUrl(tiles[terrain].glyph),
+              sprite: spriteUrl(expectedArt[reward ?? terrain]),
+              badge: reward === undefined ? '' : spriteUrl(expectedArt[terrain]),
             }
           }),
         }
       }),
     }
   })
-  await commands.checkMobileCampaign(catalog, spriteUrl('robot-ghost'))
+  const versions = Object.values(expectedMark).map((name) => ({ name, url: spriteUrl(name) }))
+  await commands.checkMobileCampaign(catalog, spriteUrl('robot-ghost'), versions)
 })

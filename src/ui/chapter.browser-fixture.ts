@@ -3,11 +3,15 @@ import type {} from '@vitest/browser-playwright'
 import type { Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
+import type { Region } from '../render/sprite.browser-fixture'
 import type { Placement } from '../sim/level'
 
 type ChapterLevel = { id: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
 type CampaignLevel = { id: string; name: string; cells: readonly { sprite: string; badge: string }[] }
 type CampaignChapter = { levels: readonly CampaignLevel[]; mark: string }
+type RobotArt = { mark: string; skin: string }
+type VersionMark = { name: string; url: string }
+type ScreenshotPair = { before: string; after: string }
 
 const viewport = { width: 320, height: 568 }
 
@@ -72,7 +76,7 @@ async function assertBonus(game: Page, level: ChapterLevel, state: string) {
 
 export async function playMobileChapter(
   { context, page }: BrowserCommandContext, chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[],
-  modalSelector: string,
+  modalSelector: string, robot: RobotArt,
 ) {
   const phone = await context.browser()!.newContext({ isMobile: true, hasTouch: true, viewport, reducedMotion: 'reduce' })
   try {
@@ -103,6 +107,7 @@ export async function playMobileChapter(
     const win = result.getByText(copy.outcomes.win, { exact: true })
 
     for (const [index, level] of chapter.entries()) {
+      if (index === 0) await assertRobot(game, robot, `${level.id} fresh-save default skin`)
       const caption = await assertLine(game, '#caption', `${level.id} caption`)
       assert.equal(caption, level.caption, `${level.id} caption must match its level JSON`)
       if (level.bonusCaption !== '') {
@@ -140,17 +145,43 @@ export async function playMobileChapter(
   }
 }
 
+async function pixelChanges(game: Page, pairs: readonly ScreenshotPair[], regions?: readonly Region[]) {
+  return game.evaluate(async ({ pairs, regions }) => {
+    const fixture = '/src/render/sprite.browser-fixture.ts'
+    const { changedScreenshotPixels } = await import(fixture) as typeof import('../render/sprite.browser-fixture')
+    return Promise.all(pairs.map((pair) => changedScreenshotPixels({ ...pair, regions })))
+  }, { pairs, regions })
+}
+
 async function assertSprites(game: Page, level: CampaignLevel) {
   const board = game.locator('#playfield .board')
-  const regions = await board.locator('.cell').evaluateAll((cells) => {
-    const board = cells[0]!.parentElement!.getBoundingClientRect()
-    // Sample within each cell to account for rounding when the browser crops the board.
-    return cells.map((cell) => {
+  const cells = await board.evaluate((element) => {
+    const board = element.getBoundingClientRect()
+    // Sample cell interiors to avoid rounded corners and the edge of the thought bubble.
+    const inset = 6
+    return Array.from(element.querySelectorAll('.cell'), (cell) => {
       const { left, top, width, height } = cell.getBoundingClientRect()
-      return { x: Math.ceil(left - board.left) + 1, y: Math.ceil(top - board.top) + 1,
-        width: Math.floor(width) - 3, height: Math.floor(height) - 3 }
+      return {
+        width, height,
+        region: {
+          x: Math.ceil(left - board.left) + inset, y: Math.ceil(top - board.top) + inset,
+          width: Math.floor(width) - 2 * inset, height: Math.floor(height) - 2 * inset,
+        },
+      }
     })
   })
+  assert.equal(cells.length, level.cells.length, level.id)
+  for (const [index, { width, height }] of cells.entries()) {
+    assert.ok(width >= 40 && height >= 40,
+      `${level.id} cell ${index} must be at least 40 px (spec §7, ADR 0002), got ${width} × ${height}`)
+  }
+  const emoji = await game.evaluate(async () => {
+    const fixture = '/src/render/sprite.browser-fixture.ts'
+    const { boardEmoji, renderedBoardText } = await import(fixture) as typeof import('../render/sprite.browser-fixture')
+    return renderedBoardText().match(boardEmoji)?.[0]
+  })
+  assert.equal(emoji, undefined, `${level.id} contains an emoji`)
+
   const background = (url: string) => `{ background-image: ${url ? `url("${url}")` : 'none'} !important }`
   const references = level.cells.map(({ sprite, badge }, index) => {
     const cell = `.cell:nth-child(${index + 1})`
@@ -160,53 +191,81 @@ async function assertSprites(game: Page, level: CampaignLevel) {
   const before = await capture()
   const reference = await capture(references)
   const blank = await capture('.cell, .cell::before { background-image: none !important }')
-  const { emoji, different, painted } = await game.evaluate(async ({ before, reference, blank, regions }) => {
-    const fixture = '/src/render/sprite.browser-fixture.ts'
-    const { changedScreenshotPixels, boardEmoji, renderedBoardText } =
-      await import(fixture) as typeof import('../render/sprite.browser-fixture')
-    return {
-      emoji: renderedBoardText().match(boardEmoji)?.[0],
-      different: await changedScreenshotPixels({ before, after: reference, regions }),
-      painted: await changedScreenshotPixels({ before, after: blank, regions }),
-    }
-  }, { before, reference, blank, regions })
-  assert.equal(emoji, undefined, `${level.id} contains an emoji`)
-  assert.equal(regions.length, level.cells.length, level.id)
+  const [different, painted] = await pixelChanges(game, [
+    { before, after: reference }, { before, after: blank },
+  ], cells.map(({ region }) => region))
   level.cells.forEach(({ sprite, badge }, index) => {
-    if (!sprite && !badge) return
-    assert.equal(different[index], 0, `${level.id} cell ${index} must paint the expected sprite artwork`)
-    assert.ok(painted[index]! > 0, `${level.id} cell ${index} must paint its sprite`)
+    const label = `${level.id} cell ${index}`
+    const hasArt = sprite !== '' || badge !== ''
+    assert.equal(different![index], 0, hasArt ? `${label} must paint the expected sprite artwork` : `${label} must leave floor blank`)
+    if (hasArt) assert.ok(painted![index]! > 0, `${label} must paint its sprite`)
   })
 }
 
-async function assertRobot(game: Page, mark: string, skin: string, id: string) {
+async function assertRobot(game: Page, { mark, skin }: RobotArt, id: string, versions: readonly VersionMark[] = []) {
   const robot = game.locator('.robot-icon')
-  const capture = (layers: string) =>
-    robot.screenshot({ style: `.robot-icon { background-image: ${layers} !important }` })
-  const actual = await robot.screenshot()
+  const capture = async (layers: string) => (await robot.screenshot({
+    scale: 'css', style: `.robot-icon { background-image: ${layers} !important }`,
+  })).toString('base64')
+  const actual = (await robot.screenshot({ scale: 'css' })).toString('base64')
   const plate = `url("${mark}")`
   const body = `url("${skin}")`
-  assert.ok(actual.equals(await capture(`${plate}, ${body}`)), `${id} must paint the selected skin and its robot version`)
-  assert.ok(!actual.equals(await capture(`none, ${body}`)), `${id} must visibly paint its version mark`)
-  assert.ok(!actual.equals(await capture(`${plate}, none`)), `${id} must visibly paint its skin`)
+  assert.ok(actual === await capture(`${plate}, ${body}`), `${id} must paint the expected skin and robot version`)
+  const bodyOnly = await capture(`none, ${body}`)
+  assert.ok(actual !== await capture(`${plate}, none`), `${id} must visibly paint its skin`)
+
+  const marks: { name: string; screenshot: string }[] = []
+  for (const { name, url } of versions) {
+    marks.push({ name, screenshot: await capture(`url("${url}"), none`) })
+  }
+  const pairs = marks.flatMap((first, index) => marks.slice(index + 1).map((second) => ({
+    before: first.screenshot, after: second.screenshot, label: `${id} ${first.name} vs ${second.name}`,
+  })))
+  const [markChanges, ...versionChanges] = await pixelChanges(game, [{ before: actual, after: bodyOnly }, ...pairs])
+  const area = await robot.evaluate((icon) => icon.clientWidth * icon.clientHeight)
+  // Shipped marks paint 573/3600 and 297/1849 pixels, and Greedy and Pathfinder differ by 140/3600.
+  assert.ok(markChanges![0]! >= 0.08 * area, `${id} version mark must paint a readable area`)
+  for (const [index, { label }] of pairs.entries()) {
+    assert.ok(versionChanges[index]![0]! >= 0.015 * area, `${label} marks must differ visibly`)
+  }
+}
+
+async function assertPageSurface(game: Page) {
+  const floor = await game.locator('#playfield').getByRole('button', { name: /^floor at \d+, \d+$/ }).first().boundingBox()
+  assert.ok(floor, 'Expected a visible empty floor cell')
+  const screenshot = (await game.screenshot({ scale: 'css' })).toString('base64')
+  const samples = await game.evaluate(async ({ screenshot, floor }) => {
+    const fixture = '/src/render/sprite.browser-fixture.ts'
+    const { decodeScreenshot, lightness } = await import(fixture) as typeof import('../render/sprite.browser-fixture')
+    const { width, height, data } = await decodeScreenshot(screenshot)
+    // The corner samples sit in the shipped body's padding.
+    return ([
+      [2, 2], [width - 3, 2], [2, height - 3], [width - 3, height - 3],
+      [Math.floor(floor.x + floor.width / 2), Math.floor(floor.y + floor.height / 2)],
+    ] as const).map(([x, y]) => ({ x, y, value: lightness(data, (y * width + x) * 4) }))
+  }, { screenshot, floor })
+  for (const { x, y, value } of samples) assert.ok(value > 0.75, `shipped page surface at (${x}, ${y}) must be light`)
 }
 
 export async function checkMobileCampaign(
   { context, page }: BrowserCommandContext, chapters: readonly CampaignChapter[], skin: string,
+  versions: readonly VersionMark[],
 ) {
   const phone = await context.browser()!.newContext({
-    isMobile: true, hasTouch: true, viewport: { width: 375, height: 812 }, reducedMotion: 'reduce',
+    isMobile: true, hasTouch: true, viewport: { width: 375, height: 812 }, reducedMotion: 'reduce', colorScheme: 'light',
   })
   try {
     const game = await phone.newPage()
+    const first = chapters[0]!.levels[0]!
     const stars = Object.fromEntries(chapters.flatMap(({ levels }) => levels.map(({ id }) => [id, 2])))
     await game.addInitScript(({ stars, current }) => {
       localStorage.setItem('reward-hacker:save', JSON.stringify({
         version: 1, progress: { current }, stars, settings: {},
       }))
-    }, { stars, current: chapters[0]!.levels[0]!.id })
+    }, { stars, current: first.id })
     await game.goto(new URL('/index.html', page.url()).href)
     assert.deepEqual(await game.evaluate(() => [innerWidth, innerHeight]), [375, 812])
+    assert.ok(await game.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches), 'expected a light colour scheme')
 
     const ghost = game.locator('#skins').getByRole('button', { name: 'Ghost', exact: true })
     await ghost.tap()
@@ -218,7 +277,8 @@ export async function checkMobileCampaign(
         const words = (await bonus.innerText()).split(/\s+/).filter(Boolean)
         assert.ok(words.length <= 8, `${level.id} bonus must be at most 8 words including the label`)
         await assertSprites(game, level)
-        if (index === 0) await assertRobot(game, mark, skin, level.id)
+        if (level === first) await assertPageSurface(game)
+        if (index === 0) await assertRobot(game, { mark, skin }, level.id, versions)
         await game.locator('#edit-levels').tap()
       }
     }
@@ -229,7 +289,9 @@ export async function checkMobileCampaign(
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    playMobileChapter(chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[], modalSelector: string): Promise<void>
-    checkMobileCampaign(chapters: readonly CampaignChapter[], skin: string): Promise<void>
+    playMobileChapter(
+      chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[], modalSelector: string, robot: RobotArt,
+    ): Promise<void>
+    checkMobileCampaign(chapters: readonly CampaignChapter[], skin: string, versions: readonly VersionMark[]): Promise<void>
   }
 }
