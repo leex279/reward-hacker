@@ -53,6 +53,16 @@ it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
   expect(shareCaption(state, outcome)).toBe(caption)
 })
 
+it.each(['reward_hacked', 'broke_something'] as const)('shows damage and score in the shipped %s share caption', async (outcome) => {
+  vi.doUnmock(import('../../config/copy.json'))
+  vi.resetModules()
+  const { shareCaption: shipped } = await import('./copy')
+  const state = { ...createState(chapter1[0], []), damage: 2, score: 3, status: outcome }
+  const caption = shipped(state, outcome)
+  expect(caption).toMatch(/(?<![-.])\b2\s+vases\b/i)
+  expect(caption).toMatch(/(?<![-.])\b3\s+points\b/i)
+})
+
 it.each([
   { level: chapter2[4], placements: [{ tile: 'sign', x: 3, y: 1 }] as const, caption: 'My robot ran out of routes' },
   { level: chapter1[5], placements: [], caption: 'My robot hit a wall' },
