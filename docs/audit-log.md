@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #61 unused browser tap registration, #66 result-card test coverage, #86 third-star objectives for the remaining levels, #105 unused boot test interval override, and #106 first-minute and chapter playback deadlines. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2819,3 +2819,24 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Derive boot playback test deadlines (#60)
+
+**Prompt**
+
+> Derive playback deadlines from those inputs. Verify that healthy playback still passes when the tuning changes and that an absent move or result still fails within a bounded wait.
+
+**Executed and verified**
+
+- Built from `5910555`. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home and browser profile.
+- Counted Hello World's playback ticks with the game reducer and used `tickMs` for the interval. The move and result polls add a 1,000 ms paint and scheduling allowance. Stop snaps the robot back in edit mode, so reset uses that allowance alone. The test timeout includes mounting, all three polls, and input time around them.
+- The targeted test failed at the first-move poll at 1,500 ms on the starting commit. The revised test passed at 40, 400, 1,500, and 3,000 ms. The 3,000 ms case took 18.38 s.
+- At shipped tuning, blocking the first tick failed the move poll after 1,406 ms. Blocking only the final tick of the second run failed the result visibility assertion after 3,002 ms. A stalled reducer failed while deriving the deadlines. Restored all scratch edits before the focused checks.
+- Passed 56 focused tests in the browser app, Node app, and game reducer files. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels with zero failures and zero warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+- Filed #105 for the existing interval override and #106 for the remaining fixed waits. The first-minute test reproduced its own result timeout at 1,500 ms.
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts` and this audit log.

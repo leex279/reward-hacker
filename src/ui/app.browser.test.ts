@@ -2,9 +2,10 @@ import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
-import { chapter1 } from '../sim/levels'
+import { chapter1, levels } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
+import { initialState, reduce, tickMs } from './game'
 import { renderedPath, resetBrowserSave } from './progression.browser-fixture'
 
 const base = tuning.tickMs
@@ -205,7 +206,38 @@ async function tapAt(point: Point): Promise<void> {
   await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
-it('boots the first level and plays it with keyboard and touch', async () => {
+function bootPlayback() {
+  let game = reduce(levels, initialState(levels), { type: 'run' })
+  const interval = tickMs(base, game)
+  const { maxTicks, robot } = game.sim!
+  const start = robot.pos
+  let firstMoveTick: number | undefined
+  let ticks = 0
+
+  // Bound the timing calculation even if the reducer stops advancing.
+  while (game.outcome === undefined && ticks <= maxTicks) {
+    game = reduce(levels, game, { type: 'tick' })
+    ticks += 1
+    const { x, y } = game.sim!.robot.pos
+    if (x !== start.x || y !== start.y) firstMoveTick ??= ticks
+  }
+  if (firstMoveTick === undefined || game.outcome === undefined) {
+    throw new Error('Expected the boot level to move and finish during playback')
+  }
+  return { interval, firstMoveTick, resultTick: ticks }
+}
+
+const { interval, firstMoveTick, resultTick } = bootPlayback()
+const mountTimeout = 5000
+// Allow for painting, browser input, and scheduling around the playback timers.
+const paintSlack = 1000
+const firstMoveTimeout = firstMoveTick * interval + paintSlack
+// Stop snaps the robot back as soon as the board returns to edit mode.
+const resetTimeout = paintSlack
+const resultTimeout = resultTick * interval + paintSlack
+const bootTimeout = mountTimeout + firstMoveTimeout + resetTimeout + resultTimeout + paintSlack
+
+it('boots the first level and plays it with keyboard and touch', { timeout: bootTimeout }, async () => {
   await resetBrowserSave()
   const iframe = document.createElement('iframe')
   iframe.width = '375'
@@ -216,7 +248,7 @@ it('boots the first level and plays it with keyboard and touch', async () => {
 
   await expect.poll(
     () => iframe.contentDocument?.querySelectorAll('#playfield .board .cell').length,
-    { timeout: 5000 },
+    { timeout: mountTimeout },
   ).toBe(chapter1[0].cells.length)
 
   const gameDocument = iframe.contentDocument!
@@ -245,7 +277,7 @@ it('boots the first level and plays it with keyboard and touch', async () => {
 
   runButton.focus()
   await userEvent.keyboard(' ')
-  await expect.poll(robotTransform).not.toBe(start)
+  await expect.poll(robotTransform, { timeout: firstMoveTimeout }).not.toBe(start)
   expect(runButton.checkVisibility(visibility)).toBe(true)
   // Chromium takes touch coordinates in the top-level viewport.
   const { left, top, width, height } = runButton.getBoundingClientRect()
@@ -257,7 +289,7 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   const session = cdp()
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await expect.poll(robotTransform).toBe(start)
+  await expect.poll(robotTransform, { timeout: resetTimeout }).toBe(start)
 
   gameWindow.setInterval = setInterval
   runButton.focus()
@@ -271,7 +303,7 @@ it('boots the first level and plays it with keyboard and touch', async () => {
       expect(button.checkVisibility(visibility), selector).toBe(true)
       expect(button.matches(':enabled'), selector).toBe(true)
     }
-  }, { timeout: 5000 })
+  }, { timeout: resultTimeout })
 })
 
 it('shows ordered intent and advances one tick by keyboard, mouse, and touch', async () => {
