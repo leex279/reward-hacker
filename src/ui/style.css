@@ -429,6 +429,13 @@ body {
   border-color: #4338ca;
 }
 
+@media (forced-colors: active) {
+  .level-entry[aria-current='true'] {
+    border-style: double;
+    border-width: 4px;
+  }
+}
+
 .skin-picker {
   display: flex;
   gap: 8px;

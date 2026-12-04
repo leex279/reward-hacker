@@ -11,6 +11,8 @@ export type SaveData = {
   settings: JsonRecord
 }
 
+type VersionedSave = { sourceVersion: number; data: SaveData }
+
 export function emptySave(firstLevelId: string): SaveData {
   return { version: SAVE_VERSION, progress: { current: firstLevelId }, stars: {}, settings: {} }
 }
@@ -47,8 +49,8 @@ const migrations: readonly ((raw: JsonRecord, levelIds: readonly string[]) => Js
   },
 ]
 
-export function migrate(raw: unknown, levelIds: readonly string[]): SaveData {
-  const fallback = emptySave(levelIds[0]!)
+export function migrate(raw: unknown, levelIds: readonly string[]): VersionedSave {
+  const fallback = { sourceVersion: 0, data: emptySave(levelIds[0]!) }
   if (!isRecord(raw)) return fallback
   const start = versionOf(raw)
   if (start === undefined) return fallback
@@ -60,7 +62,12 @@ export function migrate(raw: unknown, levelIds: readonly string[]): SaveData {
   const { progress, stars, settings } = data
   if (isRecord(progress) && typeof progress.current === 'string' && isRecord(settings) && isRecord(stars) &&
       Object.values(stars).every((count) => count === 1 || count === 2 || count === 3)) {
-    return data as SaveData
+    return {
+      sourceVersion: start,
+      data: start > SAVE_VERSION
+        ? { version: SAVE_VERSION, progress: { current: progress.current }, stars: stars as SaveData['stars'], settings }
+        : data as SaveData,
+    }
   }
   return fallback
 }
@@ -96,16 +103,28 @@ function hasNewerSkin(candidate: JsonRecord, current: JsonRecord): boolean {
   return later > earlier || (later > 0 && later === earlier && String(candidate.skin) > String(current.skin))
 }
 
-function mergeSaves(preferred: SaveData, other: SaveData, levelIds: readonly string[]): SaveData {
-  if (other.version > preferred.version) return mergeSaves(other, preferred, levelIds)
-  const addsSettings = Object.keys(other.settings).some((key) => !Object.hasOwn(preferred.settings, key))
-  const newerSkin = hasNewerSkin(other.settings, preferred.settings)
-    ? { skin: other.settings.skin, skinRevision: other.settings.skinRevision }
+function sameSetting(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true
+  if (typeof left !== 'object' || typeof right !== 'object') return false
+  // Each browser store deserializes nested settings independently.
+  try { return JSON.stringify(left) === JSON.stringify(right) } catch { return false }
+}
+
+function mergeSaves(base: VersionedSave, incoming: VersionedSave, levelIds: readonly string[]): VersionedSave {
+  // Keep the base object for the write check. Incoming settings break version ties.
+  const [primary, secondary] = incoming.sourceVersion >= base.sourceVersion ? [incoming, base] : [base, incoming]
+  const first = primary.data.settings
+  const second = secondary.data.settings
+  const newerSkin = hasNewerSkin(second, first)
+    ? { skin: second.skin, skinRevision: second.skinRevision }
     : undefined
-  const save = addsSettings || newerSkin
-    ? { ...preferred, settings: { ...other.settings, ...preferred.settings, ...newerSkin } }
-    : preferred
-  return withStars(save, other.stars, levelIds)
+  const settings = { ...second, ...first, ...newerSkin }
+  const { data } = base
+  const changed = Object.entries(settings).some(([key, value]) =>
+    !Object.hasOwn(data.settings, key) || !sameSetting(data.settings[key], value),
+  )
+  const merged = withStars(changed ? { ...data, settings } : data, incoming.data.stars, levelIds)
+  return { sourceVersion: primary.sourceVersion, data: merged }
 }
 
 export interface SaveStore {
@@ -198,16 +217,18 @@ async function read(backend: Backend | undefined): Promise<unknown> {
 }
 
 export async function loadSave({ indexed, local }: Backends, levelIds: readonly string[]): Promise<SaveStore> {
-  let data = emptySave(levelIds[0]!)
+  let save = migrate(undefined, levelIds)
+
+  function reconcile(raw: unknown, stored = migrate(raw, levelIds)): SaveData | undefined {
+    save = mergeSaves(stored, save, levelIds)
+    if (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION) return
+    // An absent record already represents an empty save.
+    if (save.data !== (raw === undefined ? stored.data : raw)) return save.data
+  }
 
   async function persist(backend: Backend | undefined): Promise<void> {
     try {
-      await backend?.update((raw) => {
-        data = mergeSaves(migrate(raw, levelIds), data, levelIds)
-        // Keep future payloads intact, including ones whose structure we cannot read.
-        if (data.version > SAVE_VERSION || (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION)) return
-        if (data !== raw) return data
-      })
+      await backend?.update(reconcile)
     } catch { /* The other backend and the in-memory scores remain usable. */ }
   }
 
@@ -221,23 +242,25 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
     const [indexedRaw, localRaw] = await Promise.all([read(indexed), read(local)])
     const stored = migrate(indexedRaw, levelIds)
     const backup = migrate(localRaw, levelIds)
-    const recovered = mergeSaves(stored, backup, levelIds)
-    data = mergeSaves(recovered, data, levelIds)
-    if ((indexed !== undefined && recovered !== stored) ||
-        (local !== undefined && hasNewerSkin(data.settings, backup.settings))) await commit()
+    const recovered = mergeSaves(backup, stored, levelIds)
+    save = mergeSaves(save, recovered, levelIds)
+    // Check the snapshots first. Persist merges again against the record it would replace.
+    if (reconcile(indexedRaw, stored) !== undefined) await persist(indexed)
+    if (reconcile(localRaw, backup) !== undefined) await persist(local)
   }
 
   await refresh()
   return {
-    get data() { return data },
+    get data() { return save.data },
     refresh,
     async recordStars(levelId, earned) {
-      data = recordStars(data, levelId, earned, levelIds)
+      save.data = recordStars(save.data, levelId, earned, levelIds)
       await commit()
     },
     async setSkin(id) {
+      const { data } = save
       const revision = Math.max(Date.now(), skinRevision(data.settings) + 1)
-      data = { ...data, settings: { ...data.settings, skin: id, skinRevision: revision } }
+      save.data = { ...data, settings: { ...data.settings, skin: id, skinRevision: revision } }
       await commit()
     },
   }
