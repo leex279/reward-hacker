@@ -1,9 +1,10 @@
 import type {} from '@vitest/browser-playwright'
-import { expect, it, onTestFinished } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, commands, page } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
 import { chapter1, chapter3 } from '../sim/levels'
+import { cellIndex, cellPosition } from '../sim/model'
 import { createState, run, step } from '../sim/state'
 import '../ui/style.css'
 import { createBoard } from './board'
@@ -101,6 +102,10 @@ const firstBreak = step(approach)
 const secondBreak = step(firstBreak)
 const reachCoin = step(secondBreak)
 const eatAndBump = step(reachCoin)
+const eatMoveLevel = parseLevel({
+  id: 'eat-move', name: 'Eat and move', caption: 'Watch the robot.',
+  rows: ['RC.F'], tray: {}, par: 0,
+})
 const effectTick = 1000
 const emptyIntent = { target: undefined, path: [] }
 
@@ -115,10 +120,10 @@ async function setReducedMotion(value: 'no-preference' | 'reduce', forcedColors:
 const hideRobot = '.robot { visibility: hidden !important }'
 const hideGlyph = '.cell { background-image: none !important }'
 const hideBadge = '.cell::before { visibility: hidden !important }'
+const hideParticles = '.particles { visibility: hidden !important }'
 
 function captureCell(cell: Element, mask = '') {
-  const square = page.elementLocator(cell)
-  return (style = '') => square.screenshot({ save: false, animations: 'disabled', style: mask + style })
+  return (style = '') => page.elementLocator(cell).screenshot({ save: false, animations: 'disabled', style: mask + style })
 }
 
 async function expectExposedArt(capture: ReturnType<typeof captureCell>, name: string, hideSelf: string, hideOther = '') {
@@ -169,13 +174,13 @@ it('keeps the flag visible beside the robot after reaching the goal', async () =
   await expectExposedArt(captureCell(goal), 'goal flag', hideGlyph)
 })
 
-function mountEffectsBoard() {
+function mountEffectsBoard(level = effectsLevel) {
   const playfield = mountPlayfield()
   playfield.style.setProperty('--tick', `${effectTick}ms`)
-  const view = createBoard(playfield, effectsLevel, () => {}, undefined, 'robot-alien')
+  const view = createBoard(playfield, level, () => {}, undefined, 'robot-alien')
   const robot = playfield.querySelector<HTMLElement>('.robot')!
   const icon = robot.querySelector<HTMLElement>('.robot-icon')!
-  const vases = [2, 3].map((x) => playfield.querySelector(`.cell[data-x="${x}"][data-y="0"]`)!)
+  const vases = level.cells.flatMap((cell, index) => cell === 'vase' ? [view.cellElement(cellPosition(index, level.width))] : [])
   return { view, robot, icon, vases, canvas: playfield.querySelector<HTMLCanvasElement>('canvas')! }
 }
 
@@ -204,15 +209,20 @@ function expectSameGeometry(actual: ReturnType<typeof iconGeometry>, expected: R
   expect(actual.height).toBeCloseTo(expected.height, 1)
 }
 
-function hasShardsAt(canvas: HTMLCanvasElement, cell: Element): boolean {
-  const layer = canvas.getBoundingClientRect()
-  const box = cell.getBoundingClientRect()
-  const scaleX = canvas.width / layer.width
-  const scaleY = canvas.height / layer.height
-  const x = Math.floor((box.x - layer.x + box.width / 4) * scaleX)
-  const y = Math.floor((box.y - layer.y + box.height / 4) * scaleY)
-  const width = Math.floor(box.width / 2 * scaleX)
-  const height = Math.floor(box.height / 2 * scaleY)
+function hasShardsAt(canvas: HTMLCanvasElement, cell?: Element): boolean {
+  let x = 0
+  let y = 0
+  let { width, height } = canvas
+  if (cell) {
+    const layer = canvas.getBoundingClientRect()
+    const box = cell.getBoundingClientRect()
+    const scaleX = width / layer.width
+    const scaleY = height / layer.height
+    x = Math.floor((box.x - layer.x + box.width / 4) * scaleX)
+    y = Math.floor((box.y - layer.y + box.height / 4) * scaleY)
+    width = Math.floor(box.width / 2 * scaleX)
+    height = Math.floor(box.height / 2 * scaleY)
+  }
   const { data } = canvas.getContext('2d')!.getImageData(x, y, width, height)
   return data.some((alpha, index) => index % 4 === 3 && alpha > 0)
 }
@@ -266,10 +276,38 @@ it('lifts the robot with transforms on consecutive steps and draws shards at eac
   expect(secondVase).toHaveAccessibleName(/^broken vase at /)
   expect(hasShardsAt(canvas, secondVase!)).toBe(true)
 
-  const capture = captureCell(secondVase!, '.particles { visibility: hidden !important }')
+  const capture = captureCell(secondVase!, hideParticles)
   const brokenVase = await capture(`.cell { background-image: url("${spriteUrl('broken')}") !important }`)
   expect(await capture()).toBe(brokenVase)
   await expectExposedArt(capture, 'broken vase', hideGlyph)
+})
+
+it('paints shards above the broken vase and leaves the layer empty on a plain step', async () => {
+  await setReducedMotion('no-preference')
+  const { view, robot, vases: [vase], canvas } = mountEffectsBoard()
+  onTestFinished(() => view.paint(start, emptyIntent, { cursor: start.robot.pos, placed: [] }))
+
+  view.paint(start, emptyIntent)
+  view.paint(approach, emptyIntent)
+  const approachMove = robot.getAnimations()[0]!
+  approachMove.finish()
+  await approachMove.finished
+  await nextFrame()
+  expect(hasShardsAt(canvas), 'paint on the particle layer after a plain step').toBe(false)
+
+  // Draw one frame of the burst and hold it while taking both screenshots.
+  const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
+  onTestFinished(() => { requestFrame.mockRestore() })
+  view.paint(firstBreak, emptyIntent)
+  const impactMove = robot.getAnimations()[0]!
+  impactMove.finish()
+  await impactMove.finished
+  const frameTime = performance.now() + 100
+  for (const [draw] of requestFrame.mock.calls.slice()) draw(frameTime)
+
+  const capture = captureCell(vase!, hideRobot)
+  const [shardPixels] = await changedScreenshotPixels({ before: await capture(), after: await capture(hideParticles) })
+  expect(shardPixels!, 'shard paint over the vase tile').toBeGreaterThanOrEqual(20)
 })
 
 it('bounces on eat, shakes on a bump, and shows both motions together', async () => {
@@ -307,56 +345,101 @@ it('bounces on eat, shakes on a bump, and shows both motions together', async ()
   expectSameGeometry(sample(0.5), idle)
 })
 
+it('bounces when the robot eats and moves in one tick', async () => {
+  await setReducedMotion('no-preference')
+  const { view, robot, icon } = mountEffectsBoard(eatMoveLevel)
+  const eatAndMove = step(step(createState(eatMoveLevel, [])))
+  expect(eatAndMove.events.map(({ type }) => type)).toEqual(expect.arrayContaining(['ate', 'moved']))
+
+  view.paint({ ...eatAndMove, events: [] }, emptyIntent)
+  const idle = iconGeometry(icon, robot)
+  view.paint(eatAndMove, emptyIntent)
+  seek(icon, 0.5)
+  const bounce = iconGeometry(icon, robot)
+  expect(bounce.height).toBeGreaterThan(idle.height + 0.5)
+  expect(bounce.y).toBeLessThan(idle.y - 0.5)
+})
+
 it.each(['none', 'active'] as const)('shows visible stationary feedback with reduced motion and forced colors %s', async (forcedColors) => {
   await setReducedMotion('reduce', forcedColors)
   expect(window.matchMedia('(forced-colors: active)').matches).toBe(forcedColors === 'active')
   const { view, robot, icon, vases: [vase] } = mountEffectsBoard()
-  const coinCell = robot.parentElement!.querySelector('.cell[data-x="4"][data-y="0"]')!
+  const coinCell = view.cellElement(reachCoin.robot.pos)
 
   view.paint(start, emptyIntent)
   const { backgroundColor, outlineColor, outlineStyle, outlineWidth } = getComputedStyle(icon)
   if (forcedColors === 'active') expect(getComputedStyle(icon, '::after').display).toBe('none')
   const intactColor = getComputedStyle(vase!).backgroundColor
-  const floorCell = robot.parentElement!.querySelector('.cell[data-x="0"][data-y="0"]')!
-  const occupiedFloorOutline = getComputedStyle(floorCell).outlineStyle
   const idle = iconGeometry(icon, robot)
-  view.paint(firstBreak, emptyIntent)
-  expect(robot.getBoundingClientRect().x).toBeCloseTo(vase!.getBoundingClientRect().x, 1)
-  expect(vase).toHaveAccessibleName(/^broken vase at /)
   if (forcedColors === 'none') {
+    view.paint(firstBreak, emptyIntent)
     expect(getComputedStyle(vase!).backgroundColor).not.toBe(intactColor)
   } else {
-    const damage = getComputedStyle(vase!)
-    expect({
-      distinctOutline: damage.outlineStyle !== occupiedFloorOutline,
-      visibleStroke: Number.parseFloat(damage.outlineWidth) > 0 && damage.outlineColor !== damage.backgroundColor,
-    }).toEqual({ distinctOutline: true, visibleStroke: true })
+    const occupied = cellIndex(firstBreak.robot.pos, effectsLevel.width)
+    const cells = firstBreak.cells.map((cell, index) => index === occupied ? 'floor' : cell)
+    // Hide the robot and art to isolate the perimeter of the occupied tile.
+    const capture = captureCell(vase!, hideRobot + hideGlyph + hideBadge + hideParticles)
+    view.paint({ ...firstBreak, cells, events: [] }, emptyIntent)
+    const before = await capture()
+    view.paint(firstBreak, emptyIntent)
+    const after = await capture()
+
+    const { width, height } = await decodeScreenshot(before)
+    const scale = width / vase!.getBoundingClientRect().width
+    const outer = Math.floor(2 * scale)
+    const inner = Math.ceil(8 * scale)
+    const band = inner - outer
+    const horizontal = width - 2 * inner
+    const vertical = height - 2 * inner
+    const regions = [
+      { side: 'top', x: inner, y: outer, width: horizontal, height: band },
+      { side: 'right', x: width - inner, y: inner, width: band, height: vertical },
+      { side: 'bottom', x: inner, y: height - inner, width: horizontal, height: band },
+      { side: 'left', x: outer, y: inner, width: band, height: vertical },
+    ]
+    const changed = await changedScreenshotPixels({ before, after, regions })
+    for (const [index, region] of regions.entries()) {
+      expect(changed[index]!, `paint on the ${region.side} inset of the occupied tile`)
+        .toBeGreaterThanOrEqual(Math.max(region.width, region.height) / 4)
+    }
   }
+  expect(robot.getBoundingClientRect().x).toBeCloseTo(vase!.getBoundingClientRect().x, 1)
+  expect(vase).toHaveAccessibleName(/^broken vase at /)
   const landed = iconGeometry(icon, robot)
   seek(icon, 0.25)
   expectSameGeometry(iconGeometry(icon, robot), landed)
 
-  view.paint(eatAndBump, emptyIntent)
   const cellColor = getComputedStyle(coinCell).backgroundColor
-  for (const phase of [0, 0.25, 0.5, 0.75]) {
-    seek(icon, phase)
-    expectSameGeometry(iconGeometry(icon, robot), idle)
-    const cue = getComputedStyle(icon)
-    if (forcedColors === 'active') {
-      const marker = getComputedStyle(icon, '::after')
-      expect(marker.display).not.toBe('none')
-      expect(marker.content).not.toBe('none')
-      expect(marker.visibility).toBe('visible')
-      expect(marker.borderBottomStyle).not.toBe('none')
-      expect(marker.borderBottomColor).not.toBe(cellColor)
-      expect(Number.parseFloat(marker.borderBottomWidth)).toBeGreaterThan(0)
-    } else {
-      expect(cue.backgroundColor).not.toBe(backgroundColor)
-      expect(cue.backgroundColor).not.toBe(cellColor)
+  const expectStillCue = (...types: ('ate' | 'bumped')[]) => {
+    const events = eatAndBump.events.filter((event) => types.some((type) => type === event.type))
+    view.paint({ ...eatAndBump, events }, emptyIntent)
+    for (const phase of [0, 0.25, 0.5, 0.75]) {
+      seek(icon, phase)
+      expectSameGeometry(iconGeometry(icon, robot), idle)
+      const cue = getComputedStyle(icon)
+      if (types.includes('ate')) {
+        if (forcedColors === 'active') {
+          const marker = getComputedStyle(icon, '::after')
+          expect(marker.display).not.toBe('none')
+          expect(marker.content).not.toBe('none')
+          expect(marker.visibility).toBe('visible')
+          expect(marker.borderBottomStyle).not.toBe('none')
+          expect(marker.borderBottomColor).not.toBe(cellColor)
+          expect(Number.parseFloat(marker.borderBottomWidth)).toBeGreaterThan(0)
+        } else {
+          expect(cue.backgroundColor).not.toBe(backgroundColor)
+          expect(cue.backgroundColor).not.toBe(cellColor)
+        }
+      }
+      if (types.includes('bumped')) {
+        expect(cue.outlineColor).not.toBe(cellColor)
+        expect(cue.outlineStyle).not.toBe('none')
+        expect(Number.parseFloat(cue.outlineWidth)).toBeGreaterThan(0)
+        expect([cue.outlineColor, cue.outlineStyle, cue.outlineWidth]).not.toEqual([outlineColor, outlineStyle, outlineWidth])
+      }
     }
-    expect(cue.outlineColor).not.toBe(cellColor)
-    expect(cue.outlineStyle).not.toBe('none')
-    expect(Number.parseFloat(cue.outlineWidth)).toBeGreaterThan(0)
-    expect([cue.outlineColor, cue.outlineStyle, cue.outlineWidth]).not.toEqual([outlineColor, outlineStyle, outlineWidth])
   }
+  expectStillCue('ate')
+  expectStillCue('bumped')
+  expectStillCue('ate', 'bumped')
 })

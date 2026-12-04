@@ -59,6 +59,9 @@ async function mountApp(motion: Motion = 'no-preference') {
   const clock = playbackClock(app)
   const speed = controls.getByRole('button', { name: /speed/i })
   const expectSpeed = (rate: 1 | 2) => {
+    const text = app.document.querySelector<HTMLElement>('#speed')!.innerText
+    expect(text).toMatch(new RegExp(`\\b${rate}\\s*[×x]`, 'i'))
+    expect(text).not.toMatch(new RegExp(`\\b${rate === 1 ? 2 : 1}\\s*[×x]`, 'i'))
     expect(speed).toHaveAccessibleName(new app.RegExp(`${rate}\\s*[×x]`, 'i'))
     expect(speed).toHaveAttribute('aria-pressed', String(rate === 2))
   }

@@ -2819,3 +2819,26 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Strengthen playback and motion regression coverage (#63)
+
+**Prompt**
+
+> Strengthen playback and motion regression coverage
+
+**Executed and verified**
+
+- Built from `5910555` on the assigned branch. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home, browser profile and loopback server.
+- Compared the four inset bands of the same occupied floor and broken-vase tile. Masked the robot, art and particles to isolate the outline. The shipped style measured 44–50 changed pixels per side. Moving the outline to −40 px or removing it left zero changed pixels in the first band and failed the test.
+- Fixed the button text at 1× and saw the visible label check fail after switching to 2×. Suppressing bounce during walking failed the eat-and-move height check while the existing eat-and-bump test passed.
+- Lowering the particle canvas failed the screenshot comparison. Starting a burst on an ordinary move failed the empty-canvas check. Removing the preference check from the particle draw loop failed the mid-burst cleanup test.
+- Restoring motion on single-event reduced-motion ticks failed the corresponding cue assertion. Both geometry checks also failed when the stationary cue was preserved alongside the unwanted animation.
+- Passed 17 Chromium tests with `pnpm test --project browser src/render/board.browser.test.ts src/ui/app.browser.test.ts` and four Node tests with `pnpm test --project unit src/render/particles.test.ts`. Also passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, `pnpm size` and `git diff --check`. The solver reported zero failures or warnings across all 20 levels. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+- Captured the Effects fixture at 375 × 812 for the draft PR comment. [Occupied broken vase in forced colors](screenshots/63-occupied-broken-vase.png) · [Frozen shard frame](screenshots/63-shards-over-vase.png)
+
+**Files**
+
+- `src/render/board.browser.test.ts`, `src/ui/app.browser.test.ts`, and `src/render/particles.test.ts`
+- `docs/audit-log.md` and the two captures under `docs/screenshots/`
