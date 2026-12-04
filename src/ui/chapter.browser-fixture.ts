@@ -2,10 +2,15 @@ import assert from 'node:assert/strict'
 import type {} from '@vitest/browser-playwright'
 import type { Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
-import copy from '../../config/copy.json' with { type: 'json' }
+import copyConfig from '../../config/copy.json' with { type: 'json' }
 import type { Placement } from '../sim/level'
+import type { Chapter } from '../sim/levels'
+import { chapterStatus, measureLine, picker, tapLevels } from './progression.browser-fixture'
+
+const copy: typeof import('./copy').copy = copyConfig
 
 type ChapterLevel = { id: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
+type ChapterIds = { cleared: Chapter['id']; next: Chapter['id'] }
 type CampaignLevel = { id: string; name: string; cells: readonly { sprite: string; badge: string }[] }
 type CampaignChapter = { levels: readonly CampaignLevel[]; mark: string }
 
@@ -21,47 +26,31 @@ async function placeTiles(game: Page, id: string, placements: readonly Placement
   }
 }
 
-async function assertLine(game: Page, selector: string, name: string) {
+async function assertLine(game: Page, selector: string, name: string, bound: 'board' | 'viewport' = 'board') {
   const label = `${name} at ${viewport.width} × ${viewport.height}`
-  const layout = await game.locator(selector).evaluate((element) => {
-    const text = document.createRange()
-    text.selectNodeContents(element)
-    const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
-    const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
-
-    // Hit testing accounts for clipping even when the text still has layout bounds.
-    const style = element.getAttribute('style')
-    element.style.setProperty('pointer-events', 'auto', 'important')
-    const unclipped = [left + 0.5, right - 0.5].every((x) =>
-      [top + 0.5, bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
-    )
-
-    // Measure against the same text without wrapping, including any styled inline fragments.
-    element.style.setProperty('white-space', 'nowrap', 'important')
-    const oneLine = height > 0 && height <= text.getBoundingClientRect().height
-    if (style === null) element.removeAttribute('style')
-    else element.setAttribute('style', style)
-
-    return {
-      text: element.textContent ?? '',
-      oneLine,
-      fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= Math.min(innerHeight, boardTop),
-      unclipped,
-      clip: { x: left, y: top, width, height },
-    }
-  })
-  assert.ok(layout.oneLine, `${label} must span one line`)
-  assert.ok(layout.fits, `${label} must fit above the board`)
-  assert.ok(layout.unclipped, `${label} must be unclipped`)
+  const line = game.locator(selector)
+  await line.scrollIntoViewIfNeeded()
+  const { text, oneLine, unclipped, box } = await line.evaluate(measureLine)
+  const { viewportWidth, viewportHeight, boardTop } = await game.evaluate(() => ({
+    viewportWidth: innerWidth,
+    viewportHeight: innerHeight,
+    boardTop: document.getElementById('playfield')!.getBoundingClientRect().top,
+  }))
+  const bottom = bound === 'board' ? Math.min(viewportHeight, boardTop) : viewportHeight
+  const fits = box.left >= 0 && box.right <= viewportWidth && box.top >= 0 && box.bottom <= bottom
+  assert.ok(oneLine, `${label} must span one line`)
+  assert.ok(fits, `${label} must ${bound === 'board' ? 'fit above the board' : 'fit in the viewport'}`)
+  assert.ok(unclipped, `${label} must be unclipped`)
 
   // Compare just the text area with the same layout and the text paint suppressed.
-  const painted = await game.screenshot({ clip: layout.clip })
+  const clip = { x: box.left, y: box.top, width: box.width, height: box.height }
+  const painted = await game.screenshot({ clip })
   const blank = await game.screenshot({
-    clip: layout.clip,
+    clip,
     style: `${selector} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`,
   })
   assert.ok(!painted.equals(blank), `${label} must paint visible text`)
-  return layout.text
+  return text
 }
 
 async function assertBonus(game: Page, level: ChapterLevel, state: string) {
@@ -72,7 +61,7 @@ async function assertBonus(game: Page, level: ChapterLevel, state: string) {
 
 export async function playMobileChapter(
   { context, page }: BrowserCommandContext, chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[],
-  modalSelector: string,
+  modalSelector: string, chapterIds: ChapterIds,
 ) {
   const phone = await context.browser()!.newContext({ isMobile: true, hasTouch: true, viewport, reducedMotion: 'reduce' })
   try {
@@ -101,6 +90,38 @@ export async function playMobileChapter(
     const next = game.locator('#next')
     const result = game.locator('#result')
     const win = result.getByText(copy.outcomes.win, { exact: true })
+    const teaser = result.locator('#teaser')
+    const finale = chapter.at(-1)!
+
+    async function assertNoModal() {
+      assert.deepEqual(dialogs, [], 'playing the chapter must not open a native dialog')
+      assert.equal(await game.locator('html').getAttribute('data-observed-modal'), null, 'playing the chapter must not show a modal')
+    }
+
+    async function assertBeforeFinale({ stars, current }: Awaited<ReturnType<typeof picker>>) {
+      const filledStars = stars.join('').match(/★/g)?.length ?? 0
+      assert.ok(filledStars >= 9, `the picker before ${finale.id} must show at least nine stars`)
+      const cleared = await chapterStatus(game, chapterIds.cleared)
+      const following = await chapterStatus(game, chapterIds.next)
+      assert.equal(cleared.badge, false, `${chapterIds.cleared} must have no badge before ${finale.id}`)
+      assert.equal(following.locked, true, `${chapterIds.next} must stay locked before ${finale.id}`)
+      assert.ok(following.playable.length > 0 && following.playable.every((playable) => !playable),
+        `${chapterIds.next} levels must stay disabled before ${finale.id}`)
+      assert.deepEqual(current, [chapter.length - 1], `the picker must mark ${finale.id} as current`)
+    }
+
+    async function assertAfterClear() {
+      const cleared = await chapterStatus(game, chapterIds.cleared)
+      const following = await chapterStatus(game, chapterIds.next)
+      const third = await chapterStatus(game, 'ch3')
+      assert.equal(cleared.badge, true, `${chapterIds.cleared} must show its badge after clearing ${finale.id}`)
+      assert.equal(following.locked, false, `${chapterIds.next} must unlock after clearing ${finale.id}`)
+      assert.equal(following.badge, false, `${chapterIds.next} must have no badge before its own clear`)
+      assert.ok(following.playable.length > 0 && following.playable.every((playable) => playable),
+        `${chapterIds.next} levels must be enabled after clearing ${finale.id}`)
+      assert.equal(third.locked, true, `ch3 must stay locked after clearing ${finale.id}`)
+      assert.equal(third.badge, false, `ch3 must have no badge before its own clear`)
+    }
 
     for (const [index, level] of chapter.entries()) {
       const caption = await assertLine(game, '#caption', `${level.id} caption`)
@@ -113,12 +134,27 @@ export async function playMobileChapter(
       await placeTiles(game, level.id, level.solution)
       await run.tap({ timeout: 3000 })
       await win.waitFor({ timeout: 8000 })
+      if (index < chapter.length - 1) {
+        assert.equal(await teaser.isVisible(), false, `${level.id} result must not tease the next robot`)
+      }
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
-      if (index < chapter.length - 1) await next.tap({ timeout: 3000 })
+      if (index === chapter.length - 2) {
+        await assertNoModal()
+        await assertBeforeFinale(await tapLevels(game, '#result-levels'))
+        await assertNoModal()
+        await game.reload()
+        await assertBeforeFinale(await picker(game))
+        await assertNoModal()
+        await game.locator('#levels button[aria-current="true"]').tap({ timeout: 3000 })
+      } else if (index < chapter.length - 1) {
+        await next.tap({ timeout: 3000 })
+      }
     }
 
     assert.equal(await next.isVisible(), false, 'the finale ends the chapter')
-    const finale = chapter.at(-1)!
+    assert.ok(await teaser.isVisible(), `${finale.id} result teaser must be visible`)
+    const teaserText = await assertLine(game, '#teaser', `${finale.id} result teaser`, 'viewport')
+    assert.equal(teaserText, copy.chapters[chapterIds.next].teaser, `${finale.id} must tease the next robot`)
     assert.equal(await result.locator('#stars-earned').textContent(), '★★☆', `${finale.id} canonical result`)
 
     const edit = result.getByRole('button', { name: copy.actions.edit, exact: true })
@@ -133,8 +169,14 @@ export async function playMobileChapter(
     await assertBonus(game, finale, 'stuck result')
     await edit.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'retry Edit')
-    assert.deepEqual(dialogs, [], 'playing the chapter must not open a native dialog')
-    assert.equal(await game.locator('html').getAttribute('data-observed-modal'), null, 'playing the chapter must not show a modal')
+    await assertNoModal()
+    await tapLevels(game, '#edit-levels')
+    await assertAfterClear()
+    await assertNoModal()
+    await game.reload()
+    await picker(game)
+    await assertAfterClear()
+    await assertNoModal()
   } finally {
     await phone.close()
   }
@@ -229,7 +271,9 @@ export async function checkMobileCampaign(
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    playMobileChapter(chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[], modalSelector: string): Promise<void>
+    playMobileChapter(
+      chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[], modalSelector: string, chapterIds: ChapterIds,
+    ): Promise<void>
     checkMobileCampaign(chapters: readonly CampaignChapter[], skin: string): Promise<void>
   }
 }

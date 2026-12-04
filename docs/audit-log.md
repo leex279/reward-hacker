@@ -2819,3 +2819,22 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Cover the Chapter 1 unlock boundary (#76)
+
+**Prompt**
+
+> Add these checks to the existing progression fixture and the 320 px walkthrough.
+>
+> Scope: tests only.
+
+**Executed and verified**
+
+- Built from `5910555` on the assigned branch. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home and browser cache. Chromium ran against a dedicated loopback server.
+- Walked all eight shipped Chapter 1 levels by touch at 320 × 568. Checked that wins one through seven keep the teaser hidden, that Chapter 2 stays locked at seven wins with at least nine stars, and that Flag First shows the one-line teaser and earns the clear badge. Checked Levels on both sides of the clear and after each reload. The two-tab fixture also checks the seeded seven-win, eleven-star save.
+- Used an empty Chapter 3 in the short campaign because the shipped Chapter 2 has seven levels. Checked the Chapter 2 clearing teaser and the empty preview without a badge on the first return to Levels and after reload. Shared the chapter status reader and text measurement across both fixtures. Modal checks use native `:modal` and visible `[aria-modal="true"]`. The first-minute selector has its own follow-up. [Issue #114](https://github.com/leex279/reward-hacker/issues/114)
+- Eight scratch regressions failed their focused checks. The three-level cutoff failed on Shiny's teaser, and the nine-star unlock failed both intermediate picker checks. The empty badge, missing teasers and delayed preview each failed at their corresponding boundary. A native modal and forced text wrap failed. Modeless result markup and an unstyled span in the teaser passed.
+- Captured Flag First's solved result and the short campaign's first-return preview at 320 × 568. The Flag First paint comparison also passed with the page scrolled 40 px.
+- Restored all scratch mutations and passed all 28 Chromium tests in the five affected browser files with `pnpm test --project browser`. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
