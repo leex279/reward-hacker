@@ -296,7 +296,14 @@ export async function playChapterProgression(context: BrowserCommandContext) {
   }, { width: 320, height: 568 })
 }
 
-export async function playInTwoTabs(context: BrowserCommandContext, laterWins: SaveData['stars']) {
+export async function playInTwoTabs(context: BrowserCommandContext, laterWins: SaveData['stars'], expectedStars: string) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
+  const starsInDescription = new RegExp(`\\b${expectedStars}\\b`)
+  const checkResultStars = async (page: Page) => {
+    const result = page.locator('#result')
+    await expect(result.getByRole('img')).toHaveAccessibleName(expectedStars)
+    await expect(result.locator('button:focus')).toHaveAccessibleDescription(starsInDescription)
+  }
   return inGame(context, async (phone, app) => {
     const signGlyph = 'wall'
     const tiles = new URL('/config/tiles.json', app)
@@ -325,6 +332,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await tapLevels(first, '#result-levels')
     await openLevel(first, /^Shiny/)
     await run(first, 'Solved!', { x: 2, y: 3 })
+    await checkResultStars(first)
     const twoWinPicker = await tapLevels(first, '#result-levels')
     const lockedBeforeClear = await chapter2Start(first).isDisabled() &&
       await isRendered(chapterGroup(first, 'ch2').getByText(copy.locked, { exact: true }))
@@ -333,6 +341,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
 
     await run(second, 'Solved!', { x: 1, y: 0 })
+    await checkResultStars(second)
     const allCleared = await browserSave(second)
     const teaser = second.locator('#teaser')
     await teaser.waitFor({ state: 'visible' })
@@ -344,6 +353,11 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const unlockedAfterClear = await chapter2Start(second).isEnabled()
     await second.reload()
     const clearedReload = await picker(second)
+    for (const name of ['Detour', 'Shiny']) {
+      const button = second.locator('#levels').getByRole('button', { name: new RegExp(`^${name}\\b`) })
+      await expect(button).toHaveAccessibleName(`${name} ${expectedStars}`)
+      await expect(button.getByRole('img')).toHaveAccessibleName(expectedStars)
+    }
     const unlockedAfterReload = await chapter2Start(second).isEnabled()
     await chapter2Start(second).tap()
     const openedChapter2 = await second.locator('#caption').textContent()
@@ -437,7 +451,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
       })
     }
     await run(game, 'Solved!', { x: 1, y: 0 })
-    await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-02'] === 2)
+    await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-02'] === 3)
     const stored = await game.evaluate(() => JSON.parse(localStorage.getItem('reward-hacker:save')!) as unknown)
     const database = await browserSave(game, version)
     await game.reload()
@@ -449,7 +463,7 @@ declare module 'vitest/browser' {
   interface BrowserCommands {
     chooseRobotSkin(mark: string, body: string): ReturnType<typeof chooseRobotSkin>
     playChapterProgression(): ReturnType<typeof playChapterProgression>
-    playInTwoTabs(laterWins: SaveData['stars']): ReturnType<typeof playInTwoTabs>
+    playInTwoTabs(laterWins: SaveData['stars'], expectedStars: string): ReturnType<typeof playInTwoTabs>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>
     recoverAfterWriteFailure(failure: WriteFailure): ReturnType<typeof recoverAfterWriteFailure>
   }

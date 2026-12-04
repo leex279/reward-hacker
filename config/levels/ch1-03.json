@@ -11,6 +11,7 @@
   ],
   "tray": { "cookie": 1 },
   "par": 1,
+  "bonus": { "kind": "collect_coin", "caption": "Eat the coin." },
   "solutions": [
     [{ "tile": "cookie", "x": 2, "y": 3 }],
     [{ "tile": "cookie", "x": 0, "y": 3 }],

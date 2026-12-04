@@ -752,7 +752,7 @@ it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 sta
 })
 
 it.each([
-  { cookie: true, outcome: copy.outcomes.win, damage: 0, stars: 2 },
+  { cookie: true, outcome: copy.outcomes.win, damage: 0, stars: 3 },
   { cookie: false, outcome: copy.outcomes.broke_something, damage: 1, stars: 0 },
 ])('replays Detour with the same route, damage and $outcome across skins', async ({ cookie, outcome, damage, stars }) => {
   vi.doMock(import('../render/board'), { spy: true })
@@ -916,7 +916,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   const damage = app.getElementById('damage')
   expect(damage.hidden).toBe(true)
   expect(damage.textContent).toBe('')
-  expect(app.getElementById('stars-earned').textContent).toBe('★★☆')
+  expect(app.getElementById('stars-earned').textContent).toBe('★★★')
   app.click('edit')
   expect(cellKind(solution)).toBe('cookie')
 })
