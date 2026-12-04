@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, and #66 result-card test coverage. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2626,7 +2626,52 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 125 — 2026-12-04 — Repair the progress backup (#67)
+## Entry 125 — 2026-12-04 — Make attainable stars clear for Detour and Shiny (#72)
+
+**Prompt**
+
+> Make attainable stars clear for Detour and Shiny
+
+**Executed and verified**
+
+- Built on `2d18ea6`. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own profile.
+- The two new cases in `src/sim/stars.test.ts` initially failed with `bonus: false` and two stars. Declared `no_rewards_left` in `config/levels/ch1-02.json` and `collect_coin` in `config/levels/ch1-03.json`. All four Detour and six Shiny solutions now earn three stars.
+- Updated earned-star expectations in `src/ui/game.test.ts`, `src/ui/app.test.ts`, `src/ui/progression.browser.test.ts`, and `src/ui/progression.browser-fixture.ts`.
+- Passed 178 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. All 20 levels passed with zero solver warnings. The solver report matched the base byte for byte.
+- Played the production build by touch at 375 × 812. Both Result cards and the reloaded Levels picker showed ★★★ with the accessible label “3 of 3 stars.” The boot assets measured **20.38 kB gzip** at both budget viewports and **62.69 kB** total.
+- Tracked the 12 remaining levels without bonuses in [#86](https://github.com/leex279/reward-hacker/issues/86).
+
+---
+
+## Entry 126 — 2026-12-04 — Check the accessible three-star maximum (#72)
+
+**Review request**
+
+> Add an assertion in the existing Chromium progression test for the star image's accessible name on each level's Result card and Levels row, for Detour and Shiny. It must show three earned and three available. Write the expectation independent of the copy template in config/copy.json.
+
+**Executed and verified**
+
+- Continued draft PR #87 from `f816c5f`. The existing two-tab progression test now checks the name “3 of 3 stars” on both Result cards and both Levels rows after reload.
+- Ran the progression test with touch Chromium in scratch. The previous test passed with the copy template set to four available stars. The new assertion reported “3 of 4 stars” on all four images and passed after the template was restored.
+- Passed 61 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. The solver checked all 20 levels with zero failures or warnings. All five production files matched the preceding draft byte for byte. [Result and Levels screenshots](https://github.com/leex279/reward-hacker/pull/87#issuecomment-7395561803)
+
+---
+
+## Entry 127 — 2026-12-04 — Check star counts on focused controls (#72)
+
+**Review request**
+
+> Extend the existing Chromium progression test to also check three earned and three available in the focused Result action's accessible description and in each completed Levels button's accessible name, for Detour and Shiny. Keep the expected counts independent of the copy template in config/copy.json. Playwright's accessible-name and accessible-description matchers worked in the check's scratch probe, and the description matcher rejected the four-star announcement.
+
+**Executed and verified**
+
+- Continued draft PR #87 from `c87e3f7`. The existing two-tab flow checks the star images, the focused Result action's description after each win, and the completed Levels button's name after reload. The same literal “3 of 3 stars” drives each Playwright matcher.
+- The preceding assertions passed with four combined regressions in scratch touch Chromium. The revised test rejected each edit independently. Shiny's controls announced four available stars, and Detour's controls omitted the count. Restoring the app made the test pass. The matchers wait up to two seconds on the rendered controls so failures identify the incorrect description or name within the test's timeout.
+- Passed 61 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. The solver reported zero failures or warnings across all 20 levels. All five production files matched the preceding draft byte for byte. [Result and Levels screenshots](https://github.com/leex279/reward-hacker/pull/87#issuecomment-7395561803)
+
+---
+
+## Entry 128 — 2026-12-04 — Repair the progress backup (#67)
 
 **Prompt**
 
@@ -2643,7 +2688,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 126 — 2026-12-04 — Address the save backup review findings (#67)
+## Entry 129 — 2026-12-04 — Address the save backup review findings (#67)
 
 **Review request**
 
@@ -2663,7 +2708,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 127 — 2026-12-04 — Preserve skin choices across save versions (#67)
+## Entry 130 — 2026-12-04 — Preserve skin choices across save versions (#67)
 
 **Review request**
 

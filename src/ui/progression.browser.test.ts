@@ -51,20 +51,20 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
     firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
     afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
     twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
-  } = await commands.playInTwoTabs(laterWins)
+  } = await commands.playInTwoTabs(laterWins, '3 of 3 stars')
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
   expect(resultBackupReload).toEqual(firstArrival)
   expect(refreshedTab).toEqual(firstArrival)
   expect(editBackupReload).toEqual(firstArrival)
   expect(afterLoss).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
-  expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★☆'))
+  expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★★'))
   expect(lockedBeforeClear).toBe(true)
-  expect(allCleared).toEqual(saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 2, 'ch1-03': 2, ...laterWins }))
+  expect(allCleared).toEqual(saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 3, 'ch1-03': 3, ...laterWins }))
   expect(clearingTeaser).toBe(copy.chapters.ch2.teaser)
   expect(replayTeaser).toBe(false)
   expect(reopened).toEqual({
-    stars: pickerStars('★★★', '★★☆', '★★☆', ...Object.keys(laterWins).map(() => '★☆☆')),
+    stars: pickerStars('★★★', '★★★', '★★★', ...Object.keys(laterWins).map(() => '★☆☆')),
     current: [chapter1.length],
     modal: false,
   })
@@ -124,6 +124,6 @@ it('uses local progress after a native open error and recovers it when IndexedDB
 it.each(['closed', 'aborted'] as const)('keeps wins after a %s IndexedDB write and reloads them', async (failure) => {
   const { database, stored, reloaded } = await commands.recoverAfterWriteFailure(failure)
   expect(database).toEqual(saved('ch1-02', helloWorld))
-  expect(stored).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 2 }))
-  expect(reloaded.stars).toEqual(pickerStars('★★★', '★★☆'))
+  expect(stored).toEqual(saved('ch1-03', { ...helloWorld, 'ch1-02': 3 }))
+  expect(reloaded.stars).toEqual(pickerStars('★★★', '★★★'))
 })
