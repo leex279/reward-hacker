@@ -355,7 +355,9 @@ function dispatch(action: Action): void {
     feedback.play(game.sim.events.filter(({ type }) => type === 'finished'))
     if (document.activeElement === speedButton) return
     const primary = nextButton.hidden ? (game.mode === 'complete' ? resultLevelsButton : editButton) : nextButton
-    primary.focus()
+    // Centering the focused action can scroll the objective off short screens.
+    primary.focus({ preventScroll: true })
+    primary.scrollIntoView({ block: 'nearest' })
   } else if (previous.mode !== 'edit') {
     view.board.focus()
   }

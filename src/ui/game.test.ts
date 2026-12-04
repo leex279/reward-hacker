@@ -203,7 +203,7 @@ describe('game modes', () => {
     const complete = finishRun(chapter1, play(game, { type: 'run' }))
 
     expect(complete).toMatchObject({
-      mode: 'complete', outcome: 'win', stars: { solved: true, par: true, bonus: false, stars: 2 },
+      mode: 'complete', outcome: 'win', stars: { solved: true, par: true, bonus: true, stars: 3 },
     })
     expect(play(complete, { type: 'edit' })).toEqual(game)
     expect(canGoNext(chapter1, complete)).toBe(true)

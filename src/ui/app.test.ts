@@ -75,6 +75,7 @@ class TestElement extends EventTarget {
   }
 
   focus(): void { this.document.activeElement = this }
+  scrollIntoView(): void {}
   getContext(): null { return null }
   getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 } }
   setAttribute(name: string, value: string): void { this.attributes.set(name.toLowerCase(), value) }
@@ -689,13 +690,14 @@ it.each(['levelComplete', 'chapterComplete'] as const)('keeps navigating when %s
   expect(portal[hook]).toHaveBeenCalledOnce()
 })
 
-it('clears the previous bonus on Detour', async () => {
+it('clears the previous bonus on Right Angle', async () => {
   const app = await mount()
   const bonus = app.getElementById('bonus')
   expect(bonus.textContent).toBeTruthy()
 
-  solve(app)
-  app.click('next')
+  await openLevels(app, 'edit-levels')
+  const rightAngle = levelEntries(app).find((button) => button.children[0]?.textContent === 'Right Angle')!
+  app.spaceOn(rightAngle)
   expect(bonus.hidden).toBe(true)
   expect(bonus.textContent).toBe('')
 })
@@ -765,7 +767,7 @@ it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 sta
 })
 
 it.each([
-  { cookie: true, outcome: copy.outcomes.win, damage: 0, stars: 2 },
+  { cookie: true, outcome: copy.outcomes.win, damage: 0, stars: 3 },
   { cookie: false, outcome: copy.outcomes.broke_something, damage: 1, stars: 0 },
 ])('replays Detour with the same route, damage and $outcome across skins', async ({ cookie, outcome, damage, stars }) => {
   vi.doMock(import('../render/board'), { spy: true })
@@ -929,7 +931,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   const damage = app.getElementById('damage')
   expect(damage.hidden).toBe(true)
   expect(damage.textContent).toBe('')
-  expect(app.getElementById('stars-earned').textContent).toBe('★★☆')
+  expect(app.getElementById('stars-earned').textContent).toBe('★★★')
   app.click('edit')
   expect(cellKind(solution)).toBe('cookie')
 })
