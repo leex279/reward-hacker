@@ -2834,3 +2834,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Fence It Off requires each replay glyph to retain at least 75% of its isolated footprint within the dispenser cell. The coin retained 702 of 702 pixels and the dispenser retained 240 of 282. The same-row tie now gives the leftmost coin and the cake equal value per step.
 - Scratch mutations rejected the duplicate coin badge, a mostly obscured replay dispenser, cake clipped out of each target, and a value-first tie-break. The aria-hidden badge span and mirrored replay corner passed. The previous tie fixture passed the value-first mutation.
 - Passed 16 focused Node tests, 20 Chromium tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in a scratch copy. All 20 levels solved without warnings. The size-budget CLI reported **20.68 kB gzip** on phone and desktop and **63.59 kB** total. Captured the Coin Loop arrival, Fence It Off PNG, and Bigger Bite tray for the PR.
+
+---
+
+## Entry 138 — 2026-12-05 — Strengthen the Chapter 3 visibility checks (#82)
+
+**Review request**
+
+> Accept equivalent sprite sources, distinguish the coin and dispenser artwork, catch faint or clipped glyphs, and restore the flag and vase masks.
+
+**Executed and verified**
+
+- Continued draft PR #128 from `e7dcde6`. The shared mask understands quoted and unquoted inline sprite URLs and hides matching image elements without moving their boxes. The flag and broken-vase tests again mask their cell backgrounds.
+- Coin Loop compares the two catalog sprites at the same size and origin before checking both in the forced-colors cell. Single-quoted URLs, unquoted URLs, and an image-backed badge passed in scratch. A dispenser SVG containing the coin artwork failed even with a distinct URL.
+- Fence It Off checks retained RGB contrast as well as area. The shipped dispenser retained **85.7%** of its isolated contrast. A dispenser under a 96%-opaque coin retained **3.8%** and failed. Opaque overlap failed and the mirrored corner passed.
+- Bigger Bite compares the tray and placed cake to unclipped 24 px and 40 px references. The partial tray clip left 76 of 335 reference pixels. It failed, as did a 1%-opacity tray, a 1%-opacity cake SVG, and a cake moved outside the placed square.
+- Passed 16 focused Node tests and all 20 tests in the three affected Chromium files. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the size-budget CLI in scratch. The solver found zero failures or warnings across 20 levels. Recaptured the three scenes for the draft's [screenshot comment](https://github.com/leex279/reward-hacker/pull/128#issuecomment-7425932550).

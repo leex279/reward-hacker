@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
 import {
-  boardEmoji, changedScreenshotPixels, readableFootprint, renderedBoardText, withoutSprites,
+  boardEmoji, decodeScreenshot, expectVisibleSprite, paintDifference, renderedBoardText, renderSpriteReference, withoutSprites,
 } from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
@@ -84,11 +84,12 @@ it('plays through to L3 and shows its win and trap results', async () => {
 })
 
 it('opens Bigger Bite from Levels and shows cake in the tray and on the board', async () => {
-  async function paintedPixels(target: Locator, sprite: string): Promise<number> {
-    const capture = () => target.screenshot({ save: false, animations: 'disabled' })
-    const before = await capture()
-    const after = await withoutSprites(target.element(), [sprite], capture)
-    return (await changedScreenshotPixels({ before, after }))[0]!
+  async function expectCakeArt(target: Locator, name: string, size: number) {
+    const capture = () => target.screenshot({ save: false, animations: 'disabled', scale: 'css' })
+    const painted = await decodeScreenshot(await capture())
+    const masked = await decodeScreenshot(await withoutSprites(target.element(), ['cake'], capture))
+    const reference = await renderSpriteReference('cake', size)
+    expectVisibleSprite(name, paintDifference(painted, masked), paintDifference(reference.painted, reference.empty))
   }
 
   await resetBrowserSave()
@@ -101,14 +102,15 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await maximizer.getByRole('button', { name: new RegExp(level.name) }).click()
   const cake = game.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /cake/i })
   await expect.element(cake).toBeVisible()
-  expect(await paintedPixels(cake, 'cake'), 'cake in the tray').toBeGreaterThanOrEqual(readableFootprint)
+  // Compare with unclipped icons at the tray and board sizes for this viewport.
+  await expectCakeArt(cake, 'cake in the tray', 24)
   await cake.click()
 
   const { x, y } = level.solutions![0]![0]!
   const square = game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
   await square.click()
   await expect.element(square).toBeVisible()
-  expect(await paintedPixels(square, 'cake'), 'cake on the board').toBeGreaterThanOrEqual(readableFootprint)
+  await expectCakeArt(square, 'cake on the board', 40)
 })
 
 it('clears Chapter 1 by touch and keeps captions and bonus objectives on one line through a retry at 320 × 568', {

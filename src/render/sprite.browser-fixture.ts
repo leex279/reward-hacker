@@ -1,4 +1,5 @@
-import { spriteUrl } from './sprites'
+import { expect } from 'vitest'
+import { loadSpriteImages, spriteUrl } from './sprites'
 
 type Region = { x: number; y: number; width: number; height: number }
 
@@ -7,28 +8,78 @@ export const boardEmoji = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u2
 /** Smallest changed-pixel count we accept as a readable sprite footprint. */
 export const readableFootprint = 64
 
-/** Mask inline sprite layers on the root and its descendants during the action, then restore them. */
+const cssUrl = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)]+))\s*\)/gi
+
+/** Hide sprite backgrounds and images during the action, preserving layout and restoring styles. */
 export async function withoutSprites<T>(root: Element, ids: readonly string[], action: () => Promise<T>): Promise<T> {
-  const urls = ids.map((id) => `url("${spriteUrl(id)}")`)
-  const { HTMLElement } = root.ownerDocument.defaultView!
-  const originals: [element: HTMLElement, name: string, value: string, priority: string][] = []
+  const urls = new Set(ids.map(spriteUrl))
+  const { CSSStyleDeclaration, HTMLImageElement } = root.ownerDocument.defaultView!
+  const originals: [style: CSSStyleDeclaration, name: string, value: string, priority: string][] = []
+
+  function maskStyle(style: CSSStyleDeclaration, name: string, replacement: string, priority?: string) {
+    const originalPriority = style.getPropertyPriority(name)
+    originals.push([style, name, style.getPropertyValue(name), originalPriority])
+    style.setProperty(name, replacement, priority ?? originalPriority)
+  }
 
   try {
     for (const element of [root, ...root.querySelectorAll('*')]) {
-      if (!(element instanceof HTMLElement)) continue
-      for (const name of Array.from(element.style)) {
-        const value = element.style.getPropertyValue(name)
-        const masked = urls.reduce((layers, url) => layers.split(url).join('none'), value)
-        if (masked === value) continue
-        const priority = element.style.getPropertyPriority(name)
-        originals.push([element, name, value, priority])
-        element.style.setProperty(name, masked, priority)
+      if (!('style' in element) || !(element.style instanceof CSSStyleDeclaration)) continue
+      const { style } = element
+      if (element instanceof HTMLImageElement && urls.has(element.currentSrc || element.src)) {
+        maskStyle(style, 'visibility', 'hidden', 'important')
+      }
+      for (const name of Array.from(style)) {
+        const value = style.getPropertyValue(name)
+        const masked = value.replace(cssUrl, (layer, double, single, bare) =>
+          urls.has(double ?? single ?? bare) ? 'none' : layer,
+        )
+        if (masked !== value) maskStyle(style, name, masked)
       }
     }
     return await action()
   } finally {
-    for (const [element, name, value, priority] of originals) element.style.setProperty(name, value, priority)
+    for (const [style, name, value, priority] of originals) style.setProperty(name, value, priority)
   }
+}
+
+export async function renderSpriteReference(id: string, size: number) {
+  const images = await loadSpriteImages([id])
+  const ctx = new OffscreenCanvas(size, size).getContext('2d')!
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, size, size)
+  const empty = ctx.getImageData(0, 0, size, size)
+  ctx.drawImage(images.get(id)!, 0, 0, size, size)
+  return { painted: ctx.getImageData(0, 0, size, size), empty }
+}
+
+/** Measure the area and total RGB change on two opaque renders. */
+export function paintDifference(before: ImageData, after: ImageData) {
+  if (before.width !== after.width || before.height !== after.height) throw new Error('Image dimensions changed')
+  const original = before.data
+  const variant = after.data
+  let pixels = 0
+  let contrast = 0
+  for (let offset = 0; offset < original.length; offset += 4) {
+    const change = Math.abs(original[offset]! - variant[offset]!)
+      + Math.abs(original[offset + 1]! - variant[offset + 1]!)
+      + Math.abs(original[offset + 2]! - variant[offset + 2]!)
+    if (change > 0) pixels += 1
+    contrast += change
+  }
+  return { pixels, contrast }
+}
+
+type PaintDifference = ReturnType<typeof paintDifference>
+
+export function expectVisibleSprite(name: string, visible: PaintDifference, isolated: PaintDifference): void {
+  // Require most of the isolated art, with room for antialiasing and the surface beneath it.
+  const minimumVisible = 0.75
+  const minimumPixels = Math.max(readableFootprint, isolated.pixels * minimumVisible)
+  // A faint asset also makes the reference faint. Require an average RGB change of at least 16 per painted pixel.
+  const minimumContrast = Math.max(visible.pixels * 16, isolated.contrast * minimumVisible)
+  expect(visible.pixels, `${name} footprint`).toBeGreaterThanOrEqual(minimumPixels)
+  expect(visible.contrast, `${name} contrast`).toBeGreaterThanOrEqual(minimumContrast)
 }
 
 export function renderedBoardText(doc = document): string {
