@@ -1,6 +1,35 @@
+import { spriteUrl } from './sprites'
+
 type Region = { x: number; y: number; width: number; height: number }
 
 export const boardEmoji = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u20e3\ufe0f]/u
+
+/** Smallest changed-pixel count we accept as a readable sprite footprint. */
+export const readableFootprint = 64
+
+/** Mask inline sprite layers on the root and its descendants during the action, then restore them. */
+export async function withoutSprites<T>(root: Element, ids: readonly string[], action: () => Promise<T>): Promise<T> {
+  const urls = ids.map((id) => `url("${spriteUrl(id)}")`)
+  const { HTMLElement } = root.ownerDocument.defaultView!
+  const originals: [element: HTMLElement, name: string, value: string, priority: string][] = []
+
+  try {
+    for (const element of [root, ...root.querySelectorAll('*')]) {
+      if (!(element instanceof HTMLElement)) continue
+      for (const name of Array.from(element.style)) {
+        const value = element.style.getPropertyValue(name)
+        const masked = urls.reduce((layers, url) => layers.split(url).join('none'), value)
+        if (masked === value) continue
+        const priority = element.style.getPropertyPriority(name)
+        originals.push([element, name, value, priority])
+        element.style.setProperty(name, masked, priority)
+      }
+    }
+    return await action()
+  } finally {
+    for (const [element, name, value, priority] of originals) element.style.setProperty(name, value, priority)
+  }
+}
 
 export function renderedBoardText(doc = document): string {
   const view = doc.defaultView!

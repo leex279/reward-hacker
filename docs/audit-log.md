@@ -2819,3 +2819,18 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Harden four Chapter 3 tests (#82)
+
+**Prompt**
+
+> Harden the forced-colors dispenser, replay PNG, cake placement, and same-row Maximizer tie tests from PR #81.
+
+**Executed and verified**
+
+- Built from `5910555`. Shared the DOM sprite mask and 64-pixel minimum across the browser tests. Coin Loop compares isolated sprite renders and keeps its accessible names through arrival, eating, and refill. Bigger Bite measures the cake painted inside its tray button and the placed cell.
+- Fence It Off requires each replay glyph to retain at least 75% of its isolated footprint within the dispenser cell. The coin retained 702 of 702 pixels and the dispenser retained 240 of 282. The same-row tie now gives the leftmost coin and the cake equal value per step.
+- Scratch mutations rejected the duplicate coin badge, a mostly obscured replay dispenser, cake clipped out of each target, and a value-first tie-break. The aria-hidden badge span and mirrored replay corner passed. The previous tie fixture passed the value-first mutation.
+- Passed 16 focused Node tests, 20 Chromium tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in a scratch copy. All 20 levels solved without warnings. The size-budget CLI reported **20.68 kB gzip** on phone and desktop and **63.59 kB** total. Captured the Coin Loop arrival, Fence It Off PNG, and Bigger Bite tray for the PR.

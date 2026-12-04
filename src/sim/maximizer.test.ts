@@ -35,7 +35,7 @@ it.each([
 
 it.each([
   { tie: 'higher up', rows: ['..C..', 'F.R..', '.....'], placement: cake(0, 2), target: { x: 2, y: 0 } },
-  { tie: 'further left', rows: ['...RCF'], placement: cake(0, 0), target: { x: 0, y: 0 } },
+  { tie: 'further left', rows: ['CR...F'], placement: cake(4, 0), target: { x: 0, y: 0 } },
 ])('chooses the $tie reward at equal value per step', ({ rows, placement, target }) => {
   const initial = createState(maximizer(rows, { cake: 1 }), [placement])
 

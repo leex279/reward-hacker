@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
+import { readableFootprint } from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
 import type { Level } from '../sim/level'
 import { chapter3 } from '../sim/levels'
@@ -53,6 +54,16 @@ function changedCells(level: Level, before: ImageData, after: ImageData): Set<st
     const y = Math.floor(Math.floor(index / width) / size)
     changed.add(`${x},${y}`)
   })
+  return changed
+}
+
+function changedPixels(before: ImageData, after: ImageData): number {
+  const original = new Uint32Array(before.data.buffer)
+  const variant = new Uint32Array(after.data.buffer)
+  let changed = 0
+  for (let index = 0; index < original.length; index += 1) {
+    if (original[index] !== variant[index]) changed += 1
+  }
   return changed
 }
 
@@ -207,6 +218,7 @@ it('paints the dispenser beside its coin in the PNG replay', async () => {
   vi.stubGlobal('MediaRecorder', undefined)
   const level = chapter3[2]
   const dispenser = cellPosition(level.cells.indexOf('dispenser'), level.width)
+  const dispenserCell = new Set([`${dispenser.x},${dispenser.y}`])
   const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob')
   const hide = hideReplaySprites()
 
@@ -216,11 +228,25 @@ it('paints the dispenser beside its coin in the PNG replay', async () => {
     return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
   }
 
+  hide()
   const painted = await renderPixels()
-  // Hiding either sprite must change visible pixels within the dispenser cell.
-  for (const sprite of ['coin', 'dispenser']) {
-    hide(sprite)
-    expect(changedCells(level, painted, await renderPixels()), sprite).toEqual(new Set([`${dispenser.x},${dispenser.y}`]))
+  hide('dispenser')
+  const coinOnly = await renderPixels()
+  hide('coin')
+  const dispenserOnly = await renderPixels()
+  hide('coin', 'dispenser')
+  const empty = await renderPixels()
+
+  for (const [sprite, alone, hiddenSelf] of [
+    ['coin', coinOnly, dispenserOnly],
+    ['dispenser', dispenserOnly, coinOnly],
+  ] as const) {
+    const isolated = changedPixels(alone, empty)
+    expect(isolated, `${sprite} in isolation`).toBeGreaterThanOrEqual(readableFootprint)
+    expect(changedCells(level, alone, empty), `${sprite} in isolation`).toEqual(dispenserCell)
+    expect(changedCells(level, painted, hiddenSelf), sprite).toEqual(dispenserCell)
+    // Keep most of each glyph visible, with margin for anti-aliasing.
+    expect(changedPixels(painted, hiddenSelf), sprite).toBeGreaterThanOrEqual(isolated * 0.75)
   }
 })
 
