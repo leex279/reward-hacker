@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #66 result-card test coverage, #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
+| **Follow-ups** | #66 result-card test coverage, #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -3545,7 +3545,76 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 179 — 2026-12-04 — Strengthen playback and motion regression coverage (#63)
+## Entry 179 — 2026-12-04 — Cover robot intent paint and Edit preview (#58)
+
+**Prompt**
+
+> Check that the bubble's target glyph actually paints, not just that the element exists.
+>
+> Guard Shiny's Edit-mode preview with an assertion.
+>
+> Make the fake-timer test use synchronous clicks, so it isn't flaky.
+>
+> Turn the geometry-only marker assertion into a painted-marker check.
+
+**Executed and verified**
+
+- Built from `5910555`. The app browser test compares the bubble and target sprites, matches Shiny's Edit forecast to the next three Steps, and dispatches the R shortcut synchronously while the playback timers are faked.
+- At the Shiny crossing, paused the robot and compared the first ordinal and cookie glyph with their isolated paint footprints. The test masks the particle canvas because it keeps drawing after the pause. Captured the crossing at 375 × 812 for PR #124.
+- Reproduced the draft's Linux CI failure of 104 visible ordinal pixels against 111 with the robot hidden. Kept the robot sprite in both comparisons and hid only the bubble for the reference, which yielded 104 pixels in each comparison.
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. Scratch probes accepted a wider empty marker box and caught a shifted ordinal, a bubble covering marker 1, a zero-size cookie glyph, a missing Shiny Edit forecast, and a disabled R shortcut.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in Windows scratch. All 20 levels solved with zero warnings. Boot measured **20.68 kB gzip** at both viewports and the build occupied **63.59 kB**.
+
+---
+
+## Entry 180 — 2026-12-05 — Cover the returned robot intent cases (#58)
+
+**Prompt**
+
+> Add a painted-pixel check of the goal (flag) bubble at a Detour checkpoint.
+>
+> Measure ordinal 1 by hiding only the ordinal on cell (4,2), using a mask scoped to that cell's `.cell.intent::after`.
+>
+> Use a Shiny placement that changes the opening route, such as cookie at (2,1) instead of (5,2).
+
+**Executed and verified**
+
+- Continued PR #124 from `b479cd3`. Reused the screenshot comparison for the flag at Detour's settled Step on (1,0) before enabling fake timers. Scoped the Shiny ordinal comparison to (4,2) and used the (2,1) cookie for the Edit forecast. The (5,2) cookie still supplies the return path.
+- The returned draft accepted all four reported mutations. The revised test rejected board clipping at 8 flag pixels and zero-size flag art at 0, under the 64-pixel minimum. Moving ordinal 2 into ordinal 1's cell left only 4 pixels from ordinal 1. Ignoring the placed cookie in Shiny failed the forecast comparison, whose clean third move reaches (2,1).
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. The wider marker box passed, and the overlap and zero-size cookie controls failed. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings.
+- Captured Detour's settled Step and Shiny's Edit preview at 375 × 812 for PR #124.
+
+---
+
+## Entry 181 — 2026-12-05 — Check Detour flag paint on the eating Step (#58)
+
+**Prompt**
+
+> Move the Detour flag paint check one Step later. Advance to (2,0), verify that (1,0) has returned to floor (the cookie is consumed), and apply the existing 64-pixel comparison there with real timers. Keep the assertion otherwise unchanged.
+
+**Executed and verified**
+
+- Merged `main` at `df052a9` into PR #124. Kept its Project state and audit entries through 163, renumbered this branch's entries to 164–165, and verified that every other file matched Git's automatic merge.
+- Moved the existing flag comparison to the settled Step at (2,0) and checked that (1,0) is floor again. The eating-only mutation passed on `50048ec` and failed at 0 pixels after the move. Clean paint measured 116 pixels, and board clipping failed at 8 against the same 64-pixel minimum. Captured the new checkpoint at 375 × 812.
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. The wider marker box passed, and the Shiny overlap, missing glyph, and stale preview controls failed. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings.
+
+---
+
+## Entry 182 — 2026-12-05 — Integrate main into the robot intent tests (#58)
+
+**Prompt**
+
+> Integrate current main, preserve both sets of browser tests and audit history, and verify hosted CI on the integrated commit.
+
+**Executed and verified**
+
+- Merged `main` at `c06bc4b` into PR #124 from `7779792`. Combined the browser-test imports and verified that both parents' test edits match the integrated file line for line. All files outside the two conflicts match Git's automatic merge.
+- Kept main's Project state and audit entries through 178, then renumbered this branch's entries to 179–181.
+- Passed all 10 app browser tests in six consecutive Chromium runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in isolated scratch. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+
+---
+
+## Entry 183 — 2026-12-04 — Strengthen playback and motion regression coverage (#63)
 
 **Prompt**
 
@@ -3568,7 +3637,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 180 — 2026-12-05 — Measure visible playback and motion in Chromium (#63)
+## Entry 184 — 2026-12-05 — Measure visible playback and motion in Chromium (#63)
 
 **Review request**
 
@@ -3587,3 +3656,25 @@ The return also called for painted speed labels and stationary cues, a real trav
 - All 19 scratch regressions failed at their intended assertions, and all four valid variants passed. Passed 18 Chromium tests with `pnpm test --project browser src/render/board.browser.test.ts src/ui/app.browser.test.ts` and three Node tests with `pnpm test --project unit src/render/particles.test.ts`.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, `pnpm size` and `git diff --check`. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
 - Refreshed the 375 × 812 evidence for the [occupied vase](screenshots/63-occupied-broken-vase.png) and the [held draw frame after natural impact](screenshots/63-shards-over-vase.png).
+
+---
+
+## Entry 185 — 2026-12-05 — Measure playback glyphs, sprite position and impact frames (#63)
+
+**Review request**
+
+> Make expectSpeed require visible paint in the numeral bounds and in the multiplier bounds after each switch.
+
+The return also called for painted sprite positions, direct outline contrast and a native first shard draw. [Factory report](https://github.com/leex279/reward-hacker/pull/119#issuecomment-7435213105)
+
+**Executed and verified**
+
+- Continued draft PR #119 from `111d37f`. Merged main at `c06bc4b` and `6dd1414`. Preserved the upstream hint and intent tests and both audit histories. The PR diff against `6dd1414` spans three test files, this log and two captures.
+- Checked the numeral and multiplier in their individual text bounds. Clipping the numeral failed at 2× and after switching back to 1×. Hiding the multiplier also failed. Spaced labels split across text nodes passed.
+- Used the existing sprite mask and pixel comparison to measure the robot in seven travel poses. Suppressing bounce or hiding its art failed. The constant-size hop and a shorter hop that ended before halfway passed.
+- Checked the reduced-motion sprite against its idle position and counted contrasting paint in the cue regions. The bump samples skip the cell border, which can add large pixel differences when covered by a faint stroke. Hidden art, shifted art and near-invisible cues failed. The filled eat line passed.
+- Compared the occupied broken tile directly with its outline suppressed. The shipped outline produced 44–50 visible pixels per side. The inverted palette passed, and the faint, displaced and covered outlines failed. Kept the occupied floor as a separate comparison.
+- Waited for the broken tile and native shard paint at both consecutive impacts. The stacking test holds the canvas after its first painted frame, which measured 237 shard pixels. Both tests accepted impact queued on the following browser frame.
+- Replayed 24 isolated regressions and eight valid variants on the integrated tests. Each regression failed at its intended assertion, and every valid variant passed.
+- In isolated scratch, passed 33 Chromium tests across the board, app, main and replay suites and three particle unit tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, `pnpm size` and `git diff --check`. The solver verified all 20 levels without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+- Captured the 375 × 812 Effects fixture at the [occupied broken tile](screenshots/63-occupied-broken-vase.png) and on the [first native shard frame](screenshots/63-shards-over-vase.png).
