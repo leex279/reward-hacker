@@ -3497,3 +3497,48 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Merged `main` at `e19a751` into PR #117 from `bc0a56f`. Kept main's entries through 171, renumbered the three hint ladder entries to 172–174, and reconciled the Project state table.
 - Retained main's playback deadlines and Stop observation, using the existing touch-coordinate helper. The hint browser cases match the reviewed head, and the five production files match its build byte for byte.
 - Passed 291 focused Node tests and all 10 app Chromium tests in isolated scratch. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on phone and desktop and the build occupied **71.95 kB**.
+
+---
+
+## Entry 176 — 2026-12-04 — Cover switching back to Classic (#75)
+
+**Prompt**
+
+> Add a test (about 20 lines, `src/ui/app.test.ts`) that unlocks a skin, selects it, selects Classic again, and checks that Classic is applied and saved.
+
+**Executed and verified**
+
+- Added one app test that selects Alien at 15 stars, switches back to Classic, and checks the picker and robot sprite after a reload.
+- Ran `pnpm install --frozen-lockfile` in a scratch copy. `pnpm exec vitest run --project unit src/ui/app.test.ts` passed all 26 app tests. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver verified all 20 levels with zero failures or warnings.
+- The new test caught a skipped Classic save, an active skin that never chose Classic, a Classic choice lost on reload, and a board that drew Alien. The app tests passed again after reverting the scratch edits.
+- Scored each level's declared solutions with `scoreRun`. They earn 20 stars in Chapter 1, 36 through Chapter 2, and 48 overall. Alien is earnable after Double Bend at 15 stars and Ghost after Up First at 30.
+
+---
+
+## Entry 177 — 2026-12-05 — Cover the reopened board when switching back to Classic (#75)
+
+**Review request**
+
+> Open a level with Alien, and verify the robot has the Alien sprite. Return to Levels, choose Classic, and reopen the same level. Assert the Classic sprite on that board. Keep the reload assertion for persistence.
+
+**Executed and verified**
+
+- Continued draft PR #123 from `ca91c23` and merged `main` at `9781bf1`, preserving both audit histories.
+- The app test opens Hello World with Alien, returns to Levels, and reopens it with Classic. It reads the named buttons and the robot icon's `--sprite` value before checking the saved selection after reload.
+- The previous test passed when reopening with Classic reused the Alien board. The revised test failed at the Classic sprite assertion and still caught four regressions in selection, saving, and reload rendering. It passed with a hidden picker child and an unrelated late style write.
+- `pnpm exec vitest run --project unit src/ui/app.test.ts` passed all 29 app tests in scratch. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver verified all 20 levels without warnings.
+- Scored the declared solutions after the six bonus objectives landed. They earn 24 stars in Chapter 1, 42 through Chapter 2, and 54 overall. Alien unlocks after Tie Break and Ghost after Long Way Round.
+
+---
+
+## Entry 178 — 2026-12-05 — Integrate main into the Classic skin test (#75)
+
+**Review request**
+
+> Merge current main, resolve the audit-log conflict while preserving both histories, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `951cdc2` into PR #123 from `fad08cc`. Preserved main's audit history through entry 175 and renumbered this PR's earlier entries to 176–177.
+- Compared the test and import with the approved patch. They match exactly, and every file outside the audit log matches Git's automatic merge.
+- Passed all 29 app tests with `pnpm exec vitest run --project unit src/ui/app.test.ts` in isolated scratch. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver verified all 20 levels without warnings, and the declared solutions still earn 24 stars in Chapter 1, 42 through Chapter 2, and 54 overall.

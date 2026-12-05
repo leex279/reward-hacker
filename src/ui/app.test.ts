@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import copy from '../../config/copy.json'
+import { spriteUrl } from '../render/sprites'
 import { skins } from '../save/skins'
 import { parseLevel } from '../sim/level'
 import { chapter1 } from '../sim/levels'
@@ -872,6 +873,39 @@ it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 sta
   await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
   expect(alien.disabled).toBe(false)
   expect(alien.attributes.get('aria-label')).toBe('Alien')
+})
+
+it('switches back to Classic after another skin and keeps it after a reload', async () => {
+  seedSkinSave([3, 3, 3, 3, 3])
+  const app = await mount()
+  const button = (document: TestDocument, name: string) =>
+    document.getElementById('skins').children.find((entry) => entry.attributes.get('aria-label') === name)!
+  const pressed = (document: TestDocument) =>
+    ['Classic', 'Alien'].map((name) => button(document, name).attributes.get('aria-pressed'))
+  const robotSprite = (document: TestDocument) => {
+    const icon = document.robot.children.find((child) => child.closest('.robot-icon'))!
+    return icon.style.setProperty.mock.calls.filter(([name]) => name === '--sprite').at(-1)?.[1]
+  }
+  const classicSprite = spriteUrl('robot-classic')
+  const alienSprite = spriteUrl('robot-alien')
+
+  app.spaceOn(button(app, 'Alien'))
+  await vi.waitFor(() => expect(pressed(app)).toEqual(['false', 'true']))
+  app.spaceOn(levelEntries(app)[0]!)
+  expect(robotSprite(app)).toContain(alienSprite)
+
+  await openLevels(app, 'edit-levels')
+  app.spaceOn(button(app, 'Classic'))
+  await vi.waitFor(() => expect(pressed(app)).toEqual(['true', 'false']))
+  app.spaceOn(levelEntries(app)[0]!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  expect(robotSprite(app)).toContain(classicSprite)
+
+  const reloaded = await mount()
+  expect(pressed(reloaded)).toEqual(['true', 'false'])
+  const reloadedSprite = robotSprite(reloaded)
+  expect(reloadedSprite).toContain(classicSprite)
+  expect(reloadedSprite).not.toContain(alienSprite)
 })
 
 it.each([
