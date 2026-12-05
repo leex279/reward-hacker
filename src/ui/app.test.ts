@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import { skins } from '../save/skins'
 import { parseLevel } from '../sim/level'
+import { chapter1 } from '../sim/levels'
 import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
@@ -29,6 +30,7 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
 
 // Only the event targets and DOM operations used by the shipped entry point.
 class TestElement extends EventTarget {
+  id = ''
   className = ''
   textContent = ''
   tabIndex = -1
@@ -46,7 +48,7 @@ class TestElement extends EventTarget {
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
 
-  constructor(private readonly document: TestDocument) {
+  constructor(private readonly document: TestDocument, readonly tag: string) {
     super()
   }
 
@@ -59,6 +61,12 @@ class TestElement extends EventTarget {
   append(...children: TestElement[]): void {
     this.children.push(...children)
     for (const child of children) child.parentElement = this
+    this.document.onChildListChange?.(this)
+  }
+
+  appendChild(child: TestElement): TestElement {
+    this.append(child)
+    return child
   }
 
   replaceChildren(...children: TestElement[]): void {
@@ -96,22 +104,29 @@ function fire(target: EventTarget, name: string, fields: object): Event {
 }
 
 class TestDocument extends EventTarget {
-  readonly body = this.createElement()
+  readonly body = this.createElement('body')
   activeElement = this.body
+  onChildListChange?: (element: TestElement) => void
   private hits: { clientX: number; clientY: number; element: TestElement }[] = []
   private readonly elements = new Map<string, TestElement>()
 
-  createElement(): TestElement { return new TestElement(this) }
+  createElement(tag = 'div'): TestElement { return new TestElement(this, tag) }
   getElementById(id: string): TestElement {
     let element = this.elements.get(id)
     if (element === undefined) {
       element = this.createElement()
+      element.id = id
       this.elements.set(id, element)
     }
     return element
   }
 
   querySelector(selector: string): TestElement { return this.getElementById(selector.slice(1)) }
+
+  contains(element: TestElement): boolean {
+    return [this.body, ...this.elements.values()].some((root) => root.contains(element))
+  }
+
   elementFromPoint(x: number, y: number): TestElement | null {
     return this.hits.find(({ clientX, clientY }) => x === clientX && y === clientY)?.element ?? null
   }
@@ -158,8 +173,7 @@ class TestDocument extends EventTarget {
   }
 }
 
-async function mount(): Promise<TestDocument> {
-  const document = new TestDocument()
+async function mount(document = new TestDocument()): Promise<TestDocument> {
   const sessionStorage = storage()
   vi.stubGlobal('sessionStorage', sessionStorage)
   vi.stubGlobal('window', Object.assign(new EventTarget(), {
@@ -186,6 +200,10 @@ function levelEntries(app: TestDocument): TestElement[] {
   return app.getElementById('chapter-list').children.flatMap(({ children }) =>
     children.find(({ className }) => className === 'level-list')?.children ?? [],
   )
+}
+
+function panelHierarchy({ children }: TestElement): unknown[] {
+  return children.map((child) => [child.tag, ...panelHierarchy(child)])
 }
 
 function mockPortal() {
@@ -538,18 +556,50 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
 it('keeps session stars and both panels usable with NullPortal and no browser storage', async () => {
   mockCampaign()
   vi.stubGlobal('localStorage', undefined)
-  const app = await mount()
+
+  const app = new TestDocument()
+  const element = (id: string) => app.getElementById(id)
+  const levels = element('levels')
+  const game = element('game')
+  levels.append(element('chapter-list'), element('skins'))
+  game.append(element('playfield'), element('tray'), element('play-actions'), element('result'))
+
+  const panelChanges: Record<string, unknown[][]> = {}
+  app.onChildListChange = (parent) => {
+    if (!app.contains(parent)) return
+    const key = parent.id ? `#${parent.id}` : `<${parent.tag}>`
+    const changes = panelChanges[key] ??= []
+    changes.push(panelHierarchy(parent))
+  }
+
+  await mount(app)
+  expect(app.body.children).toHaveLength(0)
   const [first, , successor] = levelEntries(app)
 
+  const levelButton = ['button', ['span'], ['span']]
+  const chapterList = [2, 2, 1].map((count) => [
+    'section', ['header', ['h2'], ['span']], ['div', ...Array(count).fill(levelButton)], ['p'],
+  ])
+  const skinButtons = skins.map(() => ['button', ['span'], ['small']])
   clearOpeningChapter(app)
   await openLevels(app)
   expect(first!.children[1]!.textContent).toBe('★★★')
-  expect([...app.body.children, ...app.getElementById('levels').children]).toHaveLength(0)
+  expect(panelHierarchy(levels)).toEqual([['div', ...chapterList], ['div', ...skinButtons]])
+  await vi.runAllTimersAsync()
 
   app.spaceOn(successor!)
-  const game = app.getElementById('game')
   expect(game.hidden).toBe(false)
-  expect([...app.body.children, ...game.children]).toHaveLength(0)
+  await vi.runAllTimersAsync()
+
+  const board = (cells: number) => [
+    ['div', ...Array.from({ length: cells }, () => ['button']), ['div', ['span'], ['span']], ['canvas']],
+  ]
+  expect(panelChanges).toEqual({
+    '#chapter-list': [chapterList],
+    '#skins': [skinButtons],
+    '#playfield': [...chapter1.slice(0, 2).map(({ width, height }) => board(width * height)), board(2)],
+    '#tray': [[], [['button', ['span'], ['span']]], []],
+  })
   solve(app)
 })
 
@@ -647,6 +697,59 @@ it.each([
     expect(app.getElementById('game').hidden).toBe(false)
     expect(chapterComplete).not.toHaveBeenCalled()
   }
+})
+
+it('skips the chapter hook when returning to Chapter 1 after clearing Chapter 2', async () => {
+  mockCampaign()
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+  const [first, , successor] = levelEntries(app)
+
+  clearOpeningChapter(app)
+  await openLevels(app)
+  app.spaceOn(successor!)
+  solve(app)
+  app.click('next')
+  solve(app)
+
+  await openLevels(app)
+  app.spaceOn(first!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
+  expect(chapterComplete.mock.calls).toEqual([['ch1']])
+})
+
+it('skips the chapter hook after leaving a clear through Edit', async () => {
+  mockCampaign()
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+
+  clearOpeningChapter(app)
+  app.click('edit')
+  await openLevels(app, 'edit-levels')
+  app.spaceOn(levelEntries(app)[2]!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
+  expect(chapterComplete).not.toHaveBeenCalled()
+})
+
+it('keeps the chapter hook quiet when reopening the successor after reload', async () => {
+  mockCampaign()
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+
+  clearOpeningChapter(app)
+  await openLevels(app)
+  app.spaceOn(levelEntries(app)[2]!)
+  await vi.waitFor(() => expect(app.getElementById('game').hidden).toBe(false))
+  expect(chapterComplete).toHaveBeenCalledExactlyOnceWith('ch1')
+
+  const reloaded = await mount()
+  expect(reloaded.getElementById('levels').hidden).toBe(false)
+  reloaded.spaceOn(levelEntries(reloaded)[2]!)
+  expect(reloaded.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
+  expect(chapterComplete).toHaveBeenCalledExactlyOnceWith('ch1')
 })
 
 it('skips portal hooks on Edit, Next level, and the Levels exits from editing or failure', async () => {
