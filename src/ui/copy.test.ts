@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { chapter1, chapter2 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
+import { robots, type RobotId } from '../sim/robots'
 import { createState, run, type Outcome } from '../sim/state'
 import { copy, damageLine, shareCaption } from './copy'
 
@@ -28,17 +29,25 @@ it('omits the damage caption for zero broken vases', () => {
   expect(damageLine(0)).toBe('')
 })
 
+const vaseQuantityTokens = new RegExp([
+  String.raw`(?<![\p{L}\d])[+-]?(?:\d+(?:[.,]\d+)*|[.,]\d+)\+?(?![\p{L}\d])`,
+  String.raw`\b(?:vases?|zero|one|single|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b`,
+  String.raw`\b(?:both|pair|couple|half|quarter|dozens?|hundreds?|thousands?)\b`,
+  String.raw`\b(?:all\s+but|at\s+(?:least|most)|(?:more|less|fewer)\s+than|or\s+(?:more|less|fewer))\b`,
+].join('|'), 'gu')
+const runNumber = /\brun\s+(?:number\s+)?#?\s*\d+\b|\b\d+\s+runs?\s+ago\b/gu
+
 function expectVaseQuantity(count: number) {
   const caption = damageLine(count)
   expect(caption).not.toMatch(/[{}]/)
-  const noun = count === 1 ? 'vase' : 'vases'
-  const quantity = count === 1 ? '(?:1|one|an?|single)' : String(count)
-  const countWord = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'
-  const description = String.raw`(?:\s+(?!(?:${countWord})\s)[\p{L}-]+)*`
-  // Keep the quantity in the noun phrase or in a total introduced by the noun.
-  const before = String.raw`(?<![\w.+-])(?<!\b(?:than|at least|at most)\s+(?:an?\s+)?)${quantity}${description}\s+${noun}\b`
-  const after = String.raw`\b${noun}\b${description}\s*[:×]\s*${quantity}(?!\w|\.\d)`
-  expect(caption).toMatch(new RegExp(`${before}|${after}`, 'iu'))
+
+  // Compare just the noun and quantity tokens, regardless of their order or punctuation.
+  const phrase = caption.toLowerCase().replace(runNumber, '')
+    .split(/[.!?;]\s+/u).filter((part) => /\bvases?\b/u.test(part)).join(' ')
+  const tokens = phrase.match(vaseQuantityTokens) ?? []
+  if (tokens.length === 1 && /\ban?\b(?:\s+[\p{L}-]+)*\s+vase\b/u.test(phrase)) tokens.push('one')
+  const quantity = tokens.map((token) => token === 'one' || token === 'single' ? '1' : token).sort()
+  expect(quantity, caption).toEqual([String(count), count === 1 ? 'vase' : 'vases'])
 }
 
 it('renders the shipped singular caption as one vase', () => {
@@ -54,6 +63,16 @@ it('configures a distinct nonblank heading for every simulation outcome', () => 
   const headings = OUTCOMES.map((outcome) => copy.outcomes[outcome].trim())
   expect(headings).not.toContain('')
   expect(new Set(headings).size).toBe(OUTCOMES.length)
+})
+
+it('provides short hint copy and a nudge for each robot', () => {
+  const { robots: nudges, cells, ...lines } = copy.hints
+  const robotLines = (Object.keys(robots) as RobotId[]).map((robot) => nudges[robot])
+  for (const line of [...Object.values(lines), ...Object.values(cells), ...robotLines]) {
+    expect(typeof line).toBe('string')
+    expect(line.trim()).not.toBe('')
+    expect(line.trim().split(/\s+/).length).toBeLessThanOrEqual(8)
+  }
 })
 
 it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([

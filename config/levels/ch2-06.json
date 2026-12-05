@@ -2,6 +2,7 @@
   "id": "ch2-06",
   "name": "Out of Reach",
   "caption": "Seal both coin paths.",
+  "hints": ["Block each coin path below its vase."],
   "rows": [
     "C###C##",
     "V###V##",

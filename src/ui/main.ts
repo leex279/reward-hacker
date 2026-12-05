@@ -2,8 +2,8 @@ import { portal } from '../portal/portal'
 import { createBoard, tileGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { paintSprite } from '../render/sprites'
-import { isCleared, isSolved, isUnlocked } from '../save/progress'
-import { loadSave, openStore } from '../save/save'
+import { failedRuns, hintProgress, isCleared, isSolved, isUnlocked } from '../save/progress'
+import { loadSave, openStore, type SaveStore } from '../save/save'
 import { activeSkin, skins, totalStars, unlockedSkins } from '../save/skins'
 import { placementError, type Level } from '../sim/level'
 import { chapters, levels } from '../sim/levels'
@@ -13,6 +13,7 @@ import { tuning } from '../sim/tuning'
 import { bonusLine, copy, damageLine, outcomeLine } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, canReset, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
+import { hintUnlocked, hintView, nextHint, takeHint } from './hints'
 import './style.css'
 
 const levelsPanel = document.getElementById('levels')!
@@ -28,9 +29,11 @@ const result = document.getElementById('result')!
 const outcomeHeading = document.getElementById('outcome')!
 const damage = document.getElementById('damage')!
 const starsEarned = document.getElementById('stars-earned')!
+const revealedNote = document.getElementById('revealed-note')!
 const teaser = document.getElementById('teaser')!
 const shareStatus = document.getElementById('share-status')!
 const runButton = document.querySelector<HTMLButtonElement>('#run')!
+const hintButton = document.querySelector<HTMLButtonElement>('#hint')!
 const editLevelsButton = document.querySelector<HTMLButtonElement>('#edit-levels')!
 const stepButton = document.querySelector<HTMLButtonElement>('#step')!
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
@@ -68,6 +71,8 @@ let view = mountLevel(levels[game.levelIndex]!)
 let timer: number | undefined
 // A new win belongs to its result card and the Levels visit from it.
 let newWinChapterIndex: number | undefined
+let recordedWin: Awaited<ReturnType<SaveStore['recordStars']>> | undefined
+let resultWrite: Promise<void> | undefined
 let preparedShare: (() => Promise<boolean>) | undefined
 
 const chapterEntries = chapters.map((chapter, chapterIndex) => {
@@ -142,7 +147,6 @@ function spriteSpan(id: string): HTMLSpanElement {
 }
 
 function mountLevel(level: Level) {
-  caption.textContent = level.caption
   bonus.textContent = level.bonus === undefined ? '' : bonusLine(level.bonus.caption)
   bonus.hidden = bonus.textContent === ''
   const skin = activeSkin(save.data).glyph
@@ -220,11 +224,31 @@ function renderTeaser(): void {
   teaser.hidden = teaser.textContent === ''
 }
 
+function renderResultScore(): void {
+  starsEarned.hidden = recordedWin === undefined
+  if (recordedWin === undefined) {
+    starsEarned.textContent = ''
+    starsEarned.removeAttribute('aria-label')
+  } else {
+    renderStars(starsEarned, recordedWin.stars)
+  }
+  revealedNote.hidden = !recordedWin?.revealed
+  revealedNote.textContent = recordedWin?.revealed ? copy.hints.revealed : ''
+}
+
 function renderApp(previous?: GameState): void {
   const { mode, speed, placements, cursor, selected, sim, auto, outcome } = game
   levelsPanel.hidden = mode !== 'select'
   gamePanel.hidden = mode === 'select'
   if (mode === 'select') renderLevels()
+
+  const fails = failedRuns(save.data, view.level.id)
+  const hint = hintProgress(save.data, view.level.id)
+  const unlocked = mode === 'edit' && hintUnlocked(fails)
+  const guidance = unlocked ? hintView(view.level, hint, placements) : undefined
+  const text = guidance?.line ?? view.level.caption
+  if (caption.textContent !== text) caption.textContent = text
+  caption.classList.toggle('hint-line', guidance !== undefined)
 
   const speedLabel = copy.actions[`speed${speed}`]
   speedButton.textContent = speedLabel
@@ -233,7 +257,7 @@ function renderApp(previous?: GameState): void {
 
   if (mode !== 'select' && (mode === 'edit' || sim !== previous?.sim)) {
     const snapshot = sim ?? createState(view.level, placements)
-    const overlay = mode === 'edit' ? { cursor, placed: placements } : undefined
+    const overlay = mode === 'edit' ? { cursor, placed: placements, hints: guidance?.cells ?? [] } : undefined
     view.board.paint(snapshot, preview(snapshot, 3), overlay)
     if (sim !== undefined) {
       feedback.play(sim.events.filter(({ type }) => type !== 'broke' && type !== 'finished'))
@@ -252,6 +276,10 @@ function renderApp(previous?: GameState): void {
   editLevelsButton.hidden = mode !== 'edit'
   runButton.textContent = auto ? copy.actions.stop : copy.actions.run
   runButton.hidden = finished
+  hintButton.hidden = !unlocked
+  const rung = unlocked ? nextHint(view.level, hint, placements, fails) : undefined
+  hintButton.disabled = rung === undefined
+  hintButton.textContent = rung?.kind === 'reveal' ? copy.actions.reveal : copy.actions.hint
   stepButton.hidden = finished
   stopButton.hidden = mode !== 'running' || auto
   resetButton.hidden = finished
@@ -261,13 +289,7 @@ function renderApp(previous?: GameState): void {
   const vaseCount = finished ? sim.damage : 0
   damage.textContent = damageLine(vaseCount)
   damage.hidden = vaseCount === 0
-  starsEarned.hidden = mode !== 'complete'
-  if (mode === 'complete') {
-    renderStars(starsEarned, game.stars.stars)
-  } else {
-    starsEarned.textContent = ''
-    starsEarned.removeAttribute('aria-label')
-  }
+  renderResultScore()
   renderTeaser()
   const inSameChapter = levelEntries[game.levelIndex + 1]?.chapterIndex === levelEntries[game.levelIndex]!.chapterIndex
   nextButton.hidden = !canGoNext(levels, game) || !inSameChapter
@@ -301,6 +323,21 @@ function finishTick(): void {
   if (game.auto) dispatch({ type: 'tick' })
 }
 
+function trackResult(write: Promise<void>): void {
+  resultWrite = write
+  void write.then(() => {
+    if (resultWrite === write) resultWrite = undefined
+  })
+}
+
+function focusResult(): void {
+  if (document.activeElement === speedButton) return
+  const primary = nextButton.hidden ? (game.mode === 'complete' ? resultLevelsButton : editButton) : nextButton
+  // Centering the focused action can scroll the objective off short screens.
+  primary.focus({ preventScroll: true })
+  primary.scrollIntoView({ block: 'nearest' })
+}
+
 function dispatch(action: Action): void {
   const previous = game
   game = reduce(levels, game, action)
@@ -319,14 +356,23 @@ function dispatch(action: Action): void {
   }
   if (action.type === 'run' || action.type === 'step') feedback.unlock()
 
+  if (previous.mode === 'complete' && game.mode !== 'complete') recordedWin = undefined
+  if (game.mode === 'result' && previous.mode !== 'result') trackResult(save.recordFail(view.level.id))
   if (game.mode === 'complete' && previous.mode !== 'complete' && game.stars.stars !== 0) {
     const levelId = view.level.id
+    const snapshot = game.sim
+    const focus = document.activeElement
     // Record whether this solve is new before merging it with saved wins from other tabs.
     newWinChapterIndex = isSolved(save.data.stars, levelId) ? undefined : levelEntries[game.levelIndex]!.chapterIndex
-    void save.recordStars(levelId, game.stars.stars).then(() => {
+    trackResult(save.recordStars(levelId, game.stars.stars).then((win) => {
       if (game.mode === 'select') renderLevels()
-      if (game.mode === 'complete') renderTeaser()
-    })
+      if (game.mode === 'complete' && game.sim === snapshot) {
+        recordedWin = win
+        renderResultScore()
+        renderTeaser()
+        if (document.activeElement === focus || document.activeElement === document.body) focusResult()
+      }
+    }))
   } else if (game.mode === 'edit') {
     newWinChapterIndex = undefined
   }
@@ -357,11 +403,7 @@ function dispatch(action: Action): void {
     levelEntries[progressIndex()]!.button.focus()
   } else if (game.outcome !== undefined) {
     feedback.play(game.sim.events.filter(({ type }) => type === 'finished'))
-    if (document.activeElement === speedButton) return
-    const primary = nextButton.hidden ? (game.mode === 'complete' ? resultLevelsButton : editButton) : nextButton
-    // Centering the focused action can scroll the objective off short screens.
-    primary.focus({ preventScroll: true })
-    primary.scrollIntoView({ block: 'nearest' })
+    if (game.mode === 'result') focusResult()
   } else if (previous.mode !== 'edit') {
     view.board.focus()
   }
@@ -403,6 +445,16 @@ document.addEventListener('keydown', (event) => {
 })
 
 bindButton(runButton, () => dispatch({ type: game.auto ? 'stop' : 'run' }))
+bindButton(hintButton, async () => {
+  const { level } = view
+  const { placements } = game
+  const showSolution = hintButton.textContent === copy.actions.reveal
+  await save.recordHint(level.id, (hint, fails) => {
+    const rung = nextHint(level, hint, placements, fails)
+    return (rung?.kind === 'reveal') === showSolution ? takeHint(hint, rung) : hint
+  })
+  if (game.mode === 'edit') renderApp(game)
+})
 bindButton(muteButton, () => {
   feedback.toggleMute()
   feedback.unlock()
@@ -446,14 +498,18 @@ for (const button of [editLevelsButton, resultLevelsButton]) {
     dispatch({ type: 'levels' })
   })
 }
-for (const button of [resetButton, resultResetButton]) {
-  button.textContent = copy.actions.reset
-  button.addEventListener('click', () => {
-    dispatch({ type: 'reset' })
-    if (button === resetButton) view.board.focus()
+resetButton.textContent = resultResetButton.textContent = copy.actions.reset
+resetButton.addEventListener('click', () => {
+  dispatch({ type: 'reset' })
+  view.board.focus()
+})
+for (const [button, type] of [[editButton, 'edit'], [resultResetButton, 'reset']] as const) {
+  button.addEventListener('click', async () => {
+    const snapshot = game.sim
+    if (resultWrite !== undefined) await resultWrite
+    if (game.sim === snapshot) dispatch({ type })
   })
 }
-editButton.addEventListener('click', () => dispatch({ type: 'edit' }))
 nextButton.addEventListener('click', () => dispatch({ type: 'next' }))
 ghostHand.addEventListener('animationend', () => {
   view.handPlayed = true
