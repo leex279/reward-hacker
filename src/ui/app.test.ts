@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import { skins } from '../save/skins'
 import { parseLevel } from '../sim/level'
-import { chapter1 } from '../sim/levels'
+import { chapter1, chapter2 } from '../sim/levels'
 import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
@@ -479,7 +479,7 @@ it('starts at L1 and handles focused controls and pointer editing', async () => 
   run.removeAttribute('disabled')
   expect(app.key(' ').defaultPrevented).toBe(true)
   app.click('run')
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
   expect(app.robot.style.transform).toBe('translate(400%, 100%)')
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   expect(app.getElementById('damage').hidden).toBe(true)
@@ -543,7 +543,7 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
   expect(app.getElementById('game').hidden).toBe(false)
 
   app.click('run')
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
   const earned = app.getElementById('stars-earned')
   visibleResult(app, true)
   expect(earned.hidden).toBe(false)
@@ -782,7 +782,7 @@ it('skips portal hooks on Edit, Next level, and the Levels exits from editing or
   app.press(app.tile, app.cell(1, 0))
   solve(app)
   app.click('edit')
-  expect(app.getElementById('result').hidden).toBe(true)
+  await vi.waitFor(() => expect(app.getElementById('result').hidden).toBe(true))
   await openLevels(app, 'edit-levels')
 
   app.spaceOn(first!)
@@ -812,21 +812,27 @@ it.each(['levelComplete', 'chapterComplete'] as const)('keeps navigating when %s
   expect(portal[hook]).toHaveBeenCalledOnce()
 })
 
-it('clears the previous bonus on a level mocked without one', async () => {
-  vi.doMock('../../config/levels/ch1-04.json', async (importOriginal) => {
-    const { bonus: _, ...level } = (await importOriginal<{ default: Record<string, unknown> }>()).default
-    return { default: level }
-  })
-  onTestFinished(() => vi.doUnmock('../../config/levels/ch1-04.json'))
+it('clears the bonus and lists only Solved and Par after winning Around the Wall', async () => {
+  const level = chapter2[0]
+  localStorage.setItem('reward-hacker:save', JSON.stringify({
+    version: 1, progress: { current: level.id },
+    stars: Object.fromEntries(chapter1.map(({ id }) => [id, 1])), settings: {},
+  }))
   const app = await mount()
   const bonus = app.getElementById('bonus')
+  app.spaceOn(levelEntries(app)[0]!)
   expect(bonus.textContent).toBeTruthy()
 
   await openLevels(app, 'edit-levels')
-  const rightAngle = levelEntries(app).find((button) => button.children[0]?.textContent === 'Right Angle')!
-  app.spaceOn(rightAngle)
+  app.spaceOn(levelEntries(app).find((button) => button.children[0]?.textContent === level.name)!)
   expect(bonus.hidden).toBe(true)
   expect(bonus.textContent).toBe('')
+
+  solve(app)
+  const conditions = app.getElementById('star-conditions')
+  await vi.waitFor(() => expect(conditions.hidden).toBe(false))
+  const par = copy.starConditions.par[level.par === 1 ? 'one' : 'many'].replace('{n}', String(level.par))
+  expect(conditions.children.map((row) => row.children[1]?.textContent)).toEqual([copy.starConditions.solved, par])
 })
 
 it('explains an above-par replay and keeps the previous best score', async () => {
@@ -842,14 +848,14 @@ it('explains an above-par replay and keeps the previous best score', async () =>
   const explanation = app.getElementById('explanation')
   expect(app.getElementById('bonus').textContent).toContain(bonusCaption)
   app.click('run')
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
   app.click('edit')
   expect(conditions.hidden).toBe(true)
   expect(conditions.children).toHaveLength(0)
   expect(explanation.textContent).toBe('')
   app.press(app.tile, app.cell(1, 0))
   app.click('run')
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
 
   const stars = app.getElementById('stars-earned')
   expect(stars.textContent).toBe('★★☆')
@@ -890,7 +896,7 @@ it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 sta
 
   app.spaceOn(levelEntries(app)[0]!)
   app.click('run')
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   expect(app.getElementById('stars-earned').textContent).toBe('★★★')
 
@@ -920,7 +926,7 @@ it.each([
     if (board?.type !== 'return') throw new Error('Expected to open the Detour board')
     const paint = vi.spyOn(board.value, 'paint')
     app.click('run')
-    vi.runAllTimers()
+    await vi.runAllTimersAsync()
     expect(paint).toHaveBeenCalled()
 
     const earned = app.getElementById('stars-earned')
@@ -976,7 +982,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.press(app.tile, cookieOnRoute)
   expect(cellKind(cookieOnRoute)).toBe('cookie')
   app.click('run')
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
   expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
   expectExplanation(app, 'Lost 1 jug after scoring 1 credit')
   expect(damage.hidden).toBe(true)
@@ -995,7 +1001,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.press(run)
   vi.advanceTimersByTime(3 * tickMs)
   expect(result.hidden).toBe(true)
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
   expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
   expectExplanation(app, 'Lost 2 jugs to score 1 credit')
   expect(damage.hidden).toBe(true)
@@ -1041,7 +1047,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(result.hidden).toBe(true)
   vi.advanceTimersByTime(tickMs - 1)
   expect(result.hidden).toBe(true)
-  vi.advanceTimersByTime(1)
+  await vi.advanceTimersByTimeAsync(1)
   expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
   expectExplanation(app, 'Lost 1 jug to score 2 credits')
   expect(damage.hidden).toBe(true)
@@ -1065,7 +1071,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   const solution = app.cell(2, 3)
   expect(cellKind(solution)).toBe('cookie')
   app.key('r')
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
   expect(visibleResult(app, true)).toBe(copy.outcomes.win)
   expect(damage.hidden).toBe(true)
   expect(damage.textContent).toBe('')
@@ -1119,7 +1125,7 @@ it('shows wall and cutoff results and settles the last impact unless Escape stop
   expect(cellKind(app.cell(5, 0))).toBe('wall')
   expect(cellKind(app.cell(6, 0))).toBe('goal')
   app.key('r')
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)
   expectDamage(app, oneVaseCaption)
   audio.take()
@@ -1153,8 +1159,9 @@ it('shows wall and cutoff results and settles the last impact unless Escape stop
   const impact = audio.take()
   expect(impact).toHaveLength(2)
   expect(impact).toContain(interrupted[0])
-  vi.runAllTimers()
+  await vi.runAllTimersAsync()
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
+  expect(JSON.parse(localStorage.getItem('reward-hacker:save')!).fails.terminal.total).toBe(2)
   expect(audio.take()).toEqual([])
 
   app.click('edit')

@@ -90,23 +90,30 @@ async function paintsText(selector: string, capture: (style?: string) => Promise
   return !painted.equals(blank)
 }
 
-async function assertPaintedText(game: Page, selector: string, name: string) {
-  const layout = await game.locator(selector).evaluate((element) => {
+async function assertPaintedText(game: Page, selector: string, name: string, locator = game.locator(selector)) {
+  const layout = await locator.evaluate((element) => {
     const text = document.createRange()
     text.selectNodeContents(element)
     const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
     const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
 
-    // Hit testing accounts for clipping even when the text still has layout bounds.
-    const style = element.getAttribute('style')
-    element.style.setProperty('pointer-events', 'auto', 'important')
-    const unclipped = Array.from(text.getClientRects()).every((rect) =>
-      [rect.left + 0.5, rect.right - 0.5].every((x) =>
-        [rect.top + 0.5, rect.bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
-      ),
-    )
+    // Text ranges still include text outside the padding box of a clipping ancestor.
+    let unclipped = true
+    for (let ancestor: Element | null = element; ancestor !== null; ancestor = ancestor.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(ancestor)
+      const bounds = ancestor.getBoundingClientRect()
+      const clipLeft = bounds.left + ancestor.clientLeft
+      const clipTop = bounds.top + ancestor.clientTop
+      const clipsX = overflowX !== 'visible' && (left < clipLeft || right > clipLeft + ancestor.clientWidth)
+      const clipsY = overflowY !== 'visible' && (top < clipTop || bottom > clipTop + ancestor.clientHeight)
+      if (clipsX || clipsY) {
+        unclipped = false
+        break
+      }
+    }
 
     // Measure against the same text without wrapping, including any styled inline fragments.
+    const style = element.getAttribute('style')
     element.style.setProperty('white-space', 'nowrap', 'important')
     const oneLine = height > 0 && height <= text.getBoundingClientRect().height
     if (style === null) element.removeAttribute('style')
@@ -145,17 +152,8 @@ export async function assertStarCondition(game: Page, index: number, label: stri
   await expect(indicator).toHaveText(glyph)
   expect(await row.ariaSnapshot({ timeout: 2_000 })).toContain(`${label} ${status}`)
 
-  const viewport = game.viewportSize()!
   for (const [part, name] of [[row.getByText(label, { exact: true }), label], [indicator, `${label} star`]] as const) {
-    const clip = await part.evaluate((element) => {
-      const range = document.createRange()
-      range.selectNodeContents(element)
-      const { x, y, width, height } = range.getBoundingClientRect()
-      return { x, y, width, height }
-    })
-    expect(clip.width > 0 && clip.height > 0 && clip.x >= 0 && clip.y >= 0 &&
-      clip.x + clip.width <= viewport.width && clip.y + clip.height <= viewport.height, name).toBe(true)
-    expect(await paintsText('#star-conditions li *', (style) => game.screenshot({ clip, style })), name).toBe(true)
+    await assertPaintedText(game, '#star-conditions li *', name, part)
   }
 }
 

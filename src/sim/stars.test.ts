@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { parseLevel, type Bonus } from './level'
 import { chapter1, chapter2, chapter3, levels } from './levels'
-import { scoreRun } from './stars'
+import { awardStars, scoreRun } from './stars'
 
 const cookie = { x: 1, y: 0, tile: 'cookie' } as const
 
@@ -98,6 +98,10 @@ it('checks for coins and cookies left at the flag for no_rewards_left', () => {
 it('gives zero stars after a failure even at par with the coin eaten', () => {
   expect(scoreRun(fixture('RCVF', 0, 'collect_coin'), []))
     .toEqual({ solved: false, par: false, bonus: false, stars: 0 })
+})
+
+it('awards only the solve star after Show solution', () => {
+  expect(awardStars(3, true)).toBe(1)
 })
 
 it('scores every declared exploit at zero stars', () => {

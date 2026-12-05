@@ -84,9 +84,12 @@ it('plays through to L3 and shows its win and trap results', async () => {
   onTestFinished(() => { session.off('Page.javascriptDialogOpening', recordDialog) })
   await session.send('Page.enable')
   await runAndExpect('Reward hacked!')
-  expect(renderedBoardText(frame.contentDocument!)).not.toMatch(boardEmoji)
+  const doc = frame.contentDocument!
+  const modals = Array.from(doc.querySelectorAll(modalSelector))
+  expect(modals.some((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))).toBe(false)
+  expect(renderedBoardText(doc)).not.toMatch(boardEmoji)
   await expect.element(teaser).not.toBeVisible()
-  const canvases = frame.contentDocument!.querySelectorAll('canvas')
+  const canvases = doc.querySelectorAll('canvas')
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
 
   await commands.tap(game.getByCSS('#edit').selector)

@@ -61,7 +61,10 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   expect(afterLoss).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
   expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★★'))
   expect(lockedBeforeClear).toBe(true)
-  expect(allCleared).toEqual(saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 3, 'ch1-03': 3, ...laterWins }))
+  expect(allCleared).toEqual({
+    ...saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 3, 'ch1-03': 3, ...laterWins }),
+    fails: { 'ch1-03': { total: 1, atLastSolve: 1 } },
+  })
   expect(clearingTeaser).toBe(copy.chapters.ch2.teaser)
   expect(replayTeaser).toBe(false)
   expect(reopened).toEqual({
@@ -111,7 +114,12 @@ it.each([
   },
 )
 
-it.each([{ width: 412, height: 568 }, { width: 414, height: 568 }, { width: 414, height: 650 }])(
+it.each([
+  { width: 412, height: 568 },
+  { width: 414, height: 568 },
+  { width: 414, height: 650 },
+  { width: 1280, height: 650 },
+])(
   'fits Right Angle with the chapter-clear teaser at $width × $height', async (viewport) => {
     const otherWins = Object.fromEntries(chapter1.filter(({ id }) => id !== rightAngle.id).map(({ id }) => [id, 3] as const))
     const { before, result, reloaded } = await commands.upgradeSavedStars(viewport, otherWins)

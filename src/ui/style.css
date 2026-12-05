@@ -31,6 +31,15 @@ body {
   gap: 12px;
 }
 
+.game:has(> .result:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 4px;
+
+  > * { grid-column: 1 / -1; }
+  > .game-heading { grid-area: 1 / 1; }
+  > .play-actions { grid-area: 1 / 2; }
+}
+
 .caption {
   margin: 0;
   text-align: center;
@@ -52,6 +61,16 @@ body {
 
 .game-heading .caption {
   flex: 1;
+}
+
+.game-heading:has(.hint-line) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.game-heading .hint-line {
+  flex: 1 0 max-content;
+  max-width: 100%;
 }
 
 .board {
@@ -231,6 +250,10 @@ body {
   gap: 8px;
 }
 
+.result-actions {
+  row-gap: 4px;
+}
+
 .play-actions {
   display: flex;
   justify-content: flex-end;
@@ -342,15 +365,54 @@ body {
 }
 
 .ghost-hand::before {
-  position: absolute;
   bottom: 65%;
   left: 50%;
   translate: -50%;
   inline-size: 1.25rem;
   aspect-ratio: 1;
+}
+
+.ghost-hand::before,
+.cell.ghost::before {
+  position: absolute;
   background: var(--tile-sprite, none) center / contain no-repeat;
   content: '';
   opacity: 0.8;
+}
+
+.cell.ghost::before,
+.cell.hint-remove::before {
+  inset: 3px;
+  inline-size: auto;
+  aspect-ratio: auto;
+  border-radius: 4px;
+}
+
+.cell.ghost::before {
+  outline: 1px dashed #6366f1;
+}
+
+.cell.ghost.placed {
+  background-size: 44%;
+  background-position: left 5% bottom 10%;
+}
+
+.cell.ghost.placed::before {
+  background-size: 54%;
+  background-position: right center;
+}
+
+.cell.hint-remove::before {
+  outline: 1px solid #991b1b;
+}
+
+.cell.ghost.placed::before,
+.cell.hint-remove::before {
+  content: '×';
+  color: #991b1b;
+  font-weight: 800;
+  line-height: 1;
+  text-align: start;
 }
 
 @keyframes ghost-drag {
@@ -360,7 +422,7 @@ body {
 }
 
 .result {
-  padding: 12px;
+  padding: 4px 8px;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #fff;
@@ -373,7 +435,12 @@ body {
 }
 
 #explanation {
-  margin: 4px 0 8px;
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+}
+
+#revealed-note {
+  margin: 0 0 4px;
 }
 
 .levels h1 {
@@ -424,7 +491,7 @@ body {
 }
 
 .teaser {
-  margin-bottom: 12px;
+  margin-bottom: 4px;
 }
 
 .level-entry {
@@ -440,6 +507,14 @@ body {
 }
 
 @media (forced-colors: active) {
+  .cell.ghost::before {
+    outline: 2px dashed CanvasText;
+  }
+
+  .cell.hint-remove::before {
+    outline: 2px solid CanvasText;
+  }
+
   .level-entry[aria-current='true'] {
     border-style: double;
     border-width: 4px;
@@ -480,7 +555,7 @@ body {
 
 #stars-earned {
   margin-inline-start: 4px;
-  font-size: 1.5rem;
+  font-size: 1.125rem;
 }
 
 :is(#outcome, #stars-earned):not([hidden]) {
@@ -491,12 +566,15 @@ body {
 
 .star-conditions {
   display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-items: center;
   justify-content: center;
-  gap: 4px;
-  margin: 0 0 12px;
+  gap: 0 12px;
+  margin: 0 0 4px;
   padding: 0;
   list-style: none;
   text-align: left;
+  font-size: 0.875rem;
 }
 
 .star-conditions li {
@@ -505,56 +583,13 @@ body {
   column-gap: 6px;
 }
 
+.star-conditions li:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
 .star-conditions [data-earned='false'],
 .star-conditions [data-earned='false'] .stars {
   color: #64748b;
-}
-
-@media (max-width: 480px), (max-height: 640px) {
-  .game:has(> .result:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 4px;
-
-    > * { grid-column: 1 / -1; }
-    > .game-heading { grid-area: 1 / 1; }
-    > .play-actions { grid-area: 1 / 2; }
-  }
-
-  .result {
-    padding: 4px 8px;
-  }
-
-  #stars-earned {
-    font-size: 1.125rem;
-  }
-
-  #explanation,
-  .star-conditions {
-    margin-bottom: 4px;
-    font-size: 0.875rem;
-  }
-
-  #explanation {
-    margin-top: 0;
-  }
-
-  .star-conditions {
-    grid-template-columns: repeat(2, auto);
-    gap: 0 12px;
-    justify-items: center;
-  }
-
-  .star-conditions li:nth-child(3) {
-    grid-column: 1 / -1;
-  }
-
-  .teaser {
-    margin-bottom: 4px;
-  }
-
-  .result-actions {
-    row-gap: 4px;
-  }
 }
 
 [hidden] {

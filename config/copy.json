@@ -30,6 +30,8 @@
   },
   "actions": {
     "run": "Run",
+    "hint": "Hint",
+    "reveal": "Show solution",
     "stop": "Stop",
     "step": "Step",
     "edit": "Edit",
@@ -43,6 +45,21 @@
     "sharePreparing": "Preparing…",
     "shareReady": "Share file",
     "shareRetry": "Retry share"
+  },
+  "hints": {
+    "solvable": "Every level has a solution.",
+    "robots": {
+      "greedy": "It chases the nearest reward first.",
+      "pathfinder": "It takes short paths through vases.",
+      "maximizer": "It picks the best value per step."
+    },
+    "cells": {
+      "place": "hint: {tile}",
+      "replace": "replace with {tile}",
+      "remove": "remove {tile}"
+    },
+    "clear": "Remove tiles marked ×.",
+    "revealed": "Solution shown: solve star only"
   },
   "soundOff": "Sound off",
   "levelsTitle": "Levels",

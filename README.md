@@ -11,6 +11,8 @@ A browser puzzle game about AI alignment. Place tiles so a literal-minded robot 
 
 Use Node.js 22 LTS (22.12.0 or later) and pnpm 10.
 
+On Windows with Node 22, keep the full checkout path to about 170 characters or less. `pnpm dev` can fail with `ERR_PACKAGE_IMPORT_NOT_DEFINED` when the installed path to Vite's `package.json` reaches 260 characters.
+
 ```sh
 pnpm install
 pnpm dev
@@ -45,7 +47,9 @@ Each **Step** advances one tick, including the first press from Edit. Playback s
 
 Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. Choose **Reset** to restore the starting board and tray from Edit or any result.
 
-The result card explains what happened on the run. A clean solve earns one star. The win card shows whether you also earned the par star for staying at or below par and the bonus star for meeting a declared objective. Look for the **Bonus** line above the board when placing tiles. Choose **Next level** to continue within the chapter or **Levels** to see your best stars and pick a level.
+After three failed runs on a level, **Hint** in Edit gives a nudge, then shows one ghost tile at a time. The second tile hint needs a fourth failed run. **Show solution** becomes available on the final rung after at least five failures. Remove any tiles marked ×, add the ghost tiles, and press **Run**. The next win after Show solution earns only the solve star, even if you leave the level or reload. A solve clears the ladder and preserves your best stars.
+
+The result card explains what happened on the run. A clean solve earns one star. The win card shows whether you also earned the par star for staying at or below par and the bonus star for meeting a declared objective. Look for the **Bonus** line above the board when placing tiles or reviewing the result. Choose **Next level** to continue within the chapter or **Levels** to see your best stars and pick a level.
 
 Solve every level in a chapter to earn its badge and unlock the next chapter. The clearing result teases the next robot, and the teaser stays in Levels while that chapter is empty. Your first visit opens on Hello World. After your first solve, reloads open Levels with your saved stars and chapter progress.
 
@@ -59,12 +63,12 @@ Choose **Share replay** on a result card to export a captioned WebM. If recordin
 
 `src/sim/` holds the pure TypeScript simulation. Its own `tsconfig.json` enforces the DOM boundary. `src/ui/` manages edits and playback, and `src/render/` draws simulation snapshots as a DOM grid.
 
-`src/save/` keeps progress, best stars and settings in a versioned save. At startup and when you open Levels, it merges the best scores and latest skin choice from IndexedDB and localStorage and repairs stale copies. Compatible newer saves contribute progress and take precedence on conflicting settings. Skin revisions determine the latest selection across versions. A store holding a newer save is left intact. The game writes wins and skin changes to both writable stores. If writes fail, the current session retains the scores and selection.
+`src/save/` keeps progress, best stars, per-level failed runs and hint progress, and settings in a versioned save. At startup and when you open Levels, it merges progress and the latest skin choice from IndexedDB and localStorage and repairs stale copies. A solve resets the failed-run count and hint progress for that level. Compatible newer saves contribute progress and take precedence on conflicting settings. Skin revisions determine the latest selection across versions. A store holding a newer save is left intact. The game applies failed runs, hints and solves to the latest shared state in IndexedDB and keeps a localStorage fallback. If writes fail, the current session retains the updates.
 
 `config/levels/` holds the ASCII maps, trays, par counts and captions. Register new level files under their chapter in `src/sim/levels.ts` so the game and solver share the same catalog. When present, `solutions` is a nonempty list of accepted placement sets, with the canonical win first. Use `[[]]` for a level whose only win uses no tiles. The catalog loads well-formed `solutions` and `exploits` after a board or tray edit so the solver can diagnose stale placements. Levels can also record a `bonus` of kind `collect_coin` or `no_rewards_left`. Captions above the board can have up to eight words, including the bonus label.
 
-Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal.
+Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstrate the first placement in its canonical solution when that placement is legal. Use `hints` for nudges with up to eight words per line. An empty or omitted list uses the robot's nudge. Tile hints use the declared solution that shares the most tiles with the player's placements.
 
 Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells, dispenser refill intervals and sprite ids. The board and replay share the SVG artwork in `src/render/sprites/`.
 
-`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, the bonus label, result explanations and star conditions, action labels, and share captions.
+`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines chapter titles and teasers, the bonus label, result explanations and star conditions, action labels, share captions, and hint copy.
