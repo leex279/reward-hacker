@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2819,3 +2819,17 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `0f7714c` into PR #88 from `9d9f1c9`. Preserved main's #73 entries 128–131 and renumbered this branch's #67 entries as 132–135.
 - Verified that every other file matches Git's automatic merge and that the approved save files match the reviewed head byte for byte.
 - Passed 166 focused Node tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in a scratch copy. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 137 — 2026-12-04 — Remove the unused browser tap registration ([issue #61](https://github.com/leex279/reward-hacker/issues/61))
+
+**Prompt**
+
+> Remove the unused registration and keep `measureMobileBoard` and the existing touch coverage working.
+
+**Executed and verified**
+
+- Removed the inline `tap` registration from `vitest.config.ts` and took #61 off the Follow-ups row in `docs/audit-log.md`. `rg -n 'commands\.tap' src` found no callers, and none of the `BrowserCommands` declarations includes `tap`.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy. `pnpm test --project browser --reporter=verbose src/render/board.browser.test.ts src/ui/app.browser.test.ts src/ui/main.browser.test.ts src/ui/progression.browser.test.ts` passed all 27 tests, exercising `measureMobileBoard`, Chromium touch input, and the touch-enabled Playwright fixtures.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
