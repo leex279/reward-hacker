@@ -2863,3 +2863,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Sampled the midpoint of Detour's left edge in both states, with the cleared reference taken after the current row moves into Chapter 2. The sample follows Detour through size and position changes and excludes its title and earned stars.
 - The revised check rejected the next-row mutation in both color modes, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA. Removing both paint rules with a 48 px current row also failed. The two row height changes, omitted non-current attributes, and `data-current` styling all passed.
 - Both save tie cases still failed each merge mutation. After restoring scratch files, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in isolated WSL. The two fresh 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707).
+
+---
+
+## Entry 140 — 2026-12-05 — Check the current level's full perimeter (#101)
+
+**Review request**
+
+> Check the whole perimeter for a cue on current Detour and plain paint on a cleared row in the same picker state.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `4858cc9` and merged `main` at `3e5983b`. Kept #61 as entry 137 and renumbered the existing #101 entries to 138–139.
+- Compared all four edges of current Detour and cleared Hello World to a plain action button rendered at each row's bounds. The reference keeps each capture in the same picker state and restores the row after capture.
+- Reproduced the previous fixture passing paint on solved or non-current rows and failing valid top- and right-edge cues. The new fixture rejected solved-only and non-current paint, paint on both current and solved rows, the next-row selector, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA.
+- Scratch checks passed with the cue on each edge or on an outline, with changed row heights and a narrower current row, with omitted non-current ARIA, and with paint keyed to `data-current`. Changing layout without either paint rule failed in both color modes. Both save cases failed under each tie-break mutation.
+- In isolated WSL, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The two 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707) byte for byte.

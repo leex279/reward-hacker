@@ -275,15 +275,55 @@ export async function playChapterProgression(context: BrowserCommandContext) {
       await picker(game)
     }
 
-    const detour = chapterGroup(game, 'ch1').getByRole('button', { name: /^Detour/ })
-    async function captureDetour(entry: Locator, forcedColors: 'none' | 'active') {
-      await game.emulateMedia({ forcedColors })
+    const firstChapter = chapterGroup(game, 'ch1')
+    const detour = firstChapter.getByRole('button', { name: /^Detour/ })
+    async function hasMarkerPaint(entry: Locator) {
       await entry.evaluate((button: HTMLElement) => button.blur())
       await entry.scrollIntoViewIfNeeded()
-      const { x, y, height } = (await entry.boundingBox())!
-      // Sample the left edge and outline, clear of the title and stars.
-      const clip = { x: x - 4, y: y + height / 2 - 4, width: 12, height: 8 }
-      return game.screenshot({ clip, animations: 'disabled' })
+      const box = (await entry.boundingBox())!
+      const { x, y, width, height } = box
+      const margin = 4
+      const inset = 8
+      const band = margin + inset
+      // Include outlines and corners while leaving the title and stars outside the samples.
+      const edges = [
+        { x: x - margin, y: y - margin, width: width + margin * 2, height: band },
+        { x: x - margin, y: y + height - inset, width: width + margin * 2, height: band },
+        { x: x - margin, y, width: band, height },
+        { x: x + width - inset, y, width: band, height },
+      ]
+      const capture = async () => {
+        const samples = []
+        for (const clip of edges) samples.push(await game.screenshot({ clip, animations: 'disabled' }))
+        return samples
+      }
+      const painted = await capture()
+
+      // Paint a plain action at the same document position while the row holds its space.
+      const restore = await entry.evaluateHandle((button: HTMLElement, rect) => {
+        const reference = document.createElement('button')
+        reference.className = 'action'
+        Object.assign(reference.style, {
+          position: 'absolute',
+          left: `${rect.x + window.scrollX}px`, top: `${rect.y + window.scrollY}px`,
+          width: `${rect.width}px`, height: `${rect.height}px`, minHeight: '0',
+          borderRadius: getComputedStyle(button).borderRadius,
+        })
+        const visibility = button.style.visibility
+        button.style.visibility = 'hidden'
+        document.body.append(reference)
+        return () => {
+          reference.remove()
+          button.style.visibility = visibility
+        }
+      }, box)
+      try {
+        const neutral = await capture()
+        return painted.some((edge, index) => !edge.equals(neutral[index]!))
+      } finally {
+        await restore.evaluate((undo) => undo())
+        await restore.dispose()
+      }
     }
 
     await game.goto(app.href)
@@ -302,9 +342,14 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     await tapLockedLevel()
     const locked = await pickerStatus()
 
-    const markedDetour = detour.and(game.locator('[aria-current="true"]'))
-    const normalMarker = await captureDetour(markedDetour, 'none')
-    const forcedMarker = await captureDetour(markedDetour, 'active')
+    const currentDetour = detour.and(game.locator('[aria-current="true"]'))
+    const clearedHelloWorld = firstChapter.getByRole('button', { name: /^Hello World/ })
+      .and(game.locator(':not([aria-current="true"])'))
+    async function paintsMarker(forcedColors: 'none' | 'active') {
+      await game.emulateMedia({ forcedColors })
+      return (await hasMarkerPaint(currentDetour)) && !(await hasMarkerPaint(clearedHelloWorld))
+    }
+    const markers = { normal: await paintsMarker('none'), forced: await paintsMarker('active') }
     await game.emulateMedia({ forcedColors: 'none' })
 
     await detour.tap()
@@ -325,14 +370,6 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     })
     const clearingTeaser = { ...teaserLayout, visible: await isRendered(teaser), modal: await hasModal(game) }
     await tapLevels(game, '#result-levels')
-    // The current row is now in Chapter 2, away from Detour and its neighbors.
-    const clearedDetour = detour.and(game.locator(':not([aria-current="true"])'))
-    const markers = {
-      normal: !normalMarker.equals(await captureDetour(clearedDetour, 'none')),
-      forced: !forcedMarker.equals(await captureDetour(clearedDetour, 'active')),
-    }
-    await game.emulateMedia({ forcedColors: 'none' })
-
     const chapter1Save = await browserSave(game)
     const unlocked = await pickerStatus()
     await game.reload()
