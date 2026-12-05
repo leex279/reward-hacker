@@ -3858,7 +3858,109 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 197 — 2026-12-04 — Rename the result card action (#89)
+## Entry 197 — 2026-12-04 — Strengthen playback and motion regression coverage (#63)
+
+**Prompt**
+
+> Strengthen playback and motion regression coverage
+
+**Executed and verified**
+
+- Built from `5910555` on the assigned branch. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home, browser profile and loopback server.
+- Compared the four inset bands of the same occupied floor and broken-vase tile. Masked the robot, art and particles to isolate the outline. The shipped style measured 44–50 changed pixels per side. Moving the outline to −40 px or removing it left zero changed pixels in the first band and failed the test.
+- Fixed the button text at 1× and saw the visible label check fail after switching to 2×. Suppressing bounce during walking failed the eat-and-move height check while the existing eat-and-bump test passed.
+- Lowering the particle canvas failed the screenshot comparison. Starting a burst on an ordinary move failed the empty-canvas check. Removing the preference check from the particle draw loop failed the mid-burst cleanup test.
+- Restoring motion on single-event reduced-motion ticks failed the corresponding cue assertion. Both geometry checks also failed when the stationary cue was preserved alongside the unwanted animation.
+- Passed 17 Chromium tests with `pnpm test --project browser src/render/board.browser.test.ts src/ui/app.browser.test.ts` and four Node tests with `pnpm test --project unit src/render/particles.test.ts`. Also passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, `pnpm size` and `git diff --check`. The solver reported zero failures or warnings across all 20 levels. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+- Captured the Effects fixture at 375 × 812 for the draft PR comment. [Occupied broken vase in forced colors](screenshots/63-occupied-broken-vase.png) · [Frozen shard frame](screenshots/63-shards-over-vase.png)
+
+**Files**
+
+- `src/render/board.browser.test.ts`, `src/ui/app.browser.test.ts`, and `src/render/particles.test.ts`
+- `docs/audit-log.md` and the two captures under `docs/screenshots/`
+
+---
+
+## Entry 198 — 2026-12-05 — Measure visible playback and motion in Chromium (#63)
+
+**Review request**
+
+> Keep the robot visible when comparing the occupied broken-vase perimeter.
+
+The return also called for painted speed labels and stationary cues, a real travel transition, natural arrival when checking shards, and a pixel-based test of the mid-burst cleanup. [Factory report](https://github.com/leex279/reward-hacker/pull/119#issuecomment-7435213105)
+
+**Executed and verified**
+
+- Continued draft PR #119 from `9fcf0e1`. Merged `main` at `8f8d93d`, retained its sprite checks and saved both audit histories. The original #63 entry was renumbered to 168 in that merge.
+- Kept the robot in the occupied-vase captures. Compared with the same occupied floor and used a second broken-vase capture with the outline suppressed. The four sides had 31–50 changed pixels in the shipped style. Both invisible outline variants and an opaque robot backing failed.
+- Compared each selected speed with its own text paint suppressed. A stuck label and transparent labels on either switch failed. At mid-travel the eat-and-move pose must lift above the walk-only pose. Suppressing bounce during travel failed, and a constant-size hop passed.
+- Watched the canvas through travel and the frames after natural arrival. Both an in-transit burst and an arrival-only burst failed on an ordinary move. Lowering the particle layer failed the vase screenshot check. Delivering impact through animation finish and cancel events passed.
+- Compared the eat, bump and combined cues in a crop around the robot, and measured position against the board. Clipping either cue and moving either the wrapper or the icon failed. Drawing the forced-colors eat line as a fill passed.
+- Moved the isolated mid-burst test to Chromium to read actual canvas pixels and control the pending draw callback. Leaving pixels behind, ignoring the preference and scheduling another frame each failed. Clearing by resetting canvas width passed.
+- All 19 scratch regressions failed at their intended assertions, and all four valid variants passed. Passed 18 Chromium tests with `pnpm test --project browser src/render/board.browser.test.ts src/ui/app.browser.test.ts` and three Node tests with `pnpm test --project unit src/render/particles.test.ts`.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, `pnpm size` and `git diff --check`. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+- Refreshed the 375 × 812 evidence for the [occupied vase](screenshots/63-occupied-broken-vase.png) and the [held draw frame after natural impact](screenshots/63-shards-over-vase.png).
+
+---
+
+## Entry 199 — 2026-12-05 — Measure playback glyphs, sprite position and impact frames (#63)
+
+**Review request**
+
+> Make expectSpeed require visible paint in the numeral bounds and in the multiplier bounds after each switch.
+
+The return also called for painted sprite positions, direct outline contrast and a native first shard draw. [Factory report](https://github.com/leex279/reward-hacker/pull/119#issuecomment-7435213105)
+
+**Executed and verified**
+
+- Continued draft PR #119 from `111d37f`. Merged main at `c06bc4b` and `6dd1414`. Preserved the upstream hint and intent tests and both audit histories. The PR diff against `6dd1414` spans three test files, this log and two captures.
+- Checked the numeral and multiplier in their individual text bounds. Clipping the numeral failed at 2× and after switching back to 1×. Hiding the multiplier also failed. Spaced labels split across text nodes passed.
+- Used the existing sprite mask and pixel comparison to measure the robot in seven travel poses. Suppressing bounce or hiding its art failed. The constant-size hop and a shorter hop that ended before halfway passed.
+- Checked the reduced-motion sprite against its idle position and counted contrasting paint in the cue regions. The bump samples skip the cell border, which can add large pixel differences when covered by a faint stroke. Hidden art, shifted art and near-invisible cues failed. The filled eat line passed.
+- Compared the occupied broken tile directly with its outline suppressed. The shipped outline produced 44–50 visible pixels per side. The inverted palette passed, and the faint, displaced and covered outlines failed. Kept the occupied floor as a separate comparison.
+- Waited for the broken tile and native shard paint at both consecutive impacts. The stacking test holds the canvas after its first painted frame, which measured 237 shard pixels. Both tests accepted impact queued on the following browser frame.
+- Replayed 24 isolated regressions and eight valid variants on the integrated tests. Each regression failed at its intended assertion, and every valid variant passed.
+- In isolated scratch, passed 33 Chromium tests across the board, app, main and replay suites and three particle unit tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, `pnpm size` and `git diff --check`. The solver verified all 20 levels without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+- Captured the 375 × 812 Effects fixture at the [occupied broken tile](screenshots/63-occupied-broken-vase.png) and on the [first native shard frame](screenshots/63-shards-over-vase.png).
+
+---
+
+## Entry 200 — 2026-12-05 — Integrate the sprite and campaign checks into PR #119
+
+**Executed and verified**
+
+- GitHub Actions passed all 435 tests on `e524b2b` while #118 landed. Merged main at `27b447e` to resolve the audit-log conflict. Kept main's entries through 186 and renumbered this PR's entries to 187–189.
+- The board and app tests and both screenshots matched `e524b2b` byte for byte. The shared fixture merged automatically, preserving the tested `paintDifference` implementation and upstream sprite and campaign helpers.
+- Passed 53 Chromium tests across the board, sprites, app, main, progression, and replay suites.
+- Repeated `pnpm typecheck`, the particle unit suite, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+
+---
+
+## Entry 201 — 2026-12-05 — Integrate main into the approved playback checks (#63)
+
+**Review request**
+
+> Integrate current main and resolve the audit-log conflict, preserving both histories. Verify CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged main at `2731c2f` into PR #119 from `8fc3f49`. Kept main's Project state and audit entries through 191, then renumbered this PR's entries to 192–195.
+- `git merge-tree --write-tree` found a conflict in this file alone. Every other file matched Git's automatic merge, and the approved tests, fixture, and screenshots matched the previous patch byte for byte against the new base. The operator's deferred findings are tracked separately. [Issue #145](https://github.com/leex279/reward-hacker/issues/145)
+- In isolated scratch, passed 29 board, app, and replay Chromium tests and 21 copy and particle unit tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, `pnpm size`, and `git diff --check`. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+
+---
+
+## Entry 202 — 2026-12-05 — Integrate main after the level heading change (#63)
+
+**Executed and verified**
+
+- GitHub Actions passed all 444 tests on `81265a5` while #100 and #147 landed. Merged main at `b9a6fc6`, kept its Project state and audit entries through 196, and renumbered this PR's entries to 197–201.
+- Resolved the audit-log conflict. All other files matched Git's automatic merge, including the upstream move of the playback clock into the shared browser fixture. Compared the approved patch against both bases and confirmed its additions and deletions match.
+- Passed 49 focused Chromium tests and 80 focused unit tests in isolated scratch. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, `pnpm size`, and `git diff --check`. All 20 levels solved without warnings. Boot measured **23.76 kB gzip** on both viewports and the build occupied **73.25 kB**.
+
+---
+
+## Entry 203 — 2026-12-04 — Rename the result card action (#89)
 
 **Issue request**
 
@@ -3873,7 +3975,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 198 — 2026-12-04 — Keep result actions in view on small phones (#89)
+## Entry 204 — 2026-12-04 — Keep result actions in view on small phones (#89)
 
 **Review request**
 
@@ -3894,7 +3996,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 199 — 2026-12-05 — Check retry lines and tap Levels on Shiny (#89)
+## Entry 205 — 2026-12-05 — Check retry lines and tap Levels on Shiny (#89)
 
 **Review requests**
 
@@ -3913,7 +4015,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 200 — 2026-12-05 — Integrate main into Try again (#89)
+## Entry 206 — 2026-12-05 — Integrate main into Try again (#89)
 
 **Review request**
 
@@ -3927,7 +4029,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 201 — 2026-12-05 — Integrate main for landing (#89)
+## Entry 207 — 2026-12-05 — Integrate main for landing (#89)
 
 **Operator decision**
 
