@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, level headings with chapter robot rules, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px, 375 px, 1366 × 768, and 1920 × 1080. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, level headings with chapter robot rules, first-minute cues, labelled tray tiles, intent preview with hover and long-press hints, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px, 375 px, 1366 × 768, and 1920 × 1080. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -4385,7 +4385,135 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 222 — 2026-12-04 — Scale the desktop board and reserve room for results (#95)
+## Entry 222 — 2026-12-04 — Label tray tiles and explain board intent (#93)
+
+**Prompt**
+
+> Label tray tiles and explain the intent path and target bubble
+
+**Executed and verified**
+
+- Fast-forwarded the assigned branch to `5910555` on `main`. Installed frozen dependencies and Chromium in a scratch copy with its own home and browser profile.
+- Built tray names from `copy.json` and the tile rules. Used the board's step orders for both dotted markers and accessible names. Released pointer capture on a successful hold so the hint gesture leaves tiles in place.
+- Passed 44 focused Node tests and 47 focused Chromium tests. A scratch run without the capture release failed the held-touch test when the cell activated on release.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.51 kB gzip** on phone and desktop and the build occupied **65.98 kB**.
+- In the production build, both Fragile Shortcut tray controls stayed on one row and measured 44 px high at 320 and 375 px. Verified Detour's touch hints in Edit and paused playback, a tap that places a cookie, and mouse hover over the bubble. Captured the 375 × 812 tray and path hint and the 960 × 720 target hint for the draft PR comment.
+
+---
+
+## Entry 223 — 2026-12-05 — Correct the board hints after review (#93)
+
+**Review requests**
+
+> Make the visible bubble itself respond to hover and long-press, including the part above the board.
+>
+> Do not hide the hint on repaint while the pointer is still over a marked cell.
+>
+> Keep the hint clear of the bonus objective.
+
+**Executed and verified**
+
+- Continued draft PR #126 at `1c388ed` and merged `main` at `9781bf1`. Preserved both audit histories and kept the Reset and NullPortal checks compatible with the new labels and hint.
+- The board listens on the game panel to reach the bubble above the grid. It gives the painted bubble first priority, then numbered cells, then the robot's unmarked cell. The hint follows the pointer through repaint and fits inside the grid. Touch context menus are suppressed only on hint targets.
+- Reproduced the four interaction findings in the previous production build. Verified hover and touch on the overhang in Right Angle, the path hint on Fragile Shortcut's marked robot cell, and a stationary hover through the first Run tick in Hello World. At 320 px, the old Detour hint overlapped the bonus by 10 px. The revised hint cleared it at both 320 and 375 px. Right-click, a tap under the bubble and a tray drop under it all worked.
+- Scratch probes caught hidden tray text, a missing or hidden bubble hint, unreadable hint text, the wrong step count, a native alert call and a transient visible modal. The relevant tests accepted a new separator and capitalization, punctuation changes in accessible names and renames of the label class and ordinal attribute.
+- Passed 46 focused Node tests and 59 focused Chromium tests, plus a rerun of the board suite after tightening dialog observation. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.86 kB gzip** on phone and desktop and the build occupied **67.53 kB**.
+- Recaptured Fragile Shortcut's tray and Detour's touch hint at 375 × 812, and Right Angle's overhanging bubble at 960 × 720.
+
+---
+
+## Entry 224 — 2026-12-05 — Keep hover hints current and verify painted copy (#93)
+
+**Review requests**
+
+> Make one board-owned hover update decide which hint is visible from the last mouse position and current geometry.
+>
+> Strengthen the tray tests so they check that each label and point value is painted and legible.
+>
+> Strengthen the hint paint checks so they require a readable amount of painted text and enough contrast for both hints, during both the hover and hold gestures.
+
+**Executed and verified**
+
+- Continued draft PR #126 at `4c6f712` and integrated `main` through `8f8d93d`. Preserved both audit histories.
+- The board keeps mouse hover across clicks and resolves the hint from current geometry after a paint or a settled move. Touch dismissal uses its own pointer state. The shipped-page regression places a cookie and settles a Step without moving the mouse in either interaction.
+- In the previous production build, Detour's placement hid the path hint and Right Angle's settled Step left the old target hint visible. In the revised build the path hint stayed visible, the stale target hint cleared, and dismissing a touch hint restored the stationary mouse hint.
+- Compared painted text with the same pixels after masking its ink. Scoped tray captures to the name and value and checked visible tokens and accessible names. Scratch probes rejected transparent tray text, added words, a hardcoded cake value, faint Target and path hints on both gestures, and tiny hint text. A separator, capitalization and label-class variant passed.
+- Passed 46 focused Node tests and 61 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.87 kB gzip** on phone and desktop and the build occupied **67.61 kB**.
+- Captured Fragile Shortcut's tray and Detour's touch hint at 375 × 812 and Right Angle paused after a Step at 960 × 720.
+
+---
+
+## Entry 225 — 2026-12-05 — Integrate main into tray labels and board hints (#93)
+
+**Review request**
+
+> Integrate current main, resolve the eleven merge conflicts, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `b9a6fc6` into PR #126 from `a020fe5`. Preserved main's audit history through entry 196 and renumbered the three earlier #93 entries to 197–199.
+- Gave the board explanations a dedicated `boardHints` copy key alongside main's hint ladder. Cells can name both a tile suggestion and an intent step. Updated the upstream walkthroughs to find tray buttons by their configured names and kept their sprite checks. The integration followed the operator's take-as-is decision.
+- Compared the resolved tree with Git's automatic merge. The only differences were the eleven conflicting files and the copy configuration, where the two hint keys collided. The PR still touches the same 17 paths as the reviewed change.
+- Passed 63 focused Node tests and 65 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **24.66 kB gzip** on phone and desktop and the build occupied **75.97 kB**.
+- Verified stationary hover through a placement and a paused Step in the production build. Recaptured Fragile Shortcut's tray and Detour's touch hint at 375 × 812, and Right Angle's target hint after a Step at 960 × 720.
+
+---
+
+## Entry 226 — 2026-12-05 — Integrate the playback checks into PR #126
+
+**Executed and verified**
+
+- [GitHub Actions](https://github.com/leex279/reward-hacker/actions/runs/47520322740) passed all 457 tests on `b4553ee` while `main` advanced to `b701376`. Merged that revision, combined the board test imports, and preserved the playback audit entries through 202. Renumbered the #93 entries to 203–206.
+- Passed 63 focused Node tests and 40 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. The production assets matched `b4553ee` byte for byte, so the existing PR screenshots still represent this build.
+
+---
+
+## Entry 227 — 2026-12-05 — Integrate result explanations into the tray labels change (#93)
+
+**Review request**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `2195019`, which includes PR #103 and the land-policy update, into PR #126 from `32cefe6`. Kept main's audit entries through 210 and renumbered the existing #93 entries to 211–215.
+- Kept both descriptions in spec §2 and §6 and combined the tray and result-card copy and tests. The Shiny retry check uses the cell position and tile name so the intent suffix can be present. The resolved tree differs from Git's automatic merge only in the eight conflicting files.
+- Passed 78 focused Node tests and 79 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. The solver checked all 20 levels without failures or warnings. Boot measured **25.27 kB gzip** on phone and desktop and the build occupied **78.19 kB**.
+- Verified the tray labels, path long-press and target hover in the production build. Fragile Shortcut's capture matched every pixel. Refreshed the Detour and Right Angle captures in the [PR screenshot comment](https://github.com/leex279/reward-hacker/pull/126#issuecomment-7425649604).
+
+---
+
+## Entry 228 — 2026-12-05 — Integrate the result-card checks into PR #126
+
+**Review request**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `17366f6` into PR #126 from `960d64c`. Preserved main's audit entries through 215 and renumbered the existing #93 entries to 216–221.
+- Combined the imports in the two browser suites. The integrated tests retain the tray and intent checks alongside PR #120's result text and clipping coverage. The resolved tree matches Git's automatic merge outside the three conflicting files.
+- Passed 68 focused Node tests and 46 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings.
+- The production assets matched `960d64c` byte for byte. Verified all three inline captures still represent this build. [PR screenshots](https://github.com/leex279/reward-hacker/pull/126#issuecomment-7425649604)
+
+---
+
+## Entry 229 — 2026-12-05 — Integrate Try again into PR #126
+
+**Review request**
+
+> Merge current main, resolve both conflicts while preserving the approved changes, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `bf5dc10` into PR #126 from `58d8f6d`. Preserved main's audit entries through 221 and renumbered the existing #93 entries to 222–228.
+- Kept the tray copy overrides and main's retry label override in the same app-test fixture. The resolved tree matches Git's automatic merge outside the two conflicting files.
+- Passed 68 focused Node tests and 68 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings.
+- Verified stationary hover after a placement, target clearance after a paused Step, and touch hints in the production build. Fresh captures matched the prior build pixel for pixel in all three views. [PR screenshots](https://github.com/leex279/reward-hacker/pull/126#issuecomment-7425649604)
+
+---
+
+## Entry 230 — 2026-12-04 — Scale the desktop board and reserve room for results (#95)
 
 **Request**
 
@@ -4403,7 +4531,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 223 — 2026-12-05 — Fit the wide campaign boards on desktop (#95)
+## Entry 231 — 2026-12-05 — Fit the wide campaign boards on desktop (#95)
 
 **Review decision**
 
@@ -4420,7 +4548,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 224 — 2026-12-05 — Check desktop results against independent layout targets (#95)
+## Entry 232 — 2026-12-05 — Check desktop results against independent layout targets (#95)
 
 **Review requests**
 
@@ -4442,7 +4570,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 225 — 2026-12-05 — Keep revealed chapter clears inside the desktop layout (#95)
+## Entry 233 — 2026-12-05 — Keep revealed chapter clears inside the desktop layout (#95)
 
 **Review requests**
 
@@ -4465,7 +4593,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 226 — 2026-12-05 — Integrate main into the approved desktop layout (#95)
+## Entry 234 — 2026-12-05 — Integrate main into the approved desktop layout (#95)
 
 **Request**
 
@@ -4482,7 +4610,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 227 — 2026-12-05 — Integrate result explanations into the desktop layout (#95)
+## Entry 235 — 2026-12-05 — Integrate result explanations into the desktop layout (#95)
 
 **Request**
 
@@ -4498,7 +4626,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 228 — 2026-12-05 — Integrate result text checks into the approved desktop layout (#95)
+## Entry 236 — 2026-12-05 — Integrate result text checks into the approved desktop layout (#95)
 
 **Request**
 
@@ -4513,7 +4641,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 229 — 2026-12-05 — Integrate Try again for desktop layout landing (#95)
+## Entry 237 — 2026-12-05 — Integrate Try again for desktop layout landing (#95)
 
 **Request**
 
@@ -4526,3 +4654,18 @@ The return also called for painted sprite positions, direct outline contrast and
 - Played Flag First on the built app at 1366 × 768, 1920 × 1080, 1366 × 599, 900 × 641, and 375 × 812. Try again fit on one line and worked after the loss and chapter clear at every size. The desktop board and controls held their positions and the card fit without scrolling. The phone board kept its width and cells at least 40 px wide.
 - Passed 72 focused result, campaign, app, and progression tests, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver verified all 20 levels without warnings, and boot measured **24.76 kB gzip** at both budget viewports.
 - Verified both audit histories and compared every other file with Git’s automatic merge.
+
+---
+
+## Entry 238 — 2026-12-05 — Integrate the tray labels into the desktop checks (#95)
+
+**Request**
+
+> Catch-up only: merge main (#126), keep both test sets and both audit histories, update the fixture's tray lookup for the new labels, CI on the pushed SHA. Nothing else.
+
+**Executed and verified**
+
+- Merged `main` at `eeb6ff2` into PR #122 from `d658f6f`. Kept main’s audit entries through 229 and renumbered the eight existing #95 entries to 230–237.
+- Kept the desktop result matrix and main’s tray-label and accessibility coverage. The desktop fixture now looks up the configured tile names, matching main’s browser fixtures.
+- Passed 138 focused browser and unit tests covering the desktop layout, phone campaign, tray labels, and board hints. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. The solver verified all 20 levels without warnings, and boot measured **25.67 kB gzip** at both budget viewports.
+- Verified both audit histories and the approved desktop stylesheet block against the merge parents. Compared all other production files with Git’s automatic merge.

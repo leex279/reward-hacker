@@ -1,11 +1,12 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { commands, page, userEvent } from 'vitest/browser'
+import { commands, locators, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { spriteUrl } from '../render/sprites'
 import { emptySave, type SaveData } from '../save/save'
 import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
 import { chapter1, chapter2, chapter3, levels } from '../sim/levels'
+import type { Pos } from '../sim/model'
 import { run } from '../sim/state'
 import { copy, damageLine, resultLines, shareCaption } from './copy'
 import { resetBrowserSave, saveDatabaseRow } from './progression.browser-fixture'
@@ -20,6 +21,8 @@ declare module 'vitest/browser' {
     playLongWayRoundResult(stars: SaveData['stars']): Promise<void>
   }
 }
+
+locators.extend({ getByCSS: (selector) => `css=${selector}` })
 
 const visibilityOptions = { opacityProperty: true, visibilityProperty: true }
 const helloWorldStars = { [chapter1[0].id]: 3 }
@@ -151,27 +154,29 @@ async function mountGame() {
   })
   const controls = page.frameLocator(page.elementLocator(frame))
   const action = (name: string) => controls.getByRole('button', { name, exact: true })
+  const tray = controls.getByRole('group', { name: 'Tile tray' })
+  const cell = ({ x, y }: Pos) => controls.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
   await expect.element(action(copy.actions.run)).toBeVisible()
   async function finishRun(level: Level, placements: readonly Placement[] = []) {
     const { state } = run(level, placements)
     for (let tick = 0; tick < state.tick; tick += 1) await action(copy.actions.step).click()
     return state
   }
-  return { app, controls, share, action, finishRun }
+  return { app, controls, share, action, cell, tray, finishRun }
 }
 
 it('resets Detour by touch and keyboard and preserves both saved star records', async () => {
   const resetLabel = 'Start over'
   await commands.overrideResetLabel(resetLabel)
-  const { app, controls, action, finishRun } = await mountGame()
+  const { app, controls, action, cell, tray, finishRun } = await mountGame()
   await finishRun(chapter1[0])
   await action(copy.actions.next).click()
 
   const result = app.document.getElementById('result')!
   const board = app.document.querySelector('.board')
-  const cookie = action('cookie, 1 remaining')
-  const floor = action('floor at 3, 0')
-  const vase = action('vase at 2, 1')
+  const cookie = tray.getByRole('button', { name: copy.tiles.cookie, exact: false })
+  const floor = cell({ x: 3, y: 0 })
+  const vase = cell({ x: 2, y: 1 })
   const reset = action(resetLabel)
   await expect.element(reset).toBeVisible()
   const cellPaint = (cell: Element) => {
@@ -212,7 +217,7 @@ it('resets Detour by touch and keyboard and preserves both saved star records', 
   expect(cellPaint(floor.element())).toEqual(startFloor)
 
   await placeCookie()
-  await expect.element(action('cookie, 0 remaining').getByText('×0', { exact: true })).toBeVisible()
+  await expect.element(cookie.getByText('×0', { exact: true })).toBeVisible()
   await finishRun(chapter1[1], [{ tile: 'cookie', x: 3, y: 0 }])
   await expect.element(controls.getByText(copy.outcomes.reward_hacked, { exact: true })).toBeVisible()
   await expect.poll(savedStars).toEqual(helloWorldSave)
@@ -223,12 +228,12 @@ it('resets Detour by touch and keyboard and preserves both saved star records', 
   await expect.element(cookie.getByText('×1', { exact: true })).toBeVisible()
   expect(cellPaint(floor.element())).toEqual(startFloor)
   expect(cellPaint(vase.element())).toEqual(startVase)
-  await expect.element(action('floor at 0, 1, robot')).toBeVisible()
+  await expect.element(cell({ x: 0, y: 1 })).toHaveAccessibleName(new app.RegExp('\\brobot\\b', 'i'))
   expect(app.document.activeElement).toBe(board)
   expect(await savedStars()).toEqual(helloWorldSave)
 
   await finishRun(chapter1[1])
-  await expect.element(action('broken vase at 2, 1')).toBeVisible()
+  await expect.element(vase).toHaveAccessibleName(new app.RegExp('^broken vase\\b', 'i'))
   await tabReset('{Enter}')
   expect(result).not.toBeVisible()
   expect(cellPaint(vase.element())).toEqual(startVase)
@@ -330,12 +335,12 @@ it.each([
   { outcome: 'broke_something', key: ' ', keyName: 'Space', placements: [] },
   { outcome: 'win', key: '{Enter}', keyName: 'Enter', placements: [{ tile: 'cookie', x: 1, y: 0 }] },
 ] as const)('shares the Detour $outcome WebM with $keyName after activation expires', async ({ outcome, key, placements }) => {
-  const { app, controls, share, action, finishRun } = await mountGame()
+  const { app, controls, share, action, cell, tray, finishRun } = await mountGame()
   await finishRun(chapter1[0])
   await action(copy.actions.next).click()
-  for (const { tile, x, y } of placements) {
-    await controls.getByRole('button', { name: new RegExp(`^${tile},`) }).click()
-    await action(`floor at ${x}, ${y}`).click()
+  for (const placement of placements) {
+    await tray.getByRole('button', { name: copy.tiles[placement.tile], exact: false }).click()
+    await cell(placement).click()
   }
   const state = await finishRun(chapter1[1], placements)
   await expect.element(controls.getByText(copy.outcomes[outcome], { exact: true })).toBeVisible()

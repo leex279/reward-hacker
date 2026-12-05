@@ -86,7 +86,7 @@ export async function measureResultLayout({ page }: BrowserCommandContext, viewp
       await game.locator('#hint:disabled').waitFor({ timeout: 3000 })
     }
     for (const { tile, x, y } of placements) {
-      await game.locator('#tray').getByRole('button', { name: new RegExp(`^${tile},`) }).click({ timeout: 3000 })
+      await game.locator('#tray').getByRole('button', { name: copy.tiles[tile] }).click({ timeout: 3000 })
       await game.locator(`.cell[data-x="${x}"][data-y="${y}"]`).click({ timeout: 3000 })
     }
 

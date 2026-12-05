@@ -4,7 +4,7 @@ import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { changedScreenshotPixels, decodeScreenshot, paintDifference } from '../render/sprite.browser-fixture'
 import { emptySave } from '../save/save'
-import type { Level, Placement } from '../sim/level'
+import type { Level, Placement, TileKind } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters, levels } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
@@ -43,6 +43,8 @@ async function mountApp(motion: Motion = 'no-preference', level?: Level, failure
   // Advance the game's timeout independently of the browser and input clocks.
   const app = frame.contentWindow! as Window & typeof globalThis
   const controls = page.frameLocator(page.elementLocator(frame))
+  const tray = controls.getByRole('group', { name: 'Tile tray' })
+  const trayTile = (tile: TileKind) => tray.getByRole('button', { name: copy.tiles[tile], exact: false })
   if (level !== undefined) await controls.getByText(level.name, { exact: true }).click()
   await expect.element(controls.getByRole('button', { name: copy.actions.run, exact: true })).toBeVisible()
   const clock = playbackClock(app)
@@ -75,7 +77,7 @@ async function mountApp(motion: Motion = 'no-preference', level?: Level, failure
       expect(visiblePixels, `painted ${rate}× ${part}`).toBeGreaterThanOrEqual(8)
     }
   }
-  return { app, clock, controls, speed, expectSpeed, setMotion }
+  return { app, clock, controls, speed, expectSpeed, setMotion, trayTile }
 }
 
 function characterBounds(element: HTMLElement, offset: number): DOMRect {
@@ -121,7 +123,7 @@ function finishPlayback(clock: ReturnType<typeof playbackClock>): void {
 
 it('keeps Flag First hints across Levels, Next, reload and Stop', async () => {
   const level = chapter1[7]
-  const { app, clock, controls } = await mountApp('reduce', level)
+  const { app, clock, controls, trayTile } = await mountApp('reduce', level)
   expect(app.innerWidth).toBe(375)
   const button = (name: string) => controls.getByRole('button', { name, exact: true })
   const hint = button(copy.actions.hint)
@@ -174,7 +176,7 @@ it('keeps Flag First hints across Levels, Next, reload and Stop', async () => {
   await button(copy.actions.levels).click()
   const previous = chapter1[6]
   await controls.getByText(previous.name, { exact: true }).click()
-  await button('cookie, 2 remaining').click()
+  await trayTile('cookie').click()
   for (const tile of previous.solutions![0]!) gameCell(app, tile).click()
   await runToResult()
   await button(copy.actions.next).click()
@@ -187,7 +189,7 @@ it('keeps Flag First hints across Levels, Next, reload and Stop', async () => {
   await hint.click()
   await expect.poll(() => ghostCells().length).toBe(2)
   await expect.element(hint).toBeDisabled()
-  await button('cookie, 3 remaining').click()
+  await trayTile('cookie').click()
   gameCell(app, last).click()
   await runToResult()
   await edit.click()
@@ -213,7 +215,7 @@ it('keeps Flag First hints across Levels, Next, reload and Stop', async () => {
   await run.click()
   await button(copy.actions.stop).click()
   expect(ghostCells()).toHaveLength(3)
-  await button('cookie, 3 remaining').click()
+  await trayTile('cookie').click()
   for (const tile of [first, second, last]) gameCell(app, tile).click()
   await runToResult()
   await expect.element(controls.getByRole('img', { name: '1 of 3 stars', exact: true })).toBeVisible()
@@ -237,14 +239,14 @@ it('keeps Flag First hints across Levels, Next, reload and Stop', async () => {
 
 it('keeps an earned Fragile Shortcut sign after reopening and reloading the empty board', async () => {
   const level = chapter3[4]
-  const { app, controls } = await mountApp('reduce', level, 3)
+  const { app, controls, trayTile } = await mountApp('reduce', level, 3)
   const button = (name: string) => controls.getByRole('button', { name, exact: true })
   const hint = button(copy.actions.hint)
   const reopen = () => controls.getByText(level.name, { exact: true }).click()
   const cake = { x: 3, y: 3 }
   const sign = { x: 1, y: 0, tile: 'sign' } as const
 
-  await button('cake, 1 remaining').click()
+  await trayTile('cake').click()
   gameCell(app, cake).click()
   await hint.click()
   await expect.poll(() => app.document.getElementById('caption')!.textContent).toBe(level.hints![0])
@@ -266,10 +268,10 @@ it('keeps an earned Fragile Shortcut sign after reopening and reloading the empt
 
 it('allows a touch drag onto the last tile hint and gives a normal three-star result', async () => {
   const level = chapter1[7]
-  const { app, clock, controls } = await mountApp('reduce', level, 3)
+  const { app, clock, controls, trayTile } = await mountApp('reduce', level, 3)
   const button = (name: string) => controls.getByRole('button', { name, exact: true })
   const [first, missing, last] = level.solutions![1]! as readonly [Placement, Placement, Placement]
-  await button('cookie, 3 remaining').click()
+  await trayTile('cookie').click()
   gameCell(app, first).click()
   gameCell(app, last).click()
 
@@ -278,8 +280,7 @@ it('allows a touch drag onto the last tile hint and gives a normal three-star re
   await expect.poll(() => app.document.getElementById('caption')!.textContent).toBe(level.hints![0])
   await hint.click()
   await expect.poll(() => gameCell(app, missing).classList.contains('ghost')).toBe(true)
-  const trayTile = app.document.querySelector('#tray button')!
-  const start = touchPoint(trayTile)
+  const start = touchPoint(trayTile('cookie').element())
   const end = touchPoint(expectGhost(app, missing))
   const session = cdp()
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
@@ -299,13 +300,13 @@ it('allows a touch drag onto the last tile hint and gives a normal three-star re
 
 it('shows cookie and sign replacement ghosts over the wrong tiles in Two Detours', async () => {
   const level = chapter2[4]
-  const { app, controls } = await mountApp('reduce', level, 5)
+  const { app, controls, trayTile } = await mountApp('reduce', level, 5)
   const button = (name: string) => controls.getByRole('button', { name, exact: true })
   const cookie = { x: 2, y: 0, tile: 'cookie' } as const
   const sign = { x: 5, y: 1, tile: 'sign' } as const
-  await button('sign, 1 remaining').click()
+  await trayTile('sign').click()
   gameCell(app, cookie).click()
-  await button('cookie, 1 remaining').click()
+  await trayTile('cookie').click()
   gameCell(app, sign).click()
 
   const hint = button(copy.actions.hint)
@@ -328,9 +329,9 @@ it('shows cookie and sign replacement ghosts over the wrong tiles in Two Detours
 })
 
 it('reveals the removal-only solution for Around the Wall', async () => {
-  const { app, clock, controls } = await mountApp('reduce', chapter2[0], 5)
+  const { app, clock, controls, trayTile } = await mountApp('reduce', chapter2[0], 5)
   const button = (name: string) => controls.getByRole('button', { name, exact: true })
-  await button('sign, 1 remaining').click()
+  await trayTile('sign').click()
   const blockingCell = gameCell(app, { x: 2, y: 0 })
   blockingCell.click()
 
@@ -488,8 +489,8 @@ function coordinates(cell: HTMLElement): [number, number] {
 
 function expectTarget(bubble: Element, tile: Element): void {
   expect(bubble).toBeVisible()
-  const name = tile.getAttribute('aria-label')!.split(' at ')[0]
-  expect(bubble).toHaveAccessibleName(`Robot target: ${name}`)
+  const name = tile.getAttribute('aria-label')!.split(' at ')[0]!
+  expect(bubble.getAttribute('aria-label')?.toLowerCase()).toContain(name.toLowerCase())
   const art = getComputedStyle(bubble).backgroundImage
   expect(art).not.toBe('none')
   expect(art).toBe(getComputedStyle(tile).backgroundImage)
@@ -502,6 +503,48 @@ async function tapAt(point: Point): Promise<void> {
   await cdp().send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
   await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
+
+it('refreshes the hint under a stationary mouse after placing a tile and settling a Step', async () => {
+  const { app, clock, controls, trayTile } = await mountApp()
+  const session = cdp()
+  const open = async (name: string) => {
+    await controls.getByRole('button', { name: copy.actions.levels, exact: true }).click()
+    await controls.getByRole('button', { name: new RegExp(`^${name}\\b`) }).click()
+  }
+  const pointInPage = (element: Element) => {
+    const point = center(element)
+    for (const frame of [app.frameElement!, window.frameElement!]) {
+      const { left, top } = frame.getBoundingClientRect()
+      point.x += left + frame.clientLeft
+      point.y += top + frame.clientTop
+    }
+    return point
+  }
+
+  await open(chapter1[1].name)
+  await trayTile('cookie').click()
+  const square = app.document.querySelector('.cell[data-x="1"][data-y="1"]')!
+  const point = pointInPage(square)
+  const pathHint = controls.getByText(copy.boardHints.intent, { exact: true })
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+  await expect.element(pathHint).toBeVisible()
+  await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', buttons: 1, clickCount: 1, ...point })
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...point })
+  expect(square.getAttribute('aria-label')).toMatch(/^cookie\b.*\bnext step\b/i)
+  expect(pathHint.query()).toBeVisible()
+
+  await open(chapter1[3].name)
+  const bubble = controls.getByRole('img', { name: /\btarget\b.*\bgoal\b/i }).element()
+  const before = center(bubble)
+  const targetHint = controls.getByText(copy.boardHints.target, { exact: true })
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...pointInPage(bubble) })
+  await expect.element(targetHint).toBeVisible()
+  await userEvent.keyboard('s')
+  await bubble.parentElement!.getAnimations()[0]!.finished
+  expect(center(bubble).x).toBeGreaterThan(before.x + bubble.getBoundingClientRect().width)
+  clock.advance()
+  await expect.element(targetHint).not.toBeVisible()
+})
 
 function bootPlayback() {
   let game = reduce(levels, initialState(levels), { type: 'run' })
