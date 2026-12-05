@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #60 playback polling deadlines, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2892,3 +2892,69 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Restored the startup body and Levels-open assertions. The single walkthrough records changes to mounted child trees through the fixture's append and replacement methods. One final assertion checks those trees against the expected chapter, skin, board, and tray structures. The fixture links the board under `#game` and records `appendChild` on the same path.
 - All 20 scratch regressions failed their intended assertions. Moving the same button class assignment to the picker render passed. All 28 app tests passed with `pnpm vitest run --project unit src/ui/app.test.ts` after restoration. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver covered all 20 levels with zero failures or warnings.
 - Integrated main at `3e5983b`, preserved its #61 audit entry, and renumbered the three #79 entries. Re-ran the 28 app tests, typecheck, solver, and build with the merged Vitest config.
+
+---
+
+## Entry 141 — 2026-12-04 — Catch slower Stop fades during playback (#59)
+
+**Prompt**
+
+> Add a browser regression that rejects the slower fade and passes against the healthy game. Keep playback active for the touch check.
+
+**Executed and verified**
+
+- Built from `5910555` on the assigned branch. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home and browser profile.
+- Updated the existing Chromium startup test to let the first playback timeout fire on the browser clock, hold the next tick, and wait for finite document animations before checking Stop and tapping it. The robot returns to its starting position after the tap, then a second Run plays to the win on the browser clock.
+- With scratch opacity fades on Stop, the original test rejected 450 ms on this run and passed at 700 ms. The updated test rejected both at the Stop visibility assertion. Restored the scratch game source before running the healthy checks.
+- Ran `pnpm test src/ui/app.browser.test.ts` three times against the healthy game. All five Chromium tests passed each time. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved with zero warnings, and startup measured **20.68 kB gzip** on phone and desktop.
+
+---
+
+## Entry 142 — 2026-12-05 — Preserve both Stop visibility checks (#59)
+
+**Review request**
+
+> Hold only the recurring playback callback (`finishTick`, identified by callback identity) and let all other timers run natively.
+>
+> Restore the Stop visibility assertion immediately after the first painted move, as the base test had it.
+
+**Executed and verified**
+
+- Continued draft PR #110 from `06e2eb0`. Installed from the frozen lockfile in a scratch copy with its own home and browser profile.
+- Installed the iframe timer hook before app startup so a bound timer also goes through it. The hook records the callback scheduled by Run, lets the first tick use Chromium's clock, and holds repeats of that callback through the touch tap. The visibility checks sample the first painted move and the end of finite animations on Stop and its ancestors.
+- The previous head missed a 450 ms fade queued by a zero-delay timer and a temporary disappearance during the first move. The revision caught both at visibility assertions. It also rejected a direct 450 ms fade, a 700 ms fade on Stop's ancestor, and the queued fade with a timer bound at startup.
+- The case passed with an unrelated 20-second caption animation and with a timer bound at startup. The previous head timed out with the caption animation and failed the held-tick check with the bound timer. Restored the scratch game sources after the probes.
+- Passed all five tests in `pnpm test src/ui/app.browser.test.ts` in three healthy runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed.
+
+---
+
+## Entry 143 — 2026-12-05 — Check Stop through the held playback interval (#59)
+
+**Review request**
+
+> Make the timer hook hold the actual playback callback (`finishTick`) rather than the first timeout Run schedules, and use that same identity for the held-tick assertion.
+>
+> Check Stop on rendered frames through the later visibility window while playback is active, not only at the first move and after one animation settle.
+
+**Executed and verified**
+
+- Continued draft PR #110 from `a972433`. Installed from the frozen lockfile in a scratch copy with its own home and browser profile.
+- Identified the callback by the robot movement it paints. The first and second moves use native timers. The test holds the next schedule of that callback and checks Stop on each rendered frame through the held timer's normal interval, extending the watch for finite visibility effects on Stop or its ancestors.
+- The previous head missed the repeating reveal timer, a fade followed by recovery, a fade queued 250 ms after the first move, and a fade started on the second move. The revision rejected all four at Stop visibility. It also rejected the direct 450 ms fade, a 700 ms ancestor fade, and a 1,400 ms fade started on the second move.
+- An earlier caption timer and a 21-second outline-color animation passed with the revision. The test also passed with a renamed callback bound during startup and caught the second-move fade in that variant. Restored the scratch game after the probes.
+- All five tests in `pnpm test src/ui/app.browser.test.ts` passed in three healthy runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed.
+- Merged main at `3e5983b`. Preserved the #61 audit entry and renumbered the three #59 entries.
+
+---
+
+## Entry 144 — 2026-12-05 — Integrate main into the Stop visibility regression (#59)
+
+**Review request**
+
+> Update the branch against main and resolve the audit-log conflict, preserving both histories.
+
+**Executed and verified**
+
+- Merged `main` at `6440484` into PR #110 from `be91081`. Preserved main's #79 entries 138–140 and renumbered the three #59 entries as 141–143.
+- Verified that the Chromium test matches the reviewed commit byte for byte and that every file outside the audit log matches Git's automatic merge. The third-move fade and timer-hook replacement are tracked in [#133](https://github.com/leex279/reward-hacker/issues/133).
+- Ran `pnpm test src/ui/app.browser.test.ts src/ui/app.test.ts` in a scratch copy. All 33 tests passed. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings.
