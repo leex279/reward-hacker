@@ -34,6 +34,26 @@ body {
   gap: var(--panel-gap);
 }
 
+.level-header {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.level-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.robot-rule {
+  margin: 0;
+  color: #334155;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
 .caption {
   margin: 0;
   text-align: center;
@@ -456,13 +476,19 @@ body {
   font-size: 1rem;
 }
 
-.chapter-badge {
+.chapter-badge,
+.rule-tag {
   padding: 2px 8px;
   border-radius: 12px;
   background: #e0e7ff;
   color: #3730a3;
   font-size: 0.75rem;
   font-weight: 650;
+}
+
+.rule-tag {
+  margin-inline-end: 6px;
+  white-space: nowrap;
 }
 
 .chapter-note,
@@ -593,10 +619,10 @@ body {
     grid-template-columns: minmax(5rem, 1fr) 22rem minmax(0, 30rem);
     grid-template-rows: auto auto minmax(60dvh, 1fr) minmax(7rem, 9rem);
     grid-template-areas:
-      'heading heading heading'
-      'bonus   bonus   bonus'
-      'board   board   board'
-      'tray    actions result';
+      'level-header level-header heading'
+      'bonus        bonus        bonus'
+      'board        board        board'
+      'tray         actions      result';
   }
 
   #playfield {
@@ -610,6 +636,7 @@ body {
     inline-size: min(100cqi, 100cqb * var(--cols) / var(--rows));
   }
 
+  .level-header { grid-area: level-header; }
   .game-heading { grid-area: heading; }
   .bonus { grid-area: bonus; }
   .tray { grid-area: tray; align-self: start; justify-content: flex-end; }

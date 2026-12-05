@@ -25,7 +25,7 @@ import type { RobotId } from '../sim/robots'
 import { createState } from '../sim/state'
 import type { RewardKind, Terrain } from '../sim/tiles'
 import { copy } from './copy'
-import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
+import { resetBrowserSave } from './progression.browser-fixture'
 
 declare module 'vitest/browser' {
   interface LocatorSelectors {
@@ -40,6 +40,16 @@ const expectedArt: Readonly<Record<Terrain | RewardKind, string>> = {
   floor: '', goal, wall, vase, broken, sign, coin, cookie, cake, dispenser,
 }
 const expectedMark: Readonly<Record<RobotId, string>> = { greedy, pathfinder, maximizer }
+
+const levelSources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/*.json', {
+  eager: true,
+  import: 'default',
+})
+
+function walkthroughLevel({ id, name, solutions }: Level) {
+  const { caption, bonus } = levelSources[`../../config/levels/${id}.json`]!
+  return { id, name, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
+}
 
 function mountGame() {
   const frame = document.createElement('iframe')
@@ -103,6 +113,16 @@ it('plays through to L3 and shows its win and trap results', async () => {
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
 })
 
+it('keeps new rules and level copy visible through play at 375 × 812', { timeout: 30_000 }, async () => {
+  const ids = chapters.flatMap(({ levels }) => levels.map(({ id }) => id))
+  await commands.playMobileRules(ids, {
+    pathfinder: { ...walkthroughLevel(chapter2[0]), title: `2-1 · ${chapter2[0].name}`, rule: copy.chapters.ch2.rule },
+    maximizer: { ...walkthroughLevel(chapter3[0]), title: `3-1 · ${chapter3[0].name}`, rule: copy.chapters.ch3.rule },
+    longWayRound: walkthroughLevel(chapter2[2]),
+    coinLoop: walkthroughLevel(chapter3[1]),
+  })
+})
+
 it('opens Bigger Bite from Levels and shows cake in the tray and on the board', async () => {
   const reference = await renderSpriteReference('cake')
 
@@ -133,32 +153,27 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await expectCakeArt(square, 'cake on the board')
 })
 
-it('clears Chapter 1 by touch and keeps objectives on one line in Edit, playback and results at 320 × 568', {
+it('clears Chapter 1 by touch and keeps board text on one line through a retry at 320 × 568', {
   timeout: 60_000,
 }, async () => {
-  const sources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/ch1-*.json', {
-    eager: true,
-    import: 'default',
-  })
-  const chapter = chapter1.map(({ id, solutions }) => {
-    const { caption, bonus } = sources[`../../config/levels/${id}.json`]!
-    return { id, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
-  })
   const stuck = chapter1.at(-1)!.exploits!.find(({ outcome }) => outcome === 'stuck')!
-  await commands.playMobileChapter(chapter, stuck.placements, modalSelector, {
+  await commands.playMobileChapter(chapter1.map(walkthroughLevel), stuck.placements, {
     mark: expectedMark.greedy, skin: classic,
   })
 })
 
-it('paints campaign art and fits the Flag First result at 375 × 812 and later objectives at 320 × 568', { timeout: 30_000 }, async () => {
-  const catalog = chapters.map(({ levels }) => {
+it('checks campaign art, headings, bonus objectives, and the Flag First result at phone sizes', { timeout: 30_000 }, async () => {
+  const catalog = chapters.map(({ id, levels }, chapterIndex) => {
     return {
       mark: expectedMark[levels[0]!.robot],
-      levels: levels.map((level) => {
+      levels: levels.map((level, index) => {
         const state = createState(level, [])
         const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
         return {
           id: level.id, name: level.name, bonusCaption: level.bonus?.caption ?? '',
+          title: `${chapterIndex + 1}-${index + 1} · ${level.name}`,
+          rule: copy.chapters[id].rule,
+          newRule: chapterIndex > 0 && index === 0,
           cells: state.cells.map((terrain, index) => {
             const reward = rewards.get(index)
             return {
