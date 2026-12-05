@@ -3269,3 +3269,38 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `9781bf1` into PR #125 from `9f7ecb0`. Kept main's Project state and all entries through 159, then renumbered this branch's three #101 entries to 160–162.
 - Checked that every file outside the audit log matches Git's automatic merge and that the approved test changes match the prior PR diff byte for byte. The operator's deferred marker coverage is tracked in [#137](https://github.com/leex279/reward-hacker/issues/137).
 - Passed 32 save tests, 15 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated WSL. All 20 levels solved without warnings. Boot measured **20.92 kB gzip** on both viewports and the build occupied **64.72 kB**.
+
+---
+
+## Entry 164 — 2026-12-04 — Amend ADR 0002 for the size-budget tool (#70)
+
+**Prompt**
+
+> ADR 0002 matches how Playwright is used in the repo today.
+
+**Executed**
+
+- Traced `pnpm size` from `package.json` through `tools/size-budget-cli.ts` to the Playwright import in `tools/size-budget.ts`. Confirmed the Vitest provider and Playwright are development dependencies.
+- Searched `docs` for the stale wording and reviewed `git diff --stat` and `git diff --check`.
+
+**Result**
+
+ADR 0002 now records the size-budget tool's use of Playwright in a dated consequence amendment. The original date, accepted status, Context, and Decision match the starting revision.
+
+**Files changed**
+
+- `docs/adr/0002-render-tests-run-in-vitest-browser.md`
+- `docs/audit-log.md`
+
+---
+
+## Entry 165 — 2026-12-05 — Integrate main into the ADR 0002 amendment (#70)
+
+**Review request**
+
+> Update the branch with main and resolve the audit-log conflict, preserving both histories and the approved ADR amendment.
+
+**Executed and verified**
+
+- Merged `main` at `df052a9` into PR #130 from `c2de361`. Kept main's audit log through entry 163 and renumbered the amendment entry to 164.
+- Compared the resolved log with both parents and checked every other file against Git's automatic merge. The approved ADR matches `c2de361` byte for byte.
