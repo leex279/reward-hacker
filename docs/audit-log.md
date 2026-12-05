@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #66 result-card test coverage, #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
+| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -4086,7 +4086,208 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 211 — 2026-12-04 — Rename the result card action (#89)
+## Entry 211 — 2026-12-04 — Improve result-card copy and clipping coverage (#66)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+> The shipped-copy checks accept harmless wording changes such as “Broke one glass vase” and “Broke {n} glass vases on run 9.” They still catch a wrong vase quantity and a missing or misspelled plural placeholder.
+>
+> At the phone viewport, layout checks measure occupied text lines and the actual visible bounds of the caption. First-letter styling and visible overflow that fits the card pass. Wrapped text and a caption clipped inside its paragraph fail.
+>
+> Layout checks measure the heading and damage caption together. They reject a heading hidden by the damage state and detect clipped headings for every outcome.
+
+**Executed and verified**
+
+- Built on the assigned branch at `5910555`. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a short scratch copy with its own home and browser profile.
+- Ran `pnpm test src/ui/copy.test.ts src/ui/result.browser.test.ts`. All 11 Node tests and 7 Chromium tests passed. The static card checks all six configured headings with zero, one, and two broken vases. The live checks also measure the heading and caption on Detour's damage result.
+- Ran `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+- Captured Hello World's solved result and Detour's one-vase result at 375 × 812 for the draft PR comment. Issue #76 already tracks the progression teaser line check, with a fix in PR #115.
+- Ran each probe individually and restored the source after each run. Copy probes targeted the shipped-caption checks. CSS probes targeted the 375 px markup test, and the renderer probe targeted the live Detour WebM test.
+
+| Scratch copy edit | Node result |
+| --- | --- |
+| `Broke one glass vase` and `Broke {n} glass vases on run 9.` | Both passed. |
+| `Broke 2 vases` as the plural, `Broke {N} vases`, or `Broke vases` | Each failed the placeholder check. |
+| `Broke {n} vases on run {n}` | Failed the placeholder check with two slots. |
+| `Broke 9 vases on run {n}` | Failed the count check. |
+| `Broke {n}0 vases` | Failed the count check on `20 vases`. |
+| `Broke 2 vases` as the singular | Failed the singular check. |
+
+| Scratch edit | Chromium result |
+| --- | --- |
+| Color `#damage::first-letter` | Passed with both text fragments on the same line. |
+| Give `#damage` an 80 px centered nowrap box with visible overflow | Passed with the caption inside the card. |
+| Use the same 80 px box with `overflow-x: visible` and `overflow-y: clip` | Passed with the visible horizontal overflow. |
+| Give `#damage` a 40 px centered box that can wrap | Failed on three occupied lines. |
+| Clip a centered 92 px nowrap `#damage` | Failed at the right edge of the two-vase caption. |
+| Clip the result's outer `#game` ancestor to 78 px high | Failed at the clipped heading. |
+| Hide `#outcome` through CSS when `#damage` is shown | Failed the heading visibility check. |
+| Clip a centered 60 px nowrap `#outcome` | Failed the heading's right-edge check. |
+| Set `#damage` to `margin-top: -28px` | Failed with 20 px of overlap with the heading. |
+| Set `outcomeHeading.hidden = vaseCount > 0` in the renderer | Failed the heading visibility check on the live Detour result. |
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 212 — 2026-12-05 — Cover painted result text and the two-vase result (#66)
+
+**Review request**
+
+> Rework the copy checks so the count is tied to the vase quantity and the placeholder is complete.
+>
+> Measure occupied lines so that tightly wrapped text counts as two lines and a readable compact card with overlapping font rectangles counts as separate.
+>
+> Compare text against the applied clip edge in the same coordinate system.
+>
+> Account for the heading's effective paint clip in the heading × damage matrix, and keep the heading/caption overlap check.
+>
+> Add a live check for a plural-damage result: play Shiny without placing a cookie, so the two-vase result shows.
+>
+> Remove the duplicated live layout assertions in the Space WebM case.
+
+**Executed and verified**
+
+- Continued draft PR #120 from `9a99b74` and merged `main` at `675fd1d`. Preserved the Reset tests and both audit histories. The first #66 entry moved to 166.
+- The copy tests match a quantity in the vase phrase or a total introduced by the vase label. They validate the plural slot and check the rendered caption for leftover braces.
+- The result fixture uses existing screenshot decoding and pixel comparison to measure each label's paint against a no-wrap reference with clipping disabled. This keeps scaling and typography in Chromium's rendering. The overlap check uses the painted bounds.
+- The static matrix still covers all six configured headings with zero, one, and two broken vases. The successive PNG flow checks the live clean result and Detour. The existing Shiny walkthrough checks the default two-vase result before the win and trap cases.
+- In a short isolated checkout, ran `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, and `pnpm test src/ui/copy.test.ts src/ui/main.browser.test.ts src/ui/result.browser.test.ts`. All 11 Node tests and 13 Chromium tests passed. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels without warnings. Boot measured **20.93 kB gzip** on both viewports and the build occupied **64.91 kB**.
+- Captured Hello World with zero damage and the default Shiny result with two broken vases at 375 × 812 for the draft PR comment.
+
+| Scratch copy edit | Node result |
+| --- | --- |
+| `Broke one glass vase` and `Broke {n} glass vases on run 9.` | Passed. |
+| `Glass vase broken: one` with `Glass vases lost ×{n}`, and `On run 9: Broke a glass vase` with `Glass vases broken: {n}.` | Both pairs passed. |
+| A hardcoded plural, a missing or misspelled slot, or a duplicate slot | Each failed the placeholder check. |
+| `Broke {{n}} vases` or `Broke {n} vases in {run}` | Both failed on braces left in the rendered caption. |
+| `Run {n}: broke four vases`, `Run {n}: broke two vases`, or a wrong total with the placeholder in a run count | Each failed the quantity check. |
+| `Broke {n}0 vases`, `Broke 2 vases` as the singular, or `Broke more than one vase` | Each failed the quantity check. |
+
+| Scratch edit | Chromium result at 375 px |
+| --- | --- |
+| Style `::first-letter`, or make the caption 80 px wide with visible overflow | Passed, including when only the vertical axis clips. |
+| Zero paragraph margins and `line-height: 1.15` | Passed with two separate painted labels. |
+| Use `overflow: clip` with a 20 px or 32 px clip margin that exposes the full text | Both passed. |
+| Scale the labels to 80% with the text fully visible | Passed. |
+| Wrap at 40 px, at 80 px with `line-height: 1.1`, or at 70 px with `line-height: 1` | Each failed the one-line check. |
+| Clip a 92 px caption, a 60 px heading, or either label after `scale(.8)` | Each failed the full-line check. |
+| Clip the caption with `contain: paint` or clip the card through `#game` | Both failed the paint check. |
+| Clip half the heading with `clip-path`, or erase it with `clip-path` when damage shows | Both failed the paint check. |
+| Hide the heading with CSS when damage shows or move the caption 28 px up | Failed the visibility and overlap checks respectively. |
+| Clip Detour's damage caption on a live run | The PNG flow failed. The Space WebM flow passed. |
+| Hide the heading in the renderer at `vaseCount > 0` and at `vaseCount > 1` | Failed on the live Detour and default Shiny results respectively. |
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, `src/ui/result.browser-fixture.ts`, `src/ui/main.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 213 — 2026-12-05 — Isolate the result text reference and check exact vase totals (#66)
+
+**Review request**
+
+> Replace the before-noun and after-noun quantity branches with one exact-quantity check on the rendered vase phrase, in either order.
+>
+> Take the unclipped single-line reference from something isolated from the card's clipping and wrapping.
+
+**Executed and verified**
+
+- Continued draft PR #120 from `27df0de` and merged `main` at `6dd1414`. Preserved main's audit history and renumbered the earlier #66 entries to 183–184.
+- Reproduced the reported copy and Chromium probes at the prior head. The four wrong quantities, half-mask, and forced wrap passed there. The valid em-dash totals failed there.
+- The copy test checks the noun and exact quantity in the rendered phrase together. It sets aside separate run numbers and checks for a complete plural slot and leftover braces.
+- The Chromium fixture renders a standalone line in a shadow tree in the top layer. The line uses the label's typography and rendered scale. The fixture checks overlap using the real labels' painted bounds and uses the standalone line for the wrap and clipping comparison.
+- In isolated scratch, ran `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, and `pnpm test src/ui/copy.test.ts src/ui/main.browser.test.ts src/ui/result.browser.test.ts`. All 12 Node tests and 13 Chromium tests passed. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+- Ran and restored 51 scratch probes individually. All 24 copy probes, 23 static layout probes, and four live probes gave the expected results.
+- Played and recaptured Hello World and the default two-vase Shiny result at 375 × 812. Both PNGs matched the screenshots on the draft byte for byte.
+
+| Scratch copy edit | Node result |
+| --- | --- |
+| Quantities with intervening wording such as “glass” and a separate run number | Passed. |
+| A labeled vase total using `:`, `×`, or `—` | Passed, including `Glass vase broken — one` and `Glass vases broken — {n}`. |
+| `Broke {n} dozen vases`, `Broke all but one vase`, or `Glass vases broken: {n} or more` | Each failed the exact quantity check. |
+| `Run {n} broke both vases` or `Broke vases {n} runs ago` | Both failed because the run number supplies no vase quantity. |
+| A hardcoded, missing, misspelled, duplicated, or double-braced slot | Each failed the template or rendered-caption check. |
+
+| Scratch edit | Chromium result at 375 px |
+| --- | --- |
+| Apply a half-width `mask-image` with `!important` while damage shows | The matrix rejected a masked heading and masked caption. Both the Detour PNG and Shiny flows rejected the masked caption. |
+| Apply `white-space: normal !important` to an 80 px caption with `line-height: 1.1` | Failed the one-line check. |
+| Style `::first-letter` with color and font changes, allow visible overflow, use clip margins, or scale the labels without clipping | Each passed. The compact card at `line-height: 1.15` also passed. |
+| Clip a heading or caption through overflow, a transform with overflow, paint containment, or `clip-path` | Each failed the paint checks. |
+| Move the caption 28 px up | Failed the painted overlap check. |
+| Hide the heading in the renderer when any vase breaks or only when multiple vases break | Failed on live Detour and Shiny respectively. |
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser-fixture.ts`, and this audit log.
+
+---
+
+## Entry 214 — 2026-12-05 — Bind vase counts to the noun and measure live text rows (#66)
+
+**Review request**
+
+> Bind the exact count to the vase phrase in one assertion.
+>
+> Count occupied text rows from the live layout, grouping fragments that share a row such as a first-letter fragment.
+>
+> Render the isolated reference with known contrasting ink and an opaque glyph fill, including the first letter, so it accounts for every expected glyph.
+
+**Executed and verified**
+
+- Continued draft PR #120 from `0e1884a` and merged `main` at `2731c2f`. Combined the Shiny browser test imports with main's sprite coverage. Kept both audit histories and renumbered the earlier #66 entries to 192–194.
+- Reproduced ten review probes at the prior head. The move, pair, and point counts and a white first letter on a white card passed there. The valid run, attempt, and trip phrasing, 3 px lift, and light-on-dark styles failed there.
+- The copy test matches a counted vase noun or a labeled vase total and compares the extracted noun and quantity together. It checks the plural slot and rendered braces as before.
+- The browser fixture groups live text fragments by row spacing. Its standalone line uses opaque black ink on white. The paint comparison finds missing glyphs, clipping, and overlap on the actual card.
+- In isolated scratch, ran `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, and `pnpm test src/ui/copy.test.ts src/ui/main.browser.test.ts src/ui/result.browser.test.ts`. All 17 Node tests and 13 Chromium tests passed. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels without warnings, and the boot slice measured **23.38 kB gzip** on both viewports.
+- Ran and restored 60 scratch probes. A direct Chromium capture confirmed that `color: transparent` removes the first glyph.
+- Recaptured Hello World and the default two-vase Shiny result at 375 × 812. Both PNGs matched the screenshots on the draft byte for byte.
+
+| Scratch copy edit | Node result |
+| --- | --- |
+| `This run {n} vases broke`, `Broke {n} glass vases on attempt 9.`, and `Broke one glass vase in one trip` | Each passed. The separate sequence or trip number stays outside the vase quantity. |
+| Use glass-vase wording or label the vase total with `:`, `×`, or `—` | Passed, including a labeled total followed by separate attempt or trip context. |
+| `No vases broke in {n} moves`, `Broke {n} pairs of vases`, `Broke vases for {n} points`, or `Vases broken: {n} moves` | Each failed the vase quantity assertion. |
+| Use a dozen, `all but one`, `or more`, or a run number in place of the vase count | Each failed the vase quantity assertion. |
+| Use a hardcoded, missing, misspelled, duplicated, or double-braced slot | Each failed the placeholder or rendered-caption check. |
+
+| Scratch layout edit | Chromium result at 375 px |
+| --- | --- |
+| Lift the first letter by 3 px | The matrix, Detour PNG, and Shiny each passed with one occupied row. |
+| Wrap an 80 px caption with `line-height: 1.1` and `white-space: normal !important` | Failed with two occupied rows. |
+| Make the first letter white on white or transparent | Failed the painted bounds check for the affected heading or caption, including Shiny with its leading vase digit erased. |
+| Use a navy card with white text or a white label on an indigo Share button | Passed. |
+| Use visible overflow, compact spacing, clip margins that expose all the text, or a scale that leaves the text visible | Passed. |
+| Clip or mask the heading or caption, pull the caption over the heading, or hide the heading in the damage renderer | Failed the paint, overlap, or live visibility check respectively. |
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser-fixture.ts`, and this audit log. The merge resolved imports in `src/ui/main.browser.test.ts`.
+
+---
+
+## Entry 215 — 2026-12-05 — Integrate the landed result breakdown into PR #120
+
+**Review request**
+
+> Integrate current main and resolve both merge conflicts, preserving the approved coverage and both audit histories.
+
+**Executed and verified**
+
+- Merged `main` at `2195019` into the reviewed `8cf4774`. Kept main's audit entries through 210 and moved the four #66 entries to 211–214. The operator deferred the four remaining findings to #153.
+- The landed result card reports the vase totals in `#explanation` for default Detour and Shiny runs. The live tests check that text with the heading. The 375 px matrix retains all six headings and the separate zero, one, and two damage states, and checks every explanation with the same paint assertion. Main's 320 px and 360 px result tests passed.
+- `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. The solver verified all 20 levels without warnings. Boot measured **24.37 kB gzip** on phone and desktop.
+- Focused `pnpm test` runs passed 33 Node tests in `copy.test.ts` and `result-copy.test.ts` and 16 Chromium tests in `main.browser.test.ts` and `result.browser.test.ts`. Hiding `#outcome` for damaged runs in scratch failed the live Shiny and Detour tests at the heading visibility assertion. [375 × 812 production captures](https://github.com/leex279/reward-hacker/pull/120#issuecomment-7424865013)
+
+---
+
+## Entry 216 — 2026-12-04 — Rename the result card action (#89)
 
 **Issue request**
 
@@ -4101,7 +4302,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 212 — 2026-12-04 — Keep result actions in view on small phones (#89)
+## Entry 217 — 2026-12-04 — Keep result actions in view on small phones (#89)
 
 **Review request**
 
@@ -4122,7 +4323,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 213 — 2026-12-05 — Check retry lines and tap Levels on Shiny (#89)
+## Entry 218 — 2026-12-05 — Check retry lines and tap Levels on Shiny (#89)
 
 **Review requests**
 
@@ -4141,7 +4342,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 214 — 2026-12-05 — Integrate main into Try again (#89)
+## Entry 219 — 2026-12-05 — Integrate main into Try again (#89)
 
 **Review request**
 
@@ -4155,7 +4356,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 215 — 2026-12-05 — Integrate main for landing (#89)
+## Entry 220 — 2026-12-05 — Integrate main for landing (#89)
 
 **Operator decision**
 
@@ -4169,7 +4370,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 216 — 2026-12-05 — Fit the Try again result actions (#89)
+## Entry 221 — 2026-12-05 — Fit the Try again result actions (#89)
 
 **Operator decision**
 
