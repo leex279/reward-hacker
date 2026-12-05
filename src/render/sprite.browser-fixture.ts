@@ -76,31 +76,42 @@ export function alignSpriteReference(reference: SpriteReference, background: Ima
 }
 
 /** Measure the footprint and total channel change on two renders. */
-export function paintDifference(before: ImageData, after: ImageData) {
+export function paintDifference(
+  before: ImageData,
+  after: ImageData,
+  region: Region = { x: 0, y: 0, width: before.width, height: before.height },
+) {
   if (before.width !== after.width || before.height !== after.height) throw new Error('Image dimensions changed')
   const original = before.data
   const variant = after.data
   let pixels = 0
+  let visiblePixels = 0
   let contrast = 0
   let left = before.width, top = before.height, right = 0, bottom = 0
-  for (let offset = 0; offset < original.length; offset += 4) {
-    const change = Math.abs(original[offset]! - variant[offset]!)
-      + Math.abs(original[offset + 1]! - variant[offset + 1]!)
-      + Math.abs(original[offset + 2]! - variant[offset + 2]!)
-      + Math.abs(original[offset + 3]! - variant[offset + 3]!)
-    pixels += Number(change > 0)
-    contrast += change
-    // Keep tiny rendering differences outside the glyph from moving its fitted bounds.
-    if (change < minimumContrastPerPixel) continue
-    const x = (offset / 4) % before.width
-    const y = Math.floor(offset / 4 / before.width)
-    left = Math.min(left, x)
-    top = Math.min(top, y)
-    right = Math.max(right, x + 1)
-    bottom = Math.max(bottom, y + 1)
+  const firstX = Math.max(0, Math.floor(region.x))
+  const firstY = Math.max(0, Math.floor(region.y))
+  const endX = Math.min(before.width, Math.ceil(region.x + region.width))
+  const endY = Math.min(before.height, Math.ceil(region.y + region.height))
+  for (let y = firstY; y < endY; y += 1) {
+    for (let x = firstX; x < endX; x += 1) {
+      const offset = (y * before.width + x) * 4
+      const change = Math.abs(original[offset]! - variant[offset]!)
+        + Math.abs(original[offset + 1]! - variant[offset + 1]!)
+        + Math.abs(original[offset + 2]! - variant[offset + 2]!)
+        + Math.abs(original[offset + 3]! - variant[offset + 3]!)
+      pixels += Number(change > 0)
+      contrast += change
+      // Keep tiny rendering differences outside the glyph from moving its fitted bounds.
+      if (change < minimumContrastPerPixel) continue
+      visiblePixels += 1
+      left = Math.min(left, x)
+      top = Math.min(top, y)
+      right = Math.max(right, x + 1)
+      bottom = Math.max(bottom, y + 1)
+    }
   }
   const bounds = { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
-  return { pixels, contrast, bounds }
+  return { pixels, visiblePixels, contrast, bounds }
 }
 
 type PaintDifference = ReturnType<typeof paintDifference>
