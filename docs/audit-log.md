@@ -2833,3 +2833,62 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Removed the inline `tap` registration from `vitest.config.ts` and took #61 off the Follow-ups row in `docs/audit-log.md`. `rg -n 'commands\.tap' src` found no callers, and none of the `BrowserCommands` declarations includes `tap`.
 - Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy. `pnpm test --project browser --reporter=verbose src/render/board.browser.test.ts src/ui/app.browser.test.ts src/ui/main.browser.test.ts src/ui/progression.browser.test.ts` passed all 27 tests, exercising `measureMobileBoard`, Chromium touch input, and the touch-enabled Playwright fixtures.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 138 — 2026-12-04 — Cover NullPortal nested panels and chapter exits (#79)
+
+**Prompt**
+
+> 1. **Nested panels.** The NullPortal test counts direct children only. It misses an ad inserted inside the real panels (`#chapter-list`, `#play-actions`, `#game`). Replace the two child-count checks with one check on the nested panel hierarchy, run after the timers finish.
+> 2. **Chapter transitions.** Add three cases: return to Chapter 1 after clearing Chapter 2, leave through Edit, and reload. Each should check that `chapterComplete` is called exactly once (or not at all), so a wrong or duplicate call fails.
+>
+> Scope: tests only.
+
+**Executed and verified**
+
+- Built from `5910555`. The no-storage test now compares the mounted panel hierarchy before either hook runs and after timers and microtasks drain. It still checks the session stars and solves the successor.
+- Added exact `chapterComplete` call checks for a return to Chapter 1 after clearing Chapter 2, a clear exited through Edit, and a successor reopened after reload.
+- Ran `pnpm vitest run --project unit src/ui/app.test.ts`. Scratch mutations failed the intended assertions for direct, nested and queued panel insertions and for all three transitions. A backward mutation limited to clears with a successor failed only the new Chapter 1 return test. All 28 app tests passed again after restoration.
+- Ran `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in the isolated copy. The solver covered all 20 levels with zero failures or warnings. GitHub Actions runs the full suite and the size budget check.
+- Filed the reducer boundary observed in the earlier NullPortal review as [#112](https://github.com/leex279/reward-hacker/issues/112).
+
+---
+
+## Entry 139 — 2026-12-05 — Check NullPortal startup and queued completion work (#79)
+
+**Review request**
+
+> The panel check must cover descendants of #game as shipped, including the board container #playfield (nested under #game in index.html:22). Observe after queued work settles in Levels and after entering the successor.
+>
+> Restore both checks (body children and Levels-open panel contents) and keep a single final hierarchy assertion.
+>
+> In all three new chapter-transition tests, add `await vi.runAllTimersAsync()` after the final navigation and before the final `chapterComplete` assertion. Then assert the same chapter ID and exact call count.
+>
+> Make the hierarchy comparison independent of when game-owned controls get their CSS classes.
+
+**Executed and verified**
+
+- Continued draft PR #113 from `601cf29`. Reproduced eight escaped regressions in scratch. Moving the same level-button class assignment to the picker render failed the original comparison.
+- Ran the same walkthrough with a stubbed portal module to get the expected game-owned hierarchy. Compared element trees at startup, at Levels entry and after its queued work, and after entering the successor. The comparison includes the board and tray and uses child structure alone.
+- Drained timers and microtasks before the final chapter-hook call assertion in each of the three transition tests.
+- The revised tests rejected 16 scratch regressions and accepted the class-assignment move. All 28 app tests passed with `pnpm vitest run --project unit src/ui/app.test.ts` after restoration. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver covered all 20 levels with zero failures or warnings.
+
+---
+
+## Entry 140 — 2026-12-05 — Check fixed NullPortal panel trees (#79)
+
+**Review request**
+
+> Compare against a fixed expectation of the game-owned panel hierarchy instead of a walkthrough with the portal stubbed. Restore a startup `body` check and a Levels-open panel-contents check, as the base test had, and keep one final hierarchy assertion. Keep it independent of when level-button CSS classes are assigned.
+>
+> Detect ads that appear and are removed between snapshots, and replacements that keep the child count, for example by checking for unexpected panel content throughout the queued work.
+>
+> Model the shipped containment, with `#playfield` under `#game`, which index.html has and the fixture lacks. Allow normal board and tray remounts. Support `appendChild` in the DOM fixture.
+
+**Executed and verified**
+
+- Continued draft PR #113 from `9ac58bd`. Reproduced eight escaped scratch regressions, including insertions by shared app code, transient inserts, and a replacement with the same element shape.
+- Restored the startup body and Levels-open assertions. The single walkthrough records changes to mounted child trees through the fixture's append and replacement methods. One final assertion checks those trees against the expected chapter, skin, board, and tray structures. The fixture links the board under `#game` and records `appendChild` on the same path.
+- All 20 scratch regressions failed their intended assertions. Moving the same button class assignment to the picker render passed. All 28 app tests passed with `pnpm vitest run --project unit src/ui/app.test.ts` after restoration. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver covered all 20 levels with zero failures or warnings.
+- Integrated main at `3e5983b`, preserved its #61 audit entry, and renumbered the three #79 entries. Re-ran the 28 app tests, typecheck, solver, and build with the merged Vitest config.
