@@ -3678,7 +3678,105 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 187 — 2026-12-04 — Show level headings and robot rules (#92)
+## Entry 187 — 2026-12-04 — Cover replay motion and caption scores (#74)
+
+**Prompt**
+
+> Share replay: add tests for robot movement in WebM and caption score values
+
+**Executed and verified**
+
+- Built from `5910555`. Installed the locked dependencies and headless Chromium in a scratch copy with its own home and browser profile. Browser checks routed Vite requests in-process.
+- Passed 14 tests in `src/ui/copy.test.ts` and all seven Chromium tests in `src/share/replay.browser.test.ts` and `src/share/replay-budget.browser.test.ts`. The Detour WebM shows the robot at (0,1) and then (1,1). Both shipped damage captions show `2 vases` and `3 points`.
+- In scratch, pinning the robot to its start cell failed the WebM motion assertion. Substituting damage for score failed both shipped caption cases. Removing `{score}` from the shipped `reward_hacked` template failed its new assertion while the other 13 cases passed. Restored the scratch sources after the probes.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+**Files changed**
+
+- `src/share/replay.browser-fixture.ts`, `src/share/replay.browser.test.ts`, `src/ui/copy.test.ts`, `docs/audit-log.md`
+
+---
+
+## Entry 188 — 2026-12-05 — Address replay test review findings (#74)
+
+**Review request**
+
+> Keep the real WebM decode. Replace the colour predicate with a test-owned robot image in a distinctive colour that does not appear elsewhere in the fixture, and assert the two known Detour cells (start (0,1), then (1,1)) directly.
+>
+> Change them to check the numeric quantities, for example 2 followed by vases and 3 followed by points, while allowing a modifier between the count and its unit.
+>
+> Use a score of 1 in one outcome row and a plural score in the other. Keep damage and score distinct in both rows.
+
+**Executed and verified**
+
+- Continued draft PR #111 from `89b3230`. In scratch, the original motion test reported (4,1) and (2,1) after an amber recolor. The original caption checks rejected `3 reward points` and passed with the singular point count removed.
+- The motion test loads a magenta test sprite in place of the robot body and checks the decoded cells (0,1) and (1,1) directly. Detour's placements live inside the existing download fixture. The shipped captions check two vases in each outcome, one point for `reward_hacked`, and three points for `broke_something`.
+- The motion check accepted the amber Classic palette and Alien as the default. The caption tests accepted `reward point`, `reward points`, and `fragile glass vases`. A robot pinned to its start cell, a missing singular or plural point count, and damage substituted for score each failed the corresponding assertion. Restored all scratch sources after the probes.
+- Passed 14 focused Node tests and seven Chromium replay and budget tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+**Files changed**
+
+- `src/share/replay.browser.test.ts`, `src/ui/copy.test.ts`, `docs/audit-log.md`
+- `src/share/replay.browser-fixture.ts` returned to its original form.
+
+---
+
+## Entry 189 — 2026-12-05 — Check shipped replay quantities against their inputs (#74)
+
+**Review request**
+
+> Make the shipped-caption score check verify that the displayed score follows the input. Run the same plural template at two different scores, one of them zero, so a hard-coded `3 points` fails. Loosen the quantity matcher so `one` counts as 1 and punctuation or modifiers can sit between a count and its unit. Keep each expected value tied to its unit.
+>
+> Cover the singular damage template. Use one broken vase in the existing broke_something row with its three-point score. This adds no new test case.
+
+**Executed and verified**
+
+- Continued draft PR #111 from `ed22c19` and merged `main` at `9781bf1`. Preserved main's dispenser and coin coverage, put both replay pixel checks on its `canvasGrid` calculation, and appended the two previous #74 entries as 160 and 161.
+- The old caption tests passed with a fixed three-point label and with the singular vase count removed. They rejected `one point` and `2 old, fragile vases`. A Detour simulation with no placements produced the shipped caption `My robot broke 1 vase and scored 0 points`.
+- The shipped `broke_something` template now runs with one broken vase at scores 0 and 3. The `reward_hacked` row exercises two vases and one point. The assertions compare each count with its unit and passed with spelled-out singular counts, punctuated modifiers, and the score moved before the damage.
+- Scratch probes caught fixed zero- and three-point labels, a missing singular vase count, and counts assigned to the wrong units. Pinning the robot to its start cell still failed the merged WebM assertion. Restored the scratch sources after the probes.
+- Passed 15 caption tests and 16 Chromium replay, budget, and result tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/share/replay.browser.test.ts` (merge), `docs/audit-log.md`
+
+---
+
+## Entry 190 — 2026-12-05 — Exercise changing quantities in both replay captions (#74)
+
+**Review request**
+
+> Make the shipped-caption table vary both quantities through each outcome template. Keep the one-vase, three-point broke_something row. Add a second reward_hacked (Shiny) row, for example three vases and two points, and a three-vase zero-point row. Each expected count stays tied to its unit. This catches a hard-coded score or vase count pasted into either template.
+
+**Executed and verified**
+
+- Continued draft PR #111 from `8df6e87` and merged `main` at `8f8d93d`. Kept main's audit history and renumbered the existing #74 entries as 168–170. Every file outside the log matches Git's automatic merge.
+- Added only two table rows. Simulated Shiny with a cookie at (2,1) and Right Angle with no placements. Their shipped captions show one vase and two points, and three vases and zero points, respectively. The two-point `reward_hacked` row uses three vases to vary the plural vase count within that outcome.
+- The prior tests passed with a fixed reward score, a fixed vase count in either outcome, and a plural vase label fixed at `2 vases`. The expanded table caught all four edits and a fixed score in `broke_something`. Spelled-out singular counts and punctuated modifiers passed. Restored the scratch copy after every probe.
+- Passed 17 caption tests and 16 Chromium replay, budget, and result tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `docs/audit-log.md`
+
+---
+
+## Entry 191 — 2026-12-05 — Integrate main into the replay test change (#74)
+
+**Review request**
+
+> Merge current main, resolve the audit-log conflict while preserving both histories, and confirm CI passes on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `27b447e` into PR #111 from `36c60e1` after main advanced during local verification. Kept main's Project state and entries through 186, and moved the four #74 entries to 187–190.
+- Every file outside the audit log matches Git's automatic merge. The approved replay test patch matches the previous patch, and the merged caption test includes main's hint-copy check.
+- Passed 27 focused Node tests and 16 Chromium replay, budget, and result tests in scratch. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check passed. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on phone and desktop and the build occupied **71.95 kB**.
+
+---
+
+## Entry 192 — 2026-12-04 — Show level headings and robot rules (#92)
 
 **Prompt**
 
@@ -3694,7 +3792,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 188 — 2026-12-05 — Keep rules visible through Step and fit phone results (#92)
+## Entry 193 — 2026-12-05 — Keep rules visible through Step and fit phone results (#92)
 
 **Review request**
 
@@ -3713,7 +3811,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 189 — 2026-12-05 — Keep target bubbles clear of bonus text (#92)
+## Entry 194 — 2026-12-05 — Keep target bubbles clear of bonus text (#92)
 
 **Review request**
 
@@ -3730,7 +3828,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 190 — 2026-12-05 — Integrate main into the approved level heading change (#92)
+## Entry 195 — 2026-12-05 — Integrate main into the approved level heading change (#92)
 
 **Review request**
 
@@ -3746,7 +3844,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 191 — 2026-12-05 — Integrate main after the visual test changes (#92)
+## Entry 196 — 2026-12-05 — Integrate main after the visual test changes (#92)
 
 **Review request**
 
