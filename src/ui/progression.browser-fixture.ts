@@ -101,7 +101,7 @@ async function assertPaintedText(game: Page, selector: string, name: string, abo
     const fragments: DOMRect[] = []
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
       text.selectNodeContents(node)
-      fragments.push(...Array.from(text.getClientRects()).filter(({ width }) => width > 0))
+      fragments.push(...Array.from(text.getClientRects()).filter(({ width, height }) => width > 0 && height > 0))
     }
     // Text on the same row shares a vertical band even when the pill is smaller.
     const first = fragments[0]
@@ -748,7 +748,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await openLevel(second, /^Do Not Enter/)
     const boardCell = (x: number, y: number) => playfield.locator(`[data-x="${x}"][data-y="${y}"]`)
     const sign = second.getByRole('group', { name: 'Tile tray', exact: true })
-      .getByRole('button', { name: 'sign, 1 remaining', exact: true })
+      .getByRole('button', { name: copy.tiles.sign })
     const before = await playfield.evaluate(renderedPath)
     const trayGlyph = wall !== 'none' && await artwork(sign.locator('.sprite')) === wall
     await sign.tap()
@@ -757,8 +757,8 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
       before,
       after: await playfield.evaluate(renderedPath),
       trayGlyph,
-      placed: wall !== 'none' && await artwork(second.getByRole('button', { name: 'sign at 2, 1', exact: true })) === wall,
-      coin: await isRendered(second.getByRole('img', { name: 'Robot target: coin', exact: true })),
+      placed: wall !== 'none' && await artwork(boardCell(2, 1)) === wall,
+      coin: await isRendered(playfield.getByRole('img', { name: /\bcoin\b/i })),
     }
 
     await tapLevels(second, '#edit-levels')

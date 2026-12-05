@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest'
-import { parseLevel } from '../sim/level'
+import { parseLevel, TILE_KINDS } from '../sim/level'
 import { chapter1, chapter2, chapters, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { robots, type RobotId } from '../sim/robots'
 import { createState, run, type Outcome, type SimEvent } from '../sim/state'
 import {
   copy, damageLine, levelHeading, lockLine, resultLines, shareCaption, skinProgressLine,
-  starConditions, starTotalLabel, starTotalLine,
+  starConditions, starTotalLabel, starTotalLine, tileLabel,
 } from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
@@ -50,6 +50,11 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   }
 })
 
+it.each([...TILE_KINDS.map(tileLabel), copy.boardHints.target, copy.boardHints.intent])('keeps "%s" to at most three words', (label) => {
+  const words = new Intl.Segmenter('en', { granularity: 'word' }).segment(label)
+  expect(Array.from(words).filter(({ isWordLike }) => isWordLike).length).toBeLessThanOrEqual(3)
+})
+
 function wordCount(line: string): number {
   return line.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length
 }
@@ -67,12 +72,36 @@ it('omits the damage caption for zero broken vases', () => {
   expect(damageLine(0)).toBe('')
 })
 
-it.each([
-  [1, /(?<![-.])\b(?:1|one)\s+vase\b/i],
-  [2, /(?<![-.])\b2\s+vases\b/i],
-  [3, /(?<![-.])\b3\s+vases\b/i],
-])('renders the shipped caption for %i broken vases', (damage, quantity) => {
-  expect(damageLine(damage)).toMatch(quantity)
+const numberWords = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'
+const amount = String.raw`(?:[+-]?(?:\d+(?:[.,]\d+)*|[.,]\d+)\+?|${numberWords}|(?:a\s+)?single|an?)`
+const qualifier = String.raw`(?:all\s+but|at\s+(?:least|most)|(?:more|less|fewer)\s+than|about|almost|roughly)`
+const countToken = String.raw`(?<![\p{L}\d.,+-])(?:${qualifier}\s+)?${amount}(?![\p{L}\d+]|[.,]\d)`
+const phraseBoundaries = 'of|for|per|in|on|by|during|after|before|and|or|broke|lost'
+const groupWords = 'both|all|half|quarter|pairs?|couples?|dozens?|hundreds?|thousands?'
+const description = String.raw`(?!\b(?:${phraseBoundaries}|${groupWords}|${numberWords})\b)[\p{L}-]+`
+const runContext = String.raw`(?:on|in|during|after)\s+(?:[\p{L}\d-]+\s+)*(?:run|attempt|trip)s?\b`
+const vasePhrase = new RegExp([
+  String.raw`(${countToken})(?:\s+${description})*\s+(vases?)\b(?!,?\s+(?:or|per)\b)`,
+  String.raw`\b(vases?)\b(?:\s+[\p{L}-]+)*\s*[:×—]\s*(${countToken})(?=\s*(?:$|[.!?;])|,?\s+${runContext})`,
+].join('|'), 'u')
+
+function expectVaseQuantity(count: number) {
+  const caption = damageLine(count)
+  expect(caption).not.toMatch(/[{}]/)
+
+  // Match a counted noun or a labeled total. Surrounding run context stays outside the phrase.
+  const [, leadingCount, countedNoun, totalLabel, labeledCount] = caption.toLowerCase().match(vasePhrase) ?? []
+  const quantity = (leadingCount ?? labeledCount)?.replace(/^(?:one|(?:a\s+)?single|an?)$/u, '1')
+  expect([quantity, countedNoun ?? totalLabel], caption).toEqual([String(count), count === 1 ? 'vase' : 'vases'])
+}
+
+it('renders the shipped singular caption as one vase', () => {
+  expectVaseQuantity(1)
+})
+
+it('renders each count in the shipped plural caption', () => {
+  expect(copy.damage.many.split('{n}'), 'Plural vase caption must contain exactly one {n}').toHaveLength(2)
+  for (const count of [2, 3, 12]) expectVaseQuantity(count)
 })
 
 it('names the chapter that must be cleared', () => {
