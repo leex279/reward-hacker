@@ -12,7 +12,7 @@ type Copy = {
   damage: CountCopy
   share: { outcomes: Record<OutcomeCopyKey, string>; vases: CountCopy; points: CountCopy }
   actions: Record<
-    'run' | 'stop' | 'step' | 'edit' | 'next' | 'speed1' | 'speed2' | 'levels' | 'mute' |
+    'run' | 'stop' | 'step' | 'edit' | 'reset' | 'next' | 'speed1' | 'speed2' | 'levels' | 'mute' |
     'share' | 'sharePreparing' | 'shareReady' | 'shareRetry',
     string
   >
