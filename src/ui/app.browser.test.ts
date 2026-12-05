@@ -2,6 +2,7 @@ import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
+import { changedScreenshotPixels } from '../render/sprite.browser-fixture'
 import { emptySave } from '../save/save'
 import type { Level, Placement } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters, levels } from '../sim/levels'
@@ -444,6 +445,9 @@ function expectTarget(bubble: Element, tile: Element): void {
   expect(bubble).toBeVisible()
   const name = tile.getAttribute('aria-label')!.split(' at ')[0]
   expect(bubble).toHaveAccessibleName(`Robot target: ${name}`)
+  const art = getComputedStyle(bubble).backgroundImage
+  expect(art).not.toBe('none')
+  expect(art).toBe(getComputedStyle(tile).backgroundImage)
 }
 
 async function tapAt(point: Point): Promise<void> {
@@ -636,10 +640,22 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
     for (const move of robot().getAnimations()) move.finish()
     return pose()
   }
-  const cell = (x: number, y: number) => app.querySelector<HTMLElement>(`.cell[data-x="${x}"][data-y="${y}"]`)!
+  const cellSelector = (x: number, y: number) => `.cell[data-x="${x}"][data-y="${y}"]`
+  const cell = (x: number, y: number) => app.querySelector<HTMLElement>(cellSelector(x, y))!
   const placeCookie = async (x: number, y: number) => {
     await page.getByRole('button', { name: /\bcookie\b/i, disabled: false }).click()
     await userEvent.click(cell(x, y))
+  }
+  const hideBubbleArt = '.thought-bubble { background-image: none !important }'
+  const minimumPaintedPixels = 64
+  async function paintedPixels(element: Element, hideArt: string, mask = '') {
+    const locator = page.elementLocator(element)
+    // The particle canvas keeps drawing after the robot stops.
+    const style = '.particles { visibility: hidden !important }' + mask
+    const before = await locator.screenshot({ save: false, style })
+    const after = await locator.screenshot({ save: false, style: style + hideArt })
+    const [painted] = await changedScreenshotPixels({ before, after })
+    return painted!
   }
   const goal = page.getByRole('img', { name: /\b(goal|flag)\b/i })
   const cookie = page.getByRole('img', { name: /\bcookie\b/i })
@@ -727,8 +743,17 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   expect(undoPath).toEqual(afterUndo)
   await stop.click()
   await placeCookie(1, 0)
+  stepButton.click()
+  stepButton.click()
+  stepButton.click()
+  for (const effect of robot().getAnimations({ subtree: true })) effect.finish()
+  expect(pose()).toEqual([2, 0])
+  expect(cell(1, 0)).toHaveAccessibleName('floor at 1, 0')
+  expect(await paintedPixels(goal.element(), hideBubbleArt), 'Detour flag glyph after eating the cookie')
+    .toBeGreaterThanOrEqual(minimumPaintedPixels)
+  await stop.click()
 
-  // Vitest advances fake timers while waiting for Playwright pointer actions.
+  // Use synchronous clicks and key events under fake timers. Trusted input runs on real timers.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const editBounds = step.element().getBoundingClientRect().toJSON()
   run.click()
@@ -749,7 +774,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   expect(step.element().getBoundingClientRect().toJSON()).toEqual(editBounds)
   vi.advanceTimersByTime(tuning.tickMs)
   expect(position()).toEqual([2, 0])
-  await userEvent.keyboard('r')
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true }))
   vi.advanceTimersByTime(fast - 1)
   expect(position()).toEqual([2, 0])
   vi.advanceTimersByTime(1)
@@ -758,6 +783,17 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   vi.useRealTimers()
   await next.click()
   speed.click()
+
+  await placeCookie(2, 1)
+  const shinyEdit = renderedPath(app)
+  const opening = []
+  for (let tick = 0; tick < 3; tick += 1) {
+    await step.click()
+    opening.push(position())
+  }
+  expect(shinyEdit).toEqual(opening)
+  await stop.click()
+  await userEvent.click(cell(2, 1))
 
   await placeCookie(5, 2)
   for (let tick = 0; tick < 3; tick += 1) await step.click()
@@ -791,6 +827,7 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   expect(position()).toEqual([4, 2])
   vi.advanceTimersByTime(tuning.tickMs)
   const move = robot().getAnimations()[0]!
+  for (const effect of robot().getAnimations({ subtree: true })) effect.pause()
   move.currentTime = 0.7 * tuning.tickMs
   expect(center(robot()).y).toBeGreaterThan(center(cell(4, 2)).y)
   expect(center(robot()).y).toBeLessThan(center(cell(4, 3)).y)
@@ -798,19 +835,20 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   const target = cookie.element()
   expectTarget(target, cell(4, 0))
 
+  // Drop the pending playback tick so screenshots all sample the paused crossing.
+  vi.useRealTimers()
   const marker = cell(4, 2)
-  const box = marker.getBoundingClientRect()
-  const style = getComputedStyle(marker, '::after')
-  const width = parseFloat(style.width)
-  const height = parseFloat(style.height)
-  const ordinal = new DOMRect(
-    box.left + marker.clientLeft + parseFloat(style.left),
-    box.top + marker.clientTop + marker.clientHeight - parseFloat(style.bottom) - height,
-    width,
-    height,
-  )
-  const bubble = target.getBoundingClientRect()
-  expect(ordinal.left < bubble.right && ordinal.right > bubble.left &&
-    ordinal.top < bubble.bottom && ordinal.bottom > bubble.top).toBe(false)
+  const hideOrdinal = `${cellSelector(4, 2)}.intent::after { visibility: hidden !important }`
+  const hideOrdinals = '.cell.intent::after { visibility: hidden !important }'
+  const hideBubble = '.thought-bubble { visibility: hidden !important }'
+  // Keep the robot sprite in both comparisons to isolate the bubble's effect.
+  const ordinal = await paintedPixels(marker, hideOrdinal, hideBubble)
+  expect(ordinal, 'ordinal paint with the bubble hidden').toBeGreaterThanOrEqual(minimumPaintedPixels)
+  expect(await paintedPixels(marker, hideOrdinal), 'ordinal paint with the bubble visible')
+    .toBeGreaterThanOrEqual(ordinal)
+  const glyph = await paintedPixels(target, hideBubbleArt, hideOrdinals)
+  expect(glyph, 'bubble glyph paint with ordinals hidden').toBeGreaterThanOrEqual(minimumPaintedPixels)
+  expect(await paintedPixels(target, hideBubbleArt), 'bubble glyph paint with ordinals visible')
+    .toBeGreaterThanOrEqual(glyph)
   await userEvent.keyboard('Escape')
 })

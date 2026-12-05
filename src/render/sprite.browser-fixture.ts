@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { loadSpriteImages, spriteUrl } from './sprites'
 
-type Region = { x: number; y: number; width: number; height: number }
+export type Region = { x: number; y: number; width: number; height: number }
 
 export const boardEmoji = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u20e3\ufe0f]/u
 
@@ -125,12 +125,30 @@ export function expectSpriteShape(name: string, painted: ImageData, background: 
   return { visible, mismatch }
 }
 
-export function renderedBoardText(doc = document): string {
+export function svgText(source: string): string {
+  const svg = new DOMParser().parseFromString(source, 'image/svg+xml')
+  return Array.from(svg.querySelectorAll('text'), (label) => label.textContent).join(' ')
+}
+
+export async function renderedBoardText(doc = document): Promise<string> {
   const view = doc.defaultView!
   const elements = doc.querySelectorAll('#playfield, #playfield *, #tray, #tray *, #ghost-hand')
-  return Array.from(elements).flatMap((element) => [
-    element.textContent, view.getComputedStyle(element, '::before').content, view.getComputedStyle(element, '::after').content,
-  ]).join(' ')
+  const text: (string | null)[] = []
+  const images = new Set<string>()
+  for (const element of elements) {
+    text.push(element.textContent)
+    for (const pseudo of [null, '::before', '::after']) {
+      const { content, backgroundImage } = view.getComputedStyle(element, pseudo)
+      text.push(content)
+      for (const [, url] of backgroundImage.matchAll(/url\("([^"]*)"\)/g)) images.add(url!)
+    }
+  }
+
+  const labels = await Promise.all(Array.from(images, async (url) => {
+    if (!/^data:image\/svg\+xml(?:;[^,]*)?,/i.test(url)) throw new Error(`Unscanned board image: ${url.slice(0, 60)}`)
+    return svgText(await (await fetch(url)).text())
+  }))
+  return [...text, ...labels].join(' ')
 }
 
 export async function decodeScreenshot(png: string): Promise<ImageData> {
@@ -141,6 +159,10 @@ export async function decodeScreenshot(png: string): Promise<ImageData> {
   const ctx = new OffscreenCanvas(width, height).getContext('2d')!
   ctx.drawImage(image, 0, 0)
   return ctx.getImageData(0, 0, width, height)
+}
+
+export function lightness(data: Uint8ClampedArray, offset: number): number {
+  return (0.2126 * data[offset]! + 0.7152 * data[offset + 1]! + 0.0722 * data[offset + 2]!) / 255
 }
 
 export async function changedScreenshotPixels({ before, after, regions }: {
