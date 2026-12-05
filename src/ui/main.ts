@@ -391,8 +391,12 @@ function dispatch(action: Action): void {
     trackResult(save.recordStars(levelId, game.stars.stars).then((win) => {
       if (game.mode === 'select') renderLevels()
       if (game.mode === 'complete' && game.sim === snapshot) {
-        const score = win.revealed ? { solved: true, par: false, bonus: false } : game.stars
-        recordedWin = { revealed: win.revealed, score: { ...score, stars: win.stars } }
+        const { solved, par, bonus } = game.stars
+        const earnedExtras = win.stars > 1
+        recordedWin = {
+          score: { solved, par: earnedExtras && par, bonus: earnedExtras && bonus, stars: win.stars },
+          revealed: win.revealed,
+        }
         renderResultScore()
         renderTeaser()
         if (document.activeElement === focus || document.activeElement === document.body) focusResult()

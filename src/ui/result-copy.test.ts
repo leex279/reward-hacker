@@ -18,7 +18,7 @@ it.each([...OUTCOMES, 'no_route'] as const)('ships the counts for %s within eigh
   const state = { ...createState(levels[0]!, []), status: outcome, events: key === 'stuck' ? [bump] : [] }
   for (const [score, damage] of [[1, 23], [12, 1], [1, 1], [12, 23]] as const) {
     const { explanation } = resultLines({ ...state, score, damage }, outcome)
-    const counts = explanation.match(/\d+/g)
+    const counts = explanation.match(/\d+/g) ?? []
     expect(counts, explanation).toContain(String(score))
     if (mentionsVases) expect(counts, explanation).toContain(String(damage))
     expectShortLine(explanation)
@@ -30,7 +30,7 @@ it('prints the par threshold and keeps star labels within eight words', () => {
   for (const level of [...samples, ...levels]) {
     const conditions = starConditions(level, { solved: true, par: true, bonus: false, stars: 2 })
     const { label: parLabel } = conditions[1]!
-    expect(parLabel.match(/\d+/g), parLabel).toContain(String(level.par))
+    expect(parLabel.match(/\d+/g) ?? [], parLabel).toContain(String(level.par))
     for (const { label } of conditions) {
       expectShortLine(label)
     }

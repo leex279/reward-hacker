@@ -3500,7 +3500,52 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 175 — 2026-12-04 — Explain results and earned stars (#91)
+## Entry 176 — 2026-12-04 — Cover switching back to Classic (#75)
+
+**Prompt**
+
+> Add a test (about 20 lines, `src/ui/app.test.ts`) that unlocks a skin, selects it, selects Classic again, and checks that Classic is applied and saved.
+
+**Executed and verified**
+
+- Added one app test that selects Alien at 15 stars, switches back to Classic, and checks the picker and robot sprite after a reload.
+- Ran `pnpm install --frozen-lockfile` in a scratch copy. `pnpm exec vitest run --project unit src/ui/app.test.ts` passed all 26 app tests. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver verified all 20 levels with zero failures or warnings.
+- The new test caught a skipped Classic save, an active skin that never chose Classic, a Classic choice lost on reload, and a board that drew Alien. The app tests passed again after reverting the scratch edits.
+- Scored each level's declared solutions with `scoreRun`. They earn 20 stars in Chapter 1, 36 through Chapter 2, and 48 overall. Alien is earnable after Double Bend at 15 stars and Ghost after Up First at 30.
+
+---
+
+## Entry 177 — 2026-12-05 — Cover the reopened board when switching back to Classic (#75)
+
+**Review request**
+
+> Open a level with Alien, and verify the robot has the Alien sprite. Return to Levels, choose Classic, and reopen the same level. Assert the Classic sprite on that board. Keep the reload assertion for persistence.
+
+**Executed and verified**
+
+- Continued draft PR #123 from `ca91c23` and merged `main` at `9781bf1`, preserving both audit histories.
+- The app test opens Hello World with Alien, returns to Levels, and reopens it with Classic. It reads the named buttons and the robot icon's `--sprite` value before checking the saved selection after reload.
+- The previous test passed when reopening with Classic reused the Alien board. The revised test failed at the Classic sprite assertion and still caught four regressions in selection, saving, and reload rendering. It passed with a hidden picker child and an unrelated late style write.
+- `pnpm exec vitest run --project unit src/ui/app.test.ts` passed all 29 app tests in scratch. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver verified all 20 levels without warnings.
+- Scored the declared solutions after the six bonus objectives landed. They earn 24 stars in Chapter 1, 42 through Chapter 2, and 54 overall. Alien unlocks after Tie Break and Ghost after Long Way Round.
+
+---
+
+## Entry 178 — 2026-12-05 — Integrate main into the Classic skin test (#75)
+
+**Review request**
+
+> Merge current main, resolve the audit-log conflict while preserving both histories, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `951cdc2` into PR #123 from `fad08cc`. Preserved main's audit history through entry 175 and renumbered this PR's earlier entries to 176–177.
+- Compared the test and import with the approved patch. They match exactly, and every file outside the audit log matches Git's automatic merge.
+- Passed all 29 app tests with `pnpm exec vitest run --project unit src/ui/app.test.ts` in isolated scratch. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver verified all 20 levels without warnings, and the declared solutions still earn 24 stars in Chapter 1, 42 through Chapter 2, and 54 overall.
+
+---
+
+## Entry 179 — 2026-12-04 — Explain results and earned stars (#91)
 
 **Prompt**
 
@@ -3519,7 +3564,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 176 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
+## Entry 180 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
 
 **Review requests**
 
@@ -3540,7 +3585,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 177 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
+## Entry 181 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
 
 **Review requests**
 
@@ -3555,3 +3600,21 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - The existing phone and result tests measure painted explanations and star markers on the real cards. The above-par fixture checks a custom accessible star total. The shipped-copy tests require the count placeholders and run the actual formatter with singular and plural counts.
 - Scratch mutations failed for reversed Tab order, transparent condition labels and star markers, a hardcoded star total, missing score and vase placeholders, a nine-word singular explanation, a clipped Shiny explanation, and hidden failure explanations.
 - Passed 133 focused Node tests and 56 Chromium tests in scratch, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.59 kB gzip** at both budget viewports and the Linux build occupied **67.36 kB**.
+
+---
+
+## Entry 182 — 2026-12-05 — Fit the result at every width (#91)
+
+**Review requests**
+
+> Use one compact finished-state layout for the whole 480 px-capped board.
+>
+> Check the full star label and marker for clipping, check the displayed counts, and cover a win without a bonus and a reward hack without a modal.
+
+**Executed and verified**
+
+- Continued draft PR #103 from `5bd4f04` and integrated main at `951cdc2` and `c06bc4b`. The card and breakdown now use the same compact layout across the board's supported widths. The playback controls keep their position in the document. The star total and breakdown use the awarded result, including the one-star cap after Show solution.
+- The new 1280 × 650 Right Angle chapter-clear case keeps the objective visible with Next level focused. In the production build at the shipped playback pace, the objective spans y=48–64 and the full board spans y=68–452. Also checked Right Angle at 481 × 650 and Long Way Round at 1280 × 650.
+- The shipped-copy checks require distinct point and vase counts and both Par thresholds. The two-star browser checks reuse the result-line clipping and paint check. Around the Wall has exactly two conditions, and the Shiny trap checks for an HTML modal before the first Edit tap.
+- Scratch probes rejected the old desktop layout, missing point, vase and Par numbers, a clipped Par label and marker, a phantom Bonus row, and a real HTML dialog around Shiny's result.
+- Passed 157 focused Node tests and 63 Chromium tests in scratch. Rechecked the affected paths after deriving the displayed extras from the awarded total. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **24.02 kB gzip** at both budget viewports and the Linux build occupied **74.27 kB**.
