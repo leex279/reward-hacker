@@ -211,8 +211,36 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   iframe.width = '375'
   iframe.height = '812'
   iframe.src = new URL('/index.html', location.origin).href
+  const session = cdp()
+  await session.send('Page.enable')
+  const { identifier } = await session.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "frameElement?.dispatchEvent(new Event('game-window-created'))",
+  })
+  let captureTick = false
+  let playbackTick: TimerHandler | undefined
+  let heldTick = false
+  // Install before startup so a timer bound by the app still goes through the hold.
+  iframe.addEventListener('game-window-created', () => {
+    const gameWindow = iframe.contentWindow!
+    const setTimeout = gameWindow.setTimeout.bind(gameWindow)
+    gameWindow.setTimeout = (handler, ...args) => {
+      if (playbackTick !== undefined && handler === playbackTick) {
+        heldTick = true
+        return -1
+      }
+      if (captureTick) {
+        playbackTick = handler
+        captureTick = false
+      }
+      return setTimeout(handler, ...args)
+    }
+  }, { once: true })
+  onTestFinished(async () => {
+    iframe.remove()
+    await session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+    await session.send('Page.disable')
+  })
   document.body.append(iframe)
-  onTestFinished(() => iframe.remove())
 
   await expect.poll(
     () => iframe.contentDocument?.querySelectorAll('#playfield .board .cell').length,
@@ -239,24 +267,24 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   const gameWindow = iframe.contentWindow!
   const robotTransform = () => gameWindow.getComputedStyle(robot).transform
   const start = robotTransform()
-  const setTimeout = gameWindow.setTimeout
-  let heldTimerId = 0
-  // Use the browser clock for the first tick and reserve negative IDs for held timers.
-  gameWindow.setTimeout = (...args) => {
-    gameWindow.setTimeout = () => --heldTimerId
-    return setTimeout.apply(gameWindow, args)
-  }
 
+  // Run schedules its first playback tick synchronously before rendering the controls.
+  runButton.addEventListener('click', () => { captureTick = true }, { capture: true, once: true })
   runButton.focus()
   await userEvent.keyboard(' ')
   await expect.poll(robotTransform).not.toBe(start)
-  // Let finite fades on Stop and its ancestors finish before checking visibility.
+  expect(runButton.checkVisibility(visibility)).toBe(true)
+  const animations: Animation[] = []
+  for (let element: Element | null = runButton; element !== null; element = element.parentElement) {
+    animations.push(...element.getAnimations())
+  }
+  // Let finite fades affecting Stop finish while the next playback tick is held.
   await Promise.allSettled(
-    gameDocument.getAnimations()
+    animations
       .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
       .map((animation) => animation.finished),
   )
-  expect(heldTimerId, 'a later playback tick is held').toBeLessThan(0)
+  expect(heldTick, 'a later playback tick is held').toBe(true)
   expect(runButton.checkVisibility(visibility)).toBe(true)
   // Chromium takes touch coordinates in the top-level viewport.
   const { left, top, width, height } = runButton.getBoundingClientRect()
@@ -265,12 +293,11 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   const testerFrame = runner.getBoundingClientRect()
   const x = testerFrame.left + runner.clientLeft + gameFrame.left + iframe.clientLeft + left + width / 2
   const y = testerFrame.top + runner.clientTop + gameFrame.top + iframe.clientTop + top + height / 2
-  const session = cdp()
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect.poll(robotTransform).toBe(start)
 
-  gameWindow.setTimeout = setTimeout
+  playbackTick = undefined
   runButton.focus()
   await userEvent.keyboard(' ')
   const result = gameDocument.querySelector('#result')!

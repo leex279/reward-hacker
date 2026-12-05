@@ -2834,3 +2834,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Updated the existing Chromium startup test to let the first playback timeout fire on the browser clock, hold the next tick, and wait for finite document animations before checking Stop and tapping it. The robot returns to its starting position after the tap, then a second Run plays to the win on the browser clock.
 - With scratch opacity fades on Stop, the original test rejected 450 ms on this run and passed at 700 ms. The updated test rejected both at the Stop visibility assertion. Restored the scratch game source before running the healthy checks.
 - Ran `pnpm test src/ui/app.browser.test.ts` three times against the healthy game. All five Chromium tests passed each time. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved with zero warnings, and startup measured **20.68 kB gzip** on phone and desktop.
+
+---
+
+## Entry 138 — 2026-12-05 — Preserve both Stop visibility checks (#59)
+
+**Review request**
+
+> Hold only the recurring playback callback (`finishTick`, identified by callback identity) and let all other timers run natively.
+>
+> Restore the Stop visibility assertion immediately after the first painted move, as the base test had it.
+
+**Executed and verified**
+
+- Continued draft PR #110 from `06e2eb0`. Installed from the frozen lockfile in a scratch copy with its own home and browser profile.
+- Installed the iframe timer hook before app startup so a bound timer also goes through it. The hook records the callback scheduled by Run, lets the first tick use Chromium's clock, and holds repeats of that callback through the touch tap. The visibility checks sample the first painted move and the end of finite animations on Stop and its ancestors.
+- The previous head missed a 450 ms fade queued by a zero-delay timer and a temporary disappearance during the first move. The revision caught both at visibility assertions. It also rejected a direct 450 ms fade, a 700 ms fade on Stop's ancestor, and the queued fade with a timer bound at startup.
+- The case passed with an unrelated 20-second caption animation and with a timer bound at startup. The previous head timed out with the caption animation and failed the held-tick check with the bound timer. Restored the scratch game sources after the probes.
+- Passed all five tests in `pnpm test src/ui/app.browser.test.ts` in three healthy runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed.
