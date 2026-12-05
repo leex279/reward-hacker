@@ -7,6 +7,7 @@ import {
   checkShippedLevels, chooseRobotSkin, playAboveParResult, playChapterProgression, playInTwoTabs,
   playLongWayRoundResult, recoverAfterWriteFailure, recoverLocalProgress, upgradeSavedStars,
 } from './src/ui/progression.browser-fixture.ts'
+import { measureResultLayout } from './src/ui/result-layout.browser-fixture.ts'
 
 export default defineConfig({
   test: {
@@ -29,6 +30,7 @@ export default defineConfig({
             viewport: { width: 375, height: 812 },
             commands: {
               measureMobileBoard,
+              measureResultLayout,
               checkShippedLevels,
               chooseRobotSkin,
               playAboveParResult,

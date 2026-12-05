@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, level headings with chapter robot rules, first-minute cues, labelled tray tiles, intent preview with hover and long-press hints, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, Levels with chapter lock reasons and earned and available star counts, cosmetic robot skins with unlock progress and dimmed previews, best stars and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, level headings with chapter robot rules, first-minute cues, labelled tray tiles, intent preview with hover and long-press hints, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, Levels with chapter lock reasons and earned and available star counts, cosmetic robot skins with unlock progress and dimmed previews, best stars and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px, 375 px, 1366 × 768, and 1920 × 1080. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
+| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, #116 stale declared hint solutions, #121 result-card layout shift in phone portrait, and #149 desktop result layout at larger fonts and the remaining browser coverage. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -4513,7 +4513,166 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 230 — 2026-12-04 — Show progression on Levels (#94)
+## Entry 230 — 2026-12-04 — Scale the desktop board and reserve room for results (#95)
+
+**Request**
+
+> On wide viewports the board scales up to use the available height (keep cells square; phone portrait unchanged).
+>
+> Showing the result card does not move the board or the action buttons (reserve the space or overlay it).
+
+**Executed and verified**
+
+- Fast-forwarded the assigned branch to `5910555`. The 480 px game width capped Hello World at 288 px tall, and vertical centering moved the board up 79 px when the result appeared on desktop. The wide landscape grid sizes the board from its playfield and reserves a row for the result next to it.
+- In production Chromium the Hello World board reached 606 px at 1366 × 768 and 938 px at 1920 × 1080, with 0 px movement of the board, playback row, Speed, and Mute. At 900 × 600, Flag First's chapter clear result fit above Mute without scrolling. The 375 × 812 Edit and result captures matched the baseline byte for byte. Filed the 105 px portrait jump in #121.
+- Ran a frozen pnpm install and installed Playwright's Chromium headless shell in scratch. `pnpm typecheck` and 65 focused `pnpm test` checks across the Node and Chromium projects passed. The two desktop cases failed on the old stylesheet and detected a scratch change that removed the reserved row.
+- `pnpm solve` verified all 20 levels with zero failures or warnings. `pnpm build` and `pnpm size` passed. Boot measured **20.95 kB gzip** at both budget viewports and the build occupied **64.38 kB**.
+- Captured Hello World in Edit and Result at 1366 × 768, and Result at 1920 × 1080. [First-round screenshots](https://github.com/leex279/reward-hacker/pull/122#issuecomment-7424925931)
+
+---
+
+## Entry 231 — 2026-12-05 — Fit the wide campaign boards on desktop (#95)
+
+**Review decision**
+
+> The 60% height applies to every level, not just Hello World. Reach it wherever it is possible with square cells, for example with a narrower controls column or controls placed to fit the board (Flag First at 1366x768, Two Detours).
+
+**Executed and verified**
+
+- Continued draft PR #122 from `a04203b` and merged `main` at `9781bf1`, preserving both audit histories. The full-width playfield puts the tray, playback controls, and result in an independent row. Its tracks and gaps stay fixed when the result appears and the tray is hidden. The result puts its summary on one line to fit short landscape windows.
+- Played all 20 levels in production Chromium at both desktop sizes. Two Detours reached 501 px and 711 px tall. Flag First reached 501 px and 813 px. Bigger Bite alone fell below 60% and used the full 1,342 px and 1,896 px playfield widths for heights of 383.4 px and 541.7 px. Its square cells would need widths of 1,612.8 px and 2,268 px to reach 60%.
+- The board and persistent controls held their positions at the final Step across the campaign. Checked wins and losses at 1366 × 599 and 1280 × 570 without scrolling. The 375 × 812 Edit and result images matched the integrated baseline byte for byte.
+- Passed 82 focused Vitest tests and `pnpm typecheck`. Scratch regressions caught rectangular cells, viewport overflow, final-Step control movement, a result row sized by its content, an invisible card, the 600 px gate, and a 77 px portrait result board. `pnpm solve` verified all 20 levels with zero warnings. `pnpm build` and `pnpm size` passed with **21.25 kB gzip** at both budget viewports and **65.94 kB** total.
+- Merged the save and Levels tests from `main` at `df052a9`. Typecheck and all 63 focused save, progression, and result tests passed after integration. The square-cell assertion passed with an extra empty row on Right Angle in scratch.
+- Captured Two Detours in Edit at 1366 × 768 and on Result at 1920 × 1080, and Flag First on Result at 1366 × 599. [Campaign layout screenshots](https://github.com/leex279/reward-hacker/pull/122#issuecomment-7434703455)
+
+---
+
+## Entry 232 — 2026-12-05 — Check desktop results against independent layout targets (#95)
+
+**Review requests**
+
+> Make the desktop height assertion independent of the CSS under test.
+>
+> In the existing desktop cases, measure rendered cell width and height in Edit as well as on Result.
+>
+> Exercise a real Flag First chapter clear and compare board and persistent-button positions after the teaser is visible.
+>
+> Use a real nine-column result (Flag First) at 375 × 812 for the 40 px minimum-cell assertion.
+
+**Executed and verified**
+
+- Continued draft PR #122 from `bed10e9` and merged `main` at `951cdc2`. Kept both audit histories and the upstream hint ladder and playback deadlines.
+- The desktop cases use 60% of the viewport height for feasible boards and a 12 px side allowance for Bigger Bite's width-limited minimum. They check square cells in Edit and Result. The Flag First case finishes Chapter 1 at 1366 × 599 and waits for the teaser. Hit testing checks Speed and Mute at the positions measured before the final Step.
+- All five scratch regressions passed the old cases. The revised tests rejected 8vw gutters for Two Detours and Bigger Bite at both desktop sizes, Edit-only rectangular cells, a teaser-triggered layout shift, a card covering the controls, and a 2 px portrait Result gap that reduced Flag First's smallest cell to 39.22 px. All nine affected cases passed after restoring the stylesheet.
+- In production Chromium, clicked Speed and Mute at their original positions after the Flag First teaser appeared. The 375 × 812 Flag First board stayed 369 px wide through Result, with 41 px cells. Recaptured the three desktop screens. Two matched byte for byte, and the 1920 × 1080 result differed by 23 pixels within the card bounds. [Desktop screenshots](https://github.com/leex279/reward-hacker/pull/122#issuecomment-7434703455)
+- Passed 125 focused Vitest tests and `pnpm typecheck`. `pnpm solve` verified all 20 levels with zero warnings. `pnpm build` and `pnpm size` passed with **23.69 kB gzip** at both budget viewports and **72.97 kB** total.
+
+---
+
+## Entry 233 — 2026-12-05 — Keep revealed chapter clears inside the desktop layout (#95)
+
+**Review requests**
+
+> Make the desktop reserved result row contain the full result card, including the revealed-score note and the chapter teaser, so no document scrollbar appears and no focus scroll happens.
+>
+> Keep the controls column from overlapping the tray and keep Speed's size and hit area steady when Show solution is available, and when it disappears on a one-step loss.
+>
+> Capture the Edit board height with the Edit cell bounds and apply the same height floor there. Check cell squareness in the snapshot before the final Step, that is during paused playback, not only on Result.
+
+**Executed and verified**
+
+- Continued draft PR #122 from `77a6525` and merged `main` at `27b447e`. Kept both audit histories and preserved the campaign artwork and portrait Result checks in their shared fixture.
+- Reproduced the tray-edge click activating Run, Speed shrinking from 60 px to 44 px, the 15 px page scrollbar at both acceptance sizes, and 8 px of focus scroll at 1366 × 599. The desktop grid widens the playback column and aligns each button at the top. The outcome and stars can share a line with the revealed-score note, and the card stays inside its reserved row.
+- Played Flag First with classic scrollbars at 1366 × 768, 1920 × 1080, 1366 × 599, and 900 × 641. Board, Speed, and Mute held identical rectangles in Edit, on a one-step loss, during playback, and after the saved score and teaser appeared. The entire result fit without a scrollbar or scrolling. Also completed the revealed clear with Run at 1366 × 768.
+- The desktop cases click and drag from the tray edge, measure height and square cells in Edit, paused playback, and Result, and check pointer targets across those states. Three scratch regressions passed the old cases and failed the revised ones. The revised tests also caught reintroduced tray overlap, Speed stretching, and an overflowing revealed-score note.
+- Passed 132 focused Vitest tests after restoring the mutations. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **23.71 kB gzip** at both budget viewports and the build occupied **73.04 kB**.
+- Merged `main` at `2731c2f` to bring in the replay checks that landed during verification. Preserved main's audit entries and reran typecheck and 42 focused replay, copy, and result tests successfully.
+- The first hosted run found the tray edge still hit Run on Linux. A DejaVu Sans probe reproduced 8.7 px of overlap at 20 rem. The desktop track now reserves 22 rem, and the hint button flexes from its label width and can wrap within the track. With both fonts, the tray worked and the board, Speed, and Mute stayed in place through the revealed clear at all four sizes. Typecheck and 32 focused browser tests passed. The solver again verified all 20 levels without warnings, and the final build and size check measured **23.73 kB gzip** at both budget viewports and **73.10 kB** total.
+- Captured Flag First with [Show solution at 1366 × 768](screenshots/95-flag-first-show-solution-1366x768.png), the [revealed chapter clear at 1920 × 1080](screenshots/95-flag-first-revealed-result-1920x1080.png), and the [revealed chapter clear at 1366 × 599](screenshots/95-flag-first-revealed-result-1366x599.png).
+
+---
+
+## Entry 234 — 2026-12-05 — Integrate main into the approved desktop layout (#95)
+
+**Request**
+
+> Resolve only the integration conflicts. Preserve main’s heading/playback coverage, this PR’s phone Result checks, and both audit histories. Keep #149 deferred and verify CI on the integrated commit.
+
+**Executed and verified**
+
+- Merged `main` at `5027551` into PR #122 from `ba0eee4`. Kept main’s campaign headings and timed playback checks and reused its level opener for the 375 × 812 Flag First Result check. Preserved main’s audit entries through 202 and moved the four existing #95 entries to 203–206.
+- Assigned main’s new level title and robot rule to the existing top row of the desktop grid. The caption and Levels control share that row. The full-width board and reserved result row keep their existing tracks.
+- The operator accepted the earlier layout change with the remaining findings tracked in #149.
+- Passed 109 focused Vitest tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver verified all 20 levels without warnings. Boot measured **24.12 kB gzip** at both budget viewports and the local build occupied **74.45 kB**.
+- Measured all 20 levels in production Chromium at both target desktop sizes. Two Detours reached 498 px and 711 px. Bigger Bite still used the full board width and was the only level below 60% at both sizes. Refreshed the three Flag First screenshots with the new heading visible.
+- The first integrated Linux CI run caught a 12.2 px shift at 900 × 641. Reproduced it with DejaVu Sans. The desktop heading now keeps the caption and Levels control in adjacent columns, so the caption can wrap within the row. The same font kept all measured rectangles fixed through the one-step loss and revealed clear. All 41 focused Chromium tests and typecheck passed after the adjustment. Campaign measurements and the three screenshots matched. The final solver, build, and size checks passed with **24.14 kB gzip** at both budget viewports and **74.52 kB** total.
+
+---
+
+## Entry 235 — 2026-12-05 — Integrate result explanations into the desktop layout (#95)
+
+**Request**
+
+> Resolve only the new integration conflicts. Preserve main’s result explanations and star conditions alongside this PR’s desktop sizing, result containment and browser coverage. Keep both audit histories and #149 deferred.
+
+**Executed and verified**
+
+- Merged `main` at `2195019` into PR #122 from `83998fd`. Preserved main’s audit entries through 210 and moved the five existing #95 entries to 211–215.
+- Kept main’s result rendering and compact phone layout. Lowered the compact grid selector’s specificity so the desktop grid retains its tracks. The desktop footer reserves room for the explanation and star conditions with a wider result column, tighter vertical spacing, and inline result notes.
+- The first combined layout scrolled the Flag First card at 900 × 641. With native and DejaVu Sans fonts, the final card fit through the saved chapter clear at 1366 × 768, 1920 × 1080, 1366 × 599, and 900 × 641. The board and controls held identical rectangles through Edit, the one-step loss, playback, and Result. Repeated the clear with Run at 1366 × 768.
+- Rechecked all 20 levels at both target desktop sizes. Two Detours reached 503.25 px and 711 px. Bigger Bite used the full available width and was the only level below 60%. Refreshed the three Flag First captures to show the integrated layout and result content.
+- Passed 102 focused app, progression, replay, and copy tests during integration and 25 final result and campaign browser tests. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels without warnings, and boot measured **24.75 kB gzip** at both budget viewports with **76.75 kB** total.
+
+---
+
+## Entry 236 — 2026-12-05 — Integrate result text checks into the approved desktop layout (#95)
+
+**Request**
+
+> Catch-up only: merge current main, resolve the three conflicts keeping both sets of tests and both audit histories, re-run CI. No layout changes; open layout items stay in #149.
+
+**Executed and verified**
+
+- Merged `main` at `17366f6` into PR #122 from `858d099`. Preserved main’s audit entries through 215 and moved the six existing #95 entries to 216–221.
+- Kept main’s result-text paint and clipping fixture and moved the desktop geometry command to `result-layout.browser-fixture.ts`. Both fixture bodies match their respective parents. The browser test retains the desktop matrix and main’s checks of the painted result copy.
+- Passed 51 focused tests in the result, campaign, and copy suites. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. The solver verified all 20 levels without warnings, and boot measured **24.75 kB gzip** at both budget viewports.
+- Compared the merge with both parents and verified both audit histories. The production files and screenshot assets match the approved PR head.
+
+---
+
+## Entry 237 — 2026-12-05 — Integrate Try again for desktop layout landing (#95)
+
+**Request**
+
+> Merge current main (bf5dc10, #97 "Try again" rename) into the branch. The only conflict is docs/audit-log.md: keep both histories.
+
+**Executed and verified**
+
+- Merged `main` at `bf5dc10` into PR #122 from `dfb43c2`. Kept main’s audit entries through 221 and renumbered the seven existing #95 entries to 222–228.
+- Reviewed the automatic merge of the retry label, result-action padding, browser fixtures, and spec. The desktop grid and layout assertions match the approved PR head.
+- Played Flag First on the built app at 1366 × 768, 1920 × 1080, 1366 × 599, 900 × 641, and 375 × 812. Try again fit on one line and worked after the loss and chapter clear at every size. The desktop board and controls held their positions and the card fit without scrolling. The phone board kept its width and cells at least 40 px wide.
+- Passed 72 focused result, campaign, app, and progression tests, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver verified all 20 levels without warnings, and boot measured **24.76 kB gzip** at both budget viewports.
+- Verified both audit histories and compared every other file with Git’s automatic merge.
+
+---
+
+## Entry 238 — 2026-12-05 — Integrate the tray labels into the desktop checks (#95)
+
+**Request**
+
+> Catch-up only: merge main (#126), keep both test sets and both audit histories, update the fixture's tray lookup for the new labels, CI on the pushed SHA. Nothing else.
+
+**Executed and verified**
+
+- Merged `main` at `eeb6ff2` into PR #122 from `d658f6f`. Kept main’s audit entries through 229 and renumbered the eight existing #95 entries to 230–237.
+- Kept the desktop result matrix and main’s tray-label and accessibility coverage. The desktop fixture now looks up the configured tile names, matching main’s browser fixtures.
+- Passed 138 focused browser and unit tests covering the desktop layout, phone campaign, tray labels, and board hints. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. The solver verified all 20 levels without warnings, and boot measured **25.67 kB gzip** at both budget viewports.
+- Verified both audit histories and the approved desktop stylesheet block against the merge parents. Compared all other production files with Git’s automatic merge.
+
+---
+
+## Entry 239 — 2026-12-04 — Show progression on Levels (#94)
 
 **Prompt**
 
@@ -4532,7 +4691,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 231 — 2026-12-04 — Address the Levels progression review (#94)
+## Entry 240 — 2026-12-04 — Address the Levels progression review (#94)
 
 **Review request**
 
@@ -4551,7 +4710,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 232 — 2026-12-05 — Verify the shipped Levels copy (#94)
+## Entry 241 — 2026-12-05 — Verify the shipped Levels copy (#94)
 
 **Review request**
 
@@ -4567,7 +4726,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 233 — 2026-12-05 — Integrate main into the Levels change (#94)
+## Entry 242 — 2026-12-05 — Integrate main into the Levels change (#94)
 
 **Review request**
 
@@ -4582,7 +4741,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 234 — 2026-12-05 — Integrate the robot intent tests into the Levels change (#94)
+## Entry 243 — 2026-12-05 — Integrate the robot intent tests into the Levels change (#94)
 
 **Review request**
 
@@ -4596,7 +4755,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 235 — 2026-12-05 — Integrate the sprite checks into the Levels change (#94)
+## Entry 244 — 2026-12-05 — Integrate the sprite checks into the Levels change (#94)
 
 **Review request**
 

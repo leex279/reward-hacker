@@ -779,7 +779,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
   })
 }
 
-async function seedLocalSave(page: Page, app: URL, save: SaveData) {
+export async function seedLocalSave(page: Page, app: URL, save: SaveData) {
   const seed = new URL('/save-fixture.html', app)
   await page.route(seed.href, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
   await page.goto(seed.href)

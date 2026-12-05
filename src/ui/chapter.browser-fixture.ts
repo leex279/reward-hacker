@@ -4,6 +4,7 @@ import type { JSHandle, Locator, Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import tuning from '../../config/tuning.json' with { type: 'json' }
+import { readBoardLayout } from '../render/board.browser-fixture'
 import type { Region } from '../render/sprite.browser-fixture'
 import type { Placement } from '../sim/level'
 import type { Pos } from '../sim/model'
@@ -396,6 +397,18 @@ export async function checkMobileCampaign(
         await game.locator('#edit-levels').tap()
       }
     }
+
+    await openLevel(game, 'Flag First')
+    const board = game.locator('#playfield .board')
+    const editWidth = (await board.boundingBox())!.width
+    await game.locator('#step').tap()
+    await game.locator('#result').waitFor({ state: 'visible' })
+    assert.equal((await board.boundingBox())!.width, editWidth, 'Flag First board width on Result')
+    const { cellBounds } = await board.evaluate(readBoardLayout)
+    const smallestCell = Math.min(...cellBounds.map(({ width, height }) => Math.min(width, height)))
+    assert.ok(smallestCell >= 40, `Flag First Result cells must be at least 40 px, got ${smallestCell} px`)
+    await game.locator('#result-levels').tap()
+
     await game.setViewportSize(viewport)
     assert.deepEqual(await game.evaluate(() => [innerWidth, innerHeight]), [viewport.width, viewport.height])
     const laterBonusLevels = chapters.slice(1).flatMap(({ levels }) => levels)
