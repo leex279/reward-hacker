@@ -3374,3 +3374,25 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 - `src/render/board.browser.test.ts`, `src/ui/app.browser.test.ts`, and `src/render/particles.test.ts`
 - `docs/audit-log.md` and the two captures under `docs/screenshots/`
+
+---
+
+## Entry 169 — 2026-12-05 — Measure visible playback and motion in Chromium (#63)
+
+**Review request**
+
+> Keep the robot visible when comparing the occupied broken-vase perimeter.
+
+The return also called for painted speed labels and stationary cues, a real travel transition, natural arrival when checking shards, and a pixel-based test of the mid-burst cleanup. [Factory report](https://github.com/leex279/reward-hacker/pull/119#issuecomment-7435213105)
+
+**Executed and verified**
+
+- Continued draft PR #119 from `9fcf0e1`. Merged `main` at `8f8d93d`, retained its sprite checks and saved both audit histories. The original #63 entry is now 168.
+- Kept the robot in the occupied-vase captures. Compared with the same occupied floor and used a second broken-vase capture with the outline suppressed. The four sides had 31–50 changed pixels in the shipped style. Both invisible outline variants and an opaque robot backing failed.
+- Compared each selected speed with its own text paint suppressed. A stuck label and transparent labels on either switch failed. At mid-travel the eat-and-move pose must lift above the walk-only pose. Suppressing bounce during travel failed, and a constant-size hop passed.
+- Watched the canvas through travel and the frames after natural arrival. Both an in-transit burst and an arrival-only burst failed on an ordinary move. Lowering the particle layer failed the vase screenshot check. Delivering impact through animation finish and cancel events passed.
+- Compared the eat, bump and combined cues in a crop around the robot, and measured position against the board. Clipping either cue and moving either the wrapper or the icon failed. Drawing the forced-colors eat line as a fill passed.
+- Moved the isolated mid-burst test to Chromium to read actual canvas pixels and control the pending draw callback. Leaving pixels behind, ignoring the preference and scheduling another frame each failed. Clearing by resetting canvas width passed.
+- All 19 scratch regressions failed at their intended assertions, and all four valid variants passed. Passed 18 Chromium tests with `pnpm test --project browser src/render/board.browser.test.ts src/ui/app.browser.test.ts` and three Node tests with `pnpm test --project unit src/render/particles.test.ts`.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, `pnpm size` and `git diff --check`. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+- Refreshed the 375 × 812 evidence for the [occupied vase](screenshots/63-occupied-broken-vase.png) and the [held draw frame after natural impact](screenshots/63-shards-over-vase.png).

@@ -2,6 +2,7 @@ import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
+import { changedScreenshotPixels } from '../render/sprite.browser-fixture'
 import { chapter1 } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
@@ -58,12 +59,17 @@ async function mountApp(motion: Motion = 'no-preference') {
   await expect.element(controls.getByRole('button', { name: copy.actions.run, exact: true })).toBeVisible()
   const clock = playbackClock(app)
   const speed = controls.getByRole('button', { name: /speed/i })
-  const expectSpeed = (rate: 1 | 2) => {
+  const captureSpeed = (style?: string) => speed.screenshot({ save: false, animations: 'allow', style })
+  const expectSpeed = async (rate: 1 | 2) => {
     const text = app.document.querySelector<HTMLElement>('#speed')!.innerText
     expect(text).toMatch(new RegExp(`\\b${rate}\\s*[×x]`, 'i'))
     expect(text).not.toMatch(new RegExp(`\\b${rate === 1 ? 2 : 1}\\s*[×x]`, 'i'))
     expect(speed).toHaveAccessibleName(new app.RegExp(`${rate}\\s*[×x]`, 'i'))
     expect(speed).toHaveAttribute('aria-pressed', String(rate === 2))
+    const before = await captureSpeed()
+    const after = await captureSpeed('#speed { -webkit-text-fill-color: transparent !important; text-shadow: none !important }')
+    const [paint] = await changedScreenshotPixels({ before, after })
+    expect(paint!, `painted ${rate}× label`).toBeGreaterThanOrEqual(20)
   }
   return { app, clock, controls, speed, expectSpeed, setMotion }
 }
@@ -98,7 +104,7 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
 
   expect(base).toBeGreaterThanOrEqual(350)
   expect(base).toBeLessThanOrEqual(450)
-  expectSpeed(1)
+  await expectSpeed(1)
   expect(centerX(robot)).toBeCloseTo(cellCenter(0), 0)
   await controls.getByRole('button', { name: /run/i }).click()
   await userEvent.tab()
@@ -121,7 +127,7 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
     expect(centerX(robot)).toBeCloseTo(midpoint, 0)
 
     await speed.click()
-    expectSpeed(x === 0 ? 2 : 1)
+    await expectSpeed(x === 0 ? 2 : 1)
     tickEffects(robot, duration)
     expect(centerX(robot)).toBeCloseTo(midpoint, 0)
     for (const effect of effects) effect.play()
@@ -141,7 +147,7 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
   expect(result.hidden).toBe(false)
   expect(doc.activeElement).toBe(speedButton)
   await userEvent.keyboard(' ')
-  expectSpeed(2)
+  await expectSpeed(2)
   expect(result.hidden).toBe(false)
   expect(centerX(robot)).toBeCloseTo(cellCenter(4), 0)
 })
@@ -172,7 +178,7 @@ it.each(['no-preference', 'reduce'] as const)('keeps finished cues idle after sp
   speed.click()
   expect(clock.scheduled()).toBeUndefined()
   expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(false)
-  expectSpeed(1)
+  await expectSpeed(1)
   expect(result.hidden).toBe(false)
 
   for (const preference of [motion === 'reduce' ? 'no-preference' : 'reduce', motion] as const) {
