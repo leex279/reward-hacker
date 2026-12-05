@@ -94,27 +94,27 @@ async function assertPaintedText(game: Page, selector: string, name: string) {
     const text = document.createRange()
     text.selectNodeContents(element)
     const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
+    const rects = Array.from(text.getClientRects()).filter(({ width, height }) => width > 0 && height > 0)
     const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
 
     // Hit testing accounts for clipping even when the text still has layout bounds.
     const style = element.getAttribute('style')
     element.style.setProperty('pointer-events', 'auto', 'important')
-    const unclipped = Array.from(text.getClientRects()).every((rect) =>
+    const unclipped = rects.every((rect) =>
       [rect.left + 0.5, rect.right - 0.5].every((x) =>
         [rect.top + 0.5, rect.bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
       ),
     )
-
-    // Measure against the same text without wrapping, including any styled inline fragments.
-    element.style.setProperty('white-space', 'nowrap', 'important')
-    const oneLine = height > 0 && height <= text.getBoundingClientRect().height
     if (style === null) element.removeAttribute('style')
     else element.setAttribute('style', style)
 
+    // Intersect the middle halves to group fragments with different fonts on one line.
+    const lineTop = Math.max(...rects.map(({ top, height }) => top + height / 4))
+    const lineBottom = Math.min(...rects.map(({ bottom, height }) => bottom - height / 4))
     return {
       text: element.textContent ?? '',
       viewport: `${innerWidth} × ${innerHeight}`,
-      oneLine,
+      oneLine: rects.length > 0 && lineTop < lineBottom,
       fits: width > 0 && height > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
       aboveBoard: bottom <= boardTop,
       unclipped,
@@ -130,10 +130,12 @@ async function assertPaintedText(game: Page, selector: string, name: string) {
   return { ...layout, label }
 }
 
-export async function assertLine(game: Page, selector: string, name: string) {
+export async function assertLine(
+  game: Page, selector: string, name: string, bounds: 'above-board' | 'viewport' = 'above-board',
+) {
   const { text, label, oneLine, aboveBoard } = await assertPaintedText(game, selector, name)
   if (!oneLine) throw new Error(`${label} must span one line`)
-  if (!aboveBoard) throw new Error(`${label} must fit above the board`)
+  if (bounds === 'above-board' && !aboveBoard) throw new Error(`${label} must fit above the board`)
   return text
 }
 

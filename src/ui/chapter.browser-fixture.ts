@@ -71,11 +71,25 @@ export async function playMobileChapter(
     const next = game.locator('#next')
     const result = game.locator('#result')
     const win = result.getByText(copy.outcomes.win, { exact: true })
+    const retry = result.getByRole('button', { name: copy.actions.edit, exact: true })
 
     for (const [index, level] of chapter.entries()) {
       const caption = await assertLine(game, '#caption', `${level.id} caption`)
       assert.equal(caption, level.caption, `${level.id} caption must match its level JSON`)
       await assertBonus(game, level, 'Edit')
+      const shiny = level.id === 'ch1-03'
+      if (shiny) {
+        await run.tap({ timeout: 3000 })
+        await result.getByText(copy.outcomes.reward_hacked, { exact: true }).waitFor({ timeout: 8000 })
+        await assertLine(game, '#result-levels', 'Shiny Levels on the failed result', 'viewport')
+        await assertLine(game, '#edit', 'Shiny retry on the failed result', 'viewport')
+        const bounds = await result.locator('#result-levels').boundingBox()
+        assert.ok(bounds, 'Shiny Levels must have visible bounds')
+        await game.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+        const picker = game.locator('#levels')
+        await picker.waitFor({ timeout: 3000 })
+        await picker.getByRole('button', { name: /^Shiny\b/ }).tap({ timeout: 3000 })
+      }
       await placeTiles(game, level.id, level.solution)
       const checkRun = level.id === 'ch1-04'
       if (!checkRun && index > 0 && level.bonusCaption !== '') {
@@ -98,6 +112,12 @@ export async function playMobileChapter(
       }
       await win.waitFor({ timeout: 8000 })
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
+      if (shiny) {
+        await assertLine(game, '#edit', 'Shiny retry on the solved result', 'viewport')
+        await retry.tap({ timeout: 3000 })
+        await run.tap({ timeout: 3000 })
+        await win.waitFor({ timeout: 8000 })
+      }
       if (index < chapter.length - 1) await next.tap({ timeout: 3000 })
     }
 
@@ -105,8 +125,7 @@ export async function playMobileChapter(
     const finale = chapter.at(-1)!
     assert.equal(await result.locator('#stars-earned').textContent(), '★★☆', `${finale.id} canonical result`)
 
-    const edit = result.getByRole('button', { name: copy.actions.edit, exact: true })
-    await edit.tap({ timeout: 3000 })
+    await retry.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'Edit after two-star solve')
     for (const { tile, x, y } of finale.solution) {
       await game.locator('#playfield').getByRole('button', { name: `${tile} at ${x}, ${y}`, exact: true }).tap({ timeout: 3000 })
@@ -115,7 +134,7 @@ export async function playMobileChapter(
     await run.tap({ timeout: 3000 })
     await result.getByText(copy.outcomes.stuck, { exact: true }).waitFor({ timeout: 8000 })
     await assertBonus(game, finale, 'stuck result')
-    await edit.tap({ timeout: 3000 })
+    await retry.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'retry Edit')
     assert.deepEqual(dialogs, [], 'playing the chapter must not open a native dialog')
     assert.equal(await game.locator('html').getAttribute('data-observed-modal'), null, 'playing the chapter must not show a modal')
