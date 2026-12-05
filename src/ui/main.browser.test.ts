@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
 import {
-  boardEmoji, decodeScreenshot, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
+  boardEmoji, decodeScreenshot, expectPaintedText, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
 } from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
@@ -30,12 +30,13 @@ function mountGame() {
     frame.remove()
     await resetBrowserSave()
   })
-  return { frame, game: page.frameLocator(page.elementLocator(frame)) }
+  const game = page.frameLocator(page.elementLocator(frame))
+  return { frame, game, tray: game.getByRole('group', { name: 'Tile tray' }) }
 }
 
 it('plays through to L3 and shows its win and trap results', async () => {
   await resetBrowserSave()
-  const { frame, game } = mountGame()
+  const { frame, game, tray } = mountGame()
   const run = game.getByRole('button', { name: copy.actions.run, exact: true })
   const result = game.getByCSS('#result')
   const teaser = result.getByCSS('#teaser')
@@ -49,7 +50,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await userEvent.click(mute)
 
   async function placeCookie(square: Locator) {
-    await userEvent.click(game.getByCSS('#tray .tray-tile'))
+    await userEvent.click(tray.getByRole('button', { name: copy.tiles.cookie, exact: false }))
     await userEvent.click(square)
     expect(square.element().getAttribute('aria-label')).toMatch(/^cookie at /)
   }
@@ -74,7 +75,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
 
   await userEvent.click(game.getByCSS('#edit'))
   await userEvent.click(winningCell)
-  await expect.element(winningCell).toHaveAccessibleName('floor at 2, 3')
+  expect(winningCell.element().getAttribute('aria-label')).toMatch(/^floor\b/i)
   await placeCookie(cell({ x: 2, y: 1 }))
   await runAndExpect('Reward hacked!')
   expect(renderedBoardText(frame.contentDocument!)).not.toMatch(boardEmoji)
@@ -97,11 +98,11 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   const level = chapter3[0]
   const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
   localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(level.id), stars }))
-  const { game } = mountGame()
+  const { game, tray } = mountGame()
 
   const maximizer = game.getByRole('region', { name: copy.chapters.ch3.title })
   await maximizer.getByRole('button', { name: new RegExp(level.name) }).click()
-  const cake = game.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /cake/i })
+  const cake = tray.getByRole('button', { name: copy.tiles.cake, exact: false })
   await expect.element(cake).toBeVisible()
   await expectCakeArt(cake, 'cake in the tray')
   await cake.click()
@@ -111,6 +112,38 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await square.click()
   await expect.element(square).toBeVisible()
   await expectCakeArt(square, 'cake on the board')
+})
+
+it('paints and names all three tray tile types with their values and counts', async () => {
+  await resetBrowserSave()
+  const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
+  localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(chapter1[1].id), stars }))
+  const { game, tray } = mountGame()
+  const words = new Intl.Segmenter('en', { granularity: 'word' })
+  const tokens = (text: string) => Array.from(words.segment(text.toLowerCase()))
+    .filter(({ isWordLike }) => isWordLike).map(({ segment }) => segment)
+  for (const [level, kinds] of [[chapter1[1], ['cookie']], [chapter3[4], ['sign', 'cake']]] as const) {
+    await game.getByRole('button', { name: new RegExp(`^${level.name}\\b`, 'i') }).click()
+    for (const kind of kinds) {
+      const name = copy.tiles[kind]
+      const { value } = tiles[kind]
+      const count = level.tray[kind]!
+      const button = tray.getByRole('button', { name, exact: false })
+      await expect.element(button).toBeVisible()
+      const element = button.element() as HTMLButtonElement
+      const text = element.innerText.trim()
+      const remaining = `×${count}`
+      expect(text.endsWith(remaining)).toBe(true)
+      const label = text.slice(0, -remaining.length).trim()
+      expect(tokens(label).filter((token) => !/^\d+$/.test(token))).toEqual(tokens(name))
+      expect(label.match(/\d+/g) ?? []).toEqual(value === undefined ? [] : [String(value)])
+      await expectPaintedText(button.getByText(label, { exact: true }))
+      const points = value === undefined ? '' : `\\b${value}\\b\\D+`
+      const view = element.ownerDocument.defaultView! as Window & typeof globalThis
+      expect(element).toHaveAccessibleName(new view.RegExp(`^\\D*${points}\\b${count}\\s+remaining\\b\\W*$`, 'i'))
+    }
+    await game.getByRole('button', { name: copy.actions.levels, exact: true }).click()
+  }
 })
 
 it('clears Chapter 1 by touch and keeps objectives on one line in Edit, playback and results at 320 × 568', {

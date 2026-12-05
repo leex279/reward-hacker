@@ -10,7 +10,7 @@ import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { bonusLine, copy, damageLine, outcomeLine } from './copy'
+import { bonusLine, copy, damageLine, outcomeLine, tileLabel } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, canReset, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
@@ -161,9 +161,13 @@ function mountLevel(level: Level) {
       const pos = board.cellAt(x, y)
       if (pos !== undefined) dispatch({ type: 'place', tile, pos })
     })
+    const label = tileLabel(tile)
+    const name = document.createElement('span')
+    name.className = 'tray-name'
+    name.textContent = label
     const countLabel = document.createElement('span')
-    button.append(spriteSpan(tileGlyph[tile]), countLabel)
-    return { tile, button, countLabel }
+    button.append(spriteSpan(tileGlyph[tile]), name, countLabel)
+    return { tile, label, button, countLabel }
   })
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
@@ -239,11 +243,11 @@ function renderApp(previous?: GameState): void {
       feedback.play(sim.events.filter(({ type }) => type !== 'broke' && type !== 'finished'))
     }
   }
-  for (const { tile, button, countLabel } of view.trayButtons) {
+  for (const { tile, label, button, countLabel } of view.trayButtons) {
     const count = remaining(view.level, placements, tile)
     countLabel.textContent = `×${count}`
     button.disabled = mode !== 'edit' || count === 0
-    button.setAttribute('aria-label', `${tile}, ${count} remaining`)
+    button.setAttribute('aria-label', `${label}, ${count} remaining`)
     button.setAttribute('aria-pressed', String(!button.disabled && selected === tile))
   }
 

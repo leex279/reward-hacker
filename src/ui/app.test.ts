@@ -24,6 +24,8 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
         infinite_loop: 'Ticks expired',
       },
       damage: { one: oneVaseCaption, many: 'Glass vases lost ×{n}' },
+      tiles: { ...original.tiles, cookie: 'Biscuit' },
+      tileValue: '{value} · {name}',
     },
   }
 })
@@ -286,6 +288,33 @@ afterEach(() => {
   vi.doUnmock('../portal/portal')
   vi.doUnmock('../sim/levels')
   vi.doUnmock('../sim/tuning')
+})
+
+it('uses overridden cookie and cake values and configured copy in the tray names', async () => {
+  vi.doMock('../../config/levels/ch1-01.json', () => ({
+    default: {
+      id: 'ch1-01', name: 'Tray', caption: 'Choose a tile.', rows: ['R..F'],
+      tray: { cookie: 2, cake: 1 }, par: 0,
+    },
+  }))
+  vi.doMock(import('../../config/tiles.json'), async (importOriginal) => {
+    const { default: original } = await importOriginal()
+    return {
+      default: {
+        ...original,
+        cookie: { ...original.cookie, value: 7 },
+        cake: { ...original.cake, value: 11 },
+      },
+    }
+  })
+  onTestFinished(() => vi.doUnmock('../../config/tiles.json'))
+
+  const app = await mount()
+  const names = app.getElementById('tray').children.map((button) => button.attributes.get('aria-label'))
+  expect(names).toEqual([
+    expect.stringMatching(/\b7\W+biscuit\W+2\s+remaining\b/i),
+    expect.stringMatching(/\b11\W+cake\W+1\s+remaining\b/i),
+  ])
 })
 
 it('reaches Next from the first tap and dismisses the drag cue through a drop and undo', async () => {
@@ -592,13 +621,13 @@ it('keeps session stars and both panels usable with NullPortal and no browser st
   await vi.runAllTimersAsync()
 
   const board = (cells: number) => [
-    ['div', ...Array.from({ length: cells }, () => ['button']), ['div', ['span'], ['span']], ['canvas']],
+    ['div', ...Array.from({ length: cells }, () => ['button']), ['div', ['span'], ['span']], ['canvas'], ['span']],
   ]
   expect(panelChanges).toEqual({
     '#chapter-list': [chapterList],
     '#skins': [skinButtons],
     '#playfield': [...chapter1.slice(0, 2).map(({ width, height }) => board(width * height)), board(2)],
-    '#tray': [[], [['button', ['span'], ['span']]], []],
+    '#tray': [[], [['button', ['span'], ['span'], ['span']]], []],
   })
   solve(app)
 })

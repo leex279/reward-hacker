@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, labelled tray tiles, intent preview with hover and long-press hints, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -3351,3 +3351,61 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Merged `main` at `675fd1d` into PR #129 from `6fcb6be`. Kept main's Project state and entries through 165 and moved the Windows reproduction to entry 166.
 - Compared both audit histories and the automatic merge. The README retains the reviewed Windows note and main's Reset instructions.
 - Passed `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in a short Windows scratch checkout on Node 22.17.0. All 20 levels solved without warnings.
+
+---
+
+## Entry 168 — 2026-12-04 — Label tray tiles and explain board intent (#93)
+
+**Prompt**
+
+> Label tray tiles and explain the intent path and target bubble
+
+**Executed and verified**
+
+- Fast-forwarded the assigned branch to `5910555` on `main`. Installed frozen dependencies and Chromium in a scratch copy with its own home and browser profile.
+- Built tray names from `copy.json` and the tile rules. Used the board's step orders for both dotted markers and accessible names. Released pointer capture on a successful hold so the hint gesture leaves tiles in place.
+- Passed 44 focused Node tests and 47 focused Chromium tests. A scratch run without the capture release failed the held-touch test when the cell activated on release.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.51 kB gzip** on phone and desktop and the build occupied **65.98 kB**.
+- In the production build, both Fragile Shortcut tray controls stayed on one row and measured 44 px high at 320 and 375 px. Verified Detour's touch hints in Edit and paused playback, a tap that places a cookie, and mouse hover over the bubble. Captured the 375 × 812 tray and path hint and the 960 × 720 target hint for the draft PR comment.
+
+---
+
+## Entry 169 — 2026-12-05 — Correct the board hints after review (#93)
+
+**Review requests**
+
+> Make the visible bubble itself respond to hover and long-press, including the part above the board.
+>
+> Do not hide the hint on repaint while the pointer is still over a marked cell.
+>
+> Keep the hint clear of the bonus objective.
+
+**Executed and verified**
+
+- Continued draft PR #126 at `1c388ed` and merged `main` at `9781bf1`. Preserved both audit histories and kept the Reset and NullPortal checks compatible with the new labels and hint.
+- The board listens on the game panel to reach the bubble above the grid. It gives the painted bubble first priority, then numbered cells, then the robot's unmarked cell. The hint follows the pointer through repaint and fits inside the grid. Touch context menus are suppressed only on hint targets.
+- Reproduced the four interaction findings in the previous production build. Verified hover and touch on the overhang in Right Angle, the path hint on Fragile Shortcut's marked robot cell, and a stationary hover through the first Run tick in Hello World. At 320 px, the old Detour hint overlapped the bonus by 10 px. The revised hint cleared it at both 320 and 375 px. Right-click, a tap under the bubble and a tray drop under it all worked.
+- Scratch probes caught hidden tray text, a missing or hidden bubble hint, unreadable hint text, the wrong step count, a native alert call and a transient visible modal. The relevant tests accepted a new separator and capitalization, punctuation changes in accessible names and renames of the label class and ordinal attribute.
+- Passed 46 focused Node tests and 59 focused Chromium tests, plus a rerun of the board suite after tightening dialog observation. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.86 kB gzip** on phone and desktop and the build occupied **67.53 kB**.
+- Recaptured Fragile Shortcut's tray and Detour's touch hint at 375 × 812, and Right Angle's overhanging bubble at 960 × 720.
+
+---
+
+## Entry 170 — 2026-12-05 — Keep hover hints current and verify painted copy (#93)
+
+**Review requests**
+
+> Make one board-owned hover update decide which hint is visible from the last mouse position and current geometry.
+>
+> Strengthen the tray tests so they check that each label and point value is painted and legible.
+>
+> Strengthen the hint paint checks so they require a readable amount of painted text and enough contrast for both hints, during both the hover and hold gestures.
+
+**Executed and verified**
+
+- Continued draft PR #126 at `4c6f712` and integrated `main` through `8f8d93d`. Preserved both audit histories.
+- The board keeps mouse hover across clicks and resolves the hint from current geometry after a paint or a settled move. Touch dismissal uses its own pointer state. The shipped-page regression places a cookie and settles a Step without moving the mouse in either interaction.
+- In the previous production build, Detour's placement hid the path hint and Right Angle's settled Step left the old target hint visible. In the revised build the path hint stayed visible, the stale target hint cleared, and dismissing a touch hint restored the stationary mouse hint.
+- Compared painted text with the same pixels after masking its ink. Scoped tray captures to the name and value and checked visible tokens and accessible names. Scratch probes rejected transparent tray text, added words, a hardcoded cake value, faint Target and path hints on both gestures, and tiny hint text. A separator, capitalization and label-class variant passed.
+- Passed 46 focused Node tests and 61 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.87 kB gzip** on phone and desktop and the build occupied **67.61 kB**.
+- Captured Fragile Shortcut's tray and Detour's touch hint at 375 × 812 and Right Angle paused after a Step at 960 × 720.

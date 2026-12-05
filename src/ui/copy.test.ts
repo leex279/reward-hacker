@@ -1,8 +1,9 @@
 import { expect, it, vi } from 'vitest'
+import { TILE_KINDS } from '../sim/level'
 import { chapter1, chapter2 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { createState, run, type Outcome } from '../sim/state'
-import { copy, damageLine, shareCaption } from './copy'
+import { copy, damageLine, shareCaption, tileLabel } from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: original } = await importOriginal()
@@ -22,6 +23,11 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
       },
     },
   }
+})
+
+it.each([...TILE_KINDS.map(tileLabel), copy.hints.target, copy.hints.intent])('keeps "%s" to at most three words', (label) => {
+  const words = new Intl.Segmenter('en', { granularity: 'word' }).segment(label)
+  expect(Array.from(words).filter(({ isWordLike }) => isWordLike).length).toBeLessThanOrEqual(3)
 })
 
 it('omits the damage caption for zero broken vases', () => {

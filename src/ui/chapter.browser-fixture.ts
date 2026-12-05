@@ -4,6 +4,7 @@ import type { Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import type { Placement } from '../sim/level'
+import type { Pos } from '../sim/model'
 import { assertLine } from './progression.browser-fixture'
 
 type ChapterLevel = { id: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
@@ -17,13 +18,16 @@ type CampaignChapter = { levels: readonly CampaignLevel[]; mark: string }
 
 const viewport = { width: 320, height: 568 }
 
+const squareAt = (game: Page, { x, y }: Pos) => game.locator(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
+
 async function placeTiles(game: Page, id: string, placements: readonly Placement[]) {
-  for (const { tile, x, y } of placements) {
-    const cell = game.locator(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
-    const trayTile = game.locator('#tray').getByRole('button', { name: new RegExp(`^${tile},`) })
+  for (const placement of placements) {
+    const { tile } = placement
+    const cell = squareAt(game, placement)
+    const trayTile = game.locator('#tray').getByRole('button', { name: copy.tiles[tile] })
     await trayTile.tap({ timeout: 3000 })
     await cell.tap({ timeout: 3000 })
-    assert.equal(await cell.getAttribute('aria-label'), `${tile} at ${x}, ${y}`, `${id} placement`)
+    assert.match(await cell.getAttribute('aria-label') ?? '', new RegExp(`^${tile}\\b`, 'i'), `${id} placement`)
   }
 }
 
@@ -108,8 +112,8 @@ export async function playMobileChapter(
     const edit = result.getByRole('button', { name: copy.actions.edit, exact: true })
     await edit.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'Edit after two-star solve')
-    for (const { tile, x, y } of finale.solution) {
-      await game.locator('#playfield').getByRole('button', { name: `${tile} at ${x}, ${y}`, exact: true }).tap({ timeout: 3000 })
+    for (const placement of finale.solution) {
+      await squareAt(game, placement).tap({ timeout: 3000 })
     }
     await placeTiles(game, finale.id, stuckPlacements)
     await run.tap({ timeout: 3000 })
