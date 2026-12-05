@@ -535,6 +535,7 @@ body {
 }
 
 .chapter-note,
+.skin-progress,
 .teaser {
   margin: 0;
   color: #334155;
@@ -608,6 +609,10 @@ body {
 .stars {
   color: #854d0e;
   white-space: nowrap;
+}
+
+.star-total {
+  margin: 0;
 }
 
 #stars-earned {

@@ -1,12 +1,19 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands } from 'vitest/browser'
 import { spriteUrl } from '../render/sprites'
+import alien from '../render/sprites/robot-alien.svg?raw'
+import ghost from '../render/sprites/robot-ghost.svg?raw'
 import { loadSave, openStore } from '../save/save'
 import { chapter1, chapter2, levels } from '../sim/levels'
+import { scoreRun } from '../sim/stars'
 import { copy } from './copy'
 import { deleteSaveDatabase, seedSaveDatabase } from './progression.browser-fixture'
 
 const helloWorld = { 'ch1-01': 3 }
+// Replay authored wins to establish how many stars the catalog can actually award.
+const campaignMaximum = levels.reduce((total, level) =>
+  total + Math.max(...level.solutions!.map((solution) => scoreRun(level, solution).stars)), 0,
+)
 
 function saved(current: string, stars: Record<string, number>, settings = {}) {
   return { version: 1, progress: { current }, stars, settings }
@@ -16,8 +23,12 @@ function pickerStars(...opening: string[]): string[] {
   return levels.map((_, index) => opening[index] ?? '☆☆☆')
 }
 
-it('marks the 15-star skin in forced colors and reloads it from native IndexedDB alone', async () => {
-  const { stored, emoji, ...picker } = await commands.chooseRobotSkin(spriteUrl('version-greedy'), spriteUrl('robot-alien'))
+it('shows the shipped Levels progress at 375 × 812', { timeout: 10_000 }, async () => {
+  await commands.checkShippedLevels(campaignMaximum)
+})
+
+it('updates Levels after a win, paints locked skins and restores the selected skin', { timeout: 10_000 }, async () => {
+  const { stored, emoji, ...picker } = await commands.chooseRobotSkin(campaignMaximum, { versionMark: spriteUrl('version-greedy'), alien, ghost })
   expect(emoji, 'Shiny with Alien after reload contains an emoji').toBeUndefined()
   expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
   expect(picker).toEqual({
@@ -27,20 +38,21 @@ it('marks the 15-star skin in forced colors and reloads it from native IndexedDB
 
 it('locks a playable chapter until the previous chapter is solved', { timeout: 10_000 }, async () => {
   const {
-    nextFromShiny, groups, locked, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge,
+    nextFromShiny, groups, locked, chapter3Reasons, markers, clearingTeaser, chapter1Save, unlocked, reloaded, openedFixture, chapter2Badge,
   } = await commands.playChapterProgression()
   expect(nextFromShiny).toBe(false)
   expect(groups).toEqual([
     { buttons: chapter1.slice(0, 3).map(({ name }) => expect.stringContaining(name)), titleMatches: 1 },
     { buttons: [expect.stringContaining('Pathfinder test level')], titleMatches: 1 },
   ])
-  expect(locked).toEqual({ chapter1Badge: false, chapter2Badge: false, locked: true, disabled: true })
+  expect(locked).toEqual({ chapter1Badge: false, chapter2Badge: false, reasons: ['Finish chapter 1 first'], disabled: true })
+  expect(chapter3Reasons).toEqual(['Finish chapter 2 first'])
   expect(markers).toEqual({ normal: true, forced: true })
   expect(clearingTeaser).toEqual({
     text: copy.chapters.ch2.teaser, lines: 1, width: 320, visible: true, fits: true, modal: false,
   })
   expect(chapter1Save).toMatchObject({ stars: { 'ch1-01': 1, 'ch1-02': 1, 'ch1-03': 1 } })
-  expect(unlocked).toEqual({ chapter1Badge: true, chapter2Badge: false, locked: false, disabled: false })
+  expect(unlocked).toEqual({ chapter1Badge: true, chapter2Badge: false, reasons: [], disabled: false })
   expect(reloaded).toEqual(unlocked)
   expect(openedFixture).toBe(true)
   expect(chapter2Badge).toBe(true)

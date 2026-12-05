@@ -35,6 +35,11 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
       points: { one: '{n} credit', many: '{n} credits' },
       vases: { one: '{n} jug', many: '{n} jugs' },
       damage: { ...original.damage, one: oneVaseCaption },
+      skins: {
+        ...original.skins,
+        names: { ...original.skins.names, ghost: 'Shadow' },
+        next: { one: '{name} needs {n} token', many: '{name} needs {n} tokens' },
+      },
       actions: { ...original.actions, edit: 'Return to tiles' },
       tiles: { ...original.tiles, cookie: 'Biscuit' },
       tileValue: '{value} · {name}',
@@ -899,8 +904,8 @@ it('explains an above-par replay and keeps the previous best score', async () =>
 
 const thirtyStarScores = Array<number>(10).fill(3)
 
-function seedSkinSave(scores: readonly number[], skin = 'classic'): void {
-  const stars = Object.fromEntries(scores.map((score, index) => [`prior-${index}`, score]))
+function seedSkinSave(scores: readonly number[], skin = 'classic', levelScores: Record<string, number> = {}): void {
+  const stars = { ...Object.fromEntries(scores.map((score, index) => [`prior-${index}`, score])), ...levelScores }
   localStorage.setItem('reward-hacker:save', JSON.stringify({
     version: 1, progress: { current: 'ch1-01' }, stars, settings: { skin },
   }))
@@ -911,21 +916,25 @@ function cellKind(cell: TestElement): string | undefined {
 }
 
 it.each([
-  { total: 14, scores: [3, 3, 2, 2, 2, 2], enabled: ['Classic'] },
-  { total: 30, scores: thirtyStarScores, enabled: ['Classic', 'Alien', 'Ghost'] },
-])('offers the right picker buttons at $total earned stars', async ({ scores, enabled }) => {
+  { total: 14, scores: [3, 3, 2, 2, 2, 2], enabled: ['classic'] },
+  { total: 30, scores: thirtyStarScores, enabled: ['classic', 'alien', 'ghost'] },
+] as const)('offers the right picker buttons at $total earned stars', async ({ scores, enabled }) => {
   seedSkinSave(scores)
   const app = await mount()
   expect(app.getElementById('levels').hidden).toBe(false)
   expect(app.getElementById('skins').children.filter((button) => !button.disabled)
-    .map((button) => button.attributes.get('aria-label'))).toEqual(enabled)
+    .map((button) => button.attributes.get('aria-label'))).toEqual(enabled.map((id) => copy.skins.names[id]))
 })
 
-it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 stars', async () => {
-  seedSkinSave([3, 3, 3, 3])
+it('hides next-skin progress when a better Hello World score unlocks Ghost at 30 stars', async () => {
+  seedSkinSave(thirtyStarScores.slice(1), 'classic', { 'ch1-01': 2 })
   const app = await mount()
-  const alien = app.getElementById('skins').children.find((button) => button.attributes.get('aria-label') === 'Locked, 15 stars')!
-  expect(alien.disabled).toBe(true)
+  const locked = app.getElementById('skins').children.filter((button) => button.disabled)
+  expect(locked).toHaveLength(1)
+  const ghost = locked[0]!
+  const countdown = app.getElementById('skin-progress')
+  expect(countdown.hidden).toBe(false)
+  expect(countdown.textContent).toBe('Shadow needs 1 token')
 
   app.spaceOn(levelEntries(app)[0]!)
   app.click('run')
@@ -935,8 +944,9 @@ it('unlocks Alien in Levels after Hello World brings the total from 12 to 15 sta
 
   app.click('result-levels')
   await vi.waitFor(() => expect(app.getElementById('levels').hidden).toBe(false))
-  expect(alien.disabled).toBe(false)
-  expect(alien.attributes.get('aria-label')).toBe('Alien')
+  expect(ghost.disabled).toBe(false)
+  expect(ghost.attributes.get('aria-label')).toBe(copy.skins.names.ghost)
+  expect(countdown.hidden).toBe(true)
 })
 
 it('switches back to Classic after another skin and keeps it after a reload', async () => {

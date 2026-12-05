@@ -4,13 +4,23 @@ import { chapter1, chapter2, chapters, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { robots, type RobotId } from '../sim/robots'
 import { createState, run, type Outcome, type SimEvent } from '../sim/state'
-import { copy, damageLine, levelHeading, resultLines, shareCaption, starConditions, tileLabel } from './copy'
+import {
+  copy, damageLine, levelHeading, lockLine, resultLines, shareCaption, skinProgressLine,
+  starConditions, starTotalLabel, starTotalLine, tileLabel,
+} from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: original } = await importOriginal()
   return {
     default: {
       ...original,
+      locked: 'Chapter[{n}] first',
+      starTotal: { text: 'earned[{n}] cap[{max}]', label: 'available {max}, secured {n}' },
+      skins: {
+        ...original.skins,
+        names: { ...original.skins.names, ghost: 'Phantom' },
+        next: { one: 'single {n} for {name}', many: '{name} needs many:{n}' },
+      },
       explain: {
         win: 'Finish with {score}',
         reward_hacked: 'Trade {vases} for {score}',
@@ -92,6 +102,20 @@ it('renders the shipped singular caption as one vase', () => {
 it('renders each count in the shipped plural caption', () => {
   expect(copy.damage.many.split('{n}'), 'Plural vase caption must contain exactly one {n}').toHaveLength(2)
   for (const count of [2, 3, 12]) expectVaseQuantity(count)
+})
+
+it('names the chapter that must be cleared', () => {
+  expect(lockLine(2)).toBe('Chapter[2] first')
+})
+
+it('formats the star total for display and assistive technology', () => {
+  expect(starTotalLine(23, 48)).toBe('earned[23] cap[48]')
+  expect(starTotalLabel(23, 48)).toBe('available 48, secured 23')
+})
+
+it('formats the remaining stars for the next skin', () => {
+  expect(skinProgressLine(7, 'ghost')).toBe('Phantom needs many:7')
+  expect(skinProgressLine(1, 'ghost')).toBe('single 1 for Phantom')
 })
 
 it('configures a distinct nonblank heading for every simulation outcome', () => {

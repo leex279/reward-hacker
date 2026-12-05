@@ -1,4 +1,5 @@
 import data from '../../config/copy.json'
+import type { SkinId } from '../save/skins'
 import type { Level, TileKind } from '../sim/level'
 import type { Chapter } from '../sim/levels'
 import type { RobotId } from '../sim/robots'
@@ -36,12 +37,13 @@ type Copy = {
   chapterCleared: string
   locked: string
   stars: string
+  starTotal: Record<'text' | 'label', string>
   starConditions: { solved: string; par: CountCopy; earned: string; missed: string }
   bonus: string
   tiles: Record<TileKind, string>
   tileValue: string
   boardHints: Record<'target' | 'intent' | 'step', string>
-  skins: Record<'label' | 'cost' | 'locked', string>
+  skins: Record<'label' | 'cost' | 'locked', string> & { names: Record<SkinId, string>; next: CountCopy }
 }
 
 export const copy: Copy = data satisfies Copy
@@ -86,6 +88,22 @@ export function levelHeading(chapters: readonly Chapter[], level: Level): { titl
     .replace('{level}', () => String(number))
     .replace('{name}', () => level.name)
   return { title, rule: copy.chapters[chapter.id].rule, newRule: chapterIndex > 0 && number === 1 }
+}
+
+export function lockLine(chapterNumber: number): string {
+  return copy.locked.replace('{n}', String(chapterNumber))
+}
+
+export function starTotalLine(total: number, max: number): string {
+  return copy.starTotal.text.replace('{n}', String(total)).replace('{max}', String(max))
+}
+
+export function starTotalLabel(total: number, max: number): string {
+  return copy.starTotal.label.replace('{n}', String(total)).replace('{max}', String(max))
+}
+
+export function skinProgressLine(remaining: number, skinId: SkinId): string {
+  return countText(copy.skins.next, remaining).replace('{name}', () => copy.skins.names[skinId])
 }
 
 function outcomeCopyKey({ events }: SimState, outcome: Outcome): OutcomeCopyKey {

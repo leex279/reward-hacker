@@ -28,13 +28,13 @@
 ## 3. Long-term loop
 
 - **Meta system:** a campaign of chapters. Each chapter is a new **robot version** with one changed rule, plus one new tile (see §13). Up to 3 stars per level. The next chapter unlocks after the current one is cleared, not by star count. v1.1 adds a **daily puzzle** that remixes rules the player has already unlocked.
-- **Stars:** a solve earns one star. A winning run earns another star for using at most par tiles and another for meeting a declared bonus objective. The next solve after Show solution earns only the solve star. The win card marks each applicable star earned or missed. The bonus objective appears above the board in Edit, during playback, and on the result screen. Level select shows the best count from a single run on each level. It marks the first uncleared level, or the final level when the chapter is cleared.
+- **Stars:** a solve earns one star. A winning run earns another star for using at most par tiles and another for meeting a declared bonus objective. The next solve after Show solution earns only the solve star. The win card marks each applicable star earned or missed. The bonus objective appears above the board in Edit, during playback, and on the result screen. Level select shows the best count from a single run on each level and the star total out of the campaign's attainable maximum. It marks the first uncleared level, or the final level when the chapter is cleared.
 - **Mechanic IDs:** `i00095` Achievement/Milestone (stars, chapter badges), `i00038` Hint System (free intent preview and a ladder of nudges, single tiles, and solution reveal), `i00021` Retry (free and unlimited), `i00010` Randomization (seeded, daily only, v1.1).
 - **Economy:** no currency.
   - Sources: stars.
-  - Sinks: none. Every 15 total stars unlocks a cosmetic robot skin. Players can choose an unlocked skin on level select. Skins only change the robot's appearance.
+  - Sinks: none. Every 15 total stars unlocks a cosmetic robot skin. Level select shows how many stars are needed for the next skin and dimmed previews of locked skins. Players can choose an unlocked skin. Skins only change the robot's appearance.
   - Expected per session: 3–8 levels, 6–20 stars.
-- **Session and return hooks:** the next level in the chapter is one tap away. Clearing every level earns the chapter badge and shows a teaser for the next robot on the result card ("Bot v2.0 can path-find. What breaks?"). Levels groups the campaign by chapter and keeps the teaser visible while the next chapter is empty. Daily puzzle and streak in v1.1. No push notifications, no timers.
+- **Session and return hooks:** the next level in the chapter is one tap away. Clearing every level earns the chapter badge and shows a teaser for the next robot on the result card ("Bot v2.0 can path-find. What breaks?"). Levels groups the campaign by chapter, names the chapter to clear for each locked chapter, and keeps the teaser visible while the next chapter is empty. Daily puzzle and streak in v1.1. No push notifications, no timers.
 
 ## 4. Share / social hook
 
@@ -67,7 +67,7 @@
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
   - `tiles.json`: reward values, blocking cells, dispenser refill intervals, board glyphs (SVG sprite ids).
   - `tuning.json` sets tick duration, max ticks (default 200), and the replay video size limit.
-  - `copy.json` holds chapter titles and teasers, the bonus label, tray names and board hints, result explanations and star conditions, action labels, replay captions, and hint ladder copy including a nudge for each robot.
+  - `copy.json` holds chapter titles and teasers, Levels progression messages, skin names, the bonus label, tray names and board hints, result labels and explanations, star conditions, action labels, replay captions, and hint ladder copy including a nudge for each robot, ready for localisation.
 
 ## 7. Platform and tech
 

@@ -391,7 +391,7 @@ it('shares the mounted Alien skin in WebM and PNG', async () => {
   await expect.element(levels).toBeVisible()
   app.localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(level.id), stars }))
   await levels.click()
-  const alien = action('Alien')
+  const alien = action(copy.skins.names.alien)
   await alien.click()
   await expect.element(alien).toHaveAttribute('aria-pressed', 'true')
   await controls.getByText(level.name, { exact: true }).click()
