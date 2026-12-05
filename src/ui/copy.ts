@@ -3,6 +3,7 @@ import type { SkinId } from '../save/skins'
 import type { Level } from '../sim/level'
 import type { Chapter } from '../sim/levels'
 import type { RobotId } from '../sim/robots'
+import type { StarResult } from '../sim/stars'
 import type { Outcome, SimState } from '../sim/state'
 
 type CountCopy = Record<'one' | 'many', string>
@@ -10,8 +11,11 @@ type OutcomeCopyKey = Outcome | 'no_route'
 
 type Copy = {
   outcomes: Record<OutcomeCopyKey, string>
+  explain: Record<OutcomeCopyKey, string>
   damage: CountCopy
-  share: { outcomes: Record<OutcomeCopyKey, string>; vases: CountCopy; points: CountCopy }
+  vases: CountCopy
+  points: CountCopy
+  share: { outcomes: Record<OutcomeCopyKey, string> }
   actions: Record<
     'run' | 'hint' | 'reveal' | 'stop' | 'step' | 'edit' | 'reset' | 'next' | 'speed1' | 'speed2' | 'levels' | 'mute' |
     'share' | 'sharePreparing' | 'shareReady' | 'shareRetry',
@@ -33,6 +37,7 @@ type Copy = {
   locked: string
   stars: string
   starTotal: Record<'text' | 'label', string>
+  starConditions: { solved: string; par: CountCopy; earned: string; missed: string }
   bonus: string
   skins: Record<'label' | 'cost' | 'locked', string> & { names: Record<SkinId, string>; next: CountCopy }
 }
@@ -49,6 +54,19 @@ export function damageLine(damage: number): string {
 
 export function bonusLine(caption: string): string {
   return copy.bonus.replace('{caption}', () => caption)
+}
+
+export type StarCondition = { label: string; earned: boolean }
+
+export function starConditions(level: Level, stars: StarResult): StarCondition[] {
+  const conditions = [
+    { label: copy.starConditions.solved, earned: stars.solved },
+    { label: countText(copy.starConditions.par, level.par), earned: stars.par },
+  ]
+  if (level.bonus !== undefined) {
+    conditions.push({ label: bonusLine(level.bonus.caption), earned: stars.bonus })
+  }
+  return conditions
 }
 
 export function levelHeading(chapters: readonly Chapter[], level: Level): { title: string; rule: string; newRule: boolean } {
@@ -86,9 +104,20 @@ export function outcomeLine(state: SimState, outcome: Outcome): string {
   return copy.outcomes[outcomeCopyKey(state, outcome)]
 }
 
+function outcomeText(template: string, { damage, score }: SimState): string {
+  return template
+    .replace('{vases}', countText(copy.vases, damage))
+    .replace('{score}', countText(copy.points, score))
+}
+
 export function shareCaption(state: SimState, outcome: Outcome): string {
-  const { outcomes, vases, points } = copy.share
-  return outcomes[outcomeCopyKey(state, outcome)]
-    .replace('{vases}', countText(vases, state.damage))
-    .replace('{score}', countText(points, state.score))
+  return outcomeText(copy.share.outcomes[outcomeCopyKey(state, outcome)], state)
+}
+
+export function resultLines(state: SimState, outcome: Outcome): { explanation: string; damage: string } {
+  const template = copy.explain[outcomeCopyKey(state, outcome)]
+  return {
+    explanation: outcomeText(template, state),
+    damage: template.includes('{vases}') ? '' : damageLine(state.damage),
+  }
 }

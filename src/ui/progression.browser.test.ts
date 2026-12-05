@@ -63,7 +63,8 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   const {
     firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
     afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
-    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
+    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview,
+    sealedOutcome, sealedExplanation,
   } = await commands.playInTwoTabs(laterWins, '3 of 3 stars')
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
@@ -96,6 +97,7 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
     coin: true,
   })
   expect(sealedOutcome).toBe(copy.outcomes.no_route)
+  expect(sealedExplanation).toBe('Sealed off at 0 credits')
 })
 
 const rightAngle = chapter1[3]
@@ -125,7 +127,13 @@ it.each([
   },
 )
 
-it.each([{ width: 412, height: 568 }, { width: 414, height: 568 }])(
+it.each([
+  { width: 412, height: 568 },
+  { width: 414, height: 568 },
+  { width: 414, height: 650 },
+  { width: 1280, height: 568 },
+  { width: 1280, height: 650 },
+])(
   'fits Right Angle with the chapter-clear teaser at $width × $height', async (viewport) => {
     const otherWins = Object.fromEntries(chapter1.filter(({ id }) => id !== rightAngle.id).map(({ id }) => [id, 3] as const))
     const { before, result, reloaded } = await commands.upgradeSavedStars(viewport, otherWins)

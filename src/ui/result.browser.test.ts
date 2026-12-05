@@ -8,7 +8,7 @@ import type { Level, Placement } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { run } from '../sim/state'
-import { copy, damageLine, shareCaption } from './copy'
+import { copy, damageLine, resultLines, shareCaption } from './copy'
 import { resetBrowserSave, saveDatabaseRow } from './progression.browser-fixture'
 import './style.css'
 
@@ -16,6 +16,8 @@ declare module 'vitest/browser' {
   interface BrowserCommands {
     tap(selector: string): Promise<void>
     overrideResetLabel(label: string): Promise<void>
+    playAboveParResult(): Promise<void>
+    playLongWayRoundResult(stars: SaveData['stars']): Promise<void>
   }
 }
 
@@ -30,13 +32,15 @@ async function savedStars() {
   }
 }
 
-function expectVisibleSingleLine(element: HTMLElement): DOMRect {
-  expect(element.checkVisibility(visibilityOptions), element.id).toBe(true)
+function expectVisibleSingleLine(element: HTMLElement): void {
+  expect(element.checkVisibility(visibilityOptions), element.textContent).toBe(true)
   const text = document.createRange()
   text.selectNodeContents(element)
   const lines = text.getClientRects()
   expect(lines.length, element.textContent).toBe(1)
-  return lines[0]!
+  const { left, right } = element.getBoundingClientRect()
+  expect(lines[0]!.left).toBeGreaterThanOrEqual(left)
+  expect(lines[0]!.right).toBeLessThanOrEqual(right)
 }
 
 it('starts hidden and renders result copy on one line at 375 px', () => {
@@ -47,22 +51,32 @@ it('starts hidden and renders result copy on one line at 375 px', () => {
   onTestFinished(() => app.remove())
   const result = app.querySelector<HTMLElement>('#result')!
   const heading = result.querySelector<HTMLElement>('#outcome')!
+  const explanation = result.querySelector<HTMLElement>('#explanation')!
   const damage = result.querySelector<HTMLElement>('#damage')!
 
   expect(result.checkVisibility(visibilityOptions)).toBe(false)
   result.hidden = false
-  for (const outcome of OUTCOMES) {
-    heading.textContent = copy.outcomes[outcome]
+  const sample = { ...run(chapter1[0], []).state, damage: 12, score: 12 }
+  const wall = { ...sample, events: run(chapter1[5], []).state.events }
+  for (const key of [...OUTCOMES, 'no_route'] as const) {
+    heading.textContent = copy.outcomes[key]
+    explanation.textContent = resultLines(key === 'stuck' ? wall : sample, key === 'no_route' ? 'stuck' : key).explanation
     expectVisibleSingleLine(heading)
+    expectVisibleSingleLine(explanation)
   }
   damage.hidden = false
   for (const count of [1, 2]) {
     damage.textContent = damageLine(count)
-    const line = expectVisibleSingleLine(damage)
-    const { left, right } = damage.getBoundingClientRect()
-    expect(line.left).toBeGreaterThanOrEqual(left)
-    expect(line.right).toBeLessThanOrEqual(right)
+    expectVisibleSingleLine(damage)
   }
+})
+
+it('shows and announces the missed par on a 320 × 568 phone', async () => {
+  await commands.playAboveParResult()
+})
+
+it('keeps Long Way Round’s objective, star conditions and Next level in view at 360 × 640', async () => {
+  await commands.playLongWayRoundResult(Object.fromEntries(chapter1.map(({ id }) => [id, 1])))
 })
 
 async function mountGame() {

@@ -4,8 +4,8 @@ import copy from './config/copy.json' with { type: 'json' }
 import { measureMobileBoard } from './src/render/board.browser-fixture.ts'
 import { checkMobileCampaign, playMobileChapter, playMobileRules } from './src/ui/chapter.browser-fixture.ts'
 import {
-  checkShippedLevels, chooseRobotSkin, playChapterProgression, playInTwoTabs,
-  recoverAfterWriteFailure, recoverLocalProgress, upgradeSavedStars,
+  checkShippedLevels, chooseRobotSkin, playAboveParResult, playChapterProgression, playInTwoTabs,
+  playLongWayRoundResult, recoverAfterWriteFailure, recoverLocalProgress, upgradeSavedStars,
 } from './src/ui/progression.browser-fixture.ts'
 
 export default defineConfig({
@@ -31,11 +31,13 @@ export default defineConfig({
               measureMobileBoard,
               checkShippedLevels,
               chooseRobotSkin,
+              playAboveParResult,
               playChapterProgression,
               checkMobileCampaign,
               playMobileChapter,
               playMobileRules,
               playInTwoTabs,
+              playLongWayRoundResult,
               recoverAfterWriteFailure,
               recoverLocalProgress,
               upgradeSavedStars,

@@ -40,17 +40,19 @@
         </div>
         <section id="result" class="result" aria-labelledby="outcome" hidden>
           <p id="outcome"></p>
-          <p id="damage" hidden></p>
           <p id="stars-earned" class="stars" role="img" hidden></p>
+          <p id="explanation"></p>
+          <p id="damage" hidden></p>
+          <ul id="star-conditions" class="star-conditions" role="list" hidden></ul>
           <p id="revealed-note" hidden></p>
           <p id="teaser" class="teaser" hidden></p>
           <p id="share-status" class="visually-hidden" role="status"></p>
           <div class="result-actions">
             <button id="share" class="action" type="button"></button>
-            <button id="edit" class="action" type="button" aria-describedby="outcome damage stars-earned revealed-note bonus"></button>
-            <button id="result-reset" class="action" type="button" aria-describedby="outcome damage stars-earned revealed-note bonus"></button>
-            <button id="result-levels" class="action" type="button" aria-describedby="outcome stars-earned revealed-note teaser"></button>
-            <button id="next" class="action primary" type="button" aria-describedby="outcome stars-earned revealed-note teaser"></button>
+            <button id="edit" class="action" type="button" aria-describedby="outcome explanation damage stars-earned revealed-note bonus"></button>
+            <button id="result-reset" class="action" type="button" aria-describedby="outcome explanation damage stars-earned revealed-note bonus"></button>
+            <button id="result-levels" class="action" type="button" aria-describedby="outcome explanation stars-earned revealed-note teaser"></button>
+            <button id="next" class="action primary" type="button" aria-describedby="outcome explanation stars-earned revealed-note teaser"></button>
           </div>
         </section>
         <button id="mute" class="action" type="button"></button>
