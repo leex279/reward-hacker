@@ -1,10 +1,10 @@
 import { expect, it, vi } from 'vitest'
-import { parseLevel } from '../sim/level'
+import { parseLevel, TILE_KINDS } from '../sim/level'
 import { chapter1, chapter2, chapters, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { robots, type RobotId } from '../sim/robots'
 import { createState, run, type Outcome, type SimEvent } from '../sim/state'
-import { copy, damageLine, levelHeading, resultLines, shareCaption, starConditions } from './copy'
+import { copy, damageLine, levelHeading, resultLines, shareCaption, starConditions, tileLabel } from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: original } = await importOriginal()
@@ -38,6 +38,11 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
       },
     },
   }
+})
+
+it.each([...TILE_KINDS.map(tileLabel), copy.boardHints.target, copy.boardHints.intent])('keeps "%s" to at most three words', (label) => {
+  const words = new Intl.Segmenter('en', { granularity: 'word' }).segment(label)
+  expect(Array.from(words).filter(({ isWordLike }) => isWordLike).length).toBeLessThanOrEqual(3)
 })
 
 function wordCount(line: string): number {

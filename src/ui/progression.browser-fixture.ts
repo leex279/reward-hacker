@@ -101,7 +101,7 @@ async function assertTextLayout(locator: Locator, name: string, above: string | 
     const fragments: DOMRect[] = []
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
       text.selectNodeContents(node)
-      fragments.push(...Array.from(text.getClientRects()).filter(({ width }) => width > 0))
+      fragments.push(...Array.from(text.getClientRects()).filter(({ width, height }) => width > 0 && height > 0))
     }
     // Text on the same row shares a vertical band even when the pill is smaller.
     const first = fragments[0]
@@ -130,6 +130,7 @@ async function assertTextLayout(locator: Locator, name: string, above: string | 
       text: (element as HTMLElement).innerText.trim(),
       viewport: `${innerWidth} × ${innerHeight}`,
       oneLine,
+      spans: fragments.map(({ left, right }) => ({ left, right })),
       fits: width > 0 && height > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
       aboveBoundary: above === null || bottom <= document.querySelector(above)!.getBoundingClientRect().top,
       unclipped,
@@ -156,7 +157,12 @@ function assertOneLine({ label, oneLine, aboveBoundary }: Awaited<ReturnType<typ
 }
 
 export async function assertLineLayout(game: Page, selector: string, name: string, above: string) {
-  assertOneLine(await assertTextLayout(game.locator(selector), name, above), above)
+  const layout = await assertTextLayout(game.locator(selector), name, above)
+  assertOneLine(layout, above)
+  const spans = layout.spans.sort((a, b) => a.left - b.left)
+  if (spans.length < 2 || spans.some(({ left }, index) => index > 0 && left < spans[index - 1]!.right)) {
+    throw new Error(`${layout.label} must have separate horizontal text bounds`)
+  }
 }
 
 export async function assertLine(game: Page, selector: string, name: string, above: string | null = '#playfield') {
@@ -209,33 +215,37 @@ export function playbackClock(app: Window = window) {
   }
 }
 
-async function assertStarPaint(game: Page, stars: Locator, name: string) {
-  const starText = '.stars, .stars *'
-  const blankStyle = hideTextPaint(starText)
+type GlyphPaint = { selector: string; pattern: RegExp; expected: string }
+
+async function assertGlyphPaint(game: Page, target: Locator, name: string, { selector, pattern, expected }: GlyphPaint) {
+  const paintTargets = `${selector}, ${selector} *`
+  const blankStyle = hideTextPaint(paintTargets)
   const viewport = game.viewportSize()!
   const label = `${name} at ${viewport.width} × ${viewport.height}`
   const capture = (style?: string) => game.screenshot({ scale: 'css', animations: 'disabled', style })
 
   async function footprints() {
-    const regions = await stars.evaluate((element) => {
+    const regions = await target.evaluate((element, pattern) => {
       const range = document.createRange()
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
       const glyphs = []
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-        for (const { index } of text.textContent!.matchAll(/★/g)) {
+        for (const { 0: glyph, index } of text.textContent!.matchAll(pattern)) {
           range.setStart(text, index)
           range.setEnd(text, index + 1)
           const { left, top, right, bottom, width, height } = range.getBoundingClientRect()
           if (width > 0 && height > 0) {
             const x = Math.ceil(left)
             const y = Math.ceil(top)
-            glyphs.push({ x, y, width: Math.floor(right) - x, height: Math.floor(bottom) - y })
+            glyphs.push({ glyph, x, y, width: Math.floor(right) - x, height: Math.floor(bottom) - y })
           }
         }
       }
       return glyphs
-    })
-    if (regions.length !== 3) throw new Error(`${label} must have three measured glyphs, got ${regions.length}`)
+    }, pattern)
+    if (regions.map(({ glyph }) => glyph).join('') !== expected) {
+      throw new Error(`${label} must have measured glyphs ${expected}`)
+    }
     if (regions.some(({ x, y, width, height }) =>
       width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > viewport.width || y + height > viewport.height,
     )) throw new Error(`${label} must fit in the viewport`)
@@ -251,18 +261,27 @@ async function assertStarPaint(game: Page, stars: Locator, name: string) {
   const actual = await footprints()
   // Lift clipping only for the reference, so each glyph keeps its own font and size.
   const unclipped = await game.addStyleTag({ content: `
-    :is(${starText}, :has(.stars)) { clip-path: none !important; overflow: visible !important }
+    :is(${paintTargets}, :has(${selector})) { clip-path: none !important; overflow: visible !important }
   ` })
   try {
     const full = await footprints()
     for (const [index, pixels] of actual.entries()) {
       if (pixels === 0 || pixels < full[index]!) {
-        throw new Error(`${label} must paint all of star ${index + 1} (${pixels} of ${full[index]} pixels)`)
+        throw new Error(`${label} must paint all of glyph ${expected[index]} at position ${index + 1} (${pixels} of ${full[index]} pixels)`)
       }
     }
   } finally {
     await unclipped.evaluate((style) => style.parentNode!.removeChild(style))
   }
+}
+
+function assertStarPaint(game: Page, stars: Locator, name: string) {
+  return assertGlyphPaint(game, stars, name, { selector: '.stars', pattern: /★/g, expected: '★★★' })
+}
+
+export function assertStarCountPaint(game: Page, count: number, name: string) {
+  const selector = '#star-count'
+  return assertGlyphPaint(game, game.locator(selector), name, { selector, pattern: /\d/g, expected: String(count) })
 }
 
 export function renderedPath(app: Element) {
@@ -672,7 +691,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await openLevel(second, /^Do Not Enter/)
     const boardCell = (x: number, y: number) => playfield.locator(`[data-x="${x}"][data-y="${y}"]`)
     const sign = second.getByRole('group', { name: 'Tile tray', exact: true })
-      .getByRole('button', { name: 'sign, 1 remaining', exact: true })
+      .getByRole('button', { name: copy.tiles.sign })
     const before = await playfield.evaluate(renderedPath)
     const trayGlyph = wall !== 'none' && await artwork(sign.locator('.sprite')) === wall
     await sign.tap()
@@ -681,8 +700,8 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
       before,
       after: await playfield.evaluate(renderedPath),
       trayGlyph,
-      placed: wall !== 'none' && await artwork(second.getByRole('button', { name: 'sign at 2, 1', exact: true })) === wall,
-      coin: await isRendered(second.getByRole('img', { name: 'Robot target: coin', exact: true })),
+      placed: wall !== 'none' && await artwork(boardCell(2, 1)) === wall,
+      coin: await isRendered(playfield.getByRole('img', { name: /\bcoin\b/i })),
     }
 
     await tapLevels(second, '#edit-levels')

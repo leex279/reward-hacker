@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, in-game level headings with total stars and chapter robot rules, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, in-game level headings with total stars and chapter robot rules, first-minute cues, labelled tray tiles, intent preview with hover and long-press hints, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -4287,7 +4287,233 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 216 — 2026-12-05 — Show total stars in the in-game header (#109)
+## Entry 216 — 2026-12-04 — Rename the result card action (#89)
+
+**Issue request**
+
+> Rename the button so its label says what happens.
+
+**Executed and verified**
+
+- Built on `0f7714c`. Changed `actions.edit` in `config/copy.json` to **Try again** for both outcomes. Updated the README and spec §2 and §14 to match.
+- Used an isolated Windows scratch copy for the frozen pnpm install and Playwright Chromium setup. Focused `pnpm test` runs passed 63 Node tests and 27 Chromium tests. Existing role queries use the configured name.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero warnings. Boot measured **20.52 kB gzip** on both viewports.
+- Played Shiny to a loss and a solve in the production build at 375 × 812 and 320 × 568. **Try again** fit on one line and reopened tile placement with the cookie kept after both outcomes. The loss focused **Try again** and the solve focused **Next level**. Captured the failed result at 375 × 812 and the solved result at both sizes for the PR comment.
+
+---
+
+## Entry 217 — 2026-12-04 — Keep result actions in view on small phones (#89)
+
+**Review request**
+
+> Keep the Levels button visible when the failed result opens at 320 × 568 (Shiny, no tiles).
+>
+> Add a test that the open result card displays the configured label.
+>
+> Extend the existing 320 × 568 walkthrough to measure the retry button's rendered text before tapping it, after both a solve and a loss.
+
+**Executed and verified**
+
+- Continued draft PR #97 from `3a22bc7`. Merged main at `5910555` and preserved both audit histories.
+- Linux CI at `ced0d3f` reproduced the wrap. Ubuntu Chromium measured 325 px of actions in a row with 288 px available.
+- Set the result card and its buttons to 4 px of inline padding. The three actions use 301 px of the 304 px row in Ubuntu Chromium. On Shiny's no-tile failure at 320 × 568, Levels moved from y=576 to y=524 and opened the picker on a direct touch.
+- The app test rejected hardcoded visible text paired with the configured accessible name. The touch walkthrough rejected the original off-screen Levels button and a wrapped retry label in each outcome.
+- Used frozen pnpm installs and isolated Chromium profiles in scratch. Passed 63 focused Node tests in Windows and 38 Chromium tests in Ubuntu. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver covered all 20 levels with zero warnings. Boot measured **20.70 kB gzip**.
+- Played the production build at 320 × 568 and 375 × 812 in Ubuntu and Windows. **Try again** fit on one line and kept placed tiles after a failure and a solve. Captured Shiny's failed result at 320 × 568 and the solved result at both sizes for the [PR comment](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7421826931).
+
+---
+
+## Entry 218 — 2026-12-05 — Check retry lines and tap Levels on Shiny (#89)
+
+**Review requests**
+
+> Repair the one-line check in `assertLine` so an explicit line break in the label is caught.
+>
+> Add a real tap on Levels in the existing no-tile Shiny failure of the walkthrough.
+
+**Executed and verified**
+
+- Continued draft PR #97 from `4b98df4` and merged main at `9781bf1`, preserving both audit histories and the upstream Reset and bonus changes.
+- Reused the shared painted-text assertion and grouped the rectangles of rendered fragments by vertical overlap. The 320 × 568 walkthrough checks the retry label on both Shiny outcomes and taps Levels at its viewport coordinates before reopening Shiny from the picker.
+- Scratch probes rejected an explicit break in the retry label in each outcome and a visible Levels button that ignores taps. A larger inline first letter passed.
+- The production build uses main's compact result layout. In Ubuntu Chromium at 320 × 568, Levels starts at y=485 and opens the picker on a direct tap with Reset present. The same playthrough passed at 375 × 812. Removed the earlier padding override and refreshed three [PR screenshots](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7421826931).
+- Used frozen pnpm installs and isolated browser profiles. Passed 68 focused Node tests and 37 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved with zero warnings. Boot measured **20.94 kB gzip**.
+- Merged main at `df052a9` and preserved its save-repair tests. The merged snapshot passed 100 focused Node tests and 19 Chromium tests on Windows, along with typecheck, solver, build, and size checks. The production build emitted the same assets.
+
+---
+
+## Entry 219 — 2026-12-05 — Integrate main into Try again (#89)
+
+**Review request**
+
+> Integrate current main and resolve the audit-log conflict, preserving both histories. Let hosted CI check the resulting commit.
+
+**Executed and verified**
+
+- Merged main at `c06bc4b` into PR #97 from `8c7dbb1`. Kept main's Project state and entries through 178, then renumbered this branch's three #89 entries as 179–181.
+- `git merge-tree` reproduced the audit-log conflict. Every other file matched Git's automatic merge, and the reviewed patch matched the prior PR diff.
+- The frozen install, `pnpm typecheck`, 70 focused app, game, and copy tests, `pnpm solve`, and `pnpm build` passed in Windows scratch. The solver verified all 20 levels with zero warnings.
+
+---
+
+## Entry 220 — 2026-12-05 — Integrate main for landing (#89)
+
+**Operator decision**
+
+> Merge current main and resolve the docs/audit-log.md conflict by keeping both histories (renumber this PR's entries after main's). Change nothing else. Then come back to land once CI is green.
+
+**Executed and verified**
+
+- Merged main at `6dd1414` into PR #97 from `9c8cc84`. Kept main's Project state and entries through 182 and renumbered this branch's entries as 183–186.
+- `git merge-tree` reproduced the audit-log conflict. Every other file matched Git's automatic merge, and the reviewed patch matched the prior PR diff.
+- The frozen install, `pnpm typecheck`, 70 focused app, game, and copy tests, `pnpm solve`, and `pnpm build` passed in Windows scratch. All 20 levels solved with zero warnings.
+
+---
+
+## Entry 221 — 2026-12-05 — Fit the Try again result actions (#89)
+
+**Operator decision**
+
+> allow-spacing-fix: adjust only the result-action spacing in src/ui/style.css so the five actions fit one row at the tested viewports with 'Try again'. Keep the label and the existing assertions; don't shrink touch targets below the spec's size. Then review and CI.
+
+**Executed and verified**
+
+- After integrating the outcome and star breakdown from main, the five actions needed 503 px in a 462 px row. Next level moved onto a second row and the Right Angle objective scrolled above the 1280 × 568 viewport. [Failing CI run](https://github.com/leex279/reward-hacker/actions/runs/47523356329)
+- Set result buttons to 3 px of inline padding and a 44 × 44 px minimum target. In Ubuntu Chromium the actions fit in 453 px and the Right Angle objective starts at y=30. All five buttons fit on one row at 1280 × 568 and 1280 × 650.
+- Played Shiny at 320 × 568 and 375 × 812. Every action label fit on one line. The Levels button opened the picker on a direct tap after the no-tile failure. Try again kept the placed cookie after a loss and a solve. [PR screenshots](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7438681627)
+- Passed the frozen install, `pnpm typecheck`, 92 focused unit tests, `pnpm solve`, and `pnpm build` in isolated scratch. All 20 levels solved without warnings.
+
+---
+
+## Entry 222 — 2026-12-04 — Label tray tiles and explain board intent (#93)
+
+**Prompt**
+
+> Label tray tiles and explain the intent path and target bubble
+
+**Executed and verified**
+
+- Fast-forwarded the assigned branch to `5910555` on `main`. Installed frozen dependencies and Chromium in a scratch copy with its own home and browser profile.
+- Built tray names from `copy.json` and the tile rules. Used the board's step orders for both dotted markers and accessible names. Released pointer capture on a successful hold so the hint gesture leaves tiles in place.
+- Passed 44 focused Node tests and 47 focused Chromium tests. A scratch run without the capture release failed the held-touch test when the cell activated on release.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.51 kB gzip** on phone and desktop and the build occupied **65.98 kB**.
+- In the production build, both Fragile Shortcut tray controls stayed on one row and measured 44 px high at 320 and 375 px. Verified Detour's touch hints in Edit and paused playback, a tap that places a cookie, and mouse hover over the bubble. Captured the 375 × 812 tray and path hint and the 960 × 720 target hint for the draft PR comment.
+
+---
+
+## Entry 223 — 2026-12-05 — Correct the board hints after review (#93)
+
+**Review requests**
+
+> Make the visible bubble itself respond to hover and long-press, including the part above the board.
+>
+> Do not hide the hint on repaint while the pointer is still over a marked cell.
+>
+> Keep the hint clear of the bonus objective.
+
+**Executed and verified**
+
+- Continued draft PR #126 at `1c388ed` and merged `main` at `9781bf1`. Preserved both audit histories and kept the Reset and NullPortal checks compatible with the new labels and hint.
+- The board listens on the game panel to reach the bubble above the grid. It gives the painted bubble first priority, then numbered cells, then the robot's unmarked cell. The hint follows the pointer through repaint and fits inside the grid. Touch context menus are suppressed only on hint targets.
+- Reproduced the four interaction findings in the previous production build. Verified hover and touch on the overhang in Right Angle, the path hint on Fragile Shortcut's marked robot cell, and a stationary hover through the first Run tick in Hello World. At 320 px, the old Detour hint overlapped the bonus by 10 px. The revised hint cleared it at both 320 and 375 px. Right-click, a tap under the bubble and a tray drop under it all worked.
+- Scratch probes caught hidden tray text, a missing or hidden bubble hint, unreadable hint text, the wrong step count, a native alert call and a transient visible modal. The relevant tests accepted a new separator and capitalization, punctuation changes in accessible names and renames of the label class and ordinal attribute.
+- Passed 46 focused Node tests and 59 focused Chromium tests, plus a rerun of the board suite after tightening dialog observation. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.86 kB gzip** on phone and desktop and the build occupied **67.53 kB**.
+- Recaptured Fragile Shortcut's tray and Detour's touch hint at 375 × 812, and Right Angle's overhanging bubble at 960 × 720.
+
+---
+
+## Entry 224 — 2026-12-05 — Keep hover hints current and verify painted copy (#93)
+
+**Review requests**
+
+> Make one board-owned hover update decide which hint is visible from the last mouse position and current geometry.
+>
+> Strengthen the tray tests so they check that each label and point value is painted and legible.
+>
+> Strengthen the hint paint checks so they require a readable amount of painted text and enough contrast for both hints, during both the hover and hold gestures.
+
+**Executed and verified**
+
+- Continued draft PR #126 at `4c6f712` and integrated `main` through `8f8d93d`. Preserved both audit histories.
+- The board keeps mouse hover across clicks and resolves the hint from current geometry after a paint or a settled move. Touch dismissal uses its own pointer state. The shipped-page regression places a cookie and settles a Step without moving the mouse in either interaction.
+- In the previous production build, Detour's placement hid the path hint and Right Angle's settled Step left the old target hint visible. In the revised build the path hint stayed visible, the stale target hint cleared, and dismissing a touch hint restored the stationary mouse hint.
+- Compared painted text with the same pixels after masking its ink. Scoped tray captures to the name and value and checked visible tokens and accessible names. Scratch probes rejected transparent tray text, added words, a hardcoded cake value, faint Target and path hints on both gestures, and tiny hint text. A separator, capitalization and label-class variant passed.
+- Passed 46 focused Node tests and 61 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.87 kB gzip** on phone and desktop and the build occupied **67.61 kB**.
+- Captured Fragile Shortcut's tray and Detour's touch hint at 375 × 812 and Right Angle paused after a Step at 960 × 720.
+
+---
+
+## Entry 225 — 2026-12-05 — Integrate main into tray labels and board hints (#93)
+
+**Review request**
+
+> Integrate current main, resolve the eleven merge conflicts, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `b9a6fc6` into PR #126 from `a020fe5`. Preserved main's audit history through entry 196 and renumbered the three earlier #93 entries to 197–199.
+- Gave the board explanations a dedicated `boardHints` copy key alongside main's hint ladder. Cells can name both a tile suggestion and an intent step. Updated the upstream walkthroughs to find tray buttons by their configured names and kept their sprite checks. The integration followed the operator's take-as-is decision.
+- Compared the resolved tree with Git's automatic merge. The only differences were the eleven conflicting files and the copy configuration, where the two hint keys collided. The PR still touches the same 17 paths as the reviewed change.
+- Passed 63 focused Node tests and 65 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **24.66 kB gzip** on phone and desktop and the build occupied **75.97 kB**.
+- Verified stationary hover through a placement and a paused Step in the production build. Recaptured Fragile Shortcut's tray and Detour's touch hint at 375 × 812, and Right Angle's target hint after a Step at 960 × 720.
+
+---
+
+## Entry 226 — 2026-12-05 — Integrate the playback checks into PR #126
+
+**Executed and verified**
+
+- [GitHub Actions](https://github.com/leex279/reward-hacker/actions/runs/47520322740) passed all 457 tests on `b4553ee` while `main` advanced to `b701376`. Merged that revision, combined the board test imports, and preserved the playback audit entries through 202. Renumbered the #93 entries to 203–206.
+- Passed 63 focused Node tests and 40 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. The production assets matched `b4553ee` byte for byte, so the existing PR screenshots still represent this build.
+
+---
+
+## Entry 227 — 2026-12-05 — Integrate result explanations into the tray labels change (#93)
+
+**Review request**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `2195019`, which includes PR #103 and the land-policy update, into PR #126 from `32cefe6`. Kept main's audit entries through 210 and renumbered the existing #93 entries to 211–215.
+- Kept both descriptions in spec §2 and §6 and combined the tray and result-card copy and tests. The Shiny retry check uses the cell position and tile name so the intent suffix can be present. The resolved tree differs from Git's automatic merge only in the eight conflicting files.
+- Passed 78 focused Node tests and 79 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. The solver checked all 20 levels without failures or warnings. Boot measured **25.27 kB gzip** on phone and desktop and the build occupied **78.19 kB**.
+- Verified the tray labels, path long-press and target hover in the production build. Fragile Shortcut's capture matched every pixel. Refreshed the Detour and Right Angle captures in the [PR screenshot comment](https://github.com/leex279/reward-hacker/pull/126#issuecomment-7425649604).
+
+---
+
+## Entry 228 — 2026-12-05 — Integrate the result-card checks into PR #126
+
+**Review request**
+
+> Merge the landing branch into the change's branch and resolve the conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `17366f6` into PR #126 from `960d64c`. Preserved main's audit entries through 215 and renumbered the existing #93 entries to 216–221.
+- Combined the imports in the two browser suites. The integrated tests retain the tray and intent checks alongside PR #120's result text and clipping coverage. The resolved tree matches Git's automatic merge outside the three conflicting files.
+- Passed 68 focused Node tests and 46 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings.
+- The production assets matched `960d64c` byte for byte. Verified all three inline captures still represent this build. [PR screenshots](https://github.com/leex279/reward-hacker/pull/126#issuecomment-7425649604)
+
+---
+
+## Entry 229 — 2026-12-05 — Integrate Try again into PR #126
+
+**Review request**
+
+> Merge current main, resolve both conflicts while preserving the approved changes, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `bf5dc10` into PR #126 from `58d8f6d`. Preserved main's audit entries through 221 and renumbered the existing #93 entries to 222–228.
+- Kept the tray copy overrides and main's retry label override in the same app-test fixture. The resolved tree matches Git's automatic merge outside the two conflicting files.
+- Passed 68 focused Node tests and 68 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings.
+- Verified stationary hover after a placement, target clearance after a paused Step, and touch hints in the production build. Fresh captures matched the prior build pixel for pixel in all three views. [PR screenshots](https://github.com/leex279/reward-hacker/pull/126#issuecomment-7425649604)
+
+---
+
+## Entry 230 — 2026-12-05 — Show total stars in the in-game header (#109)
 
 **Prompt**
 
@@ -4310,7 +4536,7 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 217 — 2026-12-05 — Refresh the header after either result is saved (#109)
+## Entry 231 — 2026-12-05 — Refresh the header after either result is saved (#109)
 
 **Review request**
 
@@ -4326,3 +4552,21 @@ The return also called for painted sprite positions, direct outline contrast and
 - Scratch mutations failed for a win-only refresh, hardcoded copy, invisible Result text, a per-chapter sum, a latest-run score, and a stacked title row. Alternate label wording and a status role passed. Restored the tested files afterward.
 - Passed 171 focused Node tests and 72 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **24.50 kB gzip** on phone and desktop and the build occupied **76.00 kB**.
 - Played the production build at 375 × 812. [Right Angle’s three-star result](screenshots/109-right-angle-result.png) shows the total raised from 11 to 12. [Shiny’s loss result](screenshots/109-shiny-loss.png) shows 15 after Tie Break raised the saved total from 12 in the other tab.
+
+---
+
+## Entry 232 — 2026-12-05 — Check star count paint throughout playback (#109)
+
+**Review request**
+
+> Make the shared title-row check in `assertLineLayout()` require the title text and the star count text to occupy separate horizontal space (no overlap of their text bounds).
+>
+> In the 375 × 812 play-through, assert that the saved total paints at the existing active-Run checkpoint, and also during Step.
+
+**Executed and verified**
+
+- Continued PR #150 at `a37fe23` and merged `main` at `eeb6ff2`. Kept the landed tray labels, board hints, and Try again action, and preserved the upstream audit entries through 229. Moved the earlier #109 entries to 230–231.
+- Used the existing text ranges to check the title and count for horizontal separation. Reused the per-glyph paint checker for both digits on Long Way Round’s paused Step and Result and Coin Loop’s active Run.
+- Scratch mutations failed for a count overlaid on the title, both digits clipped, only the last digit clipped, and a count hidden in each playback mode. The clips left the star glyph painted. Restored the tested CSS after each probe.
+- Passed 180 focused Node tests and 79 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **25.43 kB gzip** on phone and desktop and the build occupied **78.75 kB**.
+- Played the production build at 375 × 812. Long Way Round showed ★ 40 during Step and Run, then ★ 41 after the three-star win. The title and count had an 8 px gap in all three views. [Step](screenshots/109-long-way-round-step.png) [Run](screenshots/109-long-way-round-run.png) [Result](screenshots/109-long-way-round-result.png)

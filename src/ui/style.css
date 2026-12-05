@@ -112,6 +112,8 @@ body {
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
   aspect-ratio: var(--cols) / var(--rows);
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 .cell {
@@ -236,6 +238,20 @@ body {
   content: '';
 }
 
+.board-hint {
+  position: absolute;
+  z-index: 2;
+  left: var(--hint-x);
+  top: var(--hint-y);
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #172554;
+  color: #fff;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .bounce {
   --bounce: bounce var(--tick) ease-out;
 }
@@ -294,13 +310,14 @@ body {
   touch-action: manipulation;
 }
 
-.play-actions .action,
 .result-actions .action {
-  padding-inline: 8px;
+  min-width: 44px;
+  padding-inline: 3px;
 }
 
 .play-actions .action {
   flex: 1;
+  padding-inline: 8px;
 }
 
 .play-actions #step {
@@ -361,6 +378,10 @@ body {
   align-items: center;
   gap: 4px;
   touch-action: none;
+}
+
+.tray-name {
+  white-space: nowrap;
 }
 
 .sprite {
@@ -546,6 +567,12 @@ body {
 }
 
 @media (forced-colors: active) {
+  .board-hint {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
   .cell.ghost::before {
     outline: 2px dashed CanvasText;
   }
