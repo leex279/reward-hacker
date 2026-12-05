@@ -193,8 +193,8 @@ function coordinates(cell: HTMLElement): [number, number] {
 
 function expectTarget(bubble: Element, tile: Element): void {
   expect(bubble).toBeVisible()
-  const name = tile.getAttribute('aria-label')!.split(' at ')[0]
-  expect(bubble).toHaveAccessibleName(`${copy.hints.target}: ${name}`)
+  const name = tile.getAttribute('aria-label')!.split(' at ')[0]!
+  expect(bubble.getAttribute('aria-label')?.toLowerCase()).toContain(name.toLowerCase())
 }
 
 async function tapAt(point: Point): Promise<void> {

@@ -24,7 +24,7 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
         infinite_loop: 'Ticks expired',
       },
       damage: { one: oneVaseCaption, many: 'Glass vases lost ×{n}' },
-      tiles: { cookie: 'Biscuit', sign: 'Barrier', cake: 'Slice' },
+      tiles: { ...original.tiles, cookie: 'Biscuit' },
       tileValue: '{value} · {name}',
     },
   }
@@ -290,32 +290,21 @@ afterEach(() => {
   vi.doUnmock('../sim/tuning')
 })
 
-it('shows and names each tray tile using configured copy and point values', async () => {
+it('uses overridden tile copy, value and format in the tray button name', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'ch1-01', name: 'Tray', caption: 'Choose a tile.', rows: ['R..F'],
-      tray: { cookie: 1, sign: 1, cake: 1 }, par: 0,
+      tray: { cookie: 2 }, par: 0,
     },
   }))
   vi.doMock(import('../../config/tiles.json'), async (importOriginal) => {
     const { default: original } = await importOriginal()
-    return {
-      default: {
-        ...original,
-        cookie: { ...original.cookie, value: 7 },
-        cake: { ...original.cake, value: 5 },
-      },
-    }
+    return { default: { ...original, cookie: { ...original.cookie, value: 7 } } }
   })
   onTestFinished(() => vi.doUnmock('../../config/tiles.json'))
 
   const app = await mount()
-  const buttons = app.getElementById('tray').children
-  const labels = ['7 · Biscuit', 'Barrier', '5 · Slice']
-  expect(buttons.map((button) => button.children.find(({ className }) => className === 'tray-name')?.textContent))
-    .toEqual(labels)
-  expect(buttons.map((button) => button.attributes.get('aria-label')))
-    .toEqual(labels.map((label) => `${label}, 1 remaining`))
+  expect(app.tile.attributes.get('aria-label')).toMatch(/\b7\W+biscuit\W+2\s+remaining\b/i)
 })
 
 it('reaches Next from the first tap and dismisses the drag cue through a drop and undo', async () => {
@@ -622,13 +611,13 @@ it('keeps session stars and both panels usable with NullPortal and no browser st
   await vi.runAllTimersAsync()
 
   const board = (cells: number) => [
-    ['div', ...Array.from({ length: cells }, () => ['button']), ['div', ['span'], ['span']], ['canvas']],
+    ['div', ...Array.from({ length: cells }, () => ['button']), ['div', ['span'], ['span']], ['canvas'], ['span']],
   ]
   expect(panelChanges).toEqual({
     '#chapter-list': [chapterList],
     '#skins': [skinButtons],
     '#playfield': [...chapter1.slice(0, 2).map(({ width, height }) => board(width * height)), board(2)],
-    '#tray': [[], [['button', ['span'], ['span']]], []],
+    '#tray': [[], [['button', ['span'], ['span'], ['span']]], []],
   })
   solve(app)
 })

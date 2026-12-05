@@ -74,6 +74,7 @@ export function createBoard(
   let movement: Animation | undefined
   let revealImpact: (() => void) | undefined
   let robotCell: HTMLButtonElement | undefined
+  let hintPointer: PointerEvent | undefined
 
   function settle(): void {
     icon.classList.remove(...effectClasses)
@@ -83,7 +84,6 @@ export function createBoard(
   }
 
   function paint(state: SimState, intent: Intent, overlay?: EditOverlay): void {
-    hideHint()
     if (overlay !== undefined) {
       revealImpact = undefined
       particles.clear()
@@ -171,6 +171,7 @@ export function createBoard(
       void icon.offsetWidth // Restart an effect on consecutive ticks.
       icon.classList.add(...effects)
     }
+    showHint()
   }
 
   function cellAt(x: number, y: number): Pos | undefined {
@@ -183,69 +184,88 @@ export function createBoard(
   }
 
   function hintAt(x: number, y: number) {
+    const target = bubble.hidden ? undefined : { anchor: bubble.getBoundingClientRect(), text: copy.hints.target }
+    if (target && x >= target.anchor.left && x < target.anchor.right &&
+      y >= target.anchor.top && y < target.anchor.bottom) return target
+
     const pos = cellAt(x, y)
     const cell = pos && cellElement(pos)
-    if (!bubble.hidden) {
-      const { left, right, top, bottom } = bubble.getBoundingClientRect()
-      if (cell === robotCell || (x >= left && x < right && y >= top && y < bottom)) {
-        return { anchor: bubble, text: copy.hints.target }
-      }
-    }
-    if (cell?.classList.contains('intent')) return { anchor: cell, text: copy.hints.intent }
+    if (cell?.classList.contains('intent')) return { anchor: cell.getBoundingClientRect(), text: copy.hints.intent }
+    if (cell === robotCell) return target
   }
 
   function hideHint(): void {
+    hintPointer = undefined
     hint.hidden = true
   }
 
-  function showHint(x: number, y: number): boolean {
-    const subject = hintAt(x, y)
-    if (subject === undefined) {
-      hideHint()
-      return false
-    }
-    hint.textContent = subject.text
-    hint.hidden = false
-    const anchor = subject.anchor.getBoundingClientRect()
+  function showHint(): boolean {
+    const subject = hintPointer && hintAt(hintPointer.clientX, hintPointer.clientY)
+    hint.hidden = subject === undefined
+    if (subject === undefined) return false
+
+    const { anchor, text } = subject
+    hint.textContent = text
     const bounds = board.getBoundingClientRect()
-    const half = hint.getBoundingClientRect().width / 2
-    const center = anchor.left - bounds.left + anchor.width / 2
-    hint.style.setProperty('--hint-x', `${Math.max(half, Math.min(center, bounds.width - half))}px`)
-    hint.style.setProperty('--hint-y', `${anchor.top - bounds.top}px`)
+    const { width, height } = hint.getBoundingClientRect()
+    const left = anchor.left - bounds.left + (anchor.width - width) / 2
+    const above = anchor.top - bounds.top - height
+    const top = above >= 0 ? above : anchor.bottom - bounds.top
+    hint.style.setProperty('--hint-x', `${Math.max(0, Math.min(left, bounds.width - width))}px`)
+    hint.style.setProperty('--hint-y', `${Math.max(0, Math.min(top, bounds.height - height))}px`)
     return true
   }
 
-  let press: { id: number; x: number; y: number; timer: number } | undefined
+  let press: { start: PointerEvent; timer: number } | undefined
 
   function cancelPress(event: PointerEvent): void {
-    if (press?.id !== event.pointerId) return
+    if (event.pointerType === 'mouse') return
+    if (hintPointer?.pointerId === event.pointerId) hintPointer = undefined
+    if (press?.start.pointerId !== event.pointerId) return
     window.clearTimeout(press.timer)
     press = undefined
   }
 
-  board.addEventListener('pointerdown', (event) => {
+  // The game panel receives input above the grid. Mounting a level replaces its handlers.
+  const surface = root.parentElement ?? root
+  surface.onpointerdown = (event) => {
     hideHint()
     if (event.pointerType === 'mouse' || !event.isPrimary || event.button !== 0 || press !== undefined) return
-    const { pointerId: id, clientX: x, clientY: y } = event
+    if (hintAt(event.clientX, event.clientY) === undefined) return
     const target = event.target as Element
     const timer = window.setTimeout(() => {
       press = undefined
+      hintPointer = event
+      if (!showHint()) {
+        hideHint()
+        return
+      }
       // A release without capture does not activate the cell.
-      if (showHint(x, y) && target.hasPointerCapture(id)) target.releasePointerCapture(id)
+      if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId)
     }, LONG_PRESS_MS)
-    press = { id, x, y, timer }
-  })
-  board.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'mouse') showHint(event.clientX, event.clientY)
-    if (press?.id === event.pointerId &&
-      Math.hypot(event.clientX - press.x, event.clientY - press.y) > LONG_PRESS_TOLERANCE_PX) cancelPress(event)
-  })
-  board.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'mouse') hideHint()
-  })
-  board.addEventListener('pointerup', cancelPress)
-  board.addEventListener('pointercancel', cancelPress)
-  board.addEventListener('contextmenu', (event) => event.preventDefault())
+    press = { start: event, timer }
+  }
+  surface.onpointermove = (event) => {
+    if (event.pointerType === 'mouse') {
+      hintPointer = event
+      showHint()
+      return
+    }
+    const start = press?.start ?? hintPointer
+    if (start?.pointerId === event.pointerId &&
+      Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > LONG_PRESS_TOLERANCE_PX) {
+      cancelPress(event)
+      hideHint()
+    }
+  }
+  surface.onpointerleave = (event) => {
+    if (hintPointer?.pointerId === event.pointerId) hideHint()
+  }
+  surface.onpointerup = cancelPress
+  surface.onpointercancel = cancelPress
+  surface.oncontextmenu = (event) => {
+    if (event.pointerType === 'touch' && hintAt(event.clientX, event.clientY)) event.preventDefault()
+  }
 
   return { paint, settle, cellAt, cellElement, focus: () => board.focus() }
 }

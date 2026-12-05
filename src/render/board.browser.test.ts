@@ -1,11 +1,12 @@
 import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { cdp, commands, page, userEvent } from 'vitest/browser'
+import { cdp, commands, page, userEvent, type Locator } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
 import { chapter1, chapter3 } from '../sim/levels'
+import type { Pos } from '../sim/model'
 import { createState, run, step } from '../sim/state'
-import { copy } from '../ui/copy'
+import { modalSelector } from '../ui/progression.browser-fixture'
 import '../ui/style.css'
 import { createBoard } from './board'
 import { boardFixture, readBoardLayout } from './board.browser-fixture'
@@ -97,75 +98,150 @@ it('fits a 9 × 7 board at 320 × 568 without horizontal scroll', async () => {
 
 function mountIntentBoard() {
   const playfield = mountPlayfield()
-  const level = chapter3[4]
+  const bonus = document.getElementById('bonus')!
+  bonus.textContent = 'Bonus: Leave no rewards.'
+  bonus.hidden = false
+  const level = parseLevel(boardFixture(9, 3))
   const state = createState(level, [])
   const onCell = vi.fn()
   const view = createBoard(playfield, level, onCell)
-  const repeated = { x: 2, y: 1 }
-  const edge = { x: 6, y: 1 }
-  view.paint(state, { target: level.goal, path: [repeated, edge, repeated] })
+  const start = state.robot.pos
+  const edge = { x: level.width - 1, y: 0 }
+  const paint = (path: readonly Pos[]) => view.paint(state, { target: level.goal, path })
+  paint([edge, start, edge])
   return {
     board: playfield.querySelector('.board')!,
-    bubble: playfield.querySelector('.thought-bubble')!,
-    hint: playfield.querySelector('.board-hint')!,
-    robot: view.cellElement(state.robot.pos),
-    repeated: view.cellElement(repeated),
+    bubble: page.getByRole('img', { name: /\btarget\b.*\bgoal\b/i }),
+    bonus,
+    robot: view.cellElement(start),
     edge: view.cellElement(edge),
+    plain: view.cellElement({ x: 1, y: 0 }),
+    paint,
+    start,
+    edgePos: edge,
     onCell,
   }
 }
 
-it('names the target and the steps on each cell, including a return to the same cell', () => {
-  const { bubble, robot, edge, repeated } = mountIntentBoard()
-  expect(bubble).toHaveAccessibleName(`${copy.hints.target}: goal`)
-  expect(repeated).toHaveAttribute('data-intent', '❶ ❸')
-  expect(repeated).toHaveAccessibleName('floor at 2, 1, next step 1, 3')
-  expect(edge).toHaveAttribute('data-intent', '❷')
-  expect(edge).toHaveAccessibleName('floor at 6, 1, next step 2')
-  expect(robot).toHaveAccessibleName('floor at 1, 1, robot')
+it('names the target and each step, including a return to the same cell', async () => {
+  const { bubble, robot, edge, plain } = mountIntentBoard()
+  await expect.element(bubble).toBeVisible()
+  expect(edge).toHaveAccessibleName(/\bnext step\D+1\D+3\b/i)
+  expect(robot).toHaveAccessibleName(/\brobot\b.*\bnext step\D+2\b/i)
+  expect(plain).not.toHaveAccessibleName(/\bnext step\b/i)
 })
 
-it('shows the path and target hints on hover and keeps the edge hint within the board', async () => {
-  const { board, hint, robot, edge } = mountIntentBoard()
-  await userEvent.hover(page.elementLocator(edge))
-  expect(hint).toBeVisible()
-  expect(hint).toHaveTextContent(copy.hints.intent)
-  const bounds = board.getBoundingClientRect()
-  const position = hint.getBoundingClientRect()
-  expect(position.left).toBeGreaterThanOrEqual(bounds.left)
-  expect(position.right).toBeLessThanOrEqual(bounds.right + 0.5)
+const targetHint = () => page.getByText(/^\W*target\W*$/i)
+const pathHint = () => page.getByText(/\bnext\b.*\b3\b.*\bsteps\b/i)
 
-  const robotCell = page.elementLocator(robot)
-  await userEvent.hover(robotCell)
-  expect(hint).toHaveTextContent(copy.hints.target)
-  await userEvent.unhover(robotCell)
-  expect(hint).not.toBeVisible()
-})
-
-it('shows the path hint on a held touch and activates the cell on a quick tap', async () => {
-  const { hint, repeated, onCell } = mountIntentBoard()
-  const { x, y, width, height } = repeated.getBoundingClientRect()
+function centerInPage(element: Element) {
+  const { x, y, width, height } = element.getBoundingClientRect()
   const frame = window.frameElement?.getBoundingClientRect()
-  const point = { x: (frame?.x ?? 0) + x + width / 2, y: (frame?.y ?? 0) + y + height / 2 }
+  return { x: (frame?.x ?? 0) + x + width / 2, y: (frame?.y ?? 0) + y + height / 2 }
+}
+
+function observeDialogs() {
+  // The runner's iframe can suppress native dialogs before Chromium opens them.
+  const dialogs = [
+    vi.spyOn(window, 'alert').mockImplementation(() => {}),
+    vi.spyOn(window, 'confirm').mockReturnValue(false),
+    vi.spyOn(window, 'prompt').mockReturnValue(null),
+  ]
+  let sawModal = false
+  const modals = new MutationObserver(() => {
+    sawModal ||= Array.from(document.querySelectorAll(modalSelector)).some((element) =>
+      element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    )
+  })
+  modals.observe(document.body, { childList: true, attributes: true, subtree: true })
+  onTestFinished(() => {
+    modals.disconnect()
+    for (const dialog of dialogs) dialog.mockRestore()
+  })
+  return () => {
+    for (const dialog of dialogs) expect(dialog).not.toHaveBeenCalled()
+    expect(sawModal, 'visible modal during hint interaction').toBe(false)
+  }
+}
+
+async function expectPaintedHint(hint: Locator) {
+  await expect.element(hint).toBeVisible()
+  const element = hint.element() as HTMLElement
+  const capture = () => hint.screenshot({ save: false, animations: 'disabled' })
+  const before = await capture()
+  const style = element.getAttribute('style')
+  element.style.setProperty('-webkit-text-fill-color', 'transparent', 'important')
+  try {
+    const [painted] = await changedScreenshotPixels({ before, after: await capture() })
+    expect(painted).toBeGreaterThan(0)
+  } finally {
+    if (style === null) element.removeAttribute('style')
+    else element.setAttribute('style', style)
+  }
+}
+
+it.each(['hover', 'hold'] as const)('paints both hints on %s without opening a dialog', async (gesture) => {
+  const { board, bubble, robot, onCell, start } = mountIntentBoard()
   const session = cdp()
-  const touchStart = () => session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  const expectNoDialogs = observeDialogs()
+  const touchStart = (element: Element) =>
+    session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [centerInPage(element)] })
   const touchEnd = () => session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 
-  await touchStart()
-  try {
-    expect(hint).not.toBeVisible()
-    await expect.element(page.elementLocator(hint)).toBeVisible()
-  } finally {
-    await touchEnd()
+  const bubbleElement = bubble.element()
+  const bounds = bubbleElement.getBoundingClientRect()
+  expect(bounds.top + bounds.height / 2).toBeLessThan(board.getBoundingClientRect().top)
+  for (const [element, hint] of [[bubbleElement, targetHint()], [robot, pathHint()]] as const) {
+    if (gesture === 'hover') {
+      await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...centerInPage(element) })
+    } else {
+      await touchStart(element)
+      try {
+        expect(hint.query()?.checkVisibility() ?? false).toBe(false)
+        await expect.element(hint).toBeVisible()
+      } finally {
+        await touchEnd()
+      }
+    }
+    await expectPaintedHint(hint)
   }
-  expect(hint).toBeVisible()
-  expect(hint).toHaveTextContent(copy.hints.intent)
   expect(onCell).not.toHaveBeenCalled()
+  expectNoDialogs()
 
-  await touchStart()
-  await touchEnd()
-  expect(hint).not.toBeVisible()
-  expect(onCell.mock.calls).toEqual([[{ x: 2, y: 1 }]])
+  if (gesture === 'hold') {
+    await touchStart(robot)
+    await touchEnd()
+    await expect.element(pathHint()).not.toBeVisible()
+    expect(onCell).toHaveBeenCalledExactlyOnceWith(start)
+  }
+})
+
+it('keeps the hovered path hint in the viewport and clear of the bonus through repaint', async () => {
+  const { edge, bonus, paint, start, edgePos } = mountIntentBoard()
+  const hint = pathHint()
+  await userEvent.hover(page.elementLocator(edge))
+  await expect.element(hint).toBeVisible()
+  const bounds = hint.element().getBoundingClientRect()
+  expect(bounds.left).toBeGreaterThanOrEqual(0)
+  expect(bounds.right).toBeLessThanOrEqual(innerWidth)
+  expect(bounds.top).toBeGreaterThanOrEqual(bonus.getBoundingClientRect().bottom)
+  expect(bounds.bottom).toBeLessThanOrEqual(innerHeight)
+
+  paint([start, edgePos])
+  expect(edge).toHaveAccessibleName(/\bnext step\D+2\b/i)
+  expect(hint.element()).toBeVisible()
+  paint([start])
+  await expect.element(hint).not.toBeVisible()
+})
+
+it('preserves the mouse context menu on the board', async () => {
+  const { plain } = mountIntentBoard()
+  const prevented = vi.fn()
+  const record = (event: MouseEvent) => prevented(event.defaultPrevented)
+  window.addEventListener('contextmenu', record, { once: true })
+  onTestFinished(() => window.removeEventListener('contextmenu', record))
+  await userEvent.click(page.elementLocator(plain), { button: 'right' })
+  expect(prevented).toHaveBeenCalledExactlyOnceWith(false)
 })
 
 const effectsLevel = parseLevel({

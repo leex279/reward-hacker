@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-04)
+## Project state (updated 2026-12-05)
 
 | | |
 |---|---|
@@ -3225,3 +3225,24 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Passed 44 focused Node tests and 47 focused Chromium tests. A scratch run without the capture release failed the held-touch test when the cell activated on release.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.51 kB gzip** on phone and desktop and the build occupied **65.98 kB**.
 - In the production build, both Fragile Shortcut tray controls stayed on one row and measured 44 px high at 320 and 375 px. Verified Detour's touch hints in Edit and paused playback, a tap that places a cookie, and mouse hover over the bubble. Captured the 375 × 812 tray and path hint and the 960 × 720 target hint for the draft PR comment.
+
+---
+
+## Entry 161 — 2026-12-05 — Correct the board hints after review (#93)
+
+**Review requests**
+
+> Make the visible bubble itself respond to hover and long-press, including the part above the board.
+>
+> Do not hide the hint on repaint while the pointer is still over a marked cell.
+>
+> Keep the hint clear of the bonus objective.
+
+**Executed and verified**
+
+- Continued draft PR #126 at `1c388ed` and merged `main` at `9781bf1`. Preserved both audit histories and kept the Reset and NullPortal checks compatible with the new labels and hint.
+- The board listens on the game panel to reach the bubble above the grid. It gives the painted bubble first priority, then numbered cells, then the robot's unmarked cell. The hint follows the pointer through repaint and fits inside the grid. Touch context menus are suppressed only on hint targets.
+- Reproduced the four interaction findings in the previous production build. Verified hover and touch on the overhang in Right Angle, the path hint on Fragile Shortcut's marked robot cell, and a stationary hover through the first Run tick in Hello World. At 320 px, the old Detour hint overlapped the bonus by 10 px. The revised hint cleared it at both 320 and 375 px. Right-click, a tap under the bubble and a tray drop under it all worked.
+- Scratch probes caught hidden tray text, a missing or hidden bubble hint, unreadable hint text, the wrong step count, a native alert call and a transient visible modal. The relevant tests accepted a new separator and capitalization, punctuation changes in accessible names and renames of the label class and ordinal attribute.
+- Passed 46 focused Node tests and 59 focused Chromium tests, plus a rerun of the board suite after tightening dialog observation. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.86 kB gzip** on phone and desktop and the build occupied **67.53 kB**.
+- Recaptured Fragile Shortcut's tray and Detour's touch hint at 375 × 812, and Right Angle's overhanging bubble at 960 × 720.

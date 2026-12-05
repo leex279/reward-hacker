@@ -191,7 +191,6 @@ body {
   z-index: 2;
   left: var(--hint-x);
   top: var(--hint-y);
-  translate: -50% -100%;
   padding: 3px 6px;
   border-radius: 6px;
   background: #172554;

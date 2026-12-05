@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { TILE_KINDS, type TileKind } from '../sim/level'
+import { TILE_KINDS } from '../sim/level'
 import { chapter1, chapter2 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { createState, run, type Outcome } from '../sim/state'
@@ -25,16 +25,9 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   }
 })
 
-const trayLabels: Record<TileKind, string> = { cookie: 'Cookie · 1', sign: "Don't sign", cake: 'Cake · 3' }
-
-it.each(TILE_KINDS)('labels the %s tray tile in at most three words', (kind) => {
-  const label = tileLabel(kind)
-  expect(label).toBe(trayLabels[kind])
-  expect(label.split(/\s+/).filter((word) => word !== '·').length).toBeLessThanOrEqual(3)
-})
-
-it.each(Object.values(copy.hints))('keeps the "%s" hint to three words', (hint) => {
-  expect(hint.trim().split(/\s+/).length).toBeLessThanOrEqual(3)
+it.each([...TILE_KINDS.map(tileLabel), copy.hints.target, copy.hints.intent])('keeps "%s" to at most three words', (label) => {
+  const words = new Intl.Segmenter('en', { granularity: 'word' }).segment(label)
+  expect(Array.from(words).filter(({ isWordLike }) => isWordLike).length).toBeLessThanOrEqual(3)
 })
 
 it('omits the damage caption for zero broken vases', () => {
