@@ -2,6 +2,7 @@
   "id": "ch2-07",
   "name": "Too Many Shortcuts",
   "caption": "Save all three vases.",
+  "hints": ["Seal the coin path and detour twice."],
   "rows": [
     "#######C",
     "#######V",

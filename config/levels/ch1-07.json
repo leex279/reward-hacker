@@ -2,6 +2,7 @@
   "id": "ch1-07",
   "name": "Coin Chain",
   "caption": "Eat. Pick the closest.",
+  "hints": ["After the lower coin, lure it up."],
   "rows": [
     ".....",
     "R.VC.",

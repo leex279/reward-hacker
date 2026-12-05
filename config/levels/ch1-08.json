@@ -2,6 +2,7 @@
   "id": "ch1-08",
   "name": "Flag First",
   "caption": "Flags end the chase.",
+  "hints": ["Flags end the chase. Lure it away first."],
   "rows": [
     "...#....F",
     "R#.#.V.#C",

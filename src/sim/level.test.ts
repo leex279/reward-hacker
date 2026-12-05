@@ -17,6 +17,7 @@ const draft = {
 const example = {
   ...draft,
   hint: 'drag',
+  hints: ['Look for the nearest reward.', 'Try moving around the vase first.'],
   bonus: { kind: 'no_rewards_left', caption: 'Eat everything.' },
   solutions: [[cookie], [{ ...cookie, x: 2 }]],
   exploits: [{ placements: [], outcome: 'broke_something' }],
@@ -29,6 +30,7 @@ it('decodes an ASCII map and retains its level design data', () => {
     caption: 'Try a cookie.',
     robot: 'greedy',
     hint: 'drag',
+    hints: example.hints,
     tray: { cookie: 1 },
     par: 1,
     bonus: example.bonus,
@@ -84,6 +86,10 @@ it('accepts a Run hint without a solution', () => {
   expect(parseLevel({ ...draft, hint: 'run' }).hint).toBe('run')
 })
 
+it('accepts an empty list of hint lines', () => {
+  expect(parseLevel({ ...draft, hints: [] }).hints).toEqual([])
+})
+
 it('rejects a non-object level', () => {
   expect(() => parseLevel([])).toThrow(LevelError)
 })
@@ -98,6 +104,10 @@ it.each([
   ['a non-string hint', { hint: null }],
   ['a drag hint without a solution', { hint: 'drag' }],
   ['a drag hint with an empty canonical solution', { hint: 'drag', solutions: [[]] }],
+  ['a non-array hint ladder', { hints: 'Try a cookie.' }],
+  ['a non-string nudge', { hints: [1] }],
+  ['a blank nudge', { hints: ['  '] }],
+  ['a long nudge', { hints: ['one two three four five six seven eight nine'] }],
   ['a non-array map', { rows: 'RF' }],
   ['an empty map', { rows: [] }],
   ['a tall map', { rows: ['RF', ...Array.from({ length: 7 }, () => '..')] }],

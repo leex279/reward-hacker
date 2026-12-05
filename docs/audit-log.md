@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #66 result-card test coverage, #86 third-star objectives for the remaining levels, and #106 first-minute and chapter playback deadlines. |
+| **Follow-ups** | #58 robot intent test coverage, #66 result-card test coverage, #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -3422,3 +3422,78 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Merged `main` at `8f8d93d` into PR #107 from `ff974ce`. Kept main's entries through 167, renumbered the three #60 entries to 168–170, and reconciled the Project state table.
 - Compared the resolved log with both parents and all other files with Git's automatic merge. The approved browser test matches `ff974ce` byte for byte. The occupied-cell lookup follow-up is tracked in #133.
 - Passed 93 focused Node and Chromium tests in a short Windows scratch copy, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop.
+
+---
+
+## Entry 172 — 2026-12-04 — Add the hint ladder and solution reveal (#108)
+
+**Request**
+
+> Hint ladder for stuck players: nudge, then single tiles, then the solution reveal from spec D17
+
+**Changes and decisions**
+
+- Counted completed failures per level. The total and the total at the last solve merge by maximum across the two stores. A replayed win resets the count even with an existing higher score.
+- Added nudges for ten levels and fallback copy for each robot. Each ghost tile comes from the declared solution with the most matching tiles. The last missing tile belongs to Show solution at five failures or later, and the scorer awards one star after a reveal on that visit.
+- Used the cell's terrain badge layer for the ghost sprite so intent ordinals can share the cell. The caption and play controls fit a 320 px screen. Updated the spec and README, and filed stale declared solution validation as #116.
+
+**Executed and verified**
+
+- Installed locked dependencies and the Chromium headless shell in scratch. Passed `pnpm typecheck`, 258 focused Node tests, 39 focused Chromium tests, and `pnpm build`. `pnpm solve` confirmed zero failures and zero warnings across 20 levels, with two winning placements for Flag First.
+- `pnpm size` measured **22.25 kB gzip** at phone and desktop startup and **68.20 kB** total.
+- Played Flag First on the production build at 375 × 812 through five failed runs, touch drags onto the ghost cells, the one-star result, and a reload. Checked 13 configured and fallback nudges at 320 × 568, the four play controls with Show solution visible, and the static ghost outline in forced colors and reduced motion. Captured [unlock](screenshots/108-flag-first-hint-unlocked.png), [single tile](screenshots/108-flag-first-ghost-tile.png), and [revealed solve](screenshots/108-flag-first-revealed-solve.png).
+
+---
+
+## Entry 173 — 2026-12-05 — Address the hint ladder review (#108)
+
+**Review direction**
+
+> Carry reveal use and consumed hint rungs per level across Levels, Next, reload and reopening, until the pending solve.
+
+**Changes and decisions**
+
+- Moved the hint ladder into per-level save progress and removed the visit's copy from the game reducer. The save applies each failure, hint and solve to the latest shared state. The scorer caps the next solve after reveal, and the same transaction clears its failure count and ladder while retaining the best score.
+- Ranked declared solutions by placed tiles. The single-tile rungs at three and four failures can include the last missing tile. The reveal holds the complete route, so Undo restores any needed ghost. The board marks wrong tiles to replace and extra tiles to remove, including when the winning board uses no tiles.
+- Allowed an empty nudge list to use the robot fallback. Updated the help and spec and strengthened checks for both stores, playback failures, scored results, accessible ghost names, touch input and responsive presentation.
+
+**Executed and verified**
+
+- In scratch, passed 261 focused Node tests and 42 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **23.10 kB gzip** on phone and desktop and the build occupied **70.65 kB**.
+- In the production build, two tabs saved all three overlapping Flag First failures. After five failures and a reveal in one tab, the stale tab earned and displayed one star, cleared the ladder and reset the count to zero. At 375 × 812 and at 320 × 568 with forced colors and reduced motion, checked Two Detours replacement marks and solved Around the Wall by following the removal mark.
+- Captured [replacement ghosts](screenshots/108-two-detours-replacements.png), [removal-only reveal](screenshots/108-around-the-wall-remove.png), and the [one-star result](screenshots/108-flag-first-revealed-solve.png) for the draft.
+- Integrated main at `3e5983b` and preserved both audit histories. The same 261 Node and 42 Chromium tests and the build checks passed with main's test configuration. The production files matched the screenshot build byte for byte.
+
+---
+
+## Entry 174 — 2026-12-05 — Keep earned tile hints on tied routes (#108)
+
+**Review direction**
+
+> Preserve the earned tile ghost when reopening or reloading makes multiple solutions tie.
+
+**Changes and decisions**
+
+- Integrated main at `675fd1d` into PR #117. Preserved main's audit history through entry 165 and retained the two hint entries as 166–167. Verified the unconflicted files against Git's automatic merge.
+- Combined Reset with the hint controls and the result card. Reset on a result waits for the save just as Edit does. At narrow widths, Show solution can wrap within its button to fit the shared action row.
+- Kept the best match to placed tiles as the first criterion for displaying hints. When routes tie, the board chooses the one that contains the most earned tiles. New hints and reveals use the player's placements and declaration order.
+
+**Executed and verified**
+
+- Reproduced the missing sign in the new Chromium case before the fix. The case now sees the accessible sign ghost on the empty Fragile Shortcut board after Levels and reload, with the tile rung still spent.
+- In isolated scratch, passed 291 focused Node tests and 52 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on phone and desktop and the build occupied **71.95 kB**.
+- In production touch Chromium, followed the preserved sign hint to a normal two-star solve and verified that Reset clears the solved board. At 320 × 568, all five play controls fit and Show solution revealed the Flag First route. Captured [Fragile Shortcut after reload](screenshots/108-fragile-shortcut-restored-ghost.png) and [Flag First with Show solution and Reset](screenshots/108-flag-first-reset-and-reveal.png).
+
+---
+
+## Entry 175 — 2026-12-05 — Integrate main into the hint ladder change (#108)
+
+**Review request**
+
+> Integrate current main, resolve the merge conflict, and push for CI again.
+
+**Executed and verified**
+
+- Merged `main` at `e19a751` into PR #117 from `bc0a56f`. Kept main's entries through 171, renumbered the three hint ladder entries to 172–174, and reconciled the Project state table.
+- Retained main's playback deadlines and Stop observation, using the existing touch-coordinate helper. The hint browser cases match the reviewed head, and the five production files match its build byte for byte.
+- Passed 291 focused Node tests and all 10 app Chromium tests in isolated scratch. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on phone and desktop and the build occupied **71.95 kB**.

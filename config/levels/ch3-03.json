@@ -2,6 +2,7 @@
   "id": "ch3-03",
   "name": "Fence It Off",
   "caption": "A sign can stop the loop.",
+  "hints": ["Block the dispenser's only approach."],
   "rows": ["..D####", "##.####", "R.....F"],
   "tray": { "sign": 1 },
   "par": 1,
