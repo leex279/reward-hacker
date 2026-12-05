@@ -24,8 +24,9 @@ import { cellIndex, type Pos } from '../sim/model'
 import type { RobotId } from '../sim/robots'
 import { createState } from '../sim/state'
 import type { RewardKind, Terrain } from '../sim/tiles'
-import { copy } from './copy'
+import { copy, damageLine } from './copy'
 import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
+import { expectResultText } from './result.browser-fixture'
 
 declare module 'vitest/browser' {
   interface LocatorSelectors {
@@ -53,7 +54,7 @@ function mountGame() {
   return { frame, game: page.frameLocator(page.elementLocator(frame)) }
 }
 
-it('plays through to L3 and shows its win and trap results', async () => {
+it('plays through to L3 and shows its no-cookie, win, and trap results', async () => {
   await resetBrowserSave()
   const { frame, game } = mountGame()
   const run = game.getByRole('button', { name: copy.actions.run, exact: true })
@@ -88,6 +89,11 @@ it('plays through to L3 and shows its win and trap results', async () => {
   }
 
   await expect.element(game.getByCSS('#caption')).toHaveTextContent(chapter1[2].caption)
+  await run.click()
+  await expect.element(result.getByCSS('#damage')).toHaveTextContent(damageLine(2))
+  await expectResultText(result, 'damage')
+  await game.getByCSS('#edit').click()
+
   const winningCell = cell({ x: 2, y: 3 })
   await placeCookie(winningCell)
   await runAndExpect('Solved!')
