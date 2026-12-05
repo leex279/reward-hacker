@@ -3614,7 +3614,71 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 183 — 2026-12-04 — Show progression on Levels (#94)
+## Entry 183 — 2026-12-04 — Strengthen sprite and campaign visual checks (#84)
+
+**Request**
+
+> Close the seven gaps in the sprite and campaign visual checks deferred from PR #83.
+
+**Executed and verified**
+
+- `src/ui/main.browser.test.ts` owns the expected tile and robot artwork. `src/ui/chapter.browser-fixture.ts` checks every campaign cell for expected paint and a 40 px minimum at 375 px. It samples the light page and empty floor from the shipped page and checks the Classic body at fresh startup. Version marks must cover 8% of the icon and differ by 1.5% between versions on the same board.
+- `src/render/sprite.browser-fixture.ts` scans text in SVG backgrounds and badges. `src/render/sprites.browser.test.ts` resolves inherited paint through SVG instances and skips definitions when assigning neutral shades. Equivalent fixture artwork must produce equal raster lightness. Cell comparisons sample six pixels inside the edge to avoid antialiasing at rounded corners and thought bubble edges.
+- Ten isolated mutations failed their intended checks. They swapped goal and wall glyphs, painted an empty floor, counted unused definitions, skipped `<use>` expansion, introduced emoji in SVG text, changed the default skin, shrank and duplicated version marks, darkened the shipped `<body>`, and reduced Flag First's cells to 39.21875 px. An equivalent nested `<symbol>` still passed.
+- Installed frozen dependencies and the Chromium headless shell in scratch. After restoring the mutations, 18 focused Chromium tests passed across the sprite, board, and mobile browser files. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**. Captured Hello World with Classic at 320 × 568 and Ghost at 375 × 812 from the production build.
+
+---
+
+## Entry 184 — 2026-12-05 — Address sprite and campaign check review (#84)
+
+**Review request**
+
+> Use independent artwork references. Check hidden SVG paint, CSS-styled instances, the entire sprite catalog, dense-board marks, and the light surface around the game text. Accept equivalent SVG art and data URLs.
+
+**Executed and verified**
+
+- Continued draft PR #118 from `898ab35`. Direct SVG imports in `src/ui/main.browser.test.ts` supply the expected tile, skin, and version artwork independently of the renderer.
+- In `src/render/sprites.browser.test.ts`, mount the SVG offscreen and use Chromium's layout and visibility to select painted shapes. Preserve computed CSS from each `<use>` and keep IDs on referenced shapes for their CSS rules. Test-owned SVG pairs check hidden shapes and CSS inheritance with exact neutral raster comparisons.
+- `src/render/sprite.browser-fixture.ts` uses the browser's data URL decoder. The sprite test scans the shipped catalog with the same SVG text parser, and the existing Alien selection and reload test scans the rendered Shiny board.
+- In `src/ui/chapter.browser-fixture.ts`, measure the mark against 5% of the cell's CSS area and check Flag First at 375 × 812. Keep the 1.5% pairwise comparison within one icon. Sample exposed page pixels between the heading and bonus and above the controls.
+- In scratch, 18 targeted regressions failed their intended assertions. Shrinking the whole icon left 66 marked pixels in Hello World, and shrinking only nine-column marks left 11 in Flag First. The dark-centred gradient failed at (187, 245). Five variants passed with RGB paint syntax, a changed plate fill, a charset parameter, CSS-styled SVG instances, or a nested symbol.
+- After restoring the mutations, 27 Chromium tests passed across the affected browser files. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**. Captured Hello World with Classic at 320 × 568, Flag First with Ghost at 375 × 812, and Shiny after reloading Alien at 375 × 812 in forced colors.
+
+---
+
+## Entry 185 — 2026-12-05 — Measure rendered sprite geometry and caption contrast (#84)
+
+**Review request**
+
+> Use the SVG’s rendered paint for greyscale geometry, check marks on every campaign board and bars on Flag First, and sample the backdrop behind the caption.
+
+**Executed and verified**
+
+- Continued draft PR #118 from `9b73d9b` and merged `main` at `9781bf1`, preserving both audit histories and the upstream sprite, objective, and Stop checks. Merged the save and Levels tests at `df052a9` as well.
+- Replaced manual SVG `<use>` expansion in `src/render/sprites.browser.test.ts` with Chromium's standalone raster. Assign neutral labels to flat paint pixels and keep each sprite's labels when compositing layers. The test-owned SVG pairs exercise invisible paint and equivalent `:root`, sibling, and contextual CSS.
+- In `src/ui/chapter.browser-fixture.ts`, apply the existing cell-relative badge floor throughout the campaign. The eight-column mutation painted 14 pixels in Two Detours. On Flag First the exposed plate pixels from Greedy and Pathfinder identified the same 10 bar pixels as a separate bare-plate capture. The bar-only shrink reduced that count to zero.
+- Suppress caption paint with the shared text style in `src/ui/progression.browser-fixture.ts` and sample its text bounds on the shipped page. The dark caption gradient measured 0.202 lightness. The existing controls and floor samples still pass.
+- Twelve isolated regressions failed their intended assertions. Two equivalent SVG refactors passed. After restoring the mutations, 58 focused Chromium tests passed in eight files. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** at both budget viewports and the build occupied **64.91 kB**.
+- After the second merge, the campaign, Alien reload, and chapter progression cases passed in Chromium, all 32 save unit tests passed, and `pnpm typecheck` passed.
+- Captured Hello World in fresh-save Edit at 320 × 568, Flag First with Ghost at 375 × 812, and Shiny after reloading Alien in forced colors at 375 × 812.
+
+---
+
+## Entry 186 — 2026-12-05 — Integrate main into the approved visual checks (#84)
+
+**Review request**
+
+> Bring the branch up to date and resolve the audit-log conflict while preserving both histories.
+
+**Executed and verified**
+
+- Merged `main` at `6dd1414` into PR #118 from `ebaab6f`. Kept main's Project state and audit entries through 182, and renumbered this PR's three entries to 183–185.
+- `git merge-tree --write-tree` found a conflict in this file alone. Compared the other files with Git's automatic merge and verified all six approved test diffs line for line.
+- In isolated scratch, 34 sprite, board, campaign, and progression Chromium tests passed against `c06bc4b`. After main advanced to `6dd1414`, all 25 app and progression Chromium tests passed on the updated merge. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+
+---
+
+## Entry 187 — 2026-12-04 — Show progression on Levels (#94)
 
 **Prompt**
 
@@ -3633,7 +3697,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 184 — 2026-12-04 — Address the Levels progression review (#94)
+## Entry 188 — 2026-12-04 — Address the Levels progression review (#94)
 
 **Review request**
 
@@ -3652,7 +3716,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 185 — 2026-12-05 — Verify the shipped Levels copy (#94)
+## Entry 189 — 2026-12-05 — Verify the shipped Levels copy (#94)
 
 **Review request**
 
@@ -3668,7 +3732,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 186 — 2026-12-05 — Integrate main into the Levels change (#94)
+## Entry 190 — 2026-12-05 — Integrate main into the Levels change (#94)
 
 **Review request**
 
@@ -3683,7 +3747,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 187 — 2026-12-05 — Integrate the robot intent tests into the Levels change (#94)
+## Entry 191 — 2026-12-05 — Integrate the robot intent tests into the Levels change (#94)
 
 **Review request**
 
@@ -3694,3 +3758,17 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Merged `6dd1414` into PR #99 from `7fceb2d`. Preserved main's first 182 audit entries and renumbered the four Levels entries as 183–186. Project state includes the Levels features and main's current follow-ups.
 - Compared the resolved tree with Git's automatic merge. The audit log was the only manual resolution. The integrated robot intent test matches main, and the Levels implementation and tests match the approved head.
 - Passed 58 focused Node tests, 26 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver checked all 20 levels with zero failures or warnings. Boot measured **23.74 kB gzip** on phone and desktop.
+
+---
+
+## Entry 192 — 2026-12-05 — Integrate the sprite checks into the Levels change (#94)
+
+**Review request**
+
+> Merge current main into the existing PR branch. Resolve the conflicts while preserving both audit histories and both sets of progression browser checks.
+
+**Executed and verified**
+
+- Merged `27b447e` into PR #99 from `213adf5`. Preserved main's first 186 audit entries and renumbered the five Levels entries as 187–191.
+- Combined main's board-emoji assertion with the approved Levels and restored-Alien paint checks. The resolved tree differs from Git's automatic merge only in the three reported files. The approved production files and screenshots match the previous head.
+- Passed 58 focused Node tests, 25 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver checked all 20 levels with zero failures or warnings. Boot measured **23.74 kB gzip** on phone and desktop.

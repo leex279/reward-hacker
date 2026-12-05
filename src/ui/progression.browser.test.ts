@@ -28,7 +28,8 @@ it('shows the shipped Levels progress at 375 × 812', { timeout: 10_000 }, async
 })
 
 it('updates Levels after a win, paints locked skins and restores the selected skin', { timeout: 10_000 }, async () => {
-  const { stored, ...picker } = await commands.chooseRobotSkin(campaignMaximum, { versionMark: spriteUrl('version-greedy'), alien, ghost })
+  const { stored, emoji, ...picker } = await commands.chooseRobotSkin(campaignMaximum, { versionMark: spriteUrl('version-greedy'), alien, ghost })
+  expect(emoji, 'Shiny with Alien after reload contains an emoji').toBeUndefined()
   expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
   expect(picker).toEqual({
     enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, paintedAlien: true,
