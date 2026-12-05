@@ -881,18 +881,31 @@ it('switches back to Classic after another skin and keeps it after a reload', as
   const button = (document: TestDocument, name: string) =>
     document.getElementById('skins').children.find((entry) => entry.attributes.get('aria-label') === name)!
   const pressed = (document: TestDocument) =>
-    document.getElementById('skins').children.map((entry) => entry.attributes.get('aria-pressed'))
+    ['Classic', 'Alien'].map((name) => button(document, name).attributes.get('aria-pressed'))
+  const robotSprite = (document: TestDocument) => {
+    const icon = document.robot.children.find((child) => child.closest('.robot-icon'))!
+    return icon.style.setProperty.mock.calls.filter(([name]) => name === '--sprite').at(-1)?.[1]
+  }
+  const classicSprite = spriteUrl('robot-classic')
+  const alienSprite = spriteUrl('robot-alien')
 
   app.spaceOn(button(app, 'Alien'))
-  await vi.waitFor(() => expect(pressed(app)).toEqual(['false', 'true', 'false']))
+  await vi.waitFor(() => expect(pressed(app)).toEqual(['false', 'true']))
+  app.spaceOn(levelEntries(app)[0]!)
+  expect(robotSprite(app)).toContain(alienSprite)
+
+  await openLevels(app, 'edit-levels')
   app.spaceOn(button(app, 'Classic'))
-  await vi.waitFor(() => expect(pressed(app)).toEqual(['true', 'false', 'false']))
+  await vi.waitFor(() => expect(pressed(app)).toEqual(['true', 'false']))
+  app.spaceOn(levelEntries(app)[0]!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  expect(robotSprite(app)).toContain(classicSprite)
 
   const reloaded = await mount()
-  expect(pressed(reloaded)).toEqual(['true', 'false', 'false'])
-  const sprite = reloaded.robot.children[0]!.style.setProperty.mock.lastCall?.[1]
-  expect(sprite).toContain(spriteUrl('robot-classic'))
-  expect(sprite).not.toContain(spriteUrl('robot-alien'))
+  expect(pressed(reloaded)).toEqual(['true', 'false'])
+  const reloadedSprite = robotSprite(reloaded)
+  expect(reloadedSprite).toContain(classicSprite)
+  expect(reloadedSprite).not.toContain(alienSprite)
 })
 
 it.each([
