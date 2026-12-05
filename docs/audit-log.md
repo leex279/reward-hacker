@@ -3120,3 +3120,92 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `f055795` into PR #98 from `650ce87`. Kept main's Chapter 3 test entries 145–149 and renumbered the Reset entries as 150–153.
 - Verified that every file outside the audit log matches Git's automatic merge and that the approved Reset patch outside the log matches the previous patch byte for byte.
 - Passed 72 focused Node tests across game state, app flow and Maximizer, plus 29 Chromium tests across results, board, replay and the Chapter 1 touch walkthrough. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+
+---
+
+## Entry 155 — 2026-12-04 — Make the third star attainable on seven levels (#96)
+
+**Prompt**
+
+> Make the third star attainable on seven levels with an existing bonus
+
+**Executed and verified**
+
+- Started on `0f7714c` and rebased onto `5910555` after the save backup repair landed on `main`. Used `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch checkout with its own browser profile and save data.
+- All seven new scoring cases failed before the bonus declarations were added. The new declarations give three stars to 11 declared par solutions. A headless replay check confirmed all nine declared exploits scored zero and existing bonus levels kept the same scores. The app test mocks a bonus-free Right Angle to exercise clearing the previous caption.
+- At 320 × 568, focusing Next level on a Right Angle win scrolled the new caption offscreen. Reduced the vertical gaps on short Result screens so the caption and focused action fit together. The existing Chapter 1 walkthrough passed with the same assertions.
+- After rebasing, passed 247 focused Node and Chromium tests in 11 files, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.73 kB gzip** at both budget viewports and the build occupied **64.06 kB**.
+- At 375 × 812, all seven bonus lines fit above the board in Edit. Right Angle and Up First upgraded saved two-star scores to three on the Result and in Levels after reload. A failed Right Angle replay kept the best score. Captured Right Angle in [Edit](screenshots/96-right-angle-edit.png), on the [Result](screenshots/96-right-angle-result.png), and in [Levels after reload](screenshots/96-right-angle-levels-reloaded.png).
+
+---
+
+## Entry 156 — 2026-12-05 — Keep six bonus objectives visible on short phones (#96)
+
+**Review request**
+
+> Keep the objective caption visible on the Result screen when Next level takes focus on a short phone (focus scroll at `src/ui/main.ts:357-360`).
+
+**Executed and verified**
+
+- Continued draft PR #104 from `4665d43` on the assigned branch. Replayed all nine declared Around the Wall wins. Each started and ended with zero rewards, so every win met `no_rewards_left` and none met `collect_coin`. Restored the level file to match `main` and moved the objective decision to [#86](https://github.com/leex279/reward-hacker/issues/86#issuecomment-7427385368).
+- The new browser cases reproduced the missing Right Angle caption at 375 × 568 and 375 × 601 before the fix. Result now hides the disabled tray through `renderApp` and uses compact gaps through 640 px of viewport height. Edit restores the tray with the previous placements.
+- In touch Chromium, all six changed levels and Long Way Round kept the objective and Next level in view at 375 × 568, 375 × 601, 414 × 600, 390 × 620, and 414 × 640. The objective started at least 13 px below the top. Next level's bottom was within half a pixel of the viewport edge when Chromium rounded the scroll offset.
+- The headless tests assert the ten named three-star placements and zero stars on all 28 declared exploits. Deleting the six declarations failed all six scoring cases in scratch. Allowing a bonus on a damage-free failure failed on Double Bend's declared exploit.
+- The browser tests cover every level's Edit bonus, later chapter captions at 320 × 568, and the objective during an active Step. The two short-phone replays check the three-star result, the focused action, and the saved score and accessible label after reload.
+- Passed 254 focused Node and Chromium tests in 12 files, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver verified all 20 levels with zero failures or warnings. Boot measured **20.73 kB gzip** at both budget viewports and the build occupied **64.02 kB**.
+- Recaptured Right Angle on the [Result](screenshots/96-right-angle-result.png) and in [Levels after reload](screenshots/96-right-angle-levels-reloaded.png) at 375 × 568. The [Edit capture](screenshots/96-right-angle-edit.png) shows the placement at 375 × 812.
+
+---
+
+## Entry 157 — 2026-12-05 — Keep the bonus in view on wide short phones (#96)
+
+**Review direction**
+
+> This round only: fix the Result objective clip at 414x568 and 412x568, and add the three missing browser tests (objective shown during Run, stars painting, 414x601 fit).
+
+**Executed and verified**
+
+- Continued draft PR #104 from `e7f9528` and merged `main` at `3e5983b`. Kept both audit histories and the saved-star browser command. Preserved main's removal of the unused tap registration. The six-level ruling tracks Around the Wall in [#131](https://github.com/leex279/reward-hacker/issues/131).
+- The new replay cases reproduced the clipped objective at 412 × 568 and 414 × 568. Hosted Chromium still wrapped the actions after the first spacing adjustment. Reproduced that failure on Ubuntu and compacted the Result card's vertical padding and text spacing within the existing short-screen rule. The wrapped actions and objective fit on all six levels at 412 × 568, 414 × 568, and 414 × 601 in Ubuntu Chromium.
+- The Chapter 1 touch walk checks the objective during automatic Run on Right Angle. The saved-star replay shares the caption pixel comparison to check that stars paint on the Result and in reloaded Levels. Scratch probes failed when they hid the objective during Run, made either group of stars transparent, or lowered the compact breakpoint to 600 px.
+- Passed 261 focused Node and Chromium tests on Windows and all five saved-star replay cases on Ubuntu. `pnpm solve` verified all 20 levels with zero failures or warnings. `pnpm build` and `pnpm size` passed with a **20.75 kB gzip** boot bundle at both viewports and a **64.08 kB** total build on Windows.
+- Merged `main` at `6440484` and preserved the NullPortal test coverage and both audit histories. Reran `pnpm typecheck` and all 46 app and scoring tests successfully.
+- Captured Right Angle with the objective, three stars, and the focused Next level button visible at 414 × 568. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)
+
+---
+
+## Entry 158 — 2026-12-05 — Fit the Result when a first win clears a chapter (#96)
+
+**Review request**
+
+> Make the short Result layout fit the objective, the stars and the focused Next level button together for the content actually shown, including the chapter-clear teaser and wrapped actions.
+
+**Executed and verified**
+
+- Continued draft PR #104 from `46002c9` and merged `main` at `a8e012e`, preserving both audit histories and the upstream Stop visibility test.
+- The pre-fix layout clipped the Right Angle objective when the level was the last unsolved puzzle in Chapter 1. The short Result puts the outcome and stars on one line and tightens the gap below the teaser. In Windows and Ubuntu Chromium, all six changed levels kept the objective, stars, teaser and focused Next level in view on a chapter-clearing first win at 412 × 568 and 414 × 568. The objective started at least 11 px inside the viewport.
+- The Chapter 1 walkthrough now starts Run directly from Edit on Right Angle and checks the objective with Stop active. The Result checks reuse the walkthrough's text-range assertion, and the save replay checks clipping and painted pixels for each star on both screens. The 3 of 3 accessible labels are checked on both screens.
+- Scratch probes caught the old layout at both chapter-clear sizes, a hidden objective on direct Run, clipped and transparent stars on each screen, and a clipped Result caption at 414 × 601.
+- Passed 272 focused Node and Chromium tests in 14 files, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver verified all 20 levels with zero failures or warnings. Boot measured **20.78 kB gzip** at both budget viewports and the build occupied **64.17 kB**.
+- Captured Right Angle on the chapter-clearing Result at 414 × 568 with the teaser and wrapped actions. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)
+- GitHub CI passed at `368028d`. Merged the new Chapter 3 tests from `main` at `f055795`, preserving its audit entries 145–149 and moving the #96 entries to 150–153.
+
+---
+
+## Entry 159 — 2026-12-05 — Check the stars and the full Result text (#96)
+
+**Review requests**
+
+> Make assertStarPaint require three measured glyphs even when the star text is wrapped in inline elements. Compare their painted extent with an unclipped rendering at the same size, and keep the accessible-label check on both screens.
+>
+> In the Chapter 1 touch walkthrough, check the painted Right Angle objective after the first visible move of a direct Run, while Stop is still visible. Keep the existing Step coverage.
+>
+> In both existing cases (412 and 414 wide), also check that the full teaser text and the focused Next level label are not clipped by their own containers.
+
+**Executed and verified**
+
+- Continued draft PR #104 from `5bd75ff` and merged `main` at `0a75a63`. Kept both audit histories and the browser command registrations for the saved-star replay and Reset tests.
+- The old assertions passed all seven scratch reproductions. The revised replay measures three star glyphs across text nodes and compares the painted footprint of each against the same text with clipping lifted. The 414 × 601 case rejected a 106-of-146-pixel third star on the Result and a 68-of-104-pixel star in Levels. It rejected a hidden third span on each screen and passed all seven cases with three visible spans.
+- The Chapter 1 walk checks the caption after the robot first moves and while Stop is visible. Hiding the bonus at the first automatic tick failed that check. The chapter-clear cases share the caption’s text-range check and both failed when the teaser or the focused action label was clipped.
+- Passed 184 focused Node and Chromium tests in 11 files on Windows and all seven Right Angle replay cases on Ubuntu. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels with zero failures or warnings. The Ubuntu boot bundle measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+- Recaptured Right Angle in Edit, on the chapter-clearing Result, and in Levels after reload. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)

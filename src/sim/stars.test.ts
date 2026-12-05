@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { parseLevel, type Bonus } from './level'
-import { chapter1, chapter2, chapter3 } from './levels'
+import { chapter1, chapter2, chapter3, levels } from './levels'
 import { scoreRun } from './stars'
 
 const cookie = { x: 1, y: 0, tile: 'cookie' } as const
@@ -51,6 +51,21 @@ it('awards the bonus star for eating the coin in Shiny', () => {
   }
 })
 
+it.each([
+  { id: 'ch1-04', solutions: [0, 1] },
+  { id: 'ch1-05', solutions: [0, 1] },
+  { id: 'ch1-06', solutions: [0] },
+  { id: 'ch1-07', solutions: [0] },
+  { id: 'ch2-04', solutions: [0] },
+  { id: 'ch2-05', solutions: [0, 1, 2] },
+])('awards three stars on $id for solution indices $solutions', ({ id, solutions }) => {
+  const level = levels.find((level) => level.id === id)!
+  for (const index of solutions) {
+    expect(scoreRun(level, level.solutions![index]!), `solution ${index}`)
+      .toEqual({ solved: true, par: true, bonus: true, stars: 3 })
+  }
+})
+
 it('awards the bonus star for collecting the coin in Do Not Enter', () => {
   const level = chapter2[1]
   expect(scoreRun(level, level.solutions![0]!)).toMatchObject({ bonus: true, stars: 3 })
@@ -83,4 +98,13 @@ it('checks for coins and cookies left at the flag for no_rewards_left', () => {
 it('gives zero stars after a failure even at par with the coin eaten', () => {
   expect(scoreRun(fixture('RCVF', 0, 'collect_coin'), []))
     .toEqual({ solved: false, par: false, bonus: false, stars: 0 })
+})
+
+it('scores every declared exploit at zero stars', () => {
+  for (const level of levels) {
+    for (const [index, { placements }] of (level.exploits ?? []).entries()) {
+      expect(scoreRun(level, placements), `${level.id} exploit ${index}`)
+        .toEqual({ solved: false, par: false, bonus: false, stars: 0 })
+    }
+  }
 })

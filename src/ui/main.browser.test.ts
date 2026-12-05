@@ -113,7 +113,7 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await expectCakeArt(square, 'cake on the board')
 })
 
-it('clears Chapter 1 by touch and keeps captions and bonus objectives on one line through a retry at 320 × 568', {
+it('clears Chapter 1 by touch and keeps objectives on one line in Edit, playback and results at 320 × 568', {
   timeout: 60_000,
 }, async () => {
   const sources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/ch1-*.json', {
@@ -128,7 +128,7 @@ it('clears Chapter 1 by touch and keeps captions and bonus objectives on one lin
   await commands.playMobileChapter(chapter, stuck.placements, modalSelector)
 })
 
-it('paints campaign art and checks bonus length through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
+it('paints campaign art and checks Edit objectives at 375 × 812 and on one line at 320 × 568', { timeout: 30_000 }, async () => {
   const catalog = chapters.map(({ levels }) => {
     return {
       mark: spriteUrl(`version-${levels[0]!.robot}`),
@@ -136,7 +136,7 @@ it('paints campaign art and checks bonus length through the level picker at 375 
         const state = createState(level, [])
         const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
         return {
-          id: level.id, name: level.name,
+          id: level.id, name: level.name, bonusCaption: level.bonus?.caption ?? '',
           cells: state.cells.map((terrain, index) => {
             const reward = rewards.get(index)
             return {

@@ -480,6 +480,26 @@ body {
   font-size: 1.5rem;
 }
 
+@media (max-height: 640px) {
+  .game:has(> .result:not([hidden])) {
+    row-gap: 4px;
+  }
+
+  .result {
+    padding-block: 4px;
+  }
+
+  :is(#outcome, #stars-earned):not([hidden]) {
+    display: inline-block;
+    margin-bottom: 0;
+    vertical-align: middle;
+  }
+
+  .teaser {
+    margin-bottom: 4px;
+  }
+}
+
 [hidden] {
   display: none;
 }
