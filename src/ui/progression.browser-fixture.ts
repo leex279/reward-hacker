@@ -48,6 +48,14 @@ export async function resetBrowserSave(): Promise<void> {
   await deleteSaveDatabase()
 }
 
+async function overrideConfig(phone: BrowserContext, app: URL, path: string, value: object): Promise<void> {
+  const file = new URL(path, app)
+  await phone.route(
+    (url) => url.origin === file.origin && url.pathname === file.pathname,
+    (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(value)}` }),
+  )
+}
+
 async function inGame<T>(
   { context, page }: BrowserCommandContext,
   play: (phone: BrowserContext, app: URL) => Promise<T>,
@@ -59,14 +67,7 @@ async function inGame<T>(
   try {
     phone.setDefaultTimeout(4000)
     const app = new URL('/index.html', page.url())
-    const tuning = new URL('/config/tuning.json', app)
-    await phone.route(
-      (url) => url.origin === tuning.origin && url.pathname === tuning.pathname,
-      (route) => route.fulfill({
-        contentType: 'text/javascript',
-        body: `export default ${JSON.stringify({ ...tuningConfig, tickMs: 40 })}`,
-      }),
-    )
+    await overrideConfig(phone, app, '/config/tuning.json', { ...tuningConfig, tickMs: 40 })
     return await play(phone, app)
   } finally {
     await phone.close()
@@ -93,8 +94,8 @@ async function paintsText(selector: string, capture: (style?: string) => Promise
   return !painted.equals(blank)
 }
 
-async function assertPaintedText(game: Page, selector: string, name: string, above = '#playfield') {
-  const layout = await game.locator(selector).evaluate((element, above) => {
+async function assertPaintedText(game: Page, selector: string, name: string, above: string | null = null, locator = game.locator(selector)) {
+  const layout = await locator.evaluate((element, above) => {
     const text = document.createRange()
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
     const fragments: DOMRect[] = []
@@ -109,26 +110,28 @@ async function assertPaintedText(game: Page, selector: string, name: string, abo
 
     text.selectNodeContents(element)
     const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
-    const boundary = document.querySelector(above)!.getBoundingClientRect().top
 
-    // Hit testing accounts for clipping even when the text still has layout bounds.
-    const style = element.getAttribute('style')
-    element.style.setProperty('pointer-events', 'auto', 'important')
-    const unclipped = Array.from(text.getClientRects()).every((rect) =>
-      [rect.left + 0.5, rect.right - 0.5].every((x) =>
-        [rect.top + 0.5, rect.bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
-      ),
-    )
-
-    if (style === null) element.removeAttribute('style')
-    else element.setAttribute('style', style)
+    // Text ranges still include text outside the padding box of a clipping ancestor.
+    let unclipped = true
+    for (let ancestor: Element | null = element; ancestor !== null; ancestor = ancestor.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(ancestor)
+      const bounds = ancestor.getBoundingClientRect()
+      const clipLeft = bounds.left + ancestor.clientLeft
+      const clipTop = bounds.top + ancestor.clientTop
+      const clipsX = overflowX !== 'visible' && (left < clipLeft || right > clipLeft + ancestor.clientWidth)
+      const clipsY = overflowY !== 'visible' && (top < clipTop || bottom > clipTop + ancestor.clientHeight)
+      if (clipsX || clipsY) {
+        unclipped = false
+        break
+      }
+    }
 
     return {
       text: (element as HTMLElement).innerText.trim(),
       viewport: `${innerWidth} × ${innerHeight}`,
       oneLine,
       fits: width > 0 && height > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
-      aboveBoundary: bottom <= boundary,
+      aboveBoundary: above === null || bottom <= document.querySelector(above)!.getBoundingClientRect().top,
       unclipped,
       clip: { x: left, y: top, width, height },
     }
@@ -142,11 +145,23 @@ async function assertPaintedText(game: Page, selector: string, name: string, abo
   return { ...layout, label }
 }
 
-export async function assertLine(game: Page, selector: string, name: string, above = '#playfield') {
+export async function assertLine(game: Page, selector: string, name: string, above: string | null = '#playfield') {
   const { text, label, oneLine, aboveBoundary } = await assertPaintedText(game, selector, name, above)
   if (!oneLine) throw new Error(`${label} must span one line`)
   if (!aboveBoundary) throw new Error(`${label} must fit above ${above}`)
   return text
+}
+
+export async function assertStarCondition(game: Page, index: number, label: string, status: string, glyph: '★' | '☆') {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
+  const row = game.locator('#star-conditions').getByRole('listitem').nth(index)
+  const indicator = row.locator('[aria-hidden="true"]')
+  await expect(indicator).toHaveText(glyph)
+  expect(await row.ariaSnapshot({ timeout: 2_000 })).toContain(`${label} ${status}`)
+
+  for (const [part, name] of [[row.getByText(label, { exact: true }), label], [indicator, `${label} star`]] as const) {
+    await assertPaintedText(game, '#star-conditions li *', name, null, part)
+  }
 }
 
 export function playbackClock(app: Window = window) {
@@ -547,12 +562,13 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
   }
   return inGame(context, async (phone, app) => {
     const signGlyph = 'wall'
-    const tiles = new URL('/config/tiles.json', app)
     const tileOverrides = { ...tileConfig, sign: { ...tileConfig.sign, glyph: signGlyph } }
-    await phone.route(
-      (url) => url.origin === tiles.origin && url.pathname === tiles.pathname,
-      (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(tileOverrides)}` }),
-    )
+    await overrideConfig(phone, app, '/config/tiles.json', tileOverrides)
+    await overrideConfig(phone, app, '/config/copy.json', {
+      ...copy,
+      explain: { ...copy.explain, no_route: 'Sealed off at {score}' },
+      points: { one: '{n} credit', many: '{n} credits' },
+    })
     const first = await phone.newPage()
     const second = await phone.newPage()
     const chapter2Start = (page: Page) => chapterGroup(page, 'ch2').getByRole('button').first()
@@ -650,12 +666,13 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await second.locator('#step').tap()
     await second.locator('#result').waitFor({ state: 'visible' })
     const sealedOutcome = await second.locator('#outcome').textContent()
+    const sealedExplanation = await assertLine(second, '#explanation', 'Two Detours explanation', null)
 
     return {
       firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
       afterLoss, allCleared, clearingTeaser, replayTeaser,
       reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
-      signPreview, sealedOutcome,
+      signPreview, sealedOutcome, sealedExplanation,
     }
   })
 }
@@ -665,6 +682,55 @@ export async function seedLocalSave(page: Page, app: URL, save: SaveData) {
   await page.route(seed.href, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
   await page.goto(seed.href)
   await page.evaluate((data) => localStorage.setItem('reward-hacker:save', JSON.stringify(data)), save)
+}
+
+export async function playAboveParResult(context: BrowserCommandContext) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
+  return inGame(context, async (phone, app) => {
+    await overrideConfig(phone, app, '/config/levels/ch1-01.json', {
+      id: 'ch1-01', name: 'Par fixture', caption: 'Try a cookie.',
+      rows: ['.....', 'R...F', '.....'], tray: { cookie: 1 }, par: 0,
+      bonus: { kind: 'no_rewards_left', caption: 'Eat every reward.' },
+    })
+    await overrideConfig(phone, app, '/config/copy.json', {
+      ...copy,
+      explain: { ...copy.explain, win: 'Banked {score} at the flag' },
+      points: { one: '{n} credit', many: '{n} credits' },
+      stars: 'Stars earned: {n} of 3',
+      bonus: 'Extra goal: {caption}',
+      starConditions: {
+        solved: 'Flag reached',
+        par: { one: 'Limit {n} tile', many: 'Limit {n} tiles' },
+        earned: 'secured',
+        missed: 'skipped',
+      },
+    })
+
+    const game = await phone.newPage()
+    await game.goto(app.href)
+    await run(game, 'win', { x: 1, y: 1 })
+    await expect(game.locator('#result').getByRole('img')).toHaveAccessibleName('Stars earned: 2 of 3')
+    const explanation = await assertLine(game, '#explanation', 'Above-par explanation', null)
+    expect(explanation).toBe('Banked 1 credit at the flag')
+    await expect(game.locator('#star-conditions').getByRole('listitem')).toHaveCount(3)
+    await assertStarCondition(game, 0, 'Flag reached', 'secured', '★')
+    await assertStarCondition(game, 1, 'Limit 0 tiles', 'skipped', '☆')
+    await assertStarCondition(game, 2, 'Extra goal: Eat every reward.', 'secured', '★')
+  }, { width: 320, height: 568 })
+}
+
+export async function playLongWayRoundResult(context: BrowserCommandContext, stars: SaveData['stars']) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
+  return inGame(context, async (phone, app) => {
+    const game = await phone.newPage()
+    await seedLocalSave(game, app, { version: 1, progress: { current: 'ch2-03' }, stars, settings: {} })
+    await game.goto(app.href)
+    await openLevel(game, /^Long Way Round\b/)
+    await run(game, 'win', { x: 1, y: 1 })
+    await assertLine(game, '#bonus', 'Long Way Round Result objective')
+    await expect(game.locator('#star-conditions')).toBeInViewport({ ratio: 1 })
+    await expect(game.locator('#next:focus')).toBeInViewport({ ratio: 1 })
+  }, { width: 360, height: 640 })
 }
 
 export async function upgradeSavedStars(context: BrowserCommandContext, viewport: ViewportSize, stars: SaveData['stars']) {
@@ -692,6 +758,10 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
           focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
       }
     })
+    const objective = await game.locator('#bonus').boundingBox()
+    if (objective === null || objective.y < 0 || objective.y + objective.height > viewport.height) {
+      throw new Error(`Right Angle objective at ${viewport.width} × ${viewport.height} is outside the viewport: ${JSON.stringify(objective)}`)
+    }
     const bonus = await assertLine(game, '#bonus', 'Right Angle Result bonus')
     const teaser = await game.locator('#teaser').getAttribute('hidden') === null
       ? (await assertPaintedText(game, '#teaser', 'Right Angle chapter teaser')).text : null
