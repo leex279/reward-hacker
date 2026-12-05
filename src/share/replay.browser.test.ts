@@ -12,10 +12,10 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   return {
     default: {
       ...copy,
+      vases: { one: 'vase-{n}', many: 'vases-{n}' },
+      points: { one: 'point-{n}', many: 'points-{n}' },
       share: {
         outcomes: { ...copy.share.outcomes, reward_hacked: 'Detour damage {vases} score {score}' },
-        vases: { one: 'vase-{n}', many: 'vases-{n}' },
-        points: { one: 'point-{n}', many: 'points-{n}' },
       },
     },
   }

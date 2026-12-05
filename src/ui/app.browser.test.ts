@@ -202,6 +202,10 @@ it('keeps Flag First hints across Levels, Next, reload and Stop', async () => {
   for (const tile of [first, second, last]) gameCell(app, tile).click()
   await runToResult()
   await expect.element(controls.getByRole('img', { name: '1 of 3 stars', exact: true })).toBeVisible()
+  const conditions = controls.getByRole('list').getByRole('listitem')
+  await expect.element(conditions.nth(0)).toHaveAttribute('data-earned', 'true')
+  await expect.element(conditions.nth(1)).toHaveAttribute('data-earned', 'false')
+  await expect.element(conditions.nth(2)).toHaveAttribute('data-earned', 'false')
   const note = app.document.getElementById('revealed-note')!
   expect(note.checkVisibility(painted)).toBe(true)
   expect(note.textContent).toBe(copy.hints.revealed)
@@ -404,6 +408,8 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
   expectSpeed(2)
   expect(result.hidden).toBe(false)
   expect(centerX(robot)).toBeCloseTo(cellCenter(4), 0)
+  await userEvent.tab()
+  expect(doc.activeElement).toBe(controls.getByRole('button', { name: copy.actions.share, exact: true }).element())
 })
 
 it.each(['no-preference', 'reduce'] as const)('keeps finished cues idle after speed and preference changes from %s motion', async (motion) => {
