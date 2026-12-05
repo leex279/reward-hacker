@@ -244,28 +244,27 @@ body {
 .play-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   touch-action: manipulation;
+}
+
+.play-actions .action,
+.result-actions .action {
+  padding-inline: 8px;
 }
 
 .play-actions .action {
   flex: 1;
 }
 
-.play-actions #hint[hidden] ~ #step {
-  flex: 0 0 calc(100% / 3);
+.play-actions #step {
+  flex: 0 1 20%;
 }
 
-.play-actions:has(#hint:not([hidden])) .action {
-  padding-inline: 8px;
-}
-
-.play-actions #hint {
-  white-space: nowrap;
-}
-
+.play-actions #reset,
 .play-actions #speed {
   flex: none;
+  min-width: 44px;
 }
 
 .action {
@@ -540,6 +539,26 @@ body {
 
 #revealed-note {
   margin: 0 0 12px;
+}
+
+@media (max-height: 640px) {
+  .game:has(> .result:not([hidden])) {
+    row-gap: 4px;
+  }
+
+  .result {
+    padding-block: 4px;
+  }
+
+  :is(#outcome, #stars-earned):not([hidden]) {
+    display: inline-block;
+    margin-bottom: 0;
+    vertical-align: middle;
+  }
+
+  .teaser {
+    margin-bottom: 4px;
+  }
 }
 
 [hidden] {

@@ -394,15 +394,34 @@ it.each((['indexed', 'local'] as const).flatMap((source) => [
   expect((await loadSave(writable, levelIds)).data).toEqual(merged)
 })
 
-it.each(['indexed', 'local'] as const)('keeps the v1 skin when the unversioned save is in %s', async (legacyStore) => {
-  const alien = { ...emptySave('second'), stars: { first: 2 }, settings: { skin: 'alien' } }
-  const classic = { stars: { first: 1 }, settings: { skin: 'classic' } }
-  const { indexed, local } = await seedStores(
-    legacyStore === 'indexed' ? classic : alien,
-    legacyStore === 'local' ? classic : alien,
-  )
+const alienV1 = { ...emptySave('second'), stars: { first: 2 }, settings: { skin: 'alien' } }
+const classicV0 = { stars: { first: 1 }, settings: { skin: 'classic' } }
+const equalProgress = { ...emptySave('last'), stars: { first: 3, second: 3 } }
+const equalAlien = { ...equalProgress, settings: { skin: 'alien' } }
+const equalClassic = { ...equalProgress, settings: { skin: 'classic' } }
 
-  expect((await loadSave({ indexed, local }, levelIds)).data).toEqual(alien)
-  expect((await loadSave({ indexed, local: undefined }, levelIds)).data).toEqual(alien)
-  expect((await loadSave({ indexed: undefined, local }, levelIds)).data).toEqual(alien)
+it.each([
+  {
+    name: 'keeps the v1 skin over an unversioned IndexedDB save',
+    database: classicV0, backup: alienV1, expected: alienV1,
+  },
+  {
+    name: 'keeps the v1 skin over an unversioned localStorage save',
+    database: alienV1, backup: classicV0, expected: alienV1,
+  },
+  // IndexedDB is the incoming save in refresh, so it wins version ties.
+  {
+    name: 'breaks an equal-version skin tie toward IndexedDB (Alien)',
+    database: equalAlien, backup: equalClassic, expected: equalAlien,
+  },
+  {
+    name: 'breaks an equal-version skin tie toward IndexedDB (Classic)',
+    database: equalClassic, backup: equalAlien, expected: equalClassic,
+  },
+])('$name', async ({ database, backup, expected }) => {
+  const { indexed, local } = await seedStores(database, backup)
+
+  expect((await loadSave({ indexed, local }, levelIds)).data).toEqual(expected)
+  expect((await loadSave({ indexed, local: undefined }, levelIds)).data).toEqual(expected)
+  expect((await loadSave({ indexed: undefined, local }, levelIds)).data).toEqual(expected)
 })
