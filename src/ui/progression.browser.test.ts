@@ -10,6 +10,10 @@ import { copy } from './copy'
 import { deleteSaveDatabase, seedSaveDatabase } from './progression.browser-fixture'
 
 const helloWorld = { 'ch1-01': 3 }
+// Replay authored wins to establish how many stars the catalog can actually award.
+const campaignMaximum = levels.reduce((total, level) =>
+  total + Math.max(...level.solutions!.map((solution) => scoreRun(level, solution).stars)), 0,
+)
 
 function saved(current: string, stars: Record<string, number>, settings = {}) {
   return { version: 1, progress: { current }, stars, settings }
@@ -19,11 +23,11 @@ function pickerStars(...opening: string[]): string[] {
   return levels.map((_, index) => opening[index] ?? '☆☆☆')
 }
 
+it('shows the shipped Levels progress at 375 × 812', { timeout: 10_000 }, async () => {
+  await commands.checkShippedLevels(campaignMaximum)
+})
+
 it('updates Levels after a win, paints locked skins and restores the selected skin', { timeout: 10_000 }, async () => {
-  // Replay authored wins to establish how many stars the catalog can actually award.
-  const campaignMaximum = levels.reduce((total, level) =>
-    total + Math.max(...level.solutions!.map((solution) => scoreRun(level, solution).stars)), 0,
-  )
   const { stored, ...picker } = await commands.chooseRobotSkin(campaignMaximum, { versionMark: spriteUrl('version-greedy'), alien, ghost })
   expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
   expect(picker).toEqual({

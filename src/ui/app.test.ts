@@ -864,9 +864,10 @@ it.each([
 it('hides next-skin progress when a better Hello World score unlocks Ghost at 30 stars', async () => {
   seedSkinSave(thirtyStarScores.slice(1), 'classic', { 'ch1-01': 2 })
   const app = await mount()
-  const ghost = app.getElementById('skins').children.find((button) => button.attributes.get('aria-label') === 'Locked, 30 stars')!
+  const locked = app.getElementById('skins').children.filter((button) => button.disabled)
+  expect(locked).toHaveLength(1)
+  const ghost = locked[0]!
   const countdown = app.getElementById('skin-progress')
-  expect(ghost.disabled).toBe(true)
   expect(countdown.hidden).toBe(false)
   expect(countdown.textContent).toBe('Shadow needs 1 token')
 

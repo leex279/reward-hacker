@@ -284,6 +284,51 @@ function chapterGroup(page: Page, id: Chapter['id']) {
     .and(page.getByRole('region', { name: copy.chapters[id].title, exact: true }))
 }
 
+export async function checkShippedLevels(context: BrowserCommandContext, campaignMaximum: number) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
+  const numberToken = (count: number) => new RegExp(`(?<!\\d)${count}(?!\\d)`)
+  return inGame(context, async (phone, app) => {
+    const game = await phone.newPage()
+    await game.goto(app.href)
+    await tapLevels(game, '#edit-levels')
+
+    const starTotal = game.locator('#star-total').and(game.getByRole('img'))
+    const { text: total } = await assertPaintedText(game, '#star-total', 'Campaign star total')
+    for (const count of [0, campaignMaximum]) {
+      expect(total).toMatch(numberToken(count))
+      await expect(starTotal).toHaveAccessibleName(numberToken(count))
+    }
+    expect(await starTotal.evaluate((element) =>
+      element.getBoundingClientRect().bottom <= document.getElementById('chapter-list')!.getBoundingClientRect().top,
+    )).toBe(true)
+
+    const chapter3Note = '[data-chapter="ch3"] .chapter-note'
+    await game.locator(chapter3Note).scrollIntoViewIfNeeded()
+    const { text: reason } = await assertPaintedText(game, chapter3Note, 'Chapter 3 lock reason')
+    expect(reason).toMatch(numberToken(2))
+
+    const skinName = copy.skins.names.alien
+    expect(skinName).toMatch(/\S/)
+    async function checkCountdown(remaining: number) {
+      const skins = game.locator('#skins')
+      await skins.scrollIntoViewIfNeeded()
+      await expect(skins).toBeInViewport({ ratio: 1 })
+      const { text } = await assertPaintedText(game, '#skin-progress', 'Next-skin countdown')
+      expect(text).toMatch(numberToken(remaining))
+      expect(text).toContain(skinName)
+    }
+
+    await checkCountdown(15)
+    await browserSave(game, 1, {
+      version: 1, progress: { current: 'ch1-05' },
+      stars: { 'ch1-01': 3, 'ch1-02': 3, 'ch1-03': 3, 'ch1-04': 2, 'ch1-05': 3 },
+      settings: {},
+    })
+    await game.reload()
+    await checkCountdown(1)
+  }, { width: 375, height: 812 })
+}
+
 async function useLevelsCopy(phone: BrowserContext, app: URL) {
   const copyUrl = new URL('/config/copy.json', app)
   const overrides = {
@@ -339,16 +384,16 @@ export async function chooseRobotSkin(context: BrowserCommandContext, campaignMa
       await expect(starTotal).toHaveAccessibleName(`Stars earned ${stars}, available ${campaignMaximum}`)
     }
     await checkTotal(12)
-    expect(await starTotal.evaluate((element) =>
-      element.getBoundingClientRect().bottom <= document.getElementById('chapter-list')!.getBoundingClientRect().top,
-    )).toBe(true)
     const skinProgress = game.locator('#skin-progress:visible')
     await expect(skinProgress).toHaveText('Visitor needs 3 tokens')
 
     const svgLayer = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
     const alienLayer = svgLayer(artwork.alien)
-    const ghost = choices.and(game.getByRole('button', { name: 'Locked, 30 stars', exact: true }))
-    const lockedAlien = choices.and(game.getByRole('button', { name: 'Locked, 15 stars', exact: true }))
+    const lockedSkin = (threshold: number) => choices.and(game.getByRole('button', {
+      name: copy.skins.locked.replace('{n}', String(threshold)), exact: true,
+    }))
+    const ghost = lockedSkin(30)
+    const lockedAlien = lockedSkin(15)
     for (const [button, layer] of [[lockedAlien, alienLayer], [ghost, svgLayer(artwork.ghost)]] as const) {
       await expect(button).toBeDisabled()
       const opacity = await button.evaluate((element) => Number(getComputedStyle(element).opacity))
@@ -747,6 +792,7 @@ export async function recoverAfterWriteFailure(context: BrowserCommandContext, f
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
+    checkShippedLevels(campaignMaximum: number): ReturnType<typeof checkShippedLevels>
     chooseRobotSkin(campaignMaximum: number, artwork: SkinArtwork): ReturnType<typeof chooseRobotSkin>
     playChapterProgression(): ReturnType<typeof playChapterProgression>
     playInTwoTabs(laterWins: SaveData['stars'], expectedStars: string): ReturnType<typeof playInTwoTabs>

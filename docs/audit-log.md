@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-04)
+## Project state (updated 2026-12-05)
 
 | | |
 |---|---|
@@ -3247,3 +3247,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Passed 166 focused Node tests and 28 Chromium tests in scratch. Eleven scratch regressions failed their focused checks, including the 60-star denominator, stale total, incorrect blocker, bad countdown, missing or swapped art, and hard-coded wording. Equivalent copy rewordings passed.
 - Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **21.02 kB gzip** on phone and desktop and the build occupied **64.73 kB**.
 - Production Chromium displayed and announced 48 of 48 from the best score on every shipped level and showed the same total after reload. Phone play verified both lock reasons, the seven-star Ghost countdown, and its disappearance when Ghost unlocked. Refreshed the [375 × 812 Levels](screenshots/94-levels-locked.png) and [320 × 568 picker](screenshots/94-levels-skin-progress.png) captures.
+
+---
+
+## Entry 162 — 2026-12-05 — Verify the shipped Levels copy (#94)
+
+**Review request**
+
+> Add one wording-independent test of the shipped (unmocked) templates in config/copy.json.
+
+**Executed and verified**
+
+- Continued draft PR #99 from `50c14b6` and merged `9781bf1`. Preserved main's audit history and renumbered the previous #94 entries as 160–161. Main added six earnable bonus stars, bringing the campaign maximum to 54.
+- The new 375 × 812 Chromium case checks painted progress text, the visible and accessible zero-star total above the chapters, and the singular and plural countdown with the picker in view. The Ghost unlock tracks the only disabled button at 29 stars. The preview fixture finds each button through the configured threshold label and checks its artwork and opacity.
+- Passed 148 focused Node tests and 38 Chromium tests in scratch. Ten scratch regressions failed the new check, covering missing chapter or star values, a hidden zero total, misplaced text, and missing countdown counts or names. The same cases accepted equivalent copy and both locked-label rewordings.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **21.28 kB gzip** on phone and desktop and the build occupied **66.05 kB**.
+- In production Chromium at 375 × 812, a fresh save showed 0 of 54, and a completed save displayed and announced 54 of 54 after reload. Updated the [fresh Levels](screenshots/94-levels-locked.png) and [14-star picker](screenshots/94-levels-skin-progress.png) captures.
