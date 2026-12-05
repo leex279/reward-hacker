@@ -2852,3 +2852,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - The previous head missed a 450 ms fade queued by a zero-delay timer and a temporary disappearance during the first move. The revision caught both at visibility assertions. It also rejected a direct 450 ms fade, a 700 ms fade on Stop's ancestor, and the queued fade with a timer bound at startup.
 - The case passed with an unrelated 20-second caption animation and with a timer bound at startup. The previous head timed out with the caption animation and failed the held-tick check with the bound timer. Restored the scratch game sources after the probes.
 - Passed all five tests in `pnpm test src/ui/app.browser.test.ts` in three healthy runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed.
+
+---
+
+## Entry 139 — 2026-12-05 — Check Stop through the held playback interval (#59)
+
+**Review request**
+
+> Make the timer hook hold the actual playback callback (`finishTick`) rather than the first timeout Run schedules, and use that same identity for the held-tick assertion.
+>
+> Check Stop on rendered frames through the later visibility window while playback is active, not only at the first move and after one animation settle.
+
+**Executed and verified**
+
+- Continued draft PR #110 from `a972433`. Installed from the frozen lockfile in a scratch copy with its own home and browser profile.
+- Identified the callback by the robot movement it paints. The first and second moves use native timers. The test holds the next schedule of that callback and checks Stop on each rendered frame through the held timer's normal interval, extending the watch for finite visibility effects on Stop or its ancestors.
+- The previous head missed the repeating reveal timer, a fade followed by recovery, a fade queued 250 ms after the first move, and a fade started on the second move. The revision rejected all four at Stop visibility. It also rejected the direct 450 ms fade, a 700 ms ancestor fade, and a 1,400 ms fade started on the second move.
+- An earlier caption timer and a 21-second outline-color animation passed with the revision. The test also passed with a renamed callback bound during startup and caught the second-move fade in that variant. Restored the scratch game after the probes.
+- All five tests in `pnpm test src/ui/app.browser.test.ts` passed in three healthy runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed.
