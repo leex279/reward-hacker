@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #66 result-card test coverage, #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
+| **Follow-ups** | #66 result-card test coverage, #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -3545,7 +3545,76 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 179 — 2026-12-04 — Rename the result card action (#89)
+## Entry 179 — 2026-12-04 — Cover robot intent paint and Edit preview (#58)
+
+**Prompt**
+
+> Check that the bubble's target glyph actually paints, not just that the element exists.
+>
+> Guard Shiny's Edit-mode preview with an assertion.
+>
+> Make the fake-timer test use synchronous clicks, so it isn't flaky.
+>
+> Turn the geometry-only marker assertion into a painted-marker check.
+
+**Executed and verified**
+
+- Built from `5910555`. The app browser test compares the bubble and target sprites, matches Shiny's Edit forecast to the next three Steps, and dispatches the R shortcut synchronously while the playback timers are faked.
+- At the Shiny crossing, paused the robot and compared the first ordinal and cookie glyph with their isolated paint footprints. The test masks the particle canvas because it keeps drawing after the pause. Captured the crossing at 375 × 812 for PR #124.
+- Reproduced the draft's Linux CI failure of 104 visible ordinal pixels against 111 with the robot hidden. Kept the robot sprite in both comparisons and hid only the bubble for the reference, which yielded 104 pixels in each comparison.
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. Scratch probes accepted a wider empty marker box and caught a shifted ordinal, a bubble covering marker 1, a zero-size cookie glyph, a missing Shiny Edit forecast, and a disabled R shortcut.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in Windows scratch. All 20 levels solved with zero warnings. Boot measured **20.68 kB gzip** at both viewports and the build occupied **63.59 kB**.
+
+---
+
+## Entry 180 — 2026-12-05 — Cover the returned robot intent cases (#58)
+
+**Prompt**
+
+> Add a painted-pixel check of the goal (flag) bubble at a Detour checkpoint.
+>
+> Measure ordinal 1 by hiding only the ordinal on cell (4,2), using a mask scoped to that cell's `.cell.intent::after`.
+>
+> Use a Shiny placement that changes the opening route, such as cookie at (2,1) instead of (5,2).
+
+**Executed and verified**
+
+- Continued PR #124 from `b479cd3`. Reused the screenshot comparison for the flag at Detour's settled Step on (1,0) before enabling fake timers. Scoped the Shiny ordinal comparison to (4,2) and used the (2,1) cookie for the Edit forecast. The (5,2) cookie still supplies the return path.
+- The returned draft accepted all four reported mutations. The revised test rejected board clipping at 8 flag pixels and zero-size flag art at 0, under the 64-pixel minimum. Moving ordinal 2 into ordinal 1's cell left only 4 pixels from ordinal 1. Ignoring the placed cookie in Shiny failed the forecast comparison, whose clean third move reaches (2,1).
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. The wider marker box passed, and the overlap and zero-size cookie controls failed. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings.
+- Captured Detour's settled Step and Shiny's Edit preview at 375 × 812 for PR #124.
+
+---
+
+## Entry 181 — 2026-12-05 — Check Detour flag paint on the eating Step (#58)
+
+**Prompt**
+
+> Move the Detour flag paint check one Step later. Advance to (2,0), verify that (1,0) has returned to floor (the cookie is consumed), and apply the existing 64-pixel comparison there with real timers. Keep the assertion otherwise unchanged.
+
+**Executed and verified**
+
+- Merged `main` at `df052a9` into PR #124. Kept its Project state and audit entries through 163, renumbered this branch's entries to 164–165, and verified that every other file matched Git's automatic merge.
+- Moved the existing flag comparison to the settled Step at (2,0) and checked that (1,0) is floor again. The eating-only mutation passed on `50048ec` and failed at 0 pixels after the move. Clean paint measured 116 pixels, and board clipping failed at 8 against the same 64-pixel minimum. Captured the new checkpoint at 375 × 812.
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. The wider marker box passed, and the Shiny overlap, missing glyph, and stale preview controls failed. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings.
+
+---
+
+## Entry 182 — 2026-12-05 — Integrate main into the robot intent tests (#58)
+
+**Prompt**
+
+> Integrate current main, preserve both sets of browser tests and audit history, and verify hosted CI on the integrated commit.
+
+**Executed and verified**
+
+- Merged `main` at `c06bc4b` into PR #124 from `7779792`. Combined the browser-test imports and verified that both parents' test edits match the integrated file line for line. All files outside the two conflicts match Git's automatic merge.
+- Kept main's Project state and audit entries through 178, then renumbered this branch's entries to 179–181.
+- Passed all 10 app browser tests in six consecutive Chromium runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in isolated scratch. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+
+---
+
+## Entry 183 — 2026-12-04 — Rename the result card action (#89)
 
 **Issue request**
 
@@ -3560,7 +3629,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 180 — 2026-12-04 — Keep result actions in view on small phones (#89)
+## Entry 184 — 2026-12-04 — Keep result actions in view on small phones (#89)
 
 **Review request**
 
@@ -3581,7 +3650,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 181 — 2026-12-05 — Check retry lines and tap Levels on Shiny (#89)
+## Entry 185 — 2026-12-05 — Check retry lines and tap Levels on Shiny (#89)
 
 **Review requests**
 
@@ -3600,7 +3669,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 182 — 2026-12-05 — Integrate main into Try again (#89)
+## Entry 186 — 2026-12-05 — Integrate main into Try again (#89)
 
 **Review request**
 
@@ -3611,3 +3680,17 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Merged main at `c06bc4b` into PR #97 from `8c7dbb1`. Kept main's Project state and entries through 178, then renumbered this branch's three #89 entries as 179–181.
 - `git merge-tree` reproduced the audit-log conflict. Every other file matched Git's automatic merge, and the reviewed patch matched the prior PR diff.
 - The frozen install, `pnpm typecheck`, 70 focused app, game, and copy tests, `pnpm solve`, and `pnpm build` passed in Windows scratch. The solver verified all 20 levels with zero warnings.
+
+---
+
+## Entry 187 — 2026-12-05 — Integrate main for landing (#89)
+
+**Operator decision**
+
+> Merge current main and resolve the docs/audit-log.md conflict by keeping both histories (renumber this PR's entries after main's). Change nothing else. Then come back to land once CI is green.
+
+**Executed and verified**
+
+- Merged main at `6dd1414` into PR #97 from `9c8cc84`. Kept main's Project state and entries through 182 and renumbered this branch's entries as 183–186.
+- `git merge-tree` reproduced the audit-log conflict. Every other file matched Git's automatic merge, and the reviewed patch matched the prior PR diff.
+- The frozen install, `pnpm typecheck`, 70 focused app, game, and copy tests, `pnpm solve`, and `pnpm build` passed in Windows scratch. All 20 levels solved with zero warnings.
