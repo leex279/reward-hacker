@@ -2859,3 +2859,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Ran the same walkthrough with a stubbed portal module to get the expected game-owned hierarchy. Compared element trees at startup, at Levels entry and after its queued work, and after entering the successor. The comparison includes the board and tray and uses child structure alone.
 - Drained timers and microtasks before the final chapter-hook call assertion in each of the three transition tests.
 - The revised tests rejected 16 scratch regressions and accepted the class-assignment move. All 28 app tests passed with `pnpm vitest run --project unit src/ui/app.test.ts` after restoration. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver covered all 20 levels with zero failures or warnings.
+
+---
+
+## Entry 139 — 2026-12-05 — Check fixed NullPortal panel trees (#79)
+
+**Review request**
+
+> Compare against a fixed expectation of the game-owned panel hierarchy instead of a walkthrough with the portal stubbed. Restore a startup `body` check and a Levels-open panel-contents check, as the base test had, and keep one final hierarchy assertion. Keep it independent of when level-button CSS classes are assigned.
+>
+> Detect ads that appear and are removed between snapshots, and replacements that keep the child count, for example by checking for unexpected panel content throughout the queued work.
+>
+> Model the shipped containment, with `#playfield` under `#game`, which index.html has and the fixture lacks. Allow normal board and tray remounts. Support `appendChild` in the DOM fixture.
+
+**Executed and verified**
+
+- Continued draft PR #113 from `9ac58bd`. Reproduced eight escaped scratch regressions, including insertions by shared app code, transient inserts, and a replacement with the same element shape.
+- Restored the startup body and Levels-open assertions. The single walkthrough records changes to mounted child trees through the fixture's append and replacement methods. One final assertion checks those trees against the expected chapter, skin, board, and tray structures. The fixture links the board under `#game` and records `appendChild` on the same path.
+- All 20 scratch regressions failed their intended assertions. Moving the same button class assignment to the picker render passed. All 28 app tests passed with `pnpm vitest run --project unit src/ui/app.test.ts` after restoration. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver covered all 20 levels with zero failures or warnings.

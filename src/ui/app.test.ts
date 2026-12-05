@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import { skins } from '../save/skins'
 import { parseLevel } from '../sim/level'
+import { chapter1 } from '../sim/levels'
 import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
@@ -29,6 +30,7 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
 
 // Only the event targets and DOM operations used by the shipped entry point.
 class TestElement extends EventTarget {
+  id = ''
   className = ''
   textContent = ''
   tabIndex = -1
@@ -46,7 +48,7 @@ class TestElement extends EventTarget {
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
 
-  constructor(private readonly document: TestDocument) {
+  constructor(private readonly document: TestDocument, readonly tag: string) {
     super()
   }
 
@@ -59,6 +61,12 @@ class TestElement extends EventTarget {
   append(...children: TestElement[]): void {
     this.children.push(...children)
     for (const child of children) child.parentElement = this
+    this.document.onChildListChange?.(this)
+  }
+
+  appendChild(child: TestElement): TestElement {
+    this.append(child)
+    return child
   }
 
   replaceChildren(...children: TestElement[]): void {
@@ -96,16 +104,18 @@ function fire(target: EventTarget, name: string, fields: object): Event {
 }
 
 class TestDocument extends EventTarget {
-  readonly body = this.createElement()
+  readonly body = this.createElement('body')
   activeElement = this.body
+  onChildListChange?: (element: TestElement) => void
   private hits: { clientX: number; clientY: number; element: TestElement }[] = []
   private readonly elements = new Map<string, TestElement>()
 
-  createElement(): TestElement { return new TestElement(this) }
+  createElement(tag = 'div'): TestElement { return new TestElement(this, tag) }
   getElementById(id: string): TestElement {
     let element = this.elements.get(id)
     if (element === undefined) {
       element = this.createElement()
+      element.id = id
       this.elements.set(id, element)
     }
     return element
@@ -113,14 +123,8 @@ class TestDocument extends EventTarget {
 
   querySelector(selector: string): TestElement { return this.getElementById(selector.slice(1)) }
 
-  panelHierarchy() {
-    const childrenOf = (element: TestElement): unknown[] => element.children.map(childrenOf)
-    // The fixture keeps each static id as its own root.
-    const roots = [...this.elements].filter(([, element]) => element.children.length > 0)
-    return {
-      body: childrenOf(this.body),
-      roots: Object.fromEntries(roots.map(([id, element]) => [id, childrenOf(element)])),
-    }
+  contains(element: TestElement): boolean {
+    return [this.body, ...this.elements.values()].some((root) => root.contains(element))
   }
 
   elementFromPoint(x: number, y: number): TestElement | null {
@@ -169,8 +173,7 @@ class TestDocument extends EventTarget {
   }
 }
 
-async function mount(): Promise<TestDocument> {
-  const document = new TestDocument()
+async function mount(document = new TestDocument()): Promise<TestDocument> {
   const sessionStorage = storage()
   vi.stubGlobal('sessionStorage', sessionStorage)
   vi.stubGlobal('window', Object.assign(new EventTarget(), {
@@ -197,6 +200,10 @@ function levelEntries(app: TestDocument): TestElement[] {
   return app.getElementById('chapter-list').children.flatMap(({ children }) =>
     children.find(({ className }) => className === 'level-list')?.children ?? [],
   )
+}
+
+function panelHierarchy({ children }: TestElement): unknown[] {
+  return children.map((child) => [child.tag, ...panelHierarchy(child)])
 }
 
 function mockPortal() {
@@ -550,31 +557,50 @@ it('keeps session stars and both panels usable with NullPortal and no browser st
   mockCampaign()
   vi.stubGlobal('localStorage', undefined)
 
-  async function visitPanels() {
-    const app = await mount()
-    const atStartup = app.panelHierarchy()
-    const [first, , successor] = levelEntries(app)
+  const app = new TestDocument()
+  const element = (id: string) => app.getElementById(id)
+  const levels = element('levels')
+  const game = element('game')
+  levels.append(element('chapter-list'), element('skins'))
+  game.append(element('playfield'), element('tray'), element('play-actions'), element('result'))
 
-    clearOpeningChapter(app)
-    await openLevels(app)
-    expect(first!.children[1]!.textContent).toBe('★★★')
-    const levelsOpened = app.panelHierarchy()
-    await vi.runAllTimersAsync()
-    const levelsSettled = app.panelHierarchy()
-
-    app.spaceOn(successor!)
-    expect(app.getElementById('game').hidden).toBe(false)
-    await vi.runAllTimersAsync()
-    const successorOpened = app.panelHierarchy()
-    solve(app)
-    return { atStartup, levelsOpened, levelsSettled, successorOpened }
+  const panelChanges: Record<string, unknown[][]> = {}
+  app.onChildListChange = (parent) => {
+    if (!app.contains(parent)) return
+    const key = parent.id ? `#${parent.id}` : `<${parent.tag}>`
+    const changes = panelChanges[key] ??= []
+    changes.push(panelHierarchy(parent))
   }
 
-  // Get the game's expected hierarchy with the portal module stubbed before import.
-  mockPortal()
-  const expected = await visitPanels()
-  vi.doUnmock('../portal/portal')
-  expect(await visitPanels()).toEqual(expected)
+  await mount(app)
+  expect(app.body.children).toHaveLength(0)
+  const [first, , successor] = levelEntries(app)
+
+  const levelButton = ['button', ['span'], ['span']]
+  const chapterList = [2, 2, 1].map((count) => [
+    'section', ['header', ['h2'], ['span']], ['div', ...Array(count).fill(levelButton)], ['p'],
+  ])
+  const skinButtons = skins.map(() => ['button', ['span'], ['small']])
+  clearOpeningChapter(app)
+  await openLevels(app)
+  expect(first!.children[1]!.textContent).toBe('★★★')
+  expect(panelHierarchy(levels)).toEqual([['div', ...chapterList], ['div', ...skinButtons]])
+  await vi.runAllTimersAsync()
+
+  app.spaceOn(successor!)
+  expect(game.hidden).toBe(false)
+  await vi.runAllTimersAsync()
+
+  const board = (cells: number) => [
+    ['div', ...Array.from({ length: cells }, () => ['button']), ['div', ['span'], ['span']], ['canvas']],
+  ]
+  expect(panelChanges).toEqual({
+    '#chapter-list': [chapterList],
+    '#skins': [skinButtons],
+    '#playfield': [...chapter1.slice(0, 2).map(({ width, height }) => board(width * height)), board(2)],
+    '#tray': [[], [['button', ['span'], ['span']]], []],
+  })
+  solve(app)
 })
 
 it('notifies the portal when leaving a solved level for Levels', async () => {
