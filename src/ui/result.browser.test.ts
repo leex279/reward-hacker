@@ -5,7 +5,7 @@ import { spriteUrl } from '../render/sprites'
 import { emptySave, type SaveData } from '../save/save'
 import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
-import { chapter1 } from '../sim/levels'
+import { chapter1, chapter2, chapter3, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { run } from '../sim/state'
 import { copy, damageLine, shareCaption } from './copy'
@@ -30,16 +30,38 @@ async function savedStars() {
   }
 }
 
-it.each([
+const desktopViewports = [
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
-])('keeps the large board and controls in place on result at $width × $height', async (viewport) => {
-  const { before, after, resultBottom } = await commands.measureResultLayout(viewport)
-  expect(before.board.height).toBeGreaterThanOrEqual(before.viewportHeight * 0.6)
-  expect(Math.abs(before.board.width - before.board.height * 5 / 3)).toBeLessThanOrEqual(1)
-  expect(before.scrollY).toBe(0)
+]
+const layoutTolerance = 0.1
+
+it.each([
+  ...desktopViewports.flatMap((viewport) => [chapter1[3], chapter2[4], chapter3[0]].map((level) => ({
+    level, viewport, placements: level.solutions![0]!,
+  }))),
+  { level: chapter1[3], viewport: { width: 1366, height: 599 }, placements: [] },
+])('fits $level.name and keeps its controls steady on Result at $viewport.width × $viewport.height', async ({ level, viewport, placements }) => {
+  const save = emptySave(level.id)
+  save.stars = Object.fromEntries(levels.slice(0, levels.indexOf(level)).map(({ id }) => [id, 1]))
+  const { state } = run(level, placements)
+  const { before, after, result, cellBounds, pageWidth } = await commands.measureResultLayout(viewport, {
+    name: level.name, placements, ticks: state.tick, save,
+  })
+  const targetHeight = Math.min(viewport.height * 0.6, pageWidth * level.height / level.width)
+  expect(before.board.height).toBeGreaterThanOrEqual(targetHeight - layoutTolerance)
+  expect([before.scrollX, before.scrollY]).toEqual([0, 0])
   expect(after).toEqual(before)
-  expect(resultBottom).toBeLessThanOrEqual(before.viewportHeight)
+  for (const { x, y, width, height } of [after.board, after.speed, after.mute, result]) {
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(y).toBeGreaterThanOrEqual(0)
+    expect(x + width).toBeLessThanOrEqual(viewport.width)
+    expect(y + height).toBeLessThanOrEqual(viewport.height)
+  }
+  expect(cellBounds).toHaveLength(level.width * level.height)
+  for (const { width, height } of cellBounds) {
+    expect(Math.abs(width - height)).toBeLessThan(layoutTolerance)
+  }
 })
 
 function expectVisibleSingleLine(element: HTMLElement): DOMRect {

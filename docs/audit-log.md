@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-04)
+## Project state (updated 2026-12-05)
 
 | | |
 |---|---|
@@ -3226,4 +3226,20 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - In production Chromium the Hello World board reached 606 px at 1366 × 768 and 938 px at 1920 × 1080, with 0 px movement of the board, playback row, Speed, and Mute. At 900 × 600, Flag First's chapter clear result fit above Mute without scrolling. The 375 × 812 Edit and result captures matched the baseline byte for byte. Filed the 105 px portrait jump in #121.
 - Ran a frozen pnpm install and installed Playwright's Chromium headless shell in scratch. `pnpm typecheck` and 65 focused `pnpm test` checks across the Node and Chromium projects passed. The two desktop cases failed on the old stylesheet and detected a scratch change that removed the reserved row.
 - `pnpm solve` verified all 20 levels with zero failures or warnings. `pnpm build` and `pnpm size` passed. Boot measured **20.95 kB gzip** at both budget viewports and the build occupied **64.38 kB**.
-- Captured Hello World in [Edit at 1366 × 768](screenshots/95-l1-edit-1366x768.png), [Result at 1366 × 768](screenshots/95-l1-result-1366x768.png), and [Result at 1920 × 1080](screenshots/95-l1-result-1920x1080.png).
+- Captured Hello World in Edit and Result at 1366 × 768, and Result at 1920 × 1080. [First-round screenshots](https://github.com/leex279/reward-hacker/pull/122#issuecomment-7424925931)
+
+---
+
+## Entry 161 — 2026-12-05 — Fit the wide campaign boards on desktop (#95)
+
+**Review decision**
+
+> The 60% height applies to every level, not just Hello World. Reach it wherever it is possible with square cells, for example with a narrower controls column or controls placed to fit the board (Flag First at 1366x768, Two Detours).
+
+**Executed and verified**
+
+- Continued draft PR #122 from `a04203b` and merged `main` at `9781bf1`, preserving both audit histories. The full-width playfield puts the tray, playback controls, and result in an independent row. Its tracks and gaps stay fixed when the result appears and the tray is hidden. The result puts its summary on one line to fit short landscape windows.
+- Played all 20 levels in production Chromium at both desktop sizes. Two Detours reached 501 px and 711 px tall. Flag First reached 501 px and 813 px. Bigger Bite alone fell below 60% and used the full 1,342 px and 1,896 px playfield widths for heights of 383.4 px and 541.7 px. Its square cells would need widths of 1,612.8 px and 2,268 px to reach 60%.
+- The board and persistent controls held their positions at the final Step across the campaign. Checked wins and losses at 1366 × 599 and 1280 × 570 without scrolling. The 375 × 812 Edit and result images matched the integrated baseline byte for byte.
+- Passed 82 focused Vitest tests and `pnpm typecheck`. Scratch regressions caught rectangular cells, viewport overflow, final-Step control movement, a result row sized by its content, an invisible card, the 600 px gate, and a 77 px portrait result board. `pnpm solve` verified all 20 levels with zero warnings. `pnpm build` and `pnpm size` passed with **21.25 kB gzip** at both budget viewports and **65.94 kB** total.
+- Replaced the evidence captures with [Two Detours in Edit at 1366 × 768](screenshots/95-two-detours-edit-1366x768.png), [Two Detours on Result at 1920 × 1080](screenshots/95-two-detours-result-1920x1080.png), and [Flag First on Result at 1366 × 599](screenshots/95-flag-first-result-1366x599.png).

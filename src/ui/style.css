@@ -29,8 +29,9 @@ body {
 .levels,
 .chapter-list,
 .level-list {
+  --panel-gap: 12px;
   display: grid;
-  gap: 12px;
+  gap: var(--panel-gap);
 }
 
 .caption {
@@ -483,7 +484,7 @@ body {
 }
 
 @media (max-height: 640px) {
-  .game:has(> .result:not([hidden])) {
+  .game:where(:has(> .result:not([hidden]))) {
     row-gap: 4px;
   }
 
@@ -515,8 +516,8 @@ body {
   white-space: nowrap;
 }
 
-/* Reserve space beside the board for the result card. */
-@media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
+/* Give wide boards the full width and reserve a row for controls and results. */
+@media (orientation: landscape) and (min-width: 900px) {
   body { padding-inline: var(--page-gutter); }
   #app { width: 100%; }
 
@@ -527,15 +528,14 @@ body {
 
   .game {
     block-size: calc(100dvh - 2 * var(--page-gutter));
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
-    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    row-gap: var(--panel-gap);
+    grid-template-columns: minmax(5rem, 1fr) 18rem minmax(0, 30rem);
+    grid-template-rows: auto auto minmax(60dvh, 1fr) minmax(7rem, 9rem);
     grid-template-areas:
-      'heading heading'
-      'bonus   bonus'
-      'board   tray'
-      'board   actions'
-      'board   result'
-      'board   mute';
+      'heading heading heading'
+      'bonus   bonus   bonus'
+      'board   board   board'
+      'tray    actions result';
   }
 
   #playfield {
@@ -551,10 +551,19 @@ body {
 
   .game-heading { grid-area: heading; }
   .bonus { grid-area: bonus; }
-  .tray { grid-area: tray; }
-  .play-actions { grid-area: actions; }
+  .tray { grid-area: tray; align-self: start; justify-content: flex-end; }
+  .play-actions { grid-area: actions; align-self: start; }
   .result { grid-area: result; align-self: start; }
-  #mute { grid-area: mute; }
+
+  .result :is(#outcome, #damage, #stars-earned):not([hidden]) {
+    display: inline;
+    vertical-align: middle;
+  }
+
+  #mute {
+    grid-area: actions;
+    place-self: end;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
