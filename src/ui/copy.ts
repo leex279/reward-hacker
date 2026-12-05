@@ -1,5 +1,6 @@
 import data from '../../config/copy.json'
 import type { Chapter } from '../sim/levels'
+import type { RobotId } from '../sim/robots'
 import type { Outcome, SimState } from '../sim/state'
 
 type CountCopy = Record<'one' | 'many', string>
@@ -10,10 +11,17 @@ type Copy = {
   damage: CountCopy
   share: { outcomes: Record<OutcomeCopyKey, string>; vases: CountCopy; points: CountCopy }
   actions: Record<
-    'run' | 'stop' | 'step' | 'edit' | 'reset' | 'next' | 'speed1' | 'speed2' | 'levels' | 'mute' |
+    'run' | 'hint' | 'reveal' | 'stop' | 'step' | 'edit' | 'reset' | 'next' | 'speed1' | 'speed2' | 'levels' | 'mute' |
     'share' | 'sharePreparing' | 'shareReady' | 'shareRetry',
     string
   >
+  hints: {
+    solvable: string
+    robots: Record<RobotId, string>
+    cells: Record<'place' | 'replace' | 'remove', string>
+    clear: string
+    revealed: string
+  }
   soundOff: string
   levelsTitle: string
   chapters: Record<Chapter['id'], { title: string; teaser?: string }>

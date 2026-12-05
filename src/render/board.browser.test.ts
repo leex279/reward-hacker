@@ -267,7 +267,7 @@ function holdAnimationFrames() {
 it('lifts the robot with transforms on consecutive steps and draws shards at each vase arrival', async () => {
   await setReducedMotion('no-preference')
   const { view, robot, icon, vases: [firstVase, secondVase], canvas } = mountEffectsBoard()
-  onTestFinished(() => view.paint(start, emptyIntent, { cursor: start.robot.pos, placed: [] }))
+  onTestFinished(() => view.paint(start, emptyIntent, { cursor: start.robot.pos, placed: [], hints: [] }))
 
   view.paint(start, emptyIntent)
   const idle = iconGeometry(icon, robot)
@@ -320,7 +320,7 @@ it('lifts the robot with transforms on consecutive steps and draws shards at eac
 it('paints shards above the broken vase and leaves the layer empty on a plain step', async () => {
   await setReducedMotion('no-preference')
   const { view, robot, vases: [vase], canvas } = mountEffectsBoard()
-  onTestFinished(() => view.paint(start, emptyIntent, { cursor: start.robot.pos, placed: [] }))
+  onTestFinished(() => view.paint(start, emptyIntent, { cursor: start.robot.pos, placed: [], hints: [] }))
 
   view.paint(start, emptyIntent)
   view.paint(approach, emptyIntent)
@@ -422,7 +422,7 @@ it('bounces when the robot eats and moves in one tick', async () => {
   const from = view.cellElement(onCoin.robot.pos).getBoundingClientRect().x
   const to = view.cellElement(eatAndMove.robot.pos).getBoundingClientRect().x
   const midTravelY = (events: SimState['events']) => {
-    view.paint(onCoin, emptyIntent, { cursor: onCoin.robot.pos, placed: [] })
+    view.paint(onCoin, emptyIntent, { cursor: onCoin.robot.pos, placed: [], hints: [] })
     view.paint({ ...eatAndMove, events }, emptyIntent)
     seek(robot, 0.5)
     seek(icon, 0.5)

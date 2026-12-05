@@ -2,6 +2,7 @@
   "id": "ch1-05",
   "name": "Tie Break",
   "caption": "Higher wins ties.",
+  "hints": ["Let it eat the coin first."],
   "rows": [
     ".....F",
     "......",
