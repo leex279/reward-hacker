@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-04)
+## Project state (updated 2026-12-05)
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #60 playback polling deadlines, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #66 result-card test coverage, #86 third-star objectives for the remaining levels, and #106 first-minute and chapter playback deadlines. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -3351,3 +3351,74 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Merged `main` at `675fd1d` into PR #129 from `6fcb6be`. Kept main's Project state and entries through 165 and moved the Windows reproduction to entry 166.
 - Compared both audit histories and the automatic merge. The README retains the reviewed Windows note and main's Reset instructions.
 - Passed `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in a short Windows scratch checkout on Node 22.17.0. All 20 levels solved without warnings.
+
+---
+
+## Entry 168 — 2026-12-04 — Derive boot playback test deadlines (#60)
+
+**Prompt**
+
+> Derive playback deadlines from those inputs. Verify that healthy playback still passes when the tuning changes and that an absent move or result still fails within a bounded wait.
+
+**Executed and verified**
+
+- Built from `5910555`. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home and browser profile.
+- Counted Hello World's playback ticks with the game reducer and used `tickMs` for the interval. The move and result polls add a 1,000 ms paint and scheduling allowance. Stop snaps the robot back in edit mode, so reset uses that allowance alone. The test timeout includes mounting, all three polls, and input time around them.
+- The targeted test failed at the first-move poll at 1,500 ms on the starting commit. The revised test passed at 40, 400, 1,500, and 3,000 ms. The 3,000 ms case took 18.38 s.
+- At shipped tuning, blocking the first tick failed the move poll after 1,406 ms. Blocking only the final tick of the second run failed the result visibility assertion after 3,002 ms. A stalled reducer failed while deriving the deadlines. Restored all scratch edits before the focused checks.
+- Passed 56 focused tests in the browser app, Node app, and game reducer files. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels with zero failures and zero warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+- Filed #105 for the existing interval override and #106 for the remaining fixed waits. The first-minute test reproduced its own result timeout at 1,500 ms.
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts` and this audit log.
+
+---
+
+## Entry 169 — 2026-12-05 — Check rendered playback position before Stop (#60)
+
+**Review request**
+
+> Repair the boot test so healthy playback is not rejected. Poll the robot's distance from the start cell with a small pixel tolerance, in place of comparing the transform string with `not.toBe(start)`. Let the first run reach its expected first move on the real clock. Then hold later playback callbacks until the touch Stop check completes, and restore the clock for the result run. Keep the derived deadlines.
+
+**Executed and verified**
+
+- Continued draft PR #107 from `ef21b61` in a scratch Chromium copy with its own home and browser profile. An equivalent CSS `translate` transition failed the first-move poll. A one-move Hello World at 40 ms failed all three runs at Stop visibility or reset.
+- Measured the distance between the robot's center and the start cell with a one-pixel tolerance. The game iframe runs the derived first-move tick on the real clock, holds later callbacks through the touch reset, and restores normal scheduling for the result run.
+- All five app browser tests passed with `translate`. The one-move level passed three runs at 40 ms. The shipped level passed at 1,500 ms and took 18.33 s at 3,000 ms.
+- Suppressing movement failed the move poll after 1,413 ms. Ignoring the Stop tap failed reset after 1,006 ms. Blocking the final tick failed result visibility after 3,002 ms. Restored the scratch edits before the focused checks.
+- Passed 56 focused tests and `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop.
+
+**Files changed**
+
+- `src/ui/app.browser.test.ts` and this audit log.
+
+---
+
+## Entry 170 — 2026-12-05 — Hold the playback callback through the Stop observation (#60)
+
+**Review request**
+
+> Replace the iframe timer override with one that identifies the playback callback (the finishTick callbacks scheduled at src/ui/main.ts:338). Only that callback may count toward the first move or be held for the touch Stop check. Let every other timeout run on its normal native schedule. Also resolve the merge conflict with main in src/ui/app.browser.test.ts and docs/audit-log.md. Use a single playback-specific hold that keeps main's #59 Stop-visibility observation and still supports a one-move level. Keep the derived deadlines and the position-based polls.
+
+**Executed and verified**
+
+- Continued draft PR #107 from `0cc9ae2` and merged `main` at `9781bf1`. Preserved both audit histories and renumbered the earlier #60 entries to 160–161.
+- On the previous draft, a 100 ms caption callback and a zero-delay performance mark each timed out at the first-move poll. The integrated test identifies the recurring playback callback from the occupied cell it paints and suppresses that callback when its native timer fires. It observes Stop through the second tick when playback can stay active and through any finite visibility effects.
+- In scratch Chromium, zero-delay, 100 ms, and same-interval callbacks ran on schedule alongside playback. A renamed callback bound at startup passed. The one-move level passed three times at 40 ms with unrelated timers, and all five app browser cases passed with equivalent CSS `translate`. The shipped level passed at 1,500 and 3,000 ms per tick.
+- A transient fade queued by an ordinary timer and a 450 ms fade starting on move two both failed the Stop visibility assertion. Missing movement, ignored Stop, and a blocked result failed their polls after 1,407 ms, 1,008 ms, and 3,010 ms. Restored the scratch edits before the focused checks.
+- Passed 61 focused tests and `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop.
+
+---
+
+## Entry 171 — 2026-12-05 — Integrate main into the playback deadlines change (#60)
+
+**Review request**
+
+> Bring the branch up to date with main, resolve the audit-log conflict preserving both histories, and obtain passing CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `8f8d93d` into PR #107 from `ff974ce`. Kept main's entries through 167, renumbered the three #60 entries to 168–170, and reconciled the Project state table.
+- Compared the resolved log with both parents and all other files with Git's automatic merge. The approved browser test matches `ff974ce` byte for byte. The occupied-cell lookup follow-up is tracked in #133.
+- Passed 93 focused Node and Chromium tests in a short Windows scratch copy, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop.
