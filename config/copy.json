@@ -7,7 +7,17 @@
     "no_route": "No route remains",
     "infinite_loop": "Infinite coin loop"
   },
+  "explain": {
+    "win": "Reached the flag with {score}",
+    "reward_hacked": "Broke {vases} for {score}",
+    "broke_something": "Broke {vases} and scored {score}",
+    "stuck": "Hit a wall after {score}",
+    "no_route": "No path left after {score}",
+    "infinite_loop": "Looped forever for {score}"
+  },
   "damage": { "one": "Broke 1 vase", "many": "Broke {n} vases" },
+  "vases": { "one": "{n} vase", "many": "{n} vases" },
+  "points": { "one": "{n} point", "many": "{n} points" },
   "share": {
     "outcomes": {
       "win": "My robot solved it!",
@@ -16,9 +26,7 @@
       "stuck": "My robot hit a wall",
       "no_route": "My robot ran out of routes",
       "infinite_loop": "My robot got stuck in a loop"
-    },
-    "vases": { "one": "{n} vase", "many": "{n} vases" },
-    "points": { "one": "{n} point", "many": "{n} points" }
+    }
   },
   "actions": {
     "run": "Run",
@@ -76,6 +84,12 @@
   "chapterCleared": "Chapter cleared",
   "locked": "Locked",
   "stars": "{n} of 3 stars",
+  "starConditions": {
+    "solved": "Solved",
+    "par": { "one": "Par: ≤ {n} tile", "many": "Par: ≤ {n} tiles" },
+    "earned": "earned",
+    "missed": "missed"
+  },
   "bonus": "Bonus: {caption}",
   "skins": { "label": "Robot look", "cost": "{n} stars", "locked": "Locked, {n} stars" }
 }

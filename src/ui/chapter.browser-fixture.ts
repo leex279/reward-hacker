@@ -6,7 +6,7 @@ import copy from '../../config/copy.json' with { type: 'json' }
 import tuning from '../../config/tuning.json' with { type: 'json' }
 import type { Region } from '../render/sprite.browser-fixture'
 import type { Placement } from '../sim/level'
-import { assertLine, hideTextPaint, modalSelector, playbackClock } from './progression.browser-fixture'
+import { assertLine, assertStarCondition, hideTextPaint, modalSelector, playbackClock } from './progression.browser-fixture'
 
 type ChapterLevel = { id: string; name: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
 type CampaignLevel = {
@@ -80,6 +80,7 @@ export async function playMobileChapter(
   { context, page }: BrowserCommandContext, chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[],
   art: RobotArt,
 ) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
   const phone = await context.browser()!.newContext({ isMobile: true, hasTouch: true, viewport, reducedMotion: 'reduce' })
   try {
     const game = await phone.newPage()
@@ -110,8 +111,8 @@ export async function playMobileChapter(
       if (shiny) {
         await run.tap({ timeout: 3000 })
         await result.getByText(copy.outcomes.reward_hacked, { exact: true }).waitFor({ timeout: 8000 })
-        await assertLine(game, '#result-levels', 'Shiny Levels on the failed result', 'viewport')
-        await assertLine(game, '#edit', 'Shiny retry on the failed result', 'viewport')
+        await assertLine(game, '#result-levels', 'Shiny Levels on the failed result', null)
+        await assertLine(game, '#edit', 'Shiny retry on the failed result', null)
         const bounds = await result.locator('#result-levels').boundingBox()
         assert.ok(bounds, 'Shiny Levels must have visible bounds')
         await game.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
@@ -143,7 +144,10 @@ export async function playMobileChapter(
       await stars.waitFor({ timeout: 3000 })
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
       if (shiny) {
-        await assertLine(game, '#edit', 'Shiny retry on the solved result', 'viewport')
+        await assertLine(game, '#explanation', 'Shiny win explanation', null)
+        await expect(result.locator('#star-conditions')).toBeInViewport({ ratio: 1 })
+        await expect(result.locator('#next:focus')).toBeInViewport({ ratio: 1 })
+        await assertLine(game, '#edit', 'Shiny retry on the solved result', null)
         await retry.tap({ timeout: 3000 })
         await run.tap({ timeout: 3000 })
         await win.waitFor({ timeout: 8000 })
@@ -154,6 +158,16 @@ export async function playMobileChapter(
     assert.equal(await next.isVisible(), false, 'the finale ends the chapter')
     const finale = chapter.at(-1)!
     assert.equal(await stars.textContent(), '★★☆', `${finale.id} canonical result`)
+    await assertStarCondition(
+      game, 2, copy.bonus.replace('{caption}', () => finale.bonusCaption), copy.starConditions.missed, '☆',
+    )
+    const missedBonus = '#star-conditions li:last-child > :nth-child(2)'
+    await assertLine(game, missedBonus, `${finale.id} missed bonus`, null)
+    await game.setViewportSize({ ...viewport, height: 667 })
+    await assertLine(game, missedBonus, `${finale.id} missed bonus`, null)
+    await assertBonus(game, finale, 'solved result')
+    await expect(result.locator('#result-levels:focus')).toBeInViewport({ ratio: 1 })
+    await game.setViewportSize(viewport)
 
     await retry.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'Edit after two-star solve')
@@ -163,6 +177,7 @@ export async function playMobileChapter(
     await placeTiles(game, finale.id, stuckPlacements)
     await run.tap({ timeout: 3000 })
     await result.getByText(copy.outcomes.stuck, { exact: true }).waitFor({ timeout: 8000 })
+    await assertLine(game, '#explanation', 'Flag First stuck explanation', null)
     await assertBonus(game, finale, 'stuck result')
     await retry.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'retry Edit')
