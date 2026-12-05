@@ -3532,3 +3532,25 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Passed 82 focused Vitest tests and `pnpm typecheck`. Scratch regressions caught rectangular cells, viewport overflow, final-Step control movement, a result row sized by its content, an invisible card, the 600 px gate, and a 77 px portrait result board. `pnpm solve` verified all 20 levels with zero warnings. `pnpm build` and `pnpm size` passed with **21.25 kB gzip** at both budget viewports and **65.94 kB** total.
 - Merged the save and Levels tests from `main` at `df052a9`. Typecheck and all 63 focused save, progression, and result tests passed after integration. The square-cell assertion passed with an extra empty row on Right Angle in scratch.
 - Replaced the evidence captures with [Two Detours in Edit at 1366 × 768](screenshots/95-two-detours-edit-1366x768.png), [Two Detours on Result at 1920 × 1080](screenshots/95-two-detours-result-1920x1080.png), and [Flag First on Result at 1366 × 599](screenshots/95-flag-first-result-1366x599.png).
+
+---
+
+## Entry 178 — 2026-12-05 — Check desktop results against independent layout targets (#95)
+
+**Review requests**
+
+> Make the desktop height assertion independent of the CSS under test.
+>
+> In the existing desktop cases, measure rendered cell width and height in Edit as well as on Result.
+>
+> Exercise a real Flag First chapter clear and compare board and persistent-button positions after the teaser is visible.
+>
+> Use a real nine-column result (Flag First) at 375 × 812 for the 40 px minimum-cell assertion.
+
+**Executed and verified**
+
+- Continued draft PR #122 from `bed10e9` and merged `main` at `951cdc2`. Kept both audit histories and the upstream hint ladder and playback deadlines.
+- The desktop cases use 60% of the viewport height for feasible boards and a 12 px side allowance for Bigger Bite's width-limited minimum. They check square cells in Edit and Result. The Flag First case finishes Chapter 1 at 1366 × 599 and waits for the teaser. Hit testing checks Speed and Mute at the positions measured before the final Step.
+- All five scratch regressions passed the old cases. The revised tests rejected 8vw gutters for Two Detours and Bigger Bite at both desktop sizes, Edit-only rectangular cells, a teaser-triggered layout shift, a card covering the controls, and a 2 px portrait Result gap that reduced Flag First's smallest cell to 39.22 px. All nine affected cases passed after restoring the stylesheet.
+- In production Chromium, clicked Speed and Mute at their original positions after the Flag First teaser appeared. The 375 × 812 Flag First board stayed 369 px wide through Result, with 41 px cells. Recaptured the three desktop screens. Two matched byte for byte, and the 1920 × 1080 result differed by 23 pixels within the card bounds. [Desktop screenshots](https://github.com/leex279/reward-hacker/pull/122#issuecomment-7434703455)
+- Passed 125 focused Vitest tests and `pnpm typecheck`. `pnpm solve` verified all 20 levels with zero warnings. `pnpm build` and `pnpm size` passed with **23.69 kB gzip** at both budget viewports and **72.97 kB** total.

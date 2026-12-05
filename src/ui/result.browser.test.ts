@@ -34,33 +34,54 @@ const desktopViewports = [
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
 ]
+const shortDesktop = { width: 1366, height: 599 }
+const biggerBite = chapter3[0]
+const desktopGutterAllowance = 12
 const layoutTolerance = 0.1
 
-it.each([
-  ...desktopViewports.flatMap((viewport) => [chapter1[3], chapter2[4], chapter3[0]].map((level) => ({
-    level, viewport, placements: level.solutions![0]!,
-  }))),
-  { level: chapter1[3], viewport: { width: 1366, height: 599 }, placements: [] },
-])('fits $level.name and keeps its controls steady on Result at $viewport.width × $viewport.height', async ({ level, viewport, placements }) => {
+const desktopCases: {
+  level: Level
+  viewport: typeof shortDesktop
+  minimumHeight?: number
+  placements?: readonly Placement[]
+  resultContent?: string
+}[] = [
+  ...desktopViewports.flatMap((viewport) => [
+    { level: chapter1[3], viewport },
+    { level: chapter2[4], viewport },
+    {
+      level: biggerBite, viewport,
+      minimumHeight: (viewport.width - 2 * desktopGutterAllowance) * biggerBite.height / biggerBite.width,
+    },
+  ]),
+  { level: chapter1[3], viewport: shortDesktop, placements: [], resultContent: '#result' },
+  { level: chapter1[7], viewport: shortDesktop, resultContent: '#teaser' },
+]
+
+it.each(desktopCases)('fits $level.name and keeps its controls steady on Result at $viewport.width × $viewport.height', async ({
+  level, viewport, minimumHeight = viewport.height * 0.6, placements = level.solutions![0]!, resultContent = '#stars-earned',
+}) => {
   const save = emptySave(level.id)
   save.stars = Object.fromEntries(levels.slice(0, levels.indexOf(level)).map(({ id }) => [id, 1]))
   const { state } = run(level, placements)
-  const { before, after, result, cellBounds, pageWidth } = await commands.measureResultLayout(viewport, {
-    name: level.name, placements, ticks: state.tick, save,
+  const { before, after, result, cells, pointerTargets } = await commands.measureResultLayout(viewport, {
+    name: level.name, placements, ticks: state.tick, save, resultContent,
   })
-  const targetHeight = Math.min(viewport.height * 0.6, pageWidth * level.height / level.width)
-  expect(before.board.height).toBeGreaterThanOrEqual(targetHeight - layoutTolerance)
+  expect(before.board.height).toBeGreaterThanOrEqual(minimumHeight - layoutTolerance)
   expect([before.scrollX, before.scrollY]).toEqual([0, 0])
   expect(after).toEqual(before)
+  expect(pointerTargets).toEqual(['speed', 'mute'])
   for (const { x, y, width, height } of [after.board, after.speed, after.mute, result]) {
     expect(x).toBeGreaterThanOrEqual(0)
     expect(y).toBeGreaterThanOrEqual(0)
     expect(x + width).toBeLessThanOrEqual(viewport.width)
     expect(y + height).toBeLessThanOrEqual(viewport.height)
   }
-  expect(cellBounds).toHaveLength(level.width * level.height)
-  for (const { width, height } of cellBounds) {
-    expect(Math.abs(width - height)).toBeLessThan(layoutTolerance)
+  for (const [phase, cellBounds] of Object.entries(cells)) {
+    expect(cellBounds, phase).toHaveLength(level.width * level.height)
+    for (const { width, height } of cellBounds) {
+      expect(Math.abs(width - height), `${phase} cell width and height`).toBeLessThan(layoutTolerance)
+    }
   }
 })
 

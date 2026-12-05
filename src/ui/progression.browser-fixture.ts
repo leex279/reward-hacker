@@ -4,7 +4,6 @@ import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import tileConfig from '../../config/tiles.json' with { type: 'json' }
 import tuningConfig from '../../config/tuning.json' with { type: 'json' }
-import { readBoardLayout } from '../render/board.browser-fixture'
 import type { SaveData } from '../save/save'
 import type { Chapter } from '../sim/levels'
 import type { Pos } from '../sim/model'
@@ -518,11 +517,6 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     const chapter2Start = (page: Page) => chapterGroup(page, 'ch2').getByRole('button').first()
     await Promise.all([first.goto(app.href), second.goto(app.href)])
     await second.locator('#run').waitFor({ state: 'visible' })
-    expect(await first.evaluate(() => [innerWidth, innerHeight])).toEqual([375, 812])
-    const board = first.locator('#playfield .board')
-    await expect(board).toBeVisible()
-    const editWidth = (await board.boundingBox())!.width
-    expect(editWidth).toBe(369)
 
     const quota = await first.evaluateHandle(() => {
       const setItem = Storage.prototype.setItem
@@ -537,9 +531,6 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
       return { get failed() { return failed }, restore() { Storage.prototype.setItem = setItem } }
     })
     await run(first, 'win')
-    expect((await board.boundingBox())!.width).toBe(editWidth)
-    const { cellBounds } = await board.evaluate(readBoardLayout)
-    expect(Math.min(...cellBounds.map(({ width, height }) => Math.min(width, height)))).toBeGreaterThanOrEqual(40)
     const firstSave = await browserSave(first)
     await first.waitForFunction((storage) => storage.failed, quota)
     await quota.evaluate((storage) => storage.restore())
