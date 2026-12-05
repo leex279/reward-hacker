@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2822,7 +2822,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 137 — 2026-12-04 — Return all placed tiles with Reset (#90)
+## Entry 137 — 2026-12-04 — Remove the unused browser tap registration ([issue #61](https://github.com/leex279/reward-hacker/issues/61))
+
+**Prompt**
+
+> Remove the unused registration and keep `measureMobileBoard` and the existing touch coverage working.
+
+**Executed and verified**
+
+- Removed the inline `tap` registration from `vitest.config.ts` and took #61 off the Follow-ups row in `docs/audit-log.md`. `rg -n 'commands\.tap' src` found no callers, and none of the `BrowserCommands` declarations includes `tap`.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy. `pnpm test --project browser --reporter=verbose src/render/board.browser.test.ts src/ui/app.browser.test.ts src/ui/main.browser.test.ts src/ui/progression.browser.test.ts` passed all 27 tests, exercising `measureMobileBoard`, Chromium touch input, and the touch-enabled Playwright fixtures.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 138 — 2026-12-04 — Return all placed tiles with Reset (#90)
 
 **Prompt**
 
@@ -2837,3 +2851,26 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `origin/main` at `5910555` into draft PR #98 from `dbfd54b`. The audit log was the only conflict. Kept entries 132–136 from main and moved the Reset entry to 137.
 - Rechecked the merged tree in scratch. Passed 94 focused Node tests and 39 Chromium tests, including the failed-run Reset test and 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.85 kB gzip** on phone and desktop.
 - Played Detour in the merged production build at 375 × 812 and 320 × 568. The controls fit on one row during placement. Touch Reset restored the starting board and tray after a loss. Space and Enter worked from Edit and the solved result. Undo returned the cookie to the board. Both browser stores held the same three-star Detour save after Reset and reload.
+
+---
+
+## Entry 139 — 2026-12-05 — Enable Reset on every result (#90)
+
+**Review request**
+
+> Make Reset enabled on a finished result (outcome defined) regardless of placement count.
+>
+> Remove the empty-tray hide gate.
+>
+> Strengthen the tests so they guard what the item asks.
+>
+> Shrink the added tests.
+
+**Executed and verified**
+
+- Continued draft PR #98 from `9c9ddbf`. The new tests reproduced the disabled Reset on Detour's untouched-tray loss and the missing Reset in Hello World. Reset now uses the Edit transition from any result, with an undo entry when it returns placed tiles.
+- Covered mixed cookie and sign placements in Two Detours and the empty-placement loss in the reducer tests. Chromium checks the configured label, Tab and native activation, the restored floor and visible tray count, and stars in both persisted copies. Kept the Share layout assertion in the Share test.
+- Ten scratch mutations failed the targeted tests, covering a retained sign, hidden Reset controls, a star awarded on failed Reset, stale cell and tray rendering, hard-coded labels, and missing Tab stops. The Reset tests passed with a wrapped Share label.
+- Passed 95 focused Node tests and 40 Chromium tests, including the 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+- Played the production build at 375 × 812 and 320 × 568. Enter reset a solved Hello World. Touch Reset restored Detour and Shiny after losses with untouched trays, with the same stars in both stores. Captured Hello World in Edit and Detour's untouched-tray loss at 375 × 812 for PR #98.
+- Merged main at `3e5983b`, preserving the #61 audit entry and moving the original Reset entry to 138. The Reset browser test uses the Playwright `tap` registration, so the merge keeps that registration with its caller.
