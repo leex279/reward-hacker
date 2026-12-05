@@ -292,7 +292,7 @@ export async function checkMobileCampaign(
     assert.deepEqual(await game.evaluate(() => [innerWidth, innerHeight]), [375, 812])
     assert.ok(await game.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches), 'expected a light colour scheme')
 
-    const ghost = game.locator('#skins').getByRole('button', { name: 'Ghost', exact: true })
+    const ghost = game.locator('#skins').getByRole('button', { name: copy.skins.names.ghost, exact: true })
     await ghost.tap()
     await ghost.and(game.locator('[aria-pressed="true"]')).waitFor()
     const bonus = game.locator('#bonus')

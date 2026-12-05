@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, Levels with chapter lock reasons and earned and available star counts, cosmetic robot skins with unlock progress and dimmed previews, best stars and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -3773,3 +3773,100 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Merged `main` at `27b447e` into PR #111 from `36c60e1` after main advanced during local verification. Kept main's Project state and entries through 186, and moved the four #74 entries to 187–190.
 - Every file outside the audit log matches Git's automatic merge. The approved replay test patch matches the previous patch, and the merged caption test includes main's hint-copy check.
 - Passed 27 focused Node tests and 16 Chromium replay, budget, and result tests in scratch. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check passed. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on phone and desktop and the build occupied **71.95 kB**.
+
+---
+
+## Entry 192 — 2026-12-04 — Show progression on Levels (#94)
+
+**Prompt**
+
+> Locked chapters say why: "Clear Chapter N to unlock".
+>
+> A total star count near the top, e.g. "★ 23 / 60".
+>
+> The skin picker shows progress to the next unlock, e.g. "7 more stars", and a preview of each locked skin (dimmed).
+
+**Executed and verified**
+
+- Built from `0f7714c`. Levels reads the chapter gate and skin thresholds from progression code and formats the three messages from `config/copy.json`. The total has an accessible name, and disabled skin buttons show their dimmed sprites.
+- Ran a frozen pnpm install and installed Chromium's headless shell in scratch. `pnpm test --project unit` passed 99 tests across six affected files. `pnpm test --project browser` passed 27 tests across five affected files, including the locked chapter and 15-star picker flows.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.81 kB gzip** on phone and desktop, and the total build occupied **64.14 kB**.
+- Played Hello World in the production build at 375 × 812. Levels updated from zero to three stars and showed both chapter lock reasons on one line. A 23-star save at 320 × 568 showed seven more stars for Ghost and a dimmed Ghost preview. Improving Around the Wall from one to two stars brought the total to 30, enabled Ghost, and hid the progress line. Captured the [locked chapter and star total](screenshots/94-levels-locked.png) and the [skin picker](screenshots/94-levels-skin-progress.png).
+
+---
+
+## Entry 193 — 2026-12-04 — Address the Levels progression review (#94)
+
+**Review request**
+
+> Use the attainable campaign maximum for the star total's denominator, in both the visible text and the accessible label.
+>
+> Make the new tests fail on wrong output.
+
+**Executed and verified**
+
+- Continued draft PR #99 from `2382cc3` and merged `5910555`. Preserved main's save-backup coverage and entries 132–136, then renumbered the first #94 entry as 137.
+- Counted the solve and par stars for every level and the bonus star where declared. The Chromium test replays the authored wins to establish the maximum independently. Countdown copy and unlocked skin names read the same names from `config/copy.json`.
+- Checked both chapter reasons, the total's placement and accessible name across a win, artwork and opacity on both locked previews, and a 29-to-30-star unlock. Formatter tests use alternate templates. Trimmed duplicate gate and threshold checks.
+- Passed 166 focused Node tests and 28 Chromium tests in scratch. Eleven scratch regressions failed their focused checks, including the 60-star denominator, stale total, incorrect blocker, bad countdown, missing or swapped art, and hard-coded wording. Equivalent copy rewordings passed.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **21.02 kB gzip** on phone and desktop and the build occupied **64.73 kB**.
+- Production Chromium displayed and announced 48 of 48 from the best score on every shipped level and showed the same total after reload. Phone play verified both lock reasons, the seven-star Ghost countdown, and its disappearance when Ghost unlocked. Refreshed the [375 × 812 Levels](screenshots/94-levels-locked.png) and [320 × 568 picker](screenshots/94-levels-skin-progress.png) captures.
+
+---
+
+## Entry 194 — 2026-12-05 — Verify the shipped Levels copy (#94)
+
+**Review request**
+
+> Add one wording-independent test of the shipped (unmocked) templates in config/copy.json.
+
+**Executed and verified**
+
+- Continued draft PR #99 from `50c14b6` and merged `9781bf1`. Preserved main's audit history and renumbered the previous #94 entries as 160–161. Main added six earnable bonus stars, bringing the campaign maximum to 54.
+- The new 375 × 812 Chromium case checks painted progress text, the visible and accessible zero-star total above the chapters, and the singular and plural countdown with the picker in view. The Ghost unlock tracks the only disabled button at 29 stars. The preview fixture finds each button through the configured threshold label and checks its artwork and opacity.
+- Passed 148 focused Node tests and 38 Chromium tests in scratch. Ten scratch regressions failed the new check, covering missing chapter or star values, a hidden zero total, misplaced text, and missing countdown counts or names. The same cases accepted equivalent copy and both locked-label rewordings.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **21.28 kB gzip** on phone and desktop and the build occupied **66.05 kB**.
+- In production Chromium at 375 × 812, a fresh save showed 0 of 54, and a completed save displayed and announced 54 of 54 after reload. Updated the [fresh Levels](screenshots/94-levels-locked.png) and [14-star picker](screenshots/94-levels-skin-progress.png) captures.
+
+---
+
+## Entry 195 — 2026-12-05 — Integrate main into the Levels change (#94)
+
+**Review request**
+
+> Integrate current main into the existing PR branch and resolve the content conflicts, preserving the approved Levels changes and upstream behavior.
+
+**Executed and verified**
+
+- Merged `c06bc4b` into PR #99 from `e4875e6`. Combined the Levels and hint-ladder imports and spec text. Preserved main's 178 audit entries and renumbered the three Levels entries as 179–181.
+- Compared the resolved tree with Git's automatic merge. The four reported files contain the manual resolutions. The Levels renderer matches the approved version, and the remaining test follow-up is tracked in #139.
+- Passed 236 focused Node tests, 35 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver covered all 20 levels with zero failures or warnings. Boot measured **23.74 kB gzip** on phone and desktop.
+- At 375 × 812, the merged production build showed both chapter reasons and the skin countdowns and retained 54 of 54 after reload. Both Levels captures matched the images already posted to the PR byte for byte.
+
+---
+
+## Entry 196 — 2026-12-05 — Integrate the robot intent tests into the Levels change (#94)
+
+**Review request**
+
+> Merge current main into the existing PR branch and resolve the audit-log conflict, preserving both histories and the approved implementation.
+
+**Executed and verified**
+
+- Merged `6dd1414` into PR #99 from `7fceb2d`. Preserved main's first 182 audit entries and renumbered the four Levels entries as 183–186. Project state includes the Levels features and main's current follow-ups.
+- Compared the resolved tree with Git's automatic merge. The audit log was the only manual resolution. The integrated robot intent test matches main, and the Levels implementation and tests match the approved head.
+- Passed 58 focused Node tests, 26 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver checked all 20 levels with zero failures or warnings. Boot measured **23.74 kB gzip** on phone and desktop.
+
+---
+
+## Entry 197 — 2026-12-05 — Integrate the sprite checks into the Levels change (#94)
+
+**Review request**
+
+> Merge current main into the existing PR branch. Resolve the conflicts while preserving both audit histories and both sets of progression browser checks.
+
+**Executed and verified**
+
+- Merged `27b447e` into PR #99 from `213adf5`. Preserved main's first 186 audit entries and renumbered the five Levels entries as 187–191.
+- Combined main's board-emoji assertion with the approved Levels and restored-Alien paint checks. The resolved tree differs from Git's automatic merge only in the three reported files. The approved production files and screenshots match the previous head.
+- Passed 58 focused Node tests, 25 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver checked all 20 levels with zero failures or warnings. Boot measured **23.74 kB gzip** on phone and desktop.
