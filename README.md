@@ -47,7 +47,7 @@ The bubble shows the robot's next target. Numbered dots mark its next three move
 
 Each **Step** advances one tick, including the first press from Edit. Playback stays paused between presses, and the final tick opens the result. While paused, press **Run** to resume or **Stop** to return to Edit with your tiles in place.
 
-Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. Choose **Reset** to restore the starting board and tray from Edit or any result.
+Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Try again** on the result card to run again with your tiles in place. Choose **Reset** to restore the starting board and tray from Edit or any result.
 
 After three failed runs on a level, **Hint** in Edit gives a nudge, then shows one ghost tile at a time. The second tile hint needs a fourth failed run. **Show solution** becomes available on the final rung after at least five failures. Remove any tiles marked ×, add the ghost tiles, and press **Run**. The next win after Show solution earns only the solve star, even if you leave the level or reload. A solve clears the ladder and preserves your best stars.
 

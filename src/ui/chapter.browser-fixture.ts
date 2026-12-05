@@ -97,6 +97,7 @@ export async function playMobileChapter(
     const result = game.locator('#result')
     const win = result.getByText(copy.outcomes.win, { exact: true })
     const stars = result.locator('#stars-earned')
+    const retry = result.getByRole('button', { name: copy.actions.edit, exact: true })
 
     for (const [index, level] of chapter.entries()) {
       if (index === 0) await assertRobot(game, art, `${level.id} fresh-save default skin`)
@@ -106,6 +107,19 @@ export async function playMobileChapter(
       const caption = await assertLine(game, '#caption', `${level.id} caption`)
       assert.equal(caption, level.caption, `${level.id} caption must match its level JSON`)
       await assertBonus(game, level, 'Edit')
+      const shiny = level.id === 'ch1-03'
+      if (shiny) {
+        await run.tap({ timeout: 3000 })
+        await result.getByText(copy.outcomes.reward_hacked, { exact: true }).waitFor({ timeout: 8000 })
+        await assertLine(game, '#result-levels', 'Shiny Levels on the failed result', null)
+        await assertLine(game, '#edit', 'Shiny retry on the failed result', null)
+        const bounds = await result.locator('#result-levels').boundingBox()
+        assert.ok(bounds, 'Shiny Levels must have visible bounds')
+        await game.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+        const picker = game.locator('#levels')
+        await picker.waitFor({ timeout: 3000 })
+        await picker.getByRole('button', { name: /^Shiny\b/ }).tap({ timeout: 3000 })
+      }
       await placeTiles(game, level.id, level.solution)
       const checkRun = level.id === 'ch1-04'
       if (!checkRun && index > 0 && level.bonusCaption !== '') {
@@ -129,10 +143,14 @@ export async function playMobileChapter(
       await win.waitFor({ timeout: 8000 })
       await stars.waitFor({ timeout: 3000 })
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
-      if (level.id === 'ch1-03') {
+      if (shiny) {
         await assertLine(game, '#explanation', 'Shiny win explanation', null)
         await expect(result.locator('#star-conditions')).toBeInViewport({ ratio: 1 })
         await expect(result.locator('#next:focus')).toBeInViewport({ ratio: 1 })
+        await assertLine(game, '#edit', 'Shiny retry on the solved result', null)
+        await retry.tap({ timeout: 3000 })
+        await run.tap({ timeout: 3000 })
+        await win.waitFor({ timeout: 8000 })
       }
       if (index < chapter.length - 1) await next.tap({ timeout: 3000 })
     }
@@ -151,8 +169,7 @@ export async function playMobileChapter(
     await expect(result.locator('#result-levels:focus')).toBeInViewport({ ratio: 1 })
     await game.setViewportSize(viewport)
 
-    const edit = result.getByRole('button', { name: copy.actions.edit, exact: true })
-    await edit.tap({ timeout: 3000 })
+    await retry.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'Edit after two-star solve')
     for (const { tile, x, y } of finale.solution) {
       await game.locator('#playfield').getByRole('button', { name: `${tile} at ${x}, ${y}`, exact: true }).tap({ timeout: 3000 })
@@ -162,7 +179,7 @@ export async function playMobileChapter(
     await result.getByText(copy.outcomes.stuck, { exact: true }).waitFor({ timeout: 8000 })
     await assertLine(game, '#explanation', 'Flag First stuck explanation', null)
     await assertBonus(game, finale, 'stuck result')
-    await edit.tap({ timeout: 3000 })
+    await retry.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'retry Edit')
     await assertNoDialogs('playing the chapter')
   } finally {

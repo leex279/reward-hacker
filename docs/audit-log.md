@@ -4284,3 +4284,101 @@ The return also called for painted sprite positions, direct outline contrast and
 - The landed result card reports the vase totals in `#explanation` for default Detour and Shiny runs. The live tests check that text with the heading. The 375 px matrix retains all six headings and the separate zero, one, and two damage states, and checks every explanation with the same paint assertion. Main's 320 px and 360 px result tests passed.
 - `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. The solver verified all 20 levels without warnings. Boot measured **24.37 kB gzip** on phone and desktop.
 - Focused `pnpm test` runs passed 33 Node tests in `copy.test.ts` and `result-copy.test.ts` and 16 Chromium tests in `main.browser.test.ts` and `result.browser.test.ts`. Hiding `#outcome` for damaged runs in scratch failed the live Shiny and Detour tests at the heading visibility assertion. [375 × 812 production captures](https://github.com/leex279/reward-hacker/pull/120#issuecomment-7424865013)
+
+---
+
+## Entry 216 — 2026-12-04 — Rename the result card action (#89)
+
+**Issue request**
+
+> Rename the button so its label says what happens.
+
+**Executed and verified**
+
+- Built on `0f7714c`. Changed `actions.edit` in `config/copy.json` to **Try again** for both outcomes. Updated the README and spec §2 and §14 to match.
+- Used an isolated Windows scratch copy for the frozen pnpm install and Playwright Chromium setup. Focused `pnpm test` runs passed 63 Node tests and 27 Chromium tests. Existing role queries use the configured name.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero warnings. Boot measured **20.52 kB gzip** on both viewports.
+- Played Shiny to a loss and a solve in the production build at 375 × 812 and 320 × 568. **Try again** fit on one line and reopened tile placement with the cookie kept after both outcomes. The loss focused **Try again** and the solve focused **Next level**. Captured the failed result at 375 × 812 and the solved result at both sizes for the PR comment.
+
+---
+
+## Entry 217 — 2026-12-04 — Keep result actions in view on small phones (#89)
+
+**Review request**
+
+> Keep the Levels button visible when the failed result opens at 320 × 568 (Shiny, no tiles).
+>
+> Add a test that the open result card displays the configured label.
+>
+> Extend the existing 320 × 568 walkthrough to measure the retry button's rendered text before tapping it, after both a solve and a loss.
+
+**Executed and verified**
+
+- Continued draft PR #97 from `3a22bc7`. Merged main at `5910555` and preserved both audit histories.
+- Linux CI at `ced0d3f` reproduced the wrap. Ubuntu Chromium measured 325 px of actions in a row with 288 px available.
+- Set the result card and its buttons to 4 px of inline padding. The three actions use 301 px of the 304 px row in Ubuntu Chromium. On Shiny's no-tile failure at 320 × 568, Levels moved from y=576 to y=524 and opened the picker on a direct touch.
+- The app test rejected hardcoded visible text paired with the configured accessible name. The touch walkthrough rejected the original off-screen Levels button and a wrapped retry label in each outcome.
+- Used frozen pnpm installs and isolated Chromium profiles in scratch. Passed 63 focused Node tests in Windows and 38 Chromium tests in Ubuntu. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver covered all 20 levels with zero warnings. Boot measured **20.70 kB gzip**.
+- Played the production build at 320 × 568 and 375 × 812 in Ubuntu and Windows. **Try again** fit on one line and kept placed tiles after a failure and a solve. Captured Shiny's failed result at 320 × 568 and the solved result at both sizes for the [PR comment](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7421826931).
+
+---
+
+## Entry 218 — 2026-12-05 — Check retry lines and tap Levels on Shiny (#89)
+
+**Review requests**
+
+> Repair the one-line check in `assertLine` so an explicit line break in the label is caught.
+>
+> Add a real tap on Levels in the existing no-tile Shiny failure of the walkthrough.
+
+**Executed and verified**
+
+- Continued draft PR #97 from `4b98df4` and merged main at `9781bf1`, preserving both audit histories and the upstream Reset and bonus changes.
+- Reused the shared painted-text assertion and grouped the rectangles of rendered fragments by vertical overlap. The 320 × 568 walkthrough checks the retry label on both Shiny outcomes and taps Levels at its viewport coordinates before reopening Shiny from the picker.
+- Scratch probes rejected an explicit break in the retry label in each outcome and a visible Levels button that ignores taps. A larger inline first letter passed.
+- The production build uses main's compact result layout. In Ubuntu Chromium at 320 × 568, Levels starts at y=485 and opens the picker on a direct tap with Reset present. The same playthrough passed at 375 × 812. Removed the earlier padding override and refreshed three [PR screenshots](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7421826931).
+- Used frozen pnpm installs and isolated browser profiles. Passed 68 focused Node tests and 37 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved with zero warnings. Boot measured **20.94 kB gzip**.
+- Merged main at `df052a9` and preserved its save-repair tests. The merged snapshot passed 100 focused Node tests and 19 Chromium tests on Windows, along with typecheck, solver, build, and size checks. The production build emitted the same assets.
+
+---
+
+## Entry 219 — 2026-12-05 — Integrate main into Try again (#89)
+
+**Review request**
+
+> Integrate current main and resolve the audit-log conflict, preserving both histories. Let hosted CI check the resulting commit.
+
+**Executed and verified**
+
+- Merged main at `c06bc4b` into PR #97 from `8c7dbb1`. Kept main's Project state and entries through 178, then renumbered this branch's three #89 entries as 179–181.
+- `git merge-tree` reproduced the audit-log conflict. Every other file matched Git's automatic merge, and the reviewed patch matched the prior PR diff.
+- The frozen install, `pnpm typecheck`, 70 focused app, game, and copy tests, `pnpm solve`, and `pnpm build` passed in Windows scratch. The solver verified all 20 levels with zero warnings.
+
+---
+
+## Entry 220 — 2026-12-05 — Integrate main for landing (#89)
+
+**Operator decision**
+
+> Merge current main and resolve the docs/audit-log.md conflict by keeping both histories (renumber this PR's entries after main's). Change nothing else. Then come back to land once CI is green.
+
+**Executed and verified**
+
+- Merged main at `6dd1414` into PR #97 from `9c8cc84`. Kept main's Project state and entries through 182 and renumbered this branch's entries as 183–186.
+- `git merge-tree` reproduced the audit-log conflict. Every other file matched Git's automatic merge, and the reviewed patch matched the prior PR diff.
+- The frozen install, `pnpm typecheck`, 70 focused app, game, and copy tests, `pnpm solve`, and `pnpm build` passed in Windows scratch. All 20 levels solved with zero warnings.
+
+---
+
+## Entry 221 — 2026-12-05 — Fit the Try again result actions (#89)
+
+**Operator decision**
+
+> allow-spacing-fix: adjust only the result-action spacing in src/ui/style.css so the five actions fit one row at the tested viewports with 'Try again'. Keep the label and the existing assertions; don't shrink touch targets below the spec's size. Then review and CI.
+
+**Executed and verified**
+
+- After integrating the outcome and star breakdown from main, the five actions needed 503 px in a 462 px row. Next level moved onto a second row and the Right Angle objective scrolled above the 1280 × 568 viewport. [Failing CI run](https://github.com/leex279/reward-hacker/actions/runs/47523356329)
+- Set result buttons to 3 px of inline padding and a 44 × 44 px minimum target. In Ubuntu Chromium the actions fit in 453 px and the Right Angle objective starts at y=30. All five buttons fit on one row at 1280 × 568 and 1280 × 650.
+- Played Shiny at 320 × 568 and 375 × 812. Every action label fit on one line. The Levels button opened the picker on a direct tap after the no-tile failure. Try again kept the placed cookie after a loss and a solve. [PR screenshots](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7438681627)
+- Passed the frozen install, `pnpm typecheck`, 92 focused unit tests, `pnpm solve`, and `pnpm build` in isolated scratch. All 20 levels solved without warnings.
