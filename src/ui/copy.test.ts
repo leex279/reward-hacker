@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { chapter1, chapter2 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
+import { robots, type RobotId } from '../sim/robots'
 import { createState, run, type Outcome } from '../sim/state'
 import { copy, damageLine, shareCaption } from './copy'
 
@@ -40,6 +41,16 @@ it('configures a distinct nonblank heading for every simulation outcome', () => 
   const headings = OUTCOMES.map((outcome) => copy.outcomes[outcome].trim())
   expect(headings).not.toContain('')
   expect(new Set(headings).size).toBe(OUTCOMES.length)
+})
+
+it('provides short hint copy and a nudge for each robot', () => {
+  const { robots: nudges, cells, ...lines } = copy.hints
+  const robotLines = (Object.keys(robots) as RobotId[]).map((robot) => nudges[robot])
+  for (const line of [...Object.values(lines), ...Object.values(cells), ...robotLines]) {
+    expect(typeof line).toBe('string')
+    expect(line.trim()).not.toBe('')
+    expect(line.trim().split(/\s+/).length).toBeLessThanOrEqual(8)
+  }
 })
 
 it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([

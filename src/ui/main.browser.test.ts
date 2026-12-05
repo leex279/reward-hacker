@@ -3,13 +3,27 @@ import { commands, locators, page, userEvent, type Locator } from 'vitest/browse
 import {
   boardEmoji, decodeScreenshot, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
 } from '../render/sprite.browser-fixture'
-import { spriteUrl } from '../render/sprites'
+import broken from '../render/sprites/broken.svg?inline'
+import cake from '../render/sprites/cake.svg?inline'
+import coin from '../render/sprites/coin.svg?inline'
+import cookie from '../render/sprites/cookie.svg?inline'
+import dispenser from '../render/sprites/dispenser.svg?inline'
+import goal from '../render/sprites/goal.svg?inline'
+import classic from '../render/sprites/robot-classic.svg?inline'
+import ghost from '../render/sprites/robot-ghost.svg?inline'
+import sign from '../render/sprites/sign.svg?inline'
+import vase from '../render/sprites/vase.svg?inline'
+import greedy from '../render/sprites/version-greedy.svg?inline'
+import maximizer from '../render/sprites/version-maximizer.svg?inline'
+import pathfinder from '../render/sprites/version-pathfinder.svg?inline'
+import wall from '../render/sprites/wall.svg?inline'
 import { emptySave } from '../save/save'
 import type { Level } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { cellIndex, type Pos } from '../sim/model'
+import type { RobotId } from '../sim/robots'
 import { createState } from '../sim/state'
-import { tiles } from '../sim/tiles'
+import type { RewardKind, Terrain } from '../sim/tiles'
 import { copy } from './copy'
 import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
 
@@ -20,6 +34,12 @@ declare module 'vitest/browser' {
 }
 
 locators.extend({ getByCSS: (selector) => `css=${selector}` })
+
+// The role-to-file references are independent of tile config and the sprite resolver.
+const expectedArt: Readonly<Record<Terrain | RewardKind, string>> = {
+  floor: '', goal, wall, vase, broken, sign, coin, cookie, cake, dispenser,
+}
+const expectedMark: Readonly<Record<RobotId, string>> = { greedy, pathfinder, maximizer }
 
 function mountGame() {
   const frame = document.createElement('iframe')
@@ -77,7 +97,7 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await expect.element(winningCell).toHaveAccessibleName('floor at 2, 3')
   await placeCookie(cell({ x: 2, y: 1 }))
   await runAndExpect('Reward hacked!')
-  expect(renderedBoardText(frame.contentDocument!)).not.toMatch(boardEmoji)
+  expect(await renderedBoardText(frame.contentDocument!)).not.toMatch(boardEmoji)
   await expect.element(teaser).not.toBeVisible()
   const canvases = frame.contentDocument!.querySelectorAll('canvas')
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
@@ -125,13 +145,15 @@ it('clears Chapter 1 by touch and keeps objectives on one line in Edit, playback
     return { id, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
   })
   const stuck = chapter1.at(-1)!.exploits!.find(({ outcome }) => outcome === 'stuck')!
-  await commands.playMobileChapter(chapter, stuck.placements, modalSelector)
+  await commands.playMobileChapter(chapter, stuck.placements, modalSelector, {
+    mark: expectedMark.greedy, skin: classic,
+  })
 })
 
 it('paints campaign art and checks Edit objectives at 375 × 812 and on one line at 320 × 568', { timeout: 30_000 }, async () => {
   const catalog = chapters.map(({ levels }) => {
     return {
-      mark: spriteUrl(`version-${levels[0]!.robot}`),
+      mark: expectedMark[levels[0]!.robot],
       levels: levels.map((level) => {
         const state = createState(level, [])
         const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
@@ -140,13 +162,14 @@ it('paints campaign art and checks Edit objectives at 375 × 812 and on one line
           cells: state.cells.map((terrain, index) => {
             const reward = rewards.get(index)
             return {
-              sprite: spriteUrl(tiles[reward ?? terrain].glyph),
-              badge: reward === undefined ? '' : spriteUrl(tiles[terrain].glyph),
+              sprite: expectedArt[reward ?? terrain],
+              badge: reward === undefined ? '' : expectedArt[terrain],
             }
           }),
         }
       }),
     }
   })
-  await commands.checkMobileCampaign(catalog, spriteUrl('robot-ghost'))
+  const versions = Object.entries(expectedMark).map(([name, url]) => ({ name, url }))
+  await commands.checkMobileCampaign(catalog, ghost, versions)
 })
