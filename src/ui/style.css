@@ -637,7 +637,12 @@ body {
   }
 
   .level-header { grid-area: level-header; }
-  .game-heading { grid-area: heading; }
+  .game-heading {
+    grid-area: heading;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: minmax(0, 1fr);
+  }
   .bonus { grid-area: bonus; }
   .tray { grid-area: tray; align-self: start; justify-content: flex-end; }
   .play-actions { grid-area: actions; align-items: start; }
