@@ -3304,3 +3304,50 @@ ADR 0002 now records the size-budget tool's use of Playwright in a dated consequ
 
 - Merged `main` at `df052a9` into PR #130 from `c2de361`. Kept main's audit log through entry 163 and renumbered the amendment entry to 164.
 - Compared the resolved log with both parents and checked every other file against Git's automatic merge. The approved ADR matches `c2de361` byte for byte.
+
+---
+
+## Entry 166 — 2026-12-04 — Investigate Node 22 startup in deep Windows checkouts (#62)
+
+**Prompt**
+
+> Investigate the path/runtime interaction before choosing a dependency, runtime, or documentation fix.
+
+**Planning reproduction**
+
+The planning run used `git archive HEAD` to make clean copies at several path depths on Windows 11 with `LongPathsEnabled=1`. With a scratch home and store, it ran `pnpm install --frozen-lockfile --ignore-scripts --store-dir <scratch-store>` and `pnpm dev` using pnpm 10.29.2 and locked Vite 8.4.0.
+
+| Checkout path length | Installed Vite `package.json` path length | `pnpm dev` on Node 22.17.0 |
+| ---: | ---: | --- |
+| 131 | 214 | Served |
+| 160 | 244 | Served |
+| 166 | 250 | Served |
+| 170 | 254 | Served |
+| 176 | 260 | `ERR_PACKAGE_IMPORT_NOT_DEFINED` |
+| 184 | 268 | `ERR_PACKAGE_IMPORT_NOT_DEFINED` |
+| 214 | 298 | `ERR_PACKAGE_IMPORT_NOT_DEFINED` |
+
+At the 260-character Windows path limit, Node 22 failed to find Vite's `package.json` during package import resolution, leaving the `#module-sync-enabled` entry in `imports` unavailable. At the 298-character package path, Node 22.12.0 failed with the same error and Node 26.1.0 served the same dependency tree. An install without `--ignore-scripts` at the failing depth reproduced the error.
+
+**Build verification**
+
+`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed on Windows with Node 22.17.0 in a short checkout with a scratch home and store. The solver covered all 20 levels with zero failures or warnings.
+
+**Files changed**
+
+- `README.md` documents the Windows setup next to the Node 22 requirement. pnpm's install layout added about 84 characters to reach Vite's package file, so the checkout guidance uses about 170 characters.
+- `docs/audit-log.md` records the reproduction and conclusion.
+
+---
+
+## Entry 167 — 2026-12-05 — Integrate main into the Windows checkout guidance (#62)
+
+**Review request**
+
+> Bring the branch up to date with main and resolve the audit-log conflict, preserving both histories.
+
+**Executed and verified**
+
+- Merged `main` at `675fd1d` into PR #129 from `6fcb6be`. Kept main's Project state and entries through 165 and moved the Windows reproduction to entry 166.
+- Compared both audit histories and the automatic merge. The README retains the reviewed Windows note and main's Reset instructions.
+- Passed `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in a short Windows scratch checkout on Node 22.17.0. All 20 levels solved without warnings.
