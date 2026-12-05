@@ -2958,3 +2958,74 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged `main` at `6440484` into PR #110 from `be91081`. Preserved main's #79 entries 138–140 and renumbered the three #59 entries as 141–143.
 - Verified that the Chromium test matches the reviewed commit byte for byte and that every file outside the audit log matches Git's automatic merge. The third-move fade and timer-hook replacement are tracked in [#133](https://github.com/leex279/reward-hacker/issues/133).
 - Ran `pnpm test src/ui/app.browser.test.ts src/ui/app.test.ts` in a scratch copy. All 33 tests passed. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings.
+
+---
+
+## Entry 145 — 2026-12-04 — Harden four Chapter 3 tests (#82)
+
+**Prompt**
+
+> Harden the forced-colors dispenser, replay PNG, cake placement, and same-row Maximizer tie tests from PR #81.
+
+**Executed and verified**
+
+- Built from `5910555`. Shared the DOM sprite mask and 64-pixel minimum across the browser tests. Coin Loop compares isolated sprite renders and keeps its accessible names through arrival, eating, and refill. Bigger Bite measures the cake painted inside its tray button and the placed cell.
+- Fence It Off requires each replay glyph to retain at least 75% of its isolated footprint within the dispenser cell. The coin retained 702 of 702 pixels and the dispenser retained 240 of 282. The same-row tie now gives the leftmost coin and the cake equal value per step.
+- Scratch mutations rejected the duplicate coin badge, a mostly obscured replay dispenser, cake clipped out of each target, and a value-first tie-break. The aria-hidden badge span and mirrored replay corner passed. The previous tie fixture passed the value-first mutation.
+- Passed 16 focused Node tests, 20 Chromium tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in a scratch copy. All 20 levels solved without warnings. The size-budget CLI reported **20.68 kB gzip** on phone and desktop and **63.59 kB** total. Captured the Coin Loop arrival, Fence It Off PNG, and Bigger Bite tray for the PR.
+
+---
+
+## Entry 146 — 2026-12-05 — Strengthen the Chapter 3 visibility checks (#82)
+
+**Review request**
+
+> Accept equivalent sprite sources, distinguish the coin and dispenser artwork, catch faint or clipped glyphs, and restore the flag and vase masks.
+
+**Executed and verified**
+
+- Continued draft PR #128 from `e7dcde6`. The shared mask understands quoted and unquoted inline sprite URLs and hides matching image elements without moving their boxes. The flag and broken-vase tests again mask their cell backgrounds.
+- Coin Loop compares the two catalog sprites at the same size and origin before checking both in the forced-colors cell. Single-quoted URLs, unquoted URLs, and an image-backed badge passed in scratch. A dispenser SVG containing the coin artwork failed even with a distinct URL.
+- Fence It Off checks retained RGB contrast as well as area. The shipped dispenser retained **85.7%** of its isolated contrast. A dispenser under a 96%-opaque coin retained **3.8%** and failed. Opaque overlap failed and the mirrored corner passed.
+- Bigger Bite compares the tray and placed cake to unclipped 24 px and 40 px references. The partial tray clip left 76 of 335 reference pixels. It failed, as did a 1%-opacity tray, a 1%-opacity cake SVG, and a cake moved outside the placed square.
+- Passed 16 focused Node tests and all 20 tests in the three affected Chromium files. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the size-budget CLI in scratch. The solver found zero failures or warnings across 20 levels. Recaptured the three scenes for the draft's [screenshot comment](https://github.com/leex279/reward-hacker/pull/128#issuecomment-7425932550).
+
+---
+
+## Entry 147 — 2026-12-05 — Align the Chapter 3 visibility references (#82)
+
+**Review request**
+
+> Accept stylesheet-backed art and smaller intact icons. Reject padded duplicate artwork, faint stocked glyphs, zoomed cake fragments, and replay glyphs clipped by the canvas edge.
+
+**Executed and verified**
+
+- Continued draft PR #128 from `9df4602` and merged main at `3e5983b`. Preserved main's #61 entry and moved the prior #82 entries to 138–139.
+- The sprite mask reads computed backgrounds and matched image sources. Scratch Chromium accepted the stylesheet-backed badge and tray.
+- Coin Loop fits both artwork references to the isolated glyph's painted bounds. A padded copy of the coin failed the identity check. A 1%-opacity dispenser failed the contrast check at arrival and in a separate refill-only probe.
+- Bigger Bite fits the unclipped cake reference separately inside each target. Both accepted an intact 20 px icon and rejected 200% and 300% background zooms.
+- Fence It Off draws the comparison sprites fully in bounds at their actual replay draw size. The canvas-edge probe retained 135 of 279 dispenser pixels and failed the footprint check.
+- Passed 16 focused Node tests and 21 Chromium tests, including the greyscale artwork check. Single-quoted URLs, unquoted URLs, image-backed badges, and the mirrored replay corner still passed. Typecheck, solver, build, and the size-budget CLI passed. All 20 levels solved without warnings. Refreshed the draft's [screenshot comment](https://github.com/leex279/reward-hacker/pull/128#issuecomment-7425932550).
+
+---
+
+## Entry 148 — 2026-12-05 — Integrate main into the Chapter 3 test draft (#82)
+
+**Executed and verified**
+
+- Merged main at `6440484` into draft PR #128 from `36df996`. Preserved the three #79 audit entries and renumbered this branch's #82 entries as 141–143.
+- Passed 44 unit tests across the Maximizer and app files, the three Chapter 3 Chromium cases, typecheck, solver, build, and the size-budget CLI. All 20 levels solved without warnings.
+
+---
+
+## Entry 149 — 2026-12-05 — Integrate main into the Chapter 3 tests (#82)
+
+**Review request**
+
+> Resolve the audit-log conflict with main, preserve both audit histories and the approved change, and verify hosted CI on the merge.
+
+**Executed and verified**
+
+- Merged main at `a8e012e6` into PR #128 from `f41c82a`. Preserved main's #59 entries 141–144 and renumbered this branch's #82 entries as 145–148.
+- Verified that the approved test files match the reviewed head byte for byte and that everything outside the audit log matches Git's automatic merge. The four accepted test-precision findings are tracked in [#134](https://github.com/leex279/reward-hacker/issues/134).
+- Passed 16 Maximizer unit tests and eight Chromium tests covering the upstream app cases and the three Chapter 3 browser cases. Typecheck, solver, build, and the size-budget CLI passed. All 20 levels solved without warnings.
