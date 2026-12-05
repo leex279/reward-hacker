@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
+import { expectVisibleSprite, paintDifference, readableFootprint } from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
 import type { Level } from '../sim/level'
 import { chapter3 } from '../sim/levels'
@@ -34,16 +35,21 @@ afterEach(() => {
 function hideReplaySprites() {
   const drawImage = CanvasRenderingContext2D.prototype.drawImage
   let hidden = new Set<string>()
-  vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage').mockImplementation(function (this: CanvasRenderingContext2D, image, ...args) {
+  const draws = vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage').mockImplementation(function (this: CanvasRenderingContext2D, image, ...args) {
     if (!(image instanceof HTMLImageElement) || !hidden.has(image.src)) Reflect.apply(drawImage, this, [image, ...args])
   })
-  return (...sprites: string[]) => { hidden = new Set(sprites.map(spriteUrl)) }
+  const hide = (...sprites: string[]) => { hidden = new Set(sprites.map(spriteUrl)) }
+  return { draws, hide }
+}
+
+function canvasGrid(level: Level, width: number) {
+  const size = Math.floor(width / Math.max(level.width, level.height))
+  return { size, left: (width - level.width * size) / 2 }
 }
 
 function changedCells(level: Level, before: ImageData, after: ImageData): Set<string> {
   const { width } = before
-  const size = Math.floor(width / Math.max(level.width, level.height))
-  const left = (width - level.width * size) / 2
+  const { size, left } = canvasGrid(level, width)
   const changed = new Set<string>()
   const original = new Uint32Array(before.data.buffer)
   const variant = new Uint32Array(after.data.buffer)
@@ -166,7 +172,7 @@ it('downloads the final PNG when recording is unavailable and native sharing rej
   const canShare = vi.fn().mockReturnValue(false)
   vi.stubGlobal('navigator', { ...navigator, share, canShare, userActivation: { isActive: false } })
   const drawText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText')
-  const hide = hideReplaySprites()
+  const { hide } = hideReplaySprites()
 
   const file = await downloadReplay('png')
   expect(canShare).toHaveBeenCalledExactlyOnceWith({ files: [file] })
@@ -207,8 +213,9 @@ it('paints the dispenser beside its coin in the PNG replay', async () => {
   vi.stubGlobal('MediaRecorder', undefined)
   const level = chapter3[2]
   const dispenser = cellPosition(level.cells.indexOf('dispenser'), level.width)
+  const dispenserCell = new Set([`${dispenser.x},${dispenser.y}`])
   const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob')
-  const hide = hideReplaySprites()
+  const { draws, hide } = hideReplaySprites()
 
   async function renderPixels() {
     await prepareReplay(level, level.solutions![0]!)
@@ -217,10 +224,38 @@ it('paints the dispenser beside its coin in the PNG replay', async () => {
   }
 
   const painted = await renderPixels()
-  // Hiding either sprite must change visible pixels within the dispenser cell.
-  for (const sprite of ['coin', 'dispenser']) {
-    hide(sprite)
-    expect(changedCells(level, painted, await renderPixels()), sprite).toEqual(new Set([`${dispenser.x},${dispenser.y}`]))
+  const paintedDraws = draws.mock.calls.slice()
+  hide('dispenser')
+  const coinOnly = await renderPixels()
+  hide('coin')
+  const dispenserOnly = await renderPixels()
+  hide('coin', 'dispenser')
+  const empty = await renderPixels()
+  const { size, left } = canvasGrid(level, empty.width)
+  const x = Math.floor(left + (dispenser.x + 0.5) * size)
+  const y = Math.floor((dispenser.y + 0.5) * size)
+  const offset = (y * empty.width + x) * 4
+  const background = `rgb(${empty.data.slice(offset, offset + 3).join(' ')})`
+
+  for (const [sprite, alone, hiddenSelf] of [
+    ['coin', coinOnly, dispenserOnly],
+    ['dispenser', dispenserOnly, coinOnly],
+  ] as const) {
+    const draw = paintedDraws.find(([image]) => image instanceof HTMLImageElement && image.src === spriteUrl(sprite))
+    expect(draw, `${sprite} draw`).toBeDefined()
+    const [image, , , width, height] = draw!
+    // Draw the full sprite at the replay's scale on a surface that fits it.
+    const canvas = new OffscreenCanvas(Math.ceil(width), Math.ceil(height))
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    const blank = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(image, 0, 0, width, height)
+    const isolated = paintDifference(ctx.getImageData(0, 0, canvas.width, canvas.height), blank)
+    expect(isolated.pixels, `${sprite} in isolation`).toBeGreaterThanOrEqual(readableFootprint)
+    expect(changedCells(level, alone, empty), `${sprite} in isolation`).toEqual(dispenserCell)
+    expect(changedCells(level, painted, hiddenSelf), sprite).toEqual(dispenserCell)
+    expectVisibleSprite(sprite, paintDifference(painted, hiddenSelf), isolated)
   }
 })
 

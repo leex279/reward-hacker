@@ -14,5 +14,5 @@ Run layout tests in headless Chromium through Vitest's Playwright provider. Put 
 ## Consequences
 
 - `pnpm test` runs both projects. CI installs Chromium's headless shell and its system dependencies before running the tests.
-- Playwright and its provider are development dependencies loaded only by Vitest.
+- Playwright and its Vitest provider are development dependencies outside the game bundle. Vitest loads both for browser tests. `pnpm size` loads Playwright through `tools/size-budget.ts` to measure the boot slice in Chromium. *(Amended 2026-12-04 for [#70](https://github.com/leex279/reward-hacker/issues/70) to document the size-budget tool added in [#51](https://github.com/leex279/reward-hacker/pull/51).)*
 - `src/sim/tsconfig.json` enforces the simulation's DOM-free boundary.

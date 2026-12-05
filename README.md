@@ -11,6 +11,8 @@ A browser puzzle game about AI alignment. Place tiles so a literal-minded robot 
 
 Use Node.js 22 LTS (22.12.0 or later) and pnpm 10.
 
+On Windows with Node 22, keep the full checkout path to about 170 characters or less. `pnpm dev` can fail with `ERR_PACKAGE_IMPORT_NOT_DEFINED` when the installed path to Vite's `package.json` reaches 260 characters.
+
 ```sh
 pnpm install
 pnpm dev
@@ -43,7 +45,7 @@ The bubble shows the robot's next target. Numbered dots mark its next three move
 
 Each **Step** advances one tick, including the first press from Edit. Playback stays paused between presses, and the final tick opens the result. While paused, press **Run** to resume or **Stop** to return to Edit with your tiles in place.
 
-Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place.
+Arrow keys focus the board and move the cursor. Use Space on the board to place or remove, R to run or resume, S to step, Esc to stop and Z to undo. Choose **1× / 2×** to change playback speed at the next tick. Use Tab to move between controls and Space to activate the focused button. Choose **Edit** to retry with your tiles in place. Choose **Reset** to restore the starting board and tray from Edit or any result.
 
 After a win, choose **Next level** to continue within the chapter or **Levels** to see your best stars and pick a level. A clean solve earns one star. The run can earn one more for staying at or below par and one more for meeting a declared bonus objective. Look for the **Bonus** line above the board when placing tiles or reviewing the result.
 
