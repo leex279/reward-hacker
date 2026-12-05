@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type {} from '@vitest/browser-playwright'
-import type { JSHandle, Page } from 'playwright'
+import type { JSHandle, Locator, Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import tuning from '../../config/tuning.json' with { type: 'json' }
@@ -90,6 +90,7 @@ export async function playMobileChapter(
     const next = game.locator('#next')
     const result = game.locator('#result')
     const win = result.getByText(copy.outcomes.win, { exact: true })
+    const stars = result.locator('#stars-earned')
 
     for (const [index, level] of chapter.entries()) {
       const title = await assertLine(game, '#level-title', `${level.id} title`, '#robot-rule')
@@ -119,13 +120,14 @@ export async function playMobileChapter(
         assert.ok(await runStop.isVisible(), `${level.id} must still offer Stop after the first move`)
       }
       await win.waitFor({ timeout: 8000 })
+      await stars.waitFor({ timeout: 3000 })
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
       if (index < chapter.length - 1) await next.tap({ timeout: 3000 })
     }
 
     assert.equal(await next.isVisible(), false, 'the finale ends the chapter')
     const finale = chapter.at(-1)!
-    assert.equal(await result.locator('#stars-earned').textContent(), '★★☆', `${finale.id} canonical result`)
+    assert.equal(await stars.textContent(), '★★☆', `${finale.id} canonical result`)
 
     const edit = result.getByRole('button', { name: copy.actions.edit, exact: true })
     await edit.tap({ timeout: 3000 })
@@ -284,7 +286,7 @@ async function assertOpenerHeading(game: Page, level: Opener, state: string) {
   assert.equal(await assertLine(game, '#rule-text', label), level.rule, `${label} must match its chapter copy`)
 }
 
-async function checkOpenerRun(game: Page, level: Opener, clock: PlaybackClock) {
+async function checkOpenerRun(game: Page, level: Opener, clock: PlaybackClock, finished: Locator) {
   const tag = game.locator('#new-rule')
   assert.equal(await tag.isVisible(), false, `${level.id} New rule tag during Run`)
   await clock.evaluate((clock) => clock.advance(3))
@@ -293,7 +295,7 @@ async function checkOpenerRun(game: Page, level: Opener, clock: PlaybackClock) {
   await assertOpenerHeading(game, level, 'during Run')
 
   await finishPlayback(clock)
-  await game.locator('#result').waitFor({ timeout: 8000 })
+  await finished.waitFor({ timeout: 8000 })
   await assertPhoneWidth(game, `${level.id} result`)
   assert.equal(await tag.isVisible(), false, `${level.id} New rule tag on the result`)
   await assertOpenerHeading(game, level, 'on the result')
@@ -348,6 +350,8 @@ export async function playMobileRules(
     await game.goto(app.href)
     const step = game.locator('#step')
     const result = game.locator('#result')
+    // Saving a win can reflow the board and heading when the stars appear.
+    const scored = result.locator('#stars-earned')
 
     await openLevel(game, longWayRound.name)
     await placeTiles(game, longWayRound.id, longWayRound.solution)
@@ -355,7 +359,7 @@ export async function playMobileRules(
     await assertBonusClearance(game, longWayRound.id)
     await game.locator('#speed').tap()
     await game.locator('#run').tap()
-    await result.getByText(copy.outcomes.win, { exact: true }).waitFor({ timeout: 8000 })
+    await scored.waitFor({ timeout: 8000 })
     const mute = await game.locator('#mute').boundingBox()
     assert.ok(
       mute !== null && mute.y >= 0 && mute.y + mute.height <= campaignViewport.height,
@@ -372,12 +376,12 @@ export async function playMobileRules(
     await game.locator('#stop').tap()
     await assertLine(game, '#new-rule', `${pathfinder.id} tag after Stop`)
     for (let tick = 0; tick < tuning.maxTicks && !(await result.isVisible()); tick += 1) await step.tap()
-    await result.waitFor({ timeout: 3000 })
+    await scored.waitFor({ timeout: 3000 })
     await assertLine(game, '#new-rule', `${pathfinder.id} tag on the Step-only result`)
     await game.locator('#edit').tap()
     await assertLine(game, '#new-rule', `${pathfinder.id} tag after Step-only Edit`)
     await game.locator('#run').tap()
-    await checkOpenerRun(game, pathfinder, clock)
+    await checkOpenerRun(game, pathfinder, clock, scored)
     await openLevel(game, pathfinder.name)
     await assertLine(game, '#new-rule', `${pathfinder.id} tag on reopening`)
     await game.locator('#edit-levels').tap()
@@ -387,7 +391,7 @@ export async function playMobileRules(
     await game.locator('#stop').waitFor({ timeout: 3000 })
     await assertLine(game, '#new-rule', `${maximizer.id} tag after keyboard Step`)
     await game.keyboard.press('r')
-    await checkOpenerRun(game, maximizer, clock)
+    await checkOpenerRun(game, maximizer, clock, result)
     await assertNoDialogs('playing the chapter openers')
 
     await openLevel(game, coinLoop.name)
