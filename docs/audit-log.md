@@ -3252,3 +3252,25 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 - `src/share/replay.browser.test.ts`, `src/ui/copy.test.ts`, `docs/audit-log.md`
 - `src/share/replay.browser-fixture.ts` returned to its original form.
+
+---
+
+## Entry 162 — 2026-12-05 — Check shipped replay quantities against their inputs (#74)
+
+**Review request**
+
+> Make the shipped-caption score check verify that the displayed score follows the input. Run the same plural template at two different scores, one of them zero, so a hard-coded `3 points` fails. Loosen the quantity matcher so `one` counts as 1 and punctuation or modifiers can sit between a count and its unit. Keep each expected value tied to its unit.
+>
+> Cover the singular damage template. Use one broken vase in the existing broke_something row with its three-point score. This adds no new test case.
+
+**Executed and verified**
+
+- Continued draft PR #111 from `ed22c19` and merged `main` at `9781bf1`. Preserved main's dispenser and coin coverage, put both replay pixel checks on its `canvasGrid` calculation, and appended the two previous #74 entries as 160 and 161.
+- The old caption tests passed with a fixed three-point label and with the singular vase count removed. They rejected `one point` and `2 old, fragile vases`. A Detour simulation with no placements produced the shipped caption `My robot broke 1 vase and scored 0 points`.
+- The shipped `broke_something` template now runs with one broken vase at scores 0 and 3. The `reward_hacked` row exercises two vases and one point. The assertions compare each count with its unit and passed with spelled-out singular counts, punctuated modifiers, and the score moved before the damage.
+- Scratch probes caught fixed zero- and three-point labels, a missing singular vase count, and counts assigned to the wrong units. Pinning the robot to its start cell still failed the merged WebM assertion. Restored the scratch sources after the probes.
+- Passed 15 caption tests and 16 Chromium replay, budget, and result tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/share/replay.browser.test.ts` (merge), `docs/audit-log.md`

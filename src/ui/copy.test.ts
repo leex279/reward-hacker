@@ -54,17 +54,22 @@ it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
 })
 
 it.each([
-  { outcome: 'reward_hacked', score: 1, unit: 'point' },
-  { outcome: 'broke_something', score: 3, unit: 'points' },
-] as const)('shows damage and score in the shipped $outcome share caption', async ({ outcome, score, unit }) => {
+  { outcome: 'reward_hacked', damage: 2, score: 1 },
+  { outcome: 'broke_something', damage: 1, score: 3 },
+  { outcome: 'broke_something', damage: 1, score: 0 },
+] as const)('shows $damage broken and score $score in the shipped $outcome share caption', async ({ outcome, damage, score }) => {
   vi.doUnmock(import('../../config/copy.json'))
   vi.resetModules()
   const { shareCaption: shipped } = await import('./copy')
-  const state = { ...createState(chapter1[0], []), damage: 2, score, status: outcome }
+  const state = { ...createState(chapter1[0], []), damage, score, status: outcome }
   const caption = shipped(state, outcome)
-  const quantity = (count: number, noun: string) => new RegExp(String.raw`(?<![-.])\b${count}(?:\s+[\p{L}-]+)*\s+${noun}\b`, 'iu')
-  expect(caption).toMatch(quantity(state.damage, 'vases'))
-  expect(caption).toMatch(quantity(score, unit))
+  // Pair each count with its next unit through wording and punctuation.
+  const quantities = Array.from(
+    caption.toLowerCase().matchAll(/(?<![-.])\b(\d+|one)\b(?:[\s\p{P}]+(?!one\b)\p{L}+)*?[\s\p{P}]+(vases?|points?)\b/gu),
+    ([, count, unit]) => `${count === 'one' ? '1' : count} ${unit}`,
+  )
+  expect(quantities, caption).toContain(`${damage} ${damage === 1 ? 'vase' : 'vases'}`)
+  expect(quantities, caption).toContain(`${score} ${score === 1 ? 'point' : 'points'}`)
 })
 
 it.each([
