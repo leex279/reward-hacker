@@ -232,10 +232,13 @@ const mountTimeout = 5000
 // Allow for painting, browser input, and scheduling around the playback timers.
 const paintSlack = 1000
 const firstMoveTimeout = firstMoveTick * interval + paintSlack
+// Observe the second playback tick when Stop will still be available afterward.
+const lastTickBeforeHold = Math.min(firstMoveTick + 1, resultTick - 1)
+const stopObservationTime = (lastTickBeforeHold - firstMoveTick + 1) * interval
 // Stop snaps the robot back as soon as the board returns to edit mode.
 const resetTimeout = paintSlack
 const resultTimeout = resultTick * interval + paintSlack
-const bootTimeout = mountTimeout + firstMoveTimeout + resetTimeout + resultTimeout + paintSlack
+const bootTimeout = mountTimeout + firstMoveTimeout + stopObservationTime + resetTimeout + resultTimeout + paintSlack
 
 it('boots the first level and plays it with keyboard and touch', { timeout: bootTimeout }, async () => {
   const level = chapter1[0]
@@ -244,8 +247,47 @@ it('boots the first level and plays it with keyboard and touch', { timeout: boot
   iframe.width = '375'
   iframe.height = '812'
   iframe.src = new URL('/index.html', location.origin).href
+  const session = cdp()
+  await session.send('Page.enable')
+  const { identifier } = await session.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "frameElement?.dispatchEvent(new Event('game-window-created'))",
+  })
+  let board: HTMLElement | undefined
+  const occupiedCell = () => board?.querySelector('.cell[aria-label$=", robot"]')
+  let playbackTick: TimerHandler | undefined
+  let ticksBeforeHold = lastTickBeforeHold - firstMoveTick
+  let heldTick = false
+  // Install before startup so a timer bound by the app still goes through the hold.
+  iframe.addEventListener('game-window-created', () => {
+    const gameWindow = iframe.contentWindow!
+    const setTimeout = gameWindow.setTimeout.bind(gameWindow)
+    gameWindow.setTimeout = (handler, delay, ...args) => {
+      if (board === undefined || heldTick || typeof handler !== 'function'
+        || (playbackTick !== undefined && handler !== playbackTick)) {
+        return setTimeout(handler, delay, ...args)
+      }
+      // The first move identifies its callback before the next native timeout fires.
+      return setTimeout(function (this: Window, ...timerArgs: unknown[]) {
+        if (handler === playbackTick && !heldTick) {
+          if (ticksBeforeHold === 0) {
+            heldTick = true
+            return
+          }
+          ticksBeforeHold -= 1
+        }
+        const from = playbackTick === undefined ? occupiedCell() : null
+        handler.apply(this, timerArgs)
+        const to = from && occupiedCell()
+        if (to && to !== from) playbackTick = handler
+      }, delay, ...args)
+    }
+  }, { once: true })
+  onTestFinished(async () => {
+    iframe.remove()
+    await session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+    await session.send('Page.disable')
+  })
   document.body.append(iframe)
-  onTestFinished(() => iframe.remove())
 
   await expect.poll(
     () => iframe.contentDocument?.querySelectorAll('#playfield .board .cell').length,
@@ -255,7 +297,7 @@ it('boots the first level and plays it with keyboard and touch', { timeout: boot
   const gameDocument = iframe.contentDocument!
   const caption = gameDocument.querySelector('#caption')!
   const playfield = gameDocument.querySelector('#playfield')!
-  const board = playfield.querySelector<HTMLElement>('.board')!
+  board = playfield.querySelector<HTMLElement>('.board')!
   const runButton = gameDocument.querySelector<HTMLButtonElement>('#run')!
   const tray = gameDocument.querySelector('#tray')!
   const visibility = { opacityProperty: true, visibilityProperty: true }
@@ -277,20 +319,28 @@ it('boots the first level and plays it with keyboard and touch', { timeout: boot
     return Math.hypot(robotCenter.x - cellCenter.x, robotCenter.y - cellCenter.y)
   }
   const positionTolerancePx = 1
-  const gameWindow = iframe.contentWindow!
-  const setTimeout = gameWindow.setTimeout
-  let ticksUntilMove = firstMoveTick
-  // Keep the real clock through the first move, then hold playback for the tap.
-  gameWindow.setTimeout = (handler, delay, ...args) => {
-    if (ticksUntilMove === 0) return 0
-    ticksUntilMove -= 1
-    return setTimeout.call(gameWindow, handler, delay, ...args)
+  const gameWindow = iframe.contentWindow! as Window & typeof globalThis
+
+  const stopElements: Element[] = []
+  for (let element: Element | null = runButton; element !== null; element = element.parentElement) {
+    stopElements.push(element)
   }
+  const visibilityProperties = ['opacity', 'visibility', 'display', 'contentVisibility']
+  const stopIsAnimating = () => stopElements.some((element) => element.getAnimations().some(({ effect, playState }) => {
+    if (playState !== 'running' || !(effect instanceof gameWindow.KeyframeEffect)) return false
+    return Number.isFinite(effect.getComputedTiming().endTime) && effect.getKeyframes().some((frame) =>
+      visibilityProperties.some((property) => property in frame))
+  }))
 
   runButton.focus()
   await userEvent.keyboard(' ')
   await expect.poll(distanceFromStart, { timeout: firstMoveTimeout }).toBeGreaterThan(positionTolerancePx)
-  expect(runButton.checkVisibility(visibility)).toBe(true)
+  // Sample each frame through the held interval and any finite visibility effects.
+  for (;;) {
+    expect(runButton.checkVisibility(visibility)).toBe(true)
+    if (heldTick && !stopIsAnimating()) break
+    await new Promise<number>((resolve) => gameWindow.requestAnimationFrame(resolve))
+  }
   // Chromium takes touch coordinates in the top-level viewport.
   const { left, top, width, height } = runButton.getBoundingClientRect()
   const runner = window.frameElement!
@@ -298,12 +348,10 @@ it('boots the first level and plays it with keyboard and touch', { timeout: boot
   const testerFrame = runner.getBoundingClientRect()
   const x = testerFrame.left + runner.clientLeft + gameFrame.left + iframe.clientLeft + left + width / 2
   const y = testerFrame.top + runner.clientTop + gameFrame.top + iframe.clientTop + top + height / 2
-  const session = cdp()
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect.poll(distanceFromStart, { timeout: resetTimeout }).toBeLessThanOrEqual(positionTolerancePx)
 
-  gameWindow.setTimeout = setTimeout
   runButton.focus()
   await userEvent.keyboard(' ')
   const result = gameDocument.querySelector('#result')!
