@@ -297,13 +297,14 @@ body {
   touch-action: manipulation;
 }
 
-.play-actions .action,
 .result-actions .action {
-  padding-inline: 8px;
+  min-width: 44px;
+  padding-inline: 3px;
 }
 
 .play-actions .action {
   flex: 1;
+  padding-inline: 8px;
 }
 
 .play-actions #step {

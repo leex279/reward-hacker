@@ -101,7 +101,7 @@ async function assertPaintedText(game: Page, selector: string, name: string, abo
     const fragments: DOMRect[] = []
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
       text.selectNodeContents(node)
-      fragments.push(...Array.from(text.getClientRects()).filter(({ width }) => width > 0))
+      fragments.push(...Array.from(text.getClientRects()).filter(({ width, height }) => width > 0 && height > 0))
     }
     // Text on the same row shares a vertical band even when the pill is smaller.
     const first = fragments[0]
