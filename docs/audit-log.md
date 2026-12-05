@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, level headings with chapter robot rules, first-minute cues, labelled tray tiles, intent preview with hover and long-press hints, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, Levels with chapter lock reasons and earned and available star counts, cosmetic robot skins with unlock progress and dimmed previews, best stars and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px, 375 px, 1366 × 768, and 1920 × 1080. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, in-game level headings with total stars and chapter robot rules, first-minute cues, labelled tray tiles, intent preview with hover and long-press hints, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, Levels with chapter lock reasons and earned and available star counts, cosmetic robot skins with unlock progress and dimmed previews, best stars and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px, 375 px, 1366 × 768, and 1920 × 1080. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -4766,3 +4766,78 @@ The return also called for painted sprite positions, direct outline contrast and
 - Merged `27b447e` into PR #99 from `213adf5`. Preserved main's first 186 audit entries and renumbered the five Levels entries as 187–191.
 - Combined main's board-emoji assertion with the approved Levels and restored-Alien paint checks. The resolved tree differs from Git's automatic merge only in the three reported files. The approved production files and screenshots match the previous head.
 - Passed 58 focused Node tests, 25 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver checked all 20 levels with zero failures or warnings. Boot measured **23.74 kB gzip** on phone and desktop.
+
+---
+
+## Entry 245 — 2026-12-05 — Show total stars in the in-game header (#109)
+
+**Prompt**
+
+> In-game header: show level position (Level N of M) and total stars
+
+**Executed and verified**
+
+- Built from `main` at `b9a6fc6`, which includes the chapter and level number from #92. The header now shows the sum of saved best stars and refreshes it when a win is saved. The in-game copy uses `starCount` because PR #99 already uses `starTotal` for the Levels display with a campaign maximum.
+- Installed the frozen pnpm dependencies and Chromium in scratch. Passed 160 focused Node tests and 58 Chromium tests. The campaign checks every title and total on one line at 375 × 812. The Right Angle tests check both the visible count and its accessible label before and after a three-star win.
+- Removing the post-win refresh in scratch left the count and label at 11 after the upgrade, which failed the progression check. Moving the count below the title failed the campaign's one-line check. Restored the scratch sources after the probes.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **23.90 kB gzip** on phone and desktop and the build occupied **73.79 kB**.
+- Played the production build and captured [Flag First in Edit](screenshots/109-flag-first-edit.png) and [the Right Angle result with the total raised from 11 to 12](screenshots/109-right-angle-result.png) at 375 × 812. [Too Many Shortcuts in Edit](screenshots/109-too-many-shortcuts-edit.png) fits on one line with 60 stars at 320 × 568.
+- GitHub Actions passed on the first draft commit. Merged `main` at `b701376` into PR #150 and kept upstream audit entries through 202. Reran 160 focused Node tests, 48 Chromium tests, typecheck, solve, build, and the size check. The three new captures matched the published images byte for byte.
+
+**Files changed**
+
+- `index.html`, `config/copy.json`, `src/ui/copy.ts`, `src/ui/main.ts`, and `src/ui/style.css`
+- Heading copy, campaign layout, and saved-score progression tests under `src/ui/`
+- `README.md`, `docs/spec.md`, and the three screenshots linked above
+
+---
+
+## Entry 246 — 2026-12-05 — Refresh the header after either result is saved (#109)
+
+**Review request**
+
+> Refresh the star total when either a win or a loss finishes saving.
+>
+> Add a check that the updated total paints on the Result screen at 375 × 812.
+
+**Executed and verified**
+
+- Continued PR #150 at `bd16eff` and integrated the result card changes from `main` at `64fbf18`. Kept the upstream audit entries through 215 and moved the original #109 entry to 216.
+- Moved the header refresh to the shared result write callback. The two-tab fixture now saves progress in the other tab while Shiny is open and checks the updated header on the loss result. The same fixture checks a first win and exercises alternate count copy and its accessible label.
+- Long Way Round checks the campaign total of 40 on entry and 41 after the three-star upgrade at 375 × 812. The worse replay fixture checks that the saved three stars remain in the header when the replay earns two. The campaign still checks every rendered title, including the first and last of each chapter. The title row now uses layout measurements, with paint checks on the two text elements.
+- Scratch mutations failed for a win-only refresh, hardcoded copy, invisible Result text, a per-chapter sum, a latest-run score, and a stacked title row. Alternate label wording and a status role passed. Restored the tested files afterward.
+- Passed 171 focused Node tests and 72 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **24.50 kB gzip** on phone and desktop and the build occupied **76.00 kB**.
+- Played the production build at 375 × 812. [Right Angle’s three-star result](screenshots/109-right-angle-result.png) shows the total raised from 11 to 12. [Shiny’s loss result](screenshots/109-shiny-loss.png) shows 15 after Tie Break raised the saved total from 12 in the other tab.
+
+---
+
+## Entry 247 — 2026-12-05 — Check star count paint throughout playback (#109)
+
+**Review request**
+
+> Make the shared title-row check in `assertLineLayout()` require the title text and the star count text to occupy separate horizontal space (no overlap of their text bounds).
+>
+> In the 375 × 812 play-through, assert that the saved total paints at the existing active-Run checkpoint, and also during Step.
+
+**Executed and verified**
+
+- Continued PR #150 at `a37fe23` and merged `main` at `eeb6ff2`. Kept the landed tray labels, board hints, and Try again action, and preserved the upstream audit entries through 229. Moved the earlier #109 entries to 230–231.
+- Used the existing text ranges to check the title and count for horizontal separation. Reused the per-glyph paint checker for both digits on Long Way Round’s paused Step and Result and Coin Loop’s active Run.
+- Scratch mutations failed for a count overlaid on the title, both digits clipped, only the last digit clipped, and a count hidden in each playback mode. The clips left the star glyph painted. Restored the tested CSS after each probe.
+- Passed 180 focused Node tests and 79 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **25.43 kB gzip** on phone and desktop and the build occupied **78.75 kB**.
+- Played the production build at 375 × 812. Long Way Round showed ★ 40 during Step and Run, then ★ 41 after the three-star win. The title and count had an 8 px gap in all three views. [Step](screenshots/109-long-way-round-step.png) [Run](screenshots/109-long-way-round-run.png) [Result](screenshots/109-long-way-round-result.png)
+
+---
+
+## Entry 248 — 2026-12-05 — Integrate Levels and desktop layout into PR #150 (#109)
+
+**Review request**
+
+> Integrate current main and resolve the merge conflicts, preserving the approved header assertions and both audit histories.
+
+**Executed and verified**
+
+- Merged `main` at `d325a23` from the reviewed `f19b520`. Preserved main's audit entries through 244 and moved the three #109 entries to 245–247. The Project state and copy inventory include the in-game count and the landed Levels progression.
+- Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
+- Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
+- Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)

@@ -898,6 +898,7 @@ it('explains an above-par replay and keeps the previous best score', async () =>
   const stars = app.getElementById('stars-earned')
   expect(stars.textContent).toBe('★★☆')
   expectExplanation(app, 'Banked 1 credit at the flag')
+  expect(app.getElementById('star-count').textContent).toMatch(/^\D*3\D*$/)
   const reloaded = await mount()
   expect(levelEntries(reloaded)[0]!.children[1]!.textContent).toBe('★★★')
 })

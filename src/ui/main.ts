@@ -26,6 +26,7 @@ const skinPicker = document.getElementById('skins')!
 const skinProgress = document.getElementById('skin-progress')!
 const gamePanel = document.getElementById('game')!
 const levelTitle = document.getElementById('level-title')!
+const starCount = document.getElementById('star-count')!
 const ruleText = document.getElementById('rule-text')!
 const newRuleTag = document.getElementById('new-rule')!
 const caption = document.getElementById('caption')!
@@ -271,6 +272,12 @@ function renderTeaser(): void {
   teaser.hidden = teaser.textContent === ''
 }
 
+function renderStarCount(): void {
+  const total = String(totalStars(save.data.stars))
+  starCount.textContent = copy.starCount.text.replace('{n}', total)
+  starCount.setAttribute('aria-label', copy.starCount.label.replace('{n}', total))
+}
+
 function renderResultScore(): void {
   starsEarned.hidden = starConditionList.hidden = recordedWin === undefined
   if (recordedWin === undefined) {
@@ -290,6 +297,7 @@ function renderApp(previous?: GameState): void {
   levelsPanel.hidden = mode !== 'select'
   gamePanel.hidden = mode === 'select'
   newRuleTag.hidden = !view.newRule || ran
+  renderStarCount()
   if (mode === 'select') renderLevels()
 
   const fails = failedRuns(save.data, view.level.id)
@@ -377,6 +385,7 @@ function finishTick(): void {
 function trackResult(write: Promise<void>): void {
   resultWrite = write
   void write.then(() => {
+    renderStarCount()
     if (resultWrite === write) resultWrite = undefined
   })
 }

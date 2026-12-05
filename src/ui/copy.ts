@@ -32,6 +32,7 @@ type Copy = {
   soundOff: string
   levelsTitle: string
   levelTitle: string
+  starCount: { text: string; label: string }
   newRule: string
   chapters: Record<Chapter['id'], { title: string; teaser?: string; rule: string }>
   chapterCleared: string

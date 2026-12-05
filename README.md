@@ -35,7 +35,7 @@ Unsolvable levels, par mismatches, losing canonical solutions, and illegal explo
 
 ## Play
 
-The heading above the board gives the chapter and level number, the level name, and the robot's rule. The first levels of Chapters 2 and 3 mark the rule as new until you press **Run** on that visit.
+The header above the board shows the chapter and level number, the level name, your total stars, and the robot's rule. The count reflects your saved best stars and refreshes when a run is recorded. The first levels of Chapters 2 and 3 mark the rule as new until you press **Run** on that visit.
 
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 
@@ -73,4 +73,4 @@ Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstra
 
 Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells, dispenser refill intervals and sprite ids. The board and replay share the SVG artwork in `src/render/sprites/`.
 
-`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines the level heading format, robot rules, chapter titles and teasers, the bonus label, result labels and explanations, star conditions, action labels, share captions, and hint copy.
+`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines the level heading format, the in-game star count, robot rules, chapter titles and teasers, the bonus label, result labels and explanations, star conditions, action labels, share captions, and hint copy.

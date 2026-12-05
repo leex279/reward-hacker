@@ -59,11 +59,12 @@ function wordCount(line: string): number {
   return line.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length
 }
 
-it('keeps the level title and robot rule within eight words per line', () => {
+it('keeps the title row and robot rule within eight words per line', () => {
+  const starCount = copy.starCount.text.replace('{n}', String(levels.length * 3))
   for (const level of levels) {
     const { title, rule, newRule } = levelHeading(chapters, level)
     const ruleLine = newRule ? `${copy.newRule} ${rule}` : rule
-    expect(wordCount(title), `${level.id} title`).toBeLessThanOrEqual(8)
+    expect(wordCount(`${title} ${starCount}`), `${level.id} title row`).toBeLessThanOrEqual(8)
     expect(wordCount(ruleLine), `${level.id} rule`).toBeLessThanOrEqual(8)
   }
 })

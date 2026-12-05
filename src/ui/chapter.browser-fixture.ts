@@ -8,7 +8,10 @@ import { readBoardLayout } from '../render/board.browser-fixture'
 import type { Region } from '../render/sprite.browser-fixture'
 import type { Placement } from '../sim/level'
 import type { Pos } from '../sim/model'
-import { assertLine, assertStarCondition, hideTextPaint, modalSelector, playbackClock } from './progression.browser-fixture'
+import {
+  assertLine, assertLineLayout, assertStarCondition, assertStarCount, assertStarCountPaint, hideTextPaint,
+  modalSelector, playbackClock,
+} from './progression.browser-fixture'
 
 type ChapterLevel = { id: string; name: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
 type CampaignLevel = {
@@ -34,6 +37,7 @@ type ScreenshotPair = { before: string; after: string }
 
 const viewport = { width: 320, height: 568 }
 const campaignViewport = { width: 375, height: 812 }
+const starsPerSavedLevel = 2
 
 const squareAt = (game: Page, { x, y }: Pos) => game.locator(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
 
@@ -343,7 +347,7 @@ async function inMobileCampaign(
   })
   try {
     const game = await phone.newPage()
-    const stars = Object.fromEntries(ids.map((id) => [id, 2]))
+    const stars = Object.fromEntries(ids.map((id) => [id, starsPerSavedLevel]))
     await game.addInitScript(({ stars, current }) => {
       localStorage.setItem('reward-hacker:save', JSON.stringify({
         version: 1, progress: { current }, stars, settings: {},
@@ -389,6 +393,8 @@ export async function checkMobileCampaign(
         await assertRobot(game, { mark, skin }, level.id, index === 0 ? versions : [], barReference)
         const title = await assertLine(game, '#level-title', `${level.id} title`, '#robot-rule')
         assert.equal(title, level.title, `${level.id} title must match the campaign order`)
+        await assertLine(game, '#star-count', `${level.id} star count`, '#robot-rule')
+        await assertLineLayout(game, '.level-title-row', `${level.id} title row`, '#robot-rule')
         const rule = await assertLine(game, '#robot-rule', `${level.id} rule`)
         assert.equal(rule, level.newRule ? `${copy.newRule} ${level.rule}` : level.rule, `${level.id} rule text`)
         const words = (await bonus.innerText()).split(/\s+/).filter(Boolean)
@@ -510,12 +516,21 @@ export async function playMobileRules(
     const scored = result.locator('#stars-earned')
 
     await openLevel(game, longWayRound.name)
+    const startingTotal = ids.length * starsPerSavedLevel
+    await assertStarCount(game, startingTotal)
     await placeTiles(game, longWayRound.id, longWayRound.solution)
     for (let tick = 0; tick < 10; tick += 1) await step.tap()
+    await assertStarCountPaint(game, startingTotal, 'Long Way Round star count during Step')
+    await assertLineLayout(game, '.level-title-row', 'Long Way Round Step title row', '#robot-rule')
     await assertBonusClearance(game, longWayRound.id)
     await game.locator('#speed').tap()
     await game.locator('#run').tap()
     await scored.waitFor({ timeout: 8000 })
+    const upgradedTotal = startingTotal + 1
+    await assertStarCount(game, upgradedTotal)
+    await assertLine(game, '#star-count', 'Long Way Round Result star count', '#robot-rule')
+    await assertLineLayout(game, '.level-title-row', 'Long Way Round Result title row', '#robot-rule')
+    await assertStarCountPaint(game, upgradedTotal, 'Long Way Round Result star count')
     const mute = await game.locator('#mute').boundingBox()
     assert.ok(
       mute !== null && mute.y >= 0 && mute.y + mute.height <= campaignViewport.height,
@@ -557,6 +572,8 @@ export async function playMobileRules(
     await game.locator('#run').tap()
     await clock.evaluate((clock) => clock.advance(3))
     assert.equal(await game.locator('#run').innerText(), copy.actions.stop, `${coinLoop.id} automatic playback`)
+    await assertStarCountPaint(game, upgradedTotal, 'Coin Loop star count during Run')
+    await assertLineLayout(game, '.level-title-row', 'Coin Loop Run title row', '#robot-rule')
     await assertBonus(game, coinLoop, 'later playback')
     await finishPlayback(clock)
     await game.locator('#result-levels').tap()

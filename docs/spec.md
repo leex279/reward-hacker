@@ -67,7 +67,7 @@
   - `robots.json`: target rule, movement rule and passable or avoided cells per robot version.
   - `tiles.json`: reward values, blocking cells, dispenser refill intervals, board glyphs (SVG sprite ids).
   - `tuning.json` sets tick duration, max ticks (default 200), and the replay video size limit.
-  - `copy.json` holds chapter titles and teasers, Levels progression messages, skin names, the bonus label, tray names and board hints, result labels and explanations, star conditions, action labels, replay captions, and hint ladder copy including a nudge for each robot, ready for localisation.
+  - `copy.json` holds chapter titles and teasers, the in-game star count, Levels progression messages, skin names, the bonus label, tray names and board hints, result labels and explanations, star conditions, action labels, replay captions, and hint ladder copy including a nudge for each robot, ready for localisation.
 
 ## 7. Platform and tech
 

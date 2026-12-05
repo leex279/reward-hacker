@@ -94,7 +94,7 @@ async function paintsText(selector: string, capture: (style?: string) => Promise
   return !painted.equals(blank)
 }
 
-async function assertPaintedText(game: Page, selector: string, name: string, above: string | null = null, locator = game.locator(selector)) {
+async function assertTextLayout(locator: Locator, name: string, above: string | null) {
   const layout = await locator.evaluate((element, above) => {
     const text = document.createRange()
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
@@ -130,6 +130,7 @@ async function assertPaintedText(game: Page, selector: string, name: string, abo
       text: (element as HTMLElement).innerText.trim(),
       viewport: `${innerWidth} × ${innerHeight}`,
       oneLine,
+      spans: fragments.map(({ left, right }) => ({ left, right })),
       fits: width > 0 && height > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
       aboveBoundary: above === null || bottom <= document.querySelector(above)!.getBoundingClientRect().top,
       unclipped,
@@ -139,17 +140,43 @@ async function assertPaintedText(game: Page, selector: string, name: string, abo
   const label = `${name} at ${layout.viewport}`
   if (!layout.fits) throw new Error(`${label} must fit in the viewport`)
   if (!layout.unclipped) throw new Error(`${label} must be unclipped`)
-  if (!await paintsText(selector, (style) => game.screenshot({ clip: layout.clip, style }))) {
-    throw new Error(`${label} must paint visible text`)
-  }
   return { ...layout, label }
 }
 
-export async function assertLine(game: Page, selector: string, name: string, above: string | null = '#playfield') {
-  const { text, label, oneLine, aboveBoundary } = await assertPaintedText(game, selector, name, above)
+async function assertPaintedText(game: Page, selector: string, name: string, above: string | null = null, locator = game.locator(selector)) {
+  const layout = await assertTextLayout(locator, name, above)
+  if (!await paintsText(selector, (style) => game.screenshot({ clip: layout.clip, style }))) {
+    throw new Error(`${layout.label} must paint visible text`)
+  }
+  return layout
+}
+
+function assertOneLine({ label, oneLine, aboveBoundary }: Awaited<ReturnType<typeof assertTextLayout>>, above: string | null) {
   if (!oneLine) throw new Error(`${label} must span one line`)
   if (!aboveBoundary) throw new Error(`${label} must fit above ${above}`)
-  return text
+}
+
+export async function assertLineLayout(game: Page, selector: string, name: string, above: string) {
+  const layout = await assertTextLayout(game.locator(selector), name, above)
+  assertOneLine(layout, above)
+  const spans = layout.spans.sort((a, b) => a.left - b.left)
+  if (spans.length < 2 || spans.some(({ left }, index) => index > 0 && left < spans[index - 1]!.right)) {
+    throw new Error(`${layout.label} must have separate horizontal text bounds`)
+  }
+}
+
+export async function assertLine(game: Page, selector: string, name: string, above: string | null = '#playfield') {
+  const layout = await assertPaintedText(game, selector, name, above)
+  assertOneLine(layout, above)
+  return layout.text
+}
+
+export async function assertStarCount(game: Page, count: number) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
+  const countText = new RegExp(`^\\D*${count}\\D*$`)
+  const headerCount = game.locator('#star-count')
+  expect(await headerCount.innerText()).toMatch(countText)
+  await expect(headerCount).toHaveAccessibleName(countText)
 }
 
 export async function assertStarCondition(game: Page, index: number, label: string, status: string, glyph: '★' | '☆') {
@@ -188,33 +215,37 @@ export function playbackClock(app: Window = window) {
   }
 }
 
-async function assertStarPaint(game: Page, stars: Locator, name: string) {
-  const starText = '.stars, .stars *'
-  const blankStyle = hideTextPaint(starText)
+type GlyphPaint = { selector: string; pattern: RegExp; expected: string }
+
+async function assertGlyphPaint(game: Page, target: Locator, name: string, { selector, pattern, expected }: GlyphPaint) {
+  const paintTargets = `${selector}, ${selector} *`
+  const blankStyle = hideTextPaint(paintTargets)
   const viewport = game.viewportSize()!
   const label = `${name} at ${viewport.width} × ${viewport.height}`
   const capture = (style?: string) => game.screenshot({ scale: 'css', animations: 'disabled', style })
 
   async function footprints() {
-    const regions = await stars.evaluate((element) => {
+    const regions = await target.evaluate((element, pattern) => {
       const range = document.createRange()
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
       const glyphs = []
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-        for (const { index } of text.textContent!.matchAll(/★/g)) {
+        for (const { 0: glyph, index } of text.textContent!.matchAll(pattern)) {
           range.setStart(text, index)
           range.setEnd(text, index + 1)
           const { left, top, right, bottom, width, height } = range.getBoundingClientRect()
           if (width > 0 && height > 0) {
             const x = Math.ceil(left)
             const y = Math.ceil(top)
-            glyphs.push({ x, y, width: Math.floor(right) - x, height: Math.floor(bottom) - y })
+            glyphs.push({ glyph, x, y, width: Math.floor(right) - x, height: Math.floor(bottom) - y })
           }
         }
       }
       return glyphs
-    })
-    if (regions.length !== 3) throw new Error(`${label} must have three measured glyphs, got ${regions.length}`)
+    }, pattern)
+    if (regions.map(({ glyph }) => glyph).join('') !== expected) {
+      throw new Error(`${label} must have measured glyphs ${expected}`)
+    }
     if (regions.some(({ x, y, width, height }) =>
       width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > viewport.width || y + height > viewport.height,
     )) throw new Error(`${label} must fit in the viewport`)
@@ -230,18 +261,27 @@ async function assertStarPaint(game: Page, stars: Locator, name: string) {
   const actual = await footprints()
   // Lift clipping only for the reference, so each glyph keeps its own font and size.
   const unclipped = await game.addStyleTag({ content: `
-    :is(${starText}, :has(.stars)) { clip-path: none !important; overflow: visible !important }
+    :is(${paintTargets}, :has(${selector})) { clip-path: none !important; overflow: visible !important }
   ` })
   try {
     const full = await footprints()
     for (const [index, pixels] of actual.entries()) {
       if (pixels === 0 || pixels < full[index]!) {
-        throw new Error(`${label} must paint all of star ${index + 1} (${pixels} of ${full[index]} pixels)`)
+        throw new Error(`${label} must paint all of glyph ${expected[index]} at position ${index + 1} (${pixels} of ${full[index]} pixels)`)
       }
     }
   } finally {
     await unclipped.evaluate((style) => style.parentNode!.removeChild(style))
   }
+}
+
+function assertStarPaint(game: Page, stars: Locator, name: string) {
+  return assertGlyphPaint(game, stars, name, { selector: '.stars', pattern: /★/g, expected: '★★★' })
+}
+
+export function assertStarCountPaint(game: Page, count: number, name: string) {
+  const selector = '#star-count'
+  return assertGlyphPaint(game, game.locator(selector), name, { selector, pattern: /\d/g, expected: String(count) })
 }
 
 export function renderedPath(app: Element) {
@@ -671,6 +711,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
       ...copy,
       explain: { ...copy.explain, no_route: 'Sealed off at {score}' },
       points: { one: '{n} credit', many: '{n} credits' },
+      starCount: { text: 'Banked {n} stars', label: 'Campaign stars earned {n}' },
     })
     const first = await phone.newPage()
     const second = await phone.newPage()
@@ -690,8 +731,12 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
       }
       return { get failed() { return failed }, restore() { Storage.prototype.setItem = setItem } }
     })
+    const starCount = first.locator('#star-count')
+    await expect(starCount).toHaveText('Banked 0 stars')
+    await expect(starCount).toHaveAccessibleName('Campaign stars earned 0')
     await run(first, 'win')
-    const firstSave = await browserSave(first)
+    await assertStarCount(first, 3)
+    const firstSave = await browserSave(first) as SaveData
     await first.waitForFunction((storage) => storage.failed, quota)
     await quota.evaluate((storage) => storage.restore())
     await quota.dispose()
@@ -706,17 +751,17 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await openLevel(second, /^Detour/)
 
     await openLevel(first, /^Shiny/)
+    // The other tab has saved more levels while Shiny is still open.
+    await browserSave(second, 1, { ...firstSave, stars: { ...firstSave.stars, ...laterWins } })
     await run(first, 'loss')
+    await first.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.fails?.['ch1-03']?.total === 1)
+    await assertStarCount(first, Object.values(laterWins).reduce<number>((total, stars) => total + stars, 3))
     const afterLoss = await tapLevels(first, '#result-levels')
     await openLevel(first, /^Shiny/)
     await run(first, 'win', { x: 2, y: 3 })
     await checkResultStars(first)
     const twoWinPicker = await tapLevels(first, '#result-levels')
     const lockedBeforeClear = await chapter2Start(first).isDisabled()
-    const twoWinSave = await browserSave(first) as SaveData
-    // Seed the later wins so the other tab's pending Detour is the clearing solve.
-    await browserSave(first, 1, { ...twoWinSave, stars: { ...twoWinSave.stars, ...laterWins } })
-
     await run(second, 'win', { x: 1, y: 0 })
     await checkResultStars(second)
     const allCleared = await browserSave(second)

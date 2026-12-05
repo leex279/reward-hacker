@@ -51,10 +51,23 @@ body {
   text-align: center;
 }
 
+.level-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 8px;
+}
+
 .level-title {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 700;
+}
+
+.star-count {
+  margin: 0;
+  font-weight: 650;
 }
 
 .robot-rule {
@@ -606,7 +619,8 @@ body {
   font-size: 0.75rem;
 }
 
-.stars {
+.stars,
+.star-count {
   color: #854d0e;
   white-space: nowrap;
 }
