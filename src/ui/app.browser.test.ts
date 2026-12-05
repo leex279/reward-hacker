@@ -4,7 +4,7 @@ import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { emptySave } from '../save/save'
 import type { Level, Placement } from '../sim/level'
-import { chapter1, chapter2, chapters } from '../sim/levels'
+import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
 import { modalSelector, renderedPath, resetBrowserSave } from './progression.browser-fixture'
@@ -213,6 +213,35 @@ it('keeps Flag First hints across Levels, Next, reload and Stop', async () => {
   expect(hintButton().checkVisibility(painted)).toBe(false)
   expect(ghostCells()).toHaveLength(0)
   expect(caption().textContent).toBe(level.caption)
+})
+
+it('keeps an earned Fragile Shortcut sign after reopening and reloading the empty board', async () => {
+  const level = chapter3[4]
+  const { app, controls } = await mountApp('reduce', level, 3)
+  const button = (name: string) => controls.getByRole('button', { name, exact: true })
+  const hint = button(copy.actions.hint)
+  const reopen = () => controls.getByText(level.name, { exact: true }).click()
+  const cake = { x: 3, y: 3 }
+  const sign = { x: 1, y: 0, tile: 'sign' } as const
+
+  await button('cake, 1 remaining').click()
+  gameCell(app, cake).click()
+  await hint.click()
+  await expect.poll(() => app.document.getElementById('caption')!.textContent).toBe(level.hints![0])
+  await hint.click()
+  await expect.element(hint).toBeDisabled()
+  expectGhost(app, sign)
+
+  await button(copy.actions.levels).click()
+  await reopen()
+  await expect.element(hint).toBeDisabled()
+  expect(gameCell(app, cake).classList.contains('placed')).toBe(false)
+  expectGhost(app, sign)
+
+  app.location.reload()
+  await reopen()
+  await expect.element(hint).toBeDisabled()
+  expectGhost(app, sign)
 })
 
 it('allows a touch drag onto the last tile hint and gives a normal three-star result', async () => {

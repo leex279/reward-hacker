@@ -3345,3 +3345,23 @@ ADR 0002 now records the size-budget tool's use of Playwright in a dated consequ
 - In the production build, two tabs saved all three overlapping Flag First failures. After five failures and a reveal in one tab, the stale tab earned and displayed one star, cleared the ladder and reset the count to zero. At 375 × 812 and at 320 × 568 with forced colors and reduced motion, checked Two Detours replacement marks and solved Around the Wall by following the removal mark.
 - Captured [replacement ghosts](screenshots/108-two-detours-replacements.png), [removal-only reveal](screenshots/108-around-the-wall-remove.png), and the [one-star result](screenshots/108-flag-first-revealed-solve.png) for the draft.
 - Integrated main at `3e5983b` and preserved both audit histories. The same 261 Node and 42 Chromium tests and the build checks passed with main's test configuration. The production files matched the screenshot build byte for byte.
+
+---
+
+## Entry 168 — 2026-12-05 — Keep earned tile hints on tied routes (#108)
+
+**Review direction**
+
+> Preserve the earned tile ghost when reopening or reloading makes multiple solutions tie.
+
+**Changes and decisions**
+
+- Integrated main at `675fd1d` into PR #117. Preserved main's audit history through entry 165 and retained the two hint entries as 166–167. Verified the unconflicted files against Git's automatic merge.
+- Combined Reset with the hint controls and the result card. Reset on a result waits for the save just as Edit does. At narrow widths, Show solution can wrap within its button to fit the shared action row.
+- Kept the best match to placed tiles as the first criterion for displaying hints. When routes tie, the board chooses the one that contains the most earned tiles. New hints and reveals use the player's placements and declaration order.
+
+**Executed and verified**
+
+- Reproduced the missing sign in the new Chromium case before the fix. The case now sees the accessible sign ghost on the empty Fragile Shortcut board after Levels and reload, with the tile rung still spent.
+- In isolated scratch, passed 291 focused Node tests and 52 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on phone and desktop and the build occupied **71.95 kB**.
+- In production touch Chromium, followed the preserved sign hint to a normal two-star solve and verified that Reset clears the solved board. At 320 × 568, all five play controls fit and Show solution revealed the Flag First route. Captured [Fragile Shortcut after reload](screenshots/108-fragile-shortcut-restored-ghost.png) and [Flag First with Show solution and Reset](screenshots/108-flag-first-reset-and-reveal.png).

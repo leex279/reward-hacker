@@ -12,14 +12,19 @@ function hasPlacement(board: readonly Placement[], { x, y, tile }: Placement): b
   return board.some((placed) => placed.x === x && placed.y === y && placed.tile === tile)
 }
 
-export function closestSolution(level: Level, board: readonly Placement[]): readonly Placement[] | undefined {
+export function closestSolution(
+  level: Level, board: readonly Placement[], shown: readonly Placement[] = [],
+): readonly Placement[] | undefined {
   let closest: readonly Placement[] | undefined
   let bestOverlap = -1
+  let bestShown = 0
   for (const solution of level.solutions ?? []) {
     const overlap = solution.filter((tile) => hasPlacement(board, tile)).length
-    if (overlap > bestOverlap) {
+    const shownOverlap = solution.filter((tile) => hasPlacement(shown, tile)).length
+    if (overlap > bestOverlap || (overlap === bestOverlap && shownOverlap > bestShown)) {
       closest = solution
       bestOverlap = overlap
+      bestShown = shownOverlap
     }
   }
   return closest
@@ -56,7 +61,7 @@ export function takeHint(hint: HintProgress, rung: Rung | undefined): HintProgre
 }
 
 export function hintView(level: Level, hint: HintProgress, placements: readonly Placement[]) {
-  const closest = hint.solution ?? closestSolution(level, placements) ?? []
+  const closest = hint.solution ?? closestSolution(level, placements, hint.tiles) ?? []
   const targets = hint.solution ?? hint.tiles.filter((tile) => hasPlacement(closest, tile))
   const atCell = ({ x, y }: Placement) => (candidate: Placement) => candidate.x === x && candidate.y === y
   const cells: HintCell[] = []
