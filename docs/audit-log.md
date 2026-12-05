@@ -3709,7 +3709,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - The board and persistent controls held their positions at the final Step across the campaign. Checked wins and losses at 1366 × 599 and 1280 × 570 without scrolling. The 375 × 812 Edit and result images matched the integrated baseline byte for byte.
 - Passed 82 focused Vitest tests and `pnpm typecheck`. Scratch regressions caught rectangular cells, viewport overflow, final-Step control movement, a result row sized by its content, an invisible card, the 600 px gate, and a 77 px portrait result board. `pnpm solve` verified all 20 levels with zero warnings. `pnpm build` and `pnpm size` passed with **21.25 kB gzip** at both budget viewports and **65.94 kB** total.
 - Merged the save and Levels tests from `main` at `df052a9`. Typecheck and all 63 focused save, progression, and result tests passed after integration. The square-cell assertion passed with an extra empty row on Right Angle in scratch.
-- Replaced the evidence captures with [Two Detours in Edit at 1366 × 768](screenshots/95-two-detours-edit-1366x768.png), [Two Detours on Result at 1920 × 1080](screenshots/95-two-detours-result-1920x1080.png), and [Flag First on Result at 1366 × 599](screenshots/95-flag-first-result-1366x599.png).
+- Captured Two Detours in Edit at 1366 × 768 and on Result at 1920 × 1080, and Flag First on Result at 1366 × 599. [Campaign layout screenshots](https://github.com/leex279/reward-hacker/pull/122#issuecomment-7434703455)
 
 ---
 
@@ -3732,3 +3732,24 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - All five scratch regressions passed the old cases. The revised tests rejected 8vw gutters for Two Detours and Bigger Bite at both desktop sizes, Edit-only rectangular cells, a teaser-triggered layout shift, a card covering the controls, and a 2 px portrait Result gap that reduced Flag First's smallest cell to 39.22 px. All nine affected cases passed after restoring the stylesheet.
 - In production Chromium, clicked Speed and Mute at their original positions after the Flag First teaser appeared. The 375 × 812 Flag First board stayed 369 px wide through Result, with 41 px cells. Recaptured the three desktop screens. Two matched byte for byte, and the 1920 × 1080 result differed by 23 pixels within the card bounds. [Desktop screenshots](https://github.com/leex279/reward-hacker/pull/122#issuecomment-7434703455)
 - Passed 125 focused Vitest tests and `pnpm typecheck`. `pnpm solve` verified all 20 levels with zero warnings. `pnpm build` and `pnpm size` passed with **23.69 kB gzip** at both budget viewports and **72.97 kB** total.
+
+---
+
+## Entry 190 — 2026-12-05 — Keep revealed chapter clears inside the desktop layout (#95)
+
+**Review requests**
+
+> Make the desktop reserved result row contain the full result card, including the revealed-score note and the chapter teaser, so no document scrollbar appears and no focus scroll happens.
+>
+> Keep the controls column from overlapping the tray and keep Speed's size and hit area steady when Show solution is available, and when it disappears on a one-step loss.
+>
+> Capture the Edit board height with the Edit cell bounds and apply the same height floor there. Check cell squareness in the snapshot before the final Step, that is during paused playback, not only on Result.
+
+**Executed and verified**
+
+- Continued draft PR #122 from `77a6525` and merged `main` at `27b447e`. Kept both audit histories and preserved the campaign artwork and portrait Result checks in their shared fixture.
+- Reproduced the tray-edge click activating Run, Speed shrinking from 60 px to 44 px, the 15 px page scrollbar at both acceptance sizes, and 8 px of focus scroll at 1366 × 599. The desktop grid gives the controls 20 rem and aligns each button at the top. The outcome and stars share a line with the revealed-score note, and the card stays inside its reserved row.
+- Played Flag First with classic scrollbars at 1366 × 768, 1920 × 1080, 1366 × 599, and 900 × 641. Board, Speed, and Mute held identical rectangles in Edit, on a one-step loss, during playback, and after the saved score and teaser appeared. The entire result fit without a scrollbar or scrolling. Also completed the revealed clear with Run at 1366 × 768.
+- The desktop cases click and drag from the tray edge, measure height and square cells in Edit, paused playback, and Result, and check pointer targets across those states. Three scratch regressions passed the old cases and failed the revised ones. The revised tests also caught reintroduced tray overlap, Speed stretching, and an overflowing revealed-score note.
+- Passed 132 focused Vitest tests after restoring the mutations. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **23.71 kB gzip** at both budget viewports and the build occupied **73.04 kB**.
+- Captured Flag First with [Show solution at 1366 × 768](screenshots/95-flag-first-show-solution-1366x768.png), the [revealed chapter clear at 1920 × 1080](screenshots/95-flag-first-revealed-result-1920x1080.png), and the [revealed chapter clear at 1366 × 599](screenshots/95-flag-first-revealed-result-1366x599.png).

@@ -590,7 +590,7 @@ body {
   .game {
     block-size: calc(100dvh - 2 * var(--page-gutter));
     row-gap: var(--panel-gap);
-    grid-template-columns: minmax(5rem, 1fr) 18rem minmax(0, 30rem);
+    grid-template-columns: minmax(5rem, 1fr) 20rem minmax(0, 30rem);
     grid-template-rows: auto auto minmax(60dvh, 1fr) minmax(7rem, 9rem);
     grid-template-areas:
       'heading heading heading'
@@ -613,10 +613,17 @@ body {
   .game-heading { grid-area: heading; }
   .bonus { grid-area: bonus; }
   .tray { grid-area: tray; align-self: start; justify-content: flex-end; }
-  .play-actions { grid-area: actions; align-self: start; }
-  .result { grid-area: result; align-self: start; }
+  .play-actions { grid-area: actions; align-items: start; }
 
-  .result :is(#outcome, #damage, #stars-earned):not([hidden]) {
+  .result {
+    grid-area: result;
+    align-self: start;
+    max-block-size: 100%;
+    overflow: auto;
+    padding-block: 4px;
+  }
+
+  .result :is(#outcome, #damage, #stars-earned, #revealed-note):not([hidden]) {
     display: inline;
     vertical-align: middle;
   }

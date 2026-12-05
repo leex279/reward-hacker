@@ -35,6 +35,7 @@ const desktopViewports = [
   { width: 1920, height: 1080 },
 ]
 const shortDesktop = { width: 1366, height: 599 }
+const flagFirst = chapter1[7]
 const biggerBite = chapter3[0]
 const desktopGutterAllowance = 12
 const layoutTolerance = 0.1
@@ -44,44 +45,54 @@ const desktopCases: {
   viewport: typeof shortDesktop
   minimumHeight?: number
   placements?: readonly Placement[]
-  resultContent?: string
 }[] = [
   ...desktopViewports.flatMap((viewport) => [
-    { level: chapter1[3], viewport },
+    { level: flagFirst, viewport },
     { level: chapter2[4], viewport },
     {
       level: biggerBite, viewport,
       minimumHeight: (viewport.width - 2 * desktopGutterAllowance) * biggerBite.height / biggerBite.width,
     },
   ]),
-  { level: chapter1[3], viewport: shortDesktop, placements: [], resultContent: '#result' },
-  { level: chapter1[7], viewport: shortDesktop, resultContent: '#teaser' },
+  { level: chapter1[3], viewport: shortDesktop, placements: [] },
+  { level: flagFirst, viewport: shortDesktop },
+  { level: flagFirst, viewport: { width: 900, height: 641 } },
 ]
 
 it.each(desktopCases)('fits $level.name and keeps its controls steady on Result at $viewport.width × $viewport.height', async ({
-  level, viewport, minimumHeight = viewport.height * 0.6, placements = level.solutions![0]!, resultContent = '#stars-earned',
+  level, viewport, minimumHeight = viewport.height * 0.6, placements = level.solutions![0]!,
 }) => {
   const save = emptySave(level.id)
   save.stars = Object.fromEntries(levels.slice(0, levels.indexOf(level)).map(({ id }) => [id, 1]))
+  const reveal = level === flagFirst
+  if (reveal) {
+    save.fails = { [level.id]: { total: 5, atLastSolve: 0, hint: { nudges: level.hints!.length, tiles: placements.slice(0, 2) } } }
+  }
   const { state } = run(level, placements)
-  const { before, after, result, cells, pointerTargets } = await commands.measureResultLayout(viewport, {
-    name: level.name, placements, ticks: state.tick, save, resultContent,
+  const resultContent = reveal ? ['#stars-earned', '#revealed-note', '#teaser'] : [state.status === 'win' ? '#stars-earned' : '#outcome']
+  const { phases, result } = await commands.measureResultLayout(viewport, {
+    name: level.name, placements, ticks: state.tick, save, reveal, resultContent,
   })
-  expect(before.board.height).toBeGreaterThanOrEqual(minimumHeight - layoutTolerance)
-  expect([before.scrollX, before.scrollY]).toEqual([0, 0])
-  expect(after).toEqual(before)
-  expect(pointerTargets).toEqual(['speed', 'mute'])
-  for (const { x, y, width, height } of [after.board, after.speed, after.mute, result]) {
+  const edit = phases[0]!.layout
+  expect(edit.page).toEqual({
+    clientWidth: viewport.width, clientHeight: viewport.height, scrollWidth: viewport.width, scrollHeight: viewport.height,
+    scrollX: 0, scrollY: 0,
+  })
+  expect([result.scrollLeft, result.scrollTop, result.overflowX, result.overflowY]).toEqual([0, 0, 0, 0])
+  for (const { x, y, width, height } of [edit.board, edit.speed, edit.mute, result]) {
     expect(x).toBeGreaterThanOrEqual(0)
     expect(y).toBeGreaterThanOrEqual(0)
     expect(x + width).toBeLessThanOrEqual(viewport.width)
     expect(y + height).toBeLessThanOrEqual(viewport.height)
   }
-  for (const [phase, cellBounds] of Object.entries(cells)) {
+  for (const { phase, layout, cellBounds } of phases) {
+    expect(layout.board.height, phase).toBeGreaterThanOrEqual(minimumHeight - layoutTolerance)
     expect(cellBounds, phase).toHaveLength(level.width * level.height)
     for (const { width, height } of cellBounds) {
       expect(Math.abs(width - height), `${phase} cell width and height`).toBeLessThan(layoutTolerance)
     }
+    expect(layout.pointerTargets, phase).toEqual(['speed', 'speed', 'mute', 'mute'])
+    expect(layout, phase).toEqual(edit)
   }
 })
 
