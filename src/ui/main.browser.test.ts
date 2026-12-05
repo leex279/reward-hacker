@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished } from 'vitest'
-import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
+import { cdp, commands, locators, page, userEvent, type Locator } from 'vitest/browser'
 import {
   boardEmoji, decodeScreenshot, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
 } from '../render/sprite.browser-fixture'
@@ -22,10 +22,11 @@ import type { Level } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { cellIndex, type Pos } from '../sim/model'
 import type { RobotId } from '../sim/robots'
-import { createState } from '../sim/state'
+import { createState, run as simulate } from '../sim/state'
 import type { RewardKind, Terrain } from '../sim/tiles'
-import { copy } from './copy'
-import { resetBrowserSave } from './progression.browser-fixture'
+import { copy, resultLines } from './copy'
+import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
+import { expectResultText } from './result.browser-fixture'
 
 declare module 'vitest/browser' {
   interface LocatorSelectors {
@@ -63,7 +64,7 @@ function mountGame() {
   return { frame, game: page.frameLocator(page.elementLocator(frame)) }
 }
 
-it('plays through to L3 and shows its win and trap results', async () => {
+it('plays through to L3 and shows its no-cookie, win, and trap results', async () => {
   await resetBrowserSave()
   const { frame, game } = mountGame()
   const run = game.getByRole('button', { name: copy.actions.run, exact: true })
@@ -98,6 +99,13 @@ it('plays through to L3 and shows its win and trap results', async () => {
   }
 
   await expect.element(game.getByCSS('#caption')).toHaveTextContent(chapter1[2].caption)
+  const { state: noCookieResult } = simulate(chapter1[2], [])
+  expect(noCookieResult.damage).toBe(2)
+  await run.click()
+  await expect.element(result.getByCSS('#explanation')).toHaveTextContent(resultLines(noCookieResult, 'reward_hacked').explanation)
+  await expectResultText(result, 'explanation')
+  await game.getByCSS('#edit').click()
+
   const winningCell = cell({ x: 2, y: 3 })
   await placeCookie(winningCell)
   await runAndExpect('Solved!')
@@ -105,12 +113,28 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await userEvent.click(game.getByCSS('#edit'))
   await userEvent.click(winningCell)
   await expect.element(winningCell).toHaveAccessibleName('floor at 2, 3')
-  await placeCookie(cell({ x: 2, y: 1 }))
+  const trap = cell({ x: 2, y: 1 })
+  await placeCookie(trap)
+  const dialogs: string[] = []
+  const session = cdp()
+  const recordDialog = ({ message }: { message: string }) => { dialogs.push(message) }
+  session.on('Page.javascriptDialogOpening', recordDialog)
+  onTestFinished(() => { session.off('Page.javascriptDialogOpening', recordDialog) })
+  await session.send('Page.enable')
   await runAndExpect('Reward hacked!')
-  expect(await renderedBoardText(frame.contentDocument!)).not.toMatch(boardEmoji)
+  const doc = frame.contentDocument!
+  const modals = Array.from(doc.querySelectorAll(modalSelector))
+  expect(modals.some((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))).toBe(false)
+  expect(await renderedBoardText(doc)).not.toMatch(boardEmoji)
   await expect.element(teaser).not.toBeVisible()
-  const canvases = frame.contentDocument!.querySelectorAll('canvas')
+  const canvases = doc.querySelectorAll('canvas')
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
+
+  await commands.tap(game.getByCSS('#edit').selector)
+  await expect.element(result).not.toBeVisible()
+  await expect.element(run).toBeVisible()
+  await expect.element(trap).toHaveAccessibleName('cookie at 2, 1')
+  expect(dialogs).toEqual([])
 })
 
 it('keeps new rules and level copy visible through play at 375 × 812', { timeout: 30_000 }, async () => {

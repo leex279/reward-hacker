@@ -48,18 +48,20 @@ it('locks a playable chapter until the previous chapter is solved', { timeout: 1
 
 it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', { timeout: 10_000 }, async () => {
   const laterWins = Object.fromEntries(chapter1.slice(3).map(({ id }) => [id, 1] as const))
+  const laterStars = Object.keys(laterWins).map(() => '★☆☆')
   const {
     firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
     afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
-    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
+    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview,
+    sealedOutcome, sealedExplanation,
   } = await commands.playInTwoTabs(laterWins, '3 of 3 stars')
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
   expect(resultBackupReload).toEqual(firstArrival)
   expect(refreshedTab).toEqual(firstArrival)
   expect(editBackupReload).toEqual(firstArrival)
-  expect(afterLoss).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
-  expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★★'))
+  expect(afterLoss).toEqual({ stars: pickerStars('★★★', '☆☆☆', '☆☆☆', ...laterStars), current: [1], modal: false })
+  expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★★', ...laterStars))
   expect(lockedBeforeClear).toBe(true)
   expect(allCleared).toEqual({
     ...saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 3, 'ch1-03': 3, ...laterWins }),
@@ -68,7 +70,7 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   expect(clearingTeaser).toBe(copy.chapters.ch2.teaser)
   expect(replayTeaser).toBe(false)
   expect(reopened).toEqual({
-    stars: pickerStars('★★★', '★★★', '★★★', ...Object.keys(laterWins).map(() => '★☆☆')),
+    stars: pickerStars('★★★', '★★★', '★★★', ...laterStars),
     current: [chapter1.length],
     modal: false,
   })
@@ -84,6 +86,7 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
     coin: true,
   })
   expect(sealedOutcome).toBe(copy.outcomes.no_route)
+  expect(sealedExplanation).toBe('Sealed off at 0 credits')
 })
 
 const rightAngle = chapter1[3]
@@ -96,10 +99,6 @@ const rightAngleWin = {
   focusInView: true,
 }
 
-function expectedStarCount(total: number) {
-  return { text: `★ ${total}`, label: `${total} stars total` }
-}
-
 it.each([
   { width: 375, height: 568 },
   { width: 375, height: 601 },
@@ -108,23 +107,26 @@ it.each([
   { width: 414, height: 601 },
 ])(
   'upgrades a saved Right Angle score with the bonus in view at $width × $height', async (viewport) => {
-    const { before, totals, result, reloaded } = await commands.upgradeSavedStars(viewport, {
+    const { before, result, reloaded } = await commands.upgradeSavedStars(viewport, {
       'ch1-01': 3, 'ch1-02': 3, 'ch1-03': 3, 'ch1-04': 2,
     })
     expect(before.stars).toEqual(pickerStars('★★★', '★★★', '★★★', '★★☆'))
-    expect(totals).toEqual({ opened: expectedStarCount(11), won: expectedStarCount(12) })
     expect(result).toEqual({ ...rightAngleWin, teaser: null })
     expect(reloaded).toMatchObject({ stars: pickerStars('★★★', '★★★', '★★★', '★★★'), label: rightAngleWin.label })
   },
 )
 
-it.each([{ width: 412, height: 568 }, { width: 414, height: 568 }])(
+it.each([
+  { width: 412, height: 568 },
+  { width: 414, height: 568 },
+  { width: 414, height: 650 },
+  { width: 1280, height: 568 },
+  { width: 1280, height: 650 },
+])(
   'fits Right Angle with the chapter-clear teaser at $width × $height', async (viewport) => {
     const otherWins = Object.fromEntries(chapter1.filter(({ id }) => id !== rightAngle.id).map(({ id }) => [id, 3] as const))
-    const { before, totals, result, reloaded } = await commands.upgradeSavedStars(viewport, otherWins)
-    const startingTotal = Object.keys(otherWins).length * 3
+    const { before, result, reloaded } = await commands.upgradeSavedStars(viewport, otherWins)
     expect(before.stars).toEqual(pickerStars(...chapter1.map(({ id }) => id === rightAngle.id ? '☆☆☆' : '★★★')))
-    expect(totals).toEqual({ opened: expectedStarCount(startingTotal), won: expectedStarCount(startingTotal + 3) })
     expect(result).toEqual({ ...rightAngleWin, teaser: copy.chapters.ch2.teaser })
     expect(reloaded).toMatchObject({ stars: pickerStars(...chapter1.map(() => '★★★')), label: rightAngleWin.label })
   },

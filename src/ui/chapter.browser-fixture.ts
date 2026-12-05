@@ -6,7 +6,9 @@ import copy from '../../config/copy.json' with { type: 'json' }
 import tuning from '../../config/tuning.json' with { type: 'json' }
 import type { Region } from '../render/sprite.browser-fixture'
 import type { Placement } from '../sim/level'
-import { assertLine, hideTextPaint, modalSelector, playbackClock } from './progression.browser-fixture'
+import {
+  assertLine, assertLineLayout, assertStarCondition, assertStarCount, hideTextPaint, modalSelector, playbackClock,
+} from './progression.browser-fixture'
 
 type ChapterLevel = { id: string; name: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
 type CampaignLevel = {
@@ -32,6 +34,7 @@ type ScreenshotPair = { before: string; after: string }
 
 const viewport = { width: 320, height: 568 }
 const campaignViewport = { width: 375, height: 812 }
+const starsPerSavedLevel = 2
 
 async function placeTiles(game: Page, id: string, placements: readonly Placement[]) {
   for (const { tile, x, y } of placements) {
@@ -80,6 +83,7 @@ export async function playMobileChapter(
   { context, page }: BrowserCommandContext, chapter: readonly ChapterLevel[], stuckPlacements: readonly Placement[],
   art: RobotArt,
 ) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
   const phone = await context.browser()!.newContext({ isMobile: true, hasTouch: true, viewport, reducedMotion: 'reduce' })
   try {
     const game = await phone.newPage()
@@ -128,12 +132,27 @@ export async function playMobileChapter(
       await win.waitFor({ timeout: 8000 })
       await stars.waitFor({ timeout: 3000 })
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
+      if (level.id === 'ch1-03') {
+        await assertLine(game, '#explanation', 'Shiny win explanation', null)
+        await expect(result.locator('#star-conditions')).toBeInViewport({ ratio: 1 })
+        await expect(result.locator('#next:focus')).toBeInViewport({ ratio: 1 })
+      }
       if (index < chapter.length - 1) await next.tap({ timeout: 3000 })
     }
 
     assert.equal(await next.isVisible(), false, 'the finale ends the chapter')
     const finale = chapter.at(-1)!
     assert.equal(await stars.textContent(), '★★☆', `${finale.id} canonical result`)
+    await assertStarCondition(
+      game, 2, copy.bonus.replace('{caption}', () => finale.bonusCaption), copy.starConditions.missed, '☆',
+    )
+    const missedBonus = '#star-conditions li:last-child > :nth-child(2)'
+    await assertLine(game, missedBonus, `${finale.id} missed bonus`, null)
+    await game.setViewportSize({ ...viewport, height: 667 })
+    await assertLine(game, missedBonus, `${finale.id} missed bonus`, null)
+    await assertBonus(game, finale, 'solved result')
+    await expect(result.locator('#result-levels:focus')).toBeInViewport({ ratio: 1 })
+    await game.setViewportSize(viewport)
 
     const edit = result.getByRole('button', { name: copy.actions.edit, exact: true })
     await edit.tap({ timeout: 3000 })
@@ -144,6 +163,7 @@ export async function playMobileChapter(
     await placeTiles(game, finale.id, stuckPlacements)
     await run.tap({ timeout: 3000 })
     await result.getByText(copy.outcomes.stuck, { exact: true }).waitFor({ timeout: 8000 })
+    await assertLine(game, '#explanation', 'Flag First stuck explanation', null)
     await assertBonus(game, finale, 'stuck result')
     await edit.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'retry Edit')
@@ -304,7 +324,7 @@ async function inMobileCampaign(
   })
   try {
     const game = await phone.newPage()
-    const stars = Object.fromEntries(ids.map((id) => [id, 2]))
+    const stars = Object.fromEntries(ids.map((id) => [id, starsPerSavedLevel]))
     await game.addInitScript(({ stars, current }) => {
       localStorage.setItem('reward-hacker:save', JSON.stringify({
         version: 1, progress: { current }, stars, settings: {},
@@ -351,7 +371,7 @@ export async function checkMobileCampaign(
         const title = await assertLine(game, '#level-title', `${level.id} title`, '#robot-rule')
         assert.equal(title, level.title, `${level.id} title must match the campaign order`)
         await assertLine(game, '#star-count', `${level.id} star count`, '#robot-rule')
-        await assertLine(game, '.level-title-row', `${level.id} title row`, '#robot-rule')
+        await assertLineLayout(game, '.level-title-row', `${level.id} title row`, '#robot-rule')
         const rule = await assertLine(game, '#robot-rule', `${level.id} rule`)
         assert.equal(rule, level.newRule ? `${copy.newRule} ${level.rule}` : level.rule, `${level.id} rule text`)
         const words = (await bonus.innerText()).split(/\s+/).filter(Boolean)
@@ -461,12 +481,17 @@ export async function playMobileRules(
     const scored = result.locator('#stars-earned')
 
     await openLevel(game, longWayRound.name)
+    const startingTotal = ids.length * starsPerSavedLevel
+    await assertStarCount(game, startingTotal)
     await placeTiles(game, longWayRound.id, longWayRound.solution)
     for (let tick = 0; tick < 10; tick += 1) await step.tap()
     await assertBonusClearance(game, longWayRound.id)
     await game.locator('#speed').tap()
     await game.locator('#run').tap()
     await scored.waitFor({ timeout: 8000 })
+    await assertStarCount(game, startingTotal + 1)
+    await assertLine(game, '#star-count', 'Long Way Round Result star count', '#robot-rule')
+    await assertLineLayout(game, '.level-title-row', 'Long Way Round Result title row', '#robot-rule')
     const mute = await game.locator('#mute').boundingBox()
     assert.ok(
       mute !== null && mute.y >= 0 && mute.y + mute.height <= campaignViewport.height,

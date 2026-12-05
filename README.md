@@ -35,7 +35,7 @@ Unsolvable levels, par mismatches, losing canonical solutions, and illegal explo
 
 ## Play
 
-The header above the board shows the chapter and level number, the level name, your total stars, and the robot's rule. The total updates when a win improves your saved best stars. The first levels of Chapters 2 and 3 mark the rule as new until you press **Run** on that visit.
+The header above the board shows the chapter and level number, the level name, your total stars, and the robot's rule. The count reflects your saved best stars and refreshes when a run is recorded. The first levels of Chapters 2 and 3 mark the rule as new until you press **Run** on that visit.
 
 Tap a tray tile and then a cell, or drag the tile onto the board. Tap a placed tile to return it to the tray.
 
@@ -51,7 +51,7 @@ Arrow keys focus the board and move the cursor. Use Space on the board to place 
 
 After three failed runs on a level, **Hint** in Edit gives a nudge, then shows one ghost tile at a time. The second tile hint needs a fourth failed run. **Show solution** becomes available on the final rung after at least five failures. Remove any tiles marked ×, add the ghost tiles, and press **Run**. The next win after Show solution earns only the solve star, even if you leave the level or reload. A solve clears the ladder and preserves your best stars.
 
-After a win, choose **Next level** to continue within the chapter or **Levels** to see your best stars and pick a level. A clean solve earns one star. The run can earn one more for staying at or below par and one more for meeting a declared bonus objective. Look for the **Bonus** line above the board when placing tiles or reviewing the result.
+The result card explains what happened on the run. A clean solve earns one star. The win card shows whether you also earned the par star for staying at or below par and the bonus star for meeting a declared objective. Look for the **Bonus** line above the board when placing tiles or reviewing the result. Choose **Next level** to continue within the chapter or **Levels** to see your best stars and pick a level.
 
 Solve every level in a chapter to earn its badge and unlock the next chapter. The clearing result teases the next robot, and the teaser stays in Levels while that chapter is empty. Your first visit opens on Hello World. After your first solve, reloads open Levels with your saved stars and chapter progress.
 
@@ -73,4 +73,4 @@ Set a level's `hint` to `run` to highlight the first Run, or `drag` to demonstra
 
 Each chapter in `src/sim/levels.ts` chooses its robot. `config/robots.json` defines each robot's target rule, movement rule and avoided cells. `config/tiles.json` defines reward values, blocking cells, dispenser refill intervals and sprite ids. The board and replay share the SVG artwork in `src/render/sprites/`.
 
-`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines the level heading format, the in-game star count, robot rules, chapter titles and teasers, the bonus label, result and action labels, share captions, and hint copy.
+`config/tuning.json` sets `maxTicks`, `tickMs`, and the replay video limit `shareMaxBytes`. Playback uses the configured tick duration at 1× and half that duration at 2×. `config/copy.json` defines the level heading format, the in-game star count, robot rules, chapter titles and teasers, the bonus label, result labels and explanations, star conditions, action labels, share captions, and hint copy.

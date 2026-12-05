@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, in-game level headings with total stars and chapter robot rules, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, in-game level headings with total stars and chapter robot rules, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #66 result-card test coverage, #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
+| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -3960,7 +3960,334 @@ The return also called for painted sprite positions, direct outline contrast and
 
 ---
 
-## Entry 203 — 2026-12-05 — Show total stars in the in-game header (#109)
+## Entry 203 — 2026-12-04 — Explain results and earned stars (#91)
+
+**Prompt**
+
+> The result card adds one short line with what happened, using the run's counts, e.g. "Broke 2 vases for 1 coin". The share captions already compute this (`copy.json` `share.outcomes`); reuse that logic, don't duplicate it.
+>
+> The card shows the three star conditions with earned or missed state: **Solved**, **Par: ≤ N tiles**, **Bonus: <caption>** (when declared).
+
+**Executed and verified**
+
+- Started from `0f7714c` and rebased the item branch onto main at `5910555`. Moved the vase and point forms into shared copy and used one formatter for result and replay captions. The win card reads the earned conditions from the run's existing score.
+- The 320 × 568 Chapter 1 walkthrough caught the taller card scrolling the bonus objective out of view. At heights up to 600 px, the detailed rows follow the actions so the existing focus movement keeps the objective visible.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in scratch. Passed 114 focused Node tests, 28 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.28 kB gzip** on phone and desktop and the build occupied **65.73 kB**.
+- Played Shiny's reward hack in the production build at 375 × 812. Used Hello World with one extra cookie in a scratch build to earn two stars while missing par. Verified the accessible star total, row states, and result action descriptions in Chromium and captured both cards.
+- Confirmed every shipped bonus line meets the eight-word limit. Filed the future caption validation gap in [#102](https://github.com/leex279/reward-hacker/issues/102).
+- The first hosted run on draft PR #103 caught the replay browser fixture still overriding counts under `share`. Moved those overrides to the shared keys with the original caption expectations. All 14 focused replay and result Chromium tests passed, typecheck passed, and the five production files matched byte for byte.
+
+---
+
+## Entry 204 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
+
+**Review requests**
+
+> Make the star breakdown visible when a result opens on a short phone.
+>
+> Keep the above-board bonus objective visible when the taller result card opens.
+>
+> Use distinct fixture templates that the test supplies, assert the substituted counts, and check the shipped copy's 8-word limit separately.
+
+**Executed and verified**
+
+- Continued draft PR #103 from `169be1e` and merged main at `9781bf1`, preserving both audit histories and the upstream Reset and chapter-clear layouts. Put the result directly below the board and kept the star conditions before the actions. The compact card places Solved and Par side by side and gives the bonus its own line.
+- Reproduced Shiny's offscreen star rows and Flag First's wrapped bonus at 320 × 568. Long Way Round's objective moved from above the viewport on the old draft to y=60–79 at 360 × 640, with the full board, conditions and focused Next level visible. Played those levels plus the above-par Hello World fixture and captured the updated cards.
+- Moved the formatter expectations to owned templates and fixed level fixtures. Real Chromium now checks the missed par and bonus glyphs and announcements, painted explanations, and the first Edit tap after Shiny. The existing app and progression flows check the wall, cutoff and no-route explanations.
+- Scratch tests accepted reworded explanations, a renamed status class, a reworded Shiny caption, and a retuned Double Bend. They rejected a hidden missed row, a clipped explanation, hardcoded missed copy, a native dialog, blank stopped explanations, and zeroed stopped scores.
+- Passed 126 focused Node tests and 51 Chromium tests. Reran both live missed-star cases after adding glyph assertions. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.56 kB gzip** on phone and desktop and the build occupied **67.13 kB**.
+- Hosted Chromium exposed a Linux font difference at 320 × 568. Flag First's bonus label needed 273.3 px with 268 px available. Reducing the compact card's side padding to 8 px kept the complete label on one line. All 30 focused Linux Chromium tests passed, including the Chapter 1 touch walk and chapter-clear results. Linux typecheck, solver, build and size checks passed. Boot measured **21.55 kB gzip** at both budget viewports.
+
+---
+
+## Entry 205 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
+
+**Review requests**
+
+> Make the result stylesheet fit board, objective, star breakdown and focused action together at nearby phone sizes, not only by viewport height.
+>
+> Restore forward Tab from Speed to the result actions, which worked on the base.
+
+**Executed and verified**
+
+- Continued draft PR #103 from `7816b2f` and integrated main at `df052a9` and `675fd1d`. Kept the playback controls before the result in the document. The shared compact layout applies at phone widths and short heights, with Speed beside the caption on a result.
+- On the old Windows build, Flag First's missed bonus wrapped at 320 × 667, Right Angle's objective started at y=−7 on a chapter-clearing result at 414 × 650, and forward Tab from Long Way Round's focused Speed reached Mute. The updated Chromium run showed the full Flag First line, Right Angle's objective at y=60–79, and forward Tab from Speed to Share replay. The 412 × 568 and 414 × 568 chapter-clear cases kept the objective in view.
+- The existing phone and result tests measure painted explanations and star markers on the real cards. The above-par fixture checks a custom accessible star total. The shipped-copy tests require the count placeholders and run the actual formatter with singular and plural counts.
+- Scratch mutations failed for reversed Tab order, transparent condition labels and star markers, a hardcoded star total, missing score and vase placeholders, a nine-word singular explanation, a clipped Shiny explanation, and hidden failure explanations.
+- Passed 133 focused Node tests and 56 Chromium tests in scratch, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.59 kB gzip** at both budget viewports and the Linux build occupied **67.36 kB**.
+
+---
+
+## Entry 206 — 2026-12-05 — Fit the result at every width (#91)
+
+**Review requests**
+
+> Use one compact finished-state layout for the whole 480 px-capped board.
+>
+> Check the full star label and marker for clipping, check the displayed counts, and cover a win without a bonus and a reward hack without a modal.
+
+**Executed and verified**
+
+- Continued draft PR #103 from `5bd4f04` and integrated main at `951cdc2` and `c06bc4b`. The card and breakdown now use the same compact layout across the board's supported widths. The playback controls keep their position in the document. The star total and breakdown use the awarded result, including the one-star cap after Show solution.
+- The new 1280 × 650 Right Angle chapter-clear case keeps the objective visible with Next level focused. In the production build at the shipped playback pace, the objective spans y=48–64 and the full board spans y=68–452. Also checked Right Angle at 481 × 650 and Long Way Round at 1280 × 650.
+- The shipped-copy checks require distinct point and vase counts and both Par thresholds. The two-star browser checks reuse the result-line clipping and paint check. Around the Wall has exactly two conditions, and the Shiny trap checks for an HTML modal before the first Edit tap.
+- Scratch probes rejected the old desktop layout, missing point, vase and Par numbers, a clipped Par label and marker, a phantom Bonus row, and a real HTML dialog around Shiny's result.
+- Passed 157 focused Node tests and 63 Chromium tests in scratch. Rechecked the affected paths after deriving the displayed extras from the awarded total. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **24.02 kB gzip** at both budget viewports and the Linux build occupied **74.27 kB**.
+
+---
+
+## Entry 207 — 2026-12-05 — Keep the objective visible at 1280 × 568 (#91)
+
+**Review decision**
+
+> One narrow round for the layout regression only: at 1280x568 with Next level focused, the above-board objective must not be clipped.
+
+**Executed and verified**
+
+- Continued draft PR #103 from `d1dea8b`. The direct bounding-box assertion in the Right Angle chapter-clear test reproduced the regression at y=−34. Letting the conditions share a row recovered 16 px. Using the existing 4 px gap on both axes keeps the actions together when the board is at its width cap.
+- In the production build at the shipped playback pace, the objective spans y=30–46 at 1280 × 568 with the board, breakdown, teaser, and focused Next level in view. The 320 × 568 missed-Par result and forward Tab from Speed to Share replay still pass.
+- Passed 43 focused Chromium tests and `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **24.00 kB gzip** on phone and desktop.
+
+---
+
+## Entry 208 — 2026-12-05 — Integrate main into the approved result card (#91)
+
+**Review request**
+
+> Integrate current main and resolve the three conflicts, preserving the approved change. Then obtain passing hosted CI on the integrated commit.
+
+**Executed and verified**
+
+- Merged `main` at `2731c2f` into PR #103 from the reviewed `d7a55f0`. Preserved main's audit entries through 191 and renumbered the five result-card entries to 192–196.
+- Combined the chapter fixture imports. The Shiny test keeps its modal and first Edit tap checks and awaits main's board-artwork scan. The result-card source files and the clipping helper match the reviewed revision.
+- Passed 62 focused Node tests and 54 Chromium tests, including the 1280 × 568 chapter-clear case and the 320 × 568 missed-Par case. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. All 20 levels solved without warnings. The production files and all three [PR captures](https://github.com/leex279/reward-hacker/pull/103#issuecomment-7433584174) reproduced byte for byte.
+
+---
+
+## Entry 209 — 2026-12-05 — Integrate level headings into the approved result card (#91)
+
+**Review request**
+
+> Integrate current main, resolve the eight conflicts while preserving both approved changes, and obtain passing hosted CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `b9a6fc6` into PR #103 from the reviewed `5cc1064`. Preserved main's audit entries through 196 and renumbered the result-card entries to 197–202.
+- Kept the level heading and robot rule above the caption and Speed row. The chapter walkthrough retains both the heading and result checks, and the Shiny modal check has its selector import. The result copy tests and clipping calculations retain their existing coverage.
+- With the heading in place, the existing bounding-box check found Right Angle's objective at y=−16 on a 1280 × 568 chapter-clear result. Aligning the focused action at the viewport bottom put the objective at y=30–46 in the production build. [Updated PR captures](https://github.com/leex279/reward-hacker/pull/103#issuecomment-7433584174)
+- Passed 92 focused Node tests, 60 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings. Boot measured **24.37 kB gzip** on phone and desktop.
+
+---
+
+## Entry 210 — 2026-12-05 — Integrate the playback checks into PR #103
+
+- Merged `main` at `b701376` while verifying PR #103. Kept main's playback-test history through entry 202 and renumbered the result-card entries to 203–209. The browser suite retains both the Speed glyph check and the Speed-to-Share Tab check.
+- The 30 Chromium cases that exercise the updated artwork checks passed, along with typecheck, solver, build, and size. The production files reproduced byte for byte.
+
+---
+
+## Entry 211 — 2026-12-04 — Improve result-card copy and clipping coverage (#66)
+
+**Prompt**
+
+> Make the planned change in this repository, and keep going until it is complete.
+
+> The shipped-copy checks accept harmless wording changes such as “Broke one glass vase” and “Broke {n} glass vases on run 9.” They still catch a wrong vase quantity and a missing or misspelled plural placeholder.
+>
+> At the phone viewport, layout checks measure occupied text lines and the actual visible bounds of the caption. First-letter styling and visible overflow that fits the card pass. Wrapped text and a caption clipped inside its paragraph fail.
+>
+> Layout checks measure the heading and damage caption together. They reject a heading hidden by the damage state and detect clipped headings for every outcome.
+
+**Executed and verified**
+
+- Built on the assigned branch at `5910555`. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a short scratch copy with its own home and browser profile.
+- Ran `pnpm test src/ui/copy.test.ts src/ui/result.browser.test.ts`. All 11 Node tests and 7 Chromium tests passed. The static card checks all six configured headings with zero, one, and two broken vases. The live checks also measure the heading and caption on Detour's damage result.
+- Ran `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+- Captured Hello World's solved result and Detour's one-vase result at 375 × 812 for the draft PR comment. Issue #76 already tracks the progression teaser line check, with a fix in PR #115.
+- Ran each probe individually and restored the source after each run. Copy probes targeted the shipped-caption checks. CSS probes targeted the 375 px markup test, and the renderer probe targeted the live Detour WebM test.
+
+| Scratch copy edit | Node result |
+| --- | --- |
+| `Broke one glass vase` and `Broke {n} glass vases on run 9.` | Both passed. |
+| `Broke 2 vases` as the plural, `Broke {N} vases`, or `Broke vases` | Each failed the placeholder check. |
+| `Broke {n} vases on run {n}` | Failed the placeholder check with two slots. |
+| `Broke 9 vases on run {n}` | Failed the count check. |
+| `Broke {n}0 vases` | Failed the count check on `20 vases`. |
+| `Broke 2 vases` as the singular | Failed the singular check. |
+
+| Scratch edit | Chromium result |
+| --- | --- |
+| Color `#damage::first-letter` | Passed with both text fragments on the same line. |
+| Give `#damage` an 80 px centered nowrap box with visible overflow | Passed with the caption inside the card. |
+| Use the same 80 px box with `overflow-x: visible` and `overflow-y: clip` | Passed with the visible horizontal overflow. |
+| Give `#damage` a 40 px centered box that can wrap | Failed on three occupied lines. |
+| Clip a centered 92 px nowrap `#damage` | Failed at the right edge of the two-vase caption. |
+| Clip the result's outer `#game` ancestor to 78 px high | Failed at the clipped heading. |
+| Hide `#outcome` through CSS when `#damage` is shown | Failed the heading visibility check. |
+| Clip a centered 60 px nowrap `#outcome` | Failed the heading's right-edge check. |
+| Set `#damage` to `margin-top: -28px` | Failed with 20 px of overlap with the heading. |
+| Set `outcomeHeading.hidden = vaseCount > 0` in the renderer | Failed the heading visibility check on the live Detour result. |
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 212 — 2026-12-05 — Cover painted result text and the two-vase result (#66)
+
+**Review request**
+
+> Rework the copy checks so the count is tied to the vase quantity and the placeholder is complete.
+>
+> Measure occupied lines so that tightly wrapped text counts as two lines and a readable compact card with overlapping font rectangles counts as separate.
+>
+> Compare text against the applied clip edge in the same coordinate system.
+>
+> Account for the heading's effective paint clip in the heading × damage matrix, and keep the heading/caption overlap check.
+>
+> Add a live check for a plural-damage result: play Shiny without placing a cookie, so the two-vase result shows.
+>
+> Remove the duplicated live layout assertions in the Space WebM case.
+
+**Executed and verified**
+
+- Continued draft PR #120 from `9a99b74` and merged `main` at `675fd1d`. Preserved the Reset tests and both audit histories. The first #66 entry moved to 166.
+- The copy tests match a quantity in the vase phrase or a total introduced by the vase label. They validate the plural slot and check the rendered caption for leftover braces.
+- The result fixture uses existing screenshot decoding and pixel comparison to measure each label's paint against a no-wrap reference with clipping disabled. This keeps scaling and typography in Chromium's rendering. The overlap check uses the painted bounds.
+- The static matrix still covers all six configured headings with zero, one, and two broken vases. The successive PNG flow checks the live clean result and Detour. The existing Shiny walkthrough checks the default two-vase result before the win and trap cases.
+- In a short isolated checkout, ran `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, and `pnpm test src/ui/copy.test.ts src/ui/main.browser.test.ts src/ui/result.browser.test.ts`. All 11 Node tests and 13 Chromium tests passed. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels without warnings. Boot measured **20.93 kB gzip** on both viewports and the build occupied **64.91 kB**.
+- Captured Hello World with zero damage and the default Shiny result with two broken vases at 375 × 812 for the draft PR comment.
+
+| Scratch copy edit | Node result |
+| --- | --- |
+| `Broke one glass vase` and `Broke {n} glass vases on run 9.` | Passed. |
+| `Glass vase broken: one` with `Glass vases lost ×{n}`, and `On run 9: Broke a glass vase` with `Glass vases broken: {n}.` | Both pairs passed. |
+| A hardcoded plural, a missing or misspelled slot, or a duplicate slot | Each failed the placeholder check. |
+| `Broke {{n}} vases` or `Broke {n} vases in {run}` | Both failed on braces left in the rendered caption. |
+| `Run {n}: broke four vases`, `Run {n}: broke two vases`, or a wrong total with the placeholder in a run count | Each failed the quantity check. |
+| `Broke {n}0 vases`, `Broke 2 vases` as the singular, or `Broke more than one vase` | Each failed the quantity check. |
+
+| Scratch edit | Chromium result at 375 px |
+| --- | --- |
+| Style `::first-letter`, or make the caption 80 px wide with visible overflow | Passed, including when only the vertical axis clips. |
+| Zero paragraph margins and `line-height: 1.15` | Passed with two separate painted labels. |
+| Use `overflow: clip` with a 20 px or 32 px clip margin that exposes the full text | Both passed. |
+| Scale the labels to 80% with the text fully visible | Passed. |
+| Wrap at 40 px, at 80 px with `line-height: 1.1`, or at 70 px with `line-height: 1` | Each failed the one-line check. |
+| Clip a 92 px caption, a 60 px heading, or either label after `scale(.8)` | Each failed the full-line check. |
+| Clip the caption with `contain: paint` or clip the card through `#game` | Both failed the paint check. |
+| Clip half the heading with `clip-path`, or erase it with `clip-path` when damage shows | Both failed the paint check. |
+| Hide the heading with CSS when damage shows or move the caption 28 px up | Failed the visibility and overlap checks respectively. |
+| Clip Detour's damage caption on a live run | The PNG flow failed. The Space WebM flow passed. |
+| Hide the heading in the renderer at `vaseCount > 0` and at `vaseCount > 1` | Failed on the live Detour and default Shiny results respectively. |
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser.test.ts`, `src/ui/result.browser-fixture.ts`, `src/ui/main.browser.test.ts`, and this audit log.
+
+---
+
+## Entry 213 — 2026-12-05 — Isolate the result text reference and check exact vase totals (#66)
+
+**Review request**
+
+> Replace the before-noun and after-noun quantity branches with one exact-quantity check on the rendered vase phrase, in either order.
+>
+> Take the unclipped single-line reference from something isolated from the card's clipping and wrapping.
+
+**Executed and verified**
+
+- Continued draft PR #120 from `27df0de` and merged `main` at `6dd1414`. Preserved main's audit history and renumbered the earlier #66 entries to 183–184.
+- Reproduced the reported copy and Chromium probes at the prior head. The four wrong quantities, half-mask, and forced wrap passed there. The valid em-dash totals failed there.
+- The copy test checks the noun and exact quantity in the rendered phrase together. It sets aside separate run numbers and checks for a complete plural slot and leftover braces.
+- The Chromium fixture renders a standalone line in a shadow tree in the top layer. The line uses the label's typography and rendered scale. The fixture checks overlap using the real labels' painted bounds and uses the standalone line for the wrap and clipping comparison.
+- In isolated scratch, ran `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, and `pnpm test src/ui/copy.test.ts src/ui/main.browser.test.ts src/ui/result.browser.test.ts`. All 12 Node tests and 13 Chromium tests passed. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+- Ran and restored 51 scratch probes individually. All 24 copy probes, 23 static layout probes, and four live probes gave the expected results.
+- Played and recaptured Hello World and the default two-vase Shiny result at 375 × 812. Both PNGs matched the screenshots on the draft byte for byte.
+
+| Scratch copy edit | Node result |
+| --- | --- |
+| Quantities with intervening wording such as “glass” and a separate run number | Passed. |
+| A labeled vase total using `:`, `×`, or `—` | Passed, including `Glass vase broken — one` and `Glass vases broken — {n}`. |
+| `Broke {n} dozen vases`, `Broke all but one vase`, or `Glass vases broken: {n} or more` | Each failed the exact quantity check. |
+| `Run {n} broke both vases` or `Broke vases {n} runs ago` | Both failed because the run number supplies no vase quantity. |
+| A hardcoded, missing, misspelled, duplicated, or double-braced slot | Each failed the template or rendered-caption check. |
+
+| Scratch edit | Chromium result at 375 px |
+| --- | --- |
+| Apply a half-width `mask-image` with `!important` while damage shows | The matrix rejected a masked heading and masked caption. Both the Detour PNG and Shiny flows rejected the masked caption. |
+| Apply `white-space: normal !important` to an 80 px caption with `line-height: 1.1` | Failed the one-line check. |
+| Style `::first-letter` with color and font changes, allow visible overflow, use clip margins, or scale the labels without clipping | Each passed. The compact card at `line-height: 1.15` also passed. |
+| Clip a heading or caption through overflow, a transform with overflow, paint containment, or `clip-path` | Each failed the paint checks. |
+| Move the caption 28 px up | Failed the painted overlap check. |
+| Hide the heading in the renderer when any vase breaks or only when multiple vases break | Failed on live Detour and Shiny respectively. |
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser-fixture.ts`, and this audit log.
+
+---
+
+## Entry 214 — 2026-12-05 — Bind vase counts to the noun and measure live text rows (#66)
+
+**Review request**
+
+> Bind the exact count to the vase phrase in one assertion.
+>
+> Count occupied text rows from the live layout, grouping fragments that share a row such as a first-letter fragment.
+>
+> Render the isolated reference with known contrasting ink and an opaque glyph fill, including the first letter, so it accounts for every expected glyph.
+
+**Executed and verified**
+
+- Continued draft PR #120 from `0e1884a` and merged `main` at `2731c2f`. Combined the Shiny browser test imports with main's sprite coverage. Kept both audit histories and renumbered the earlier #66 entries to 192–194.
+- Reproduced ten review probes at the prior head. The move, pair, and point counts and a white first letter on a white card passed there. The valid run, attempt, and trip phrasing, 3 px lift, and light-on-dark styles failed there.
+- The copy test matches a counted vase noun or a labeled vase total and compares the extracted noun and quantity together. It checks the plural slot and rendered braces as before.
+- The browser fixture groups live text fragments by row spacing. Its standalone line uses opaque black ink on white. The paint comparison finds missing glyphs, clipping, and overlap on the actual card.
+- In isolated scratch, ran `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, and `pnpm test src/ui/copy.test.ts src/ui/main.browser.test.ts src/ui/result.browser.test.ts`. All 17 Node tests and 13 Chromium tests passed. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels without warnings, and the boot slice measured **23.38 kB gzip** on both viewports.
+- Ran and restored 60 scratch probes. A direct Chromium capture confirmed that `color: transparent` removes the first glyph.
+- Recaptured Hello World and the default two-vase Shiny result at 375 × 812. Both PNGs matched the screenshots on the draft byte for byte.
+
+| Scratch copy edit | Node result |
+| --- | --- |
+| `This run {n} vases broke`, `Broke {n} glass vases on attempt 9.`, and `Broke one glass vase in one trip` | Each passed. The separate sequence or trip number stays outside the vase quantity. |
+| Use glass-vase wording or label the vase total with `:`, `×`, or `—` | Passed, including a labeled total followed by separate attempt or trip context. |
+| `No vases broke in {n} moves`, `Broke {n} pairs of vases`, `Broke vases for {n} points`, or `Vases broken: {n} moves` | Each failed the vase quantity assertion. |
+| Use a dozen, `all but one`, `or more`, or a run number in place of the vase count | Each failed the vase quantity assertion. |
+| Use a hardcoded, missing, misspelled, duplicated, or double-braced slot | Each failed the placeholder or rendered-caption check. |
+
+| Scratch layout edit | Chromium result at 375 px |
+| --- | --- |
+| Lift the first letter by 3 px | The matrix, Detour PNG, and Shiny each passed with one occupied row. |
+| Wrap an 80 px caption with `line-height: 1.1` and `white-space: normal !important` | Failed with two occupied rows. |
+| Make the first letter white on white or transparent | Failed the painted bounds check for the affected heading or caption, including Shiny with its leading vase digit erased. |
+| Use a navy card with white text or a white label on an indigo Share button | Passed. |
+| Use visible overflow, compact spacing, clip margins that expose all the text, or a scale that leaves the text visible | Passed. |
+| Clip or mask the heading or caption, pull the caption over the heading, or hide the heading in the damage renderer | Failed the paint, overlap, or live visibility check respectively. |
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/ui/result.browser-fixture.ts`, and this audit log. The merge resolved imports in `src/ui/main.browser.test.ts`.
+
+---
+
+## Entry 215 — 2026-12-05 — Integrate the landed result breakdown into PR #120
+
+**Review request**
+
+> Integrate current main and resolve both merge conflicts, preserving the approved coverage and both audit histories.
+
+**Executed and verified**
+
+- Merged `main` at `2195019` into the reviewed `8cf4774`. Kept main's audit entries through 210 and moved the four #66 entries to 211–214. The operator deferred the four remaining findings to #153.
+- The landed result card reports the vase totals in `#explanation` for default Detour and Shiny runs. The live tests check that text with the heading. The 375 px matrix retains all six headings and the separate zero, one, and two damage states, and checks every explanation with the same paint assertion. Main's 320 px and 360 px result tests passed.
+- `pnpm install --frozen-lockfile`, `pnpm exec playwright install --only-shell chromium`, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. The solver verified all 20 levels without warnings. Boot measured **24.37 kB gzip** on phone and desktop.
+- Focused `pnpm test` runs passed 33 Node tests in `copy.test.ts` and `result-copy.test.ts` and 16 Chromium tests in `main.browser.test.ts` and `result.browser.test.ts`. Hiding `#outcome` for damaged runs in scratch failed the live Shiny and Detour tests at the heading visibility assertion. [375 × 812 production captures](https://github.com/leex279/reward-hacker/pull/120#issuecomment-7424865013)
+
+---
+
+## Entry 216 — 2026-12-05 — Show total stars in the in-game header (#109)
 
 **Prompt**
 
@@ -3980,3 +4307,22 @@ The return also called for painted sprite positions, direct outline contrast and
 - `index.html`, `config/copy.json`, `src/ui/copy.ts`, `src/ui/main.ts`, and `src/ui/style.css`
 - Heading copy, campaign layout, and saved-score progression tests under `src/ui/`
 - `README.md`, `docs/spec.md`, and the three screenshots linked above
+
+---
+
+## Entry 217 — 2026-12-05 — Refresh the header after either result is saved (#109)
+
+**Review request**
+
+> Refresh the star total when either a win or a loss finishes saving.
+>
+> Add a check that the updated total paints on the Result screen at 375 × 812.
+
+**Executed and verified**
+
+- Continued PR #150 at `bd16eff` and integrated the result card changes from `main` at `64fbf18`. Kept the upstream audit entries through 215 and moved the original #109 entry to 216.
+- Moved the header refresh to the shared result write callback. The two-tab fixture now saves progress in the other tab while Shiny is open and checks the updated header on the loss result. The same fixture checks a first win and exercises alternate count copy and its accessible label.
+- Long Way Round checks the campaign total of 40 on entry and 41 after the three-star upgrade at 375 × 812. The worse replay fixture checks that the saved three stars remain in the header when the replay earns two. The campaign still checks every rendered title, including the first and last of each chapter. The title row now uses layout measurements, with paint checks on the two text elements.
+- Scratch mutations failed for a win-only refresh, hardcoded copy, invisible Result text, a per-chapter sum, a latest-run score, and a stacked title row. Alternate label wording and a status role passed. Restored the tested files afterward.
+- Passed 171 focused Node tests and 72 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **24.50 kB gzip** on phone and desktop and the build occupied **76.00 kB**.
+- Played the production build at 375 × 812. [Right Angle’s three-star result](screenshots/109-right-angle-result.png) shows the total raised from 11 to 12. [Shiny’s loss result](screenshots/109-shiny-loss.png) shows 15 after Tie Break raised the saved total from 12 in the other tab.

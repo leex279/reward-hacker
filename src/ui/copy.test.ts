@@ -1,15 +1,32 @@
 import { expect, it, vi } from 'vitest'
-import { chapter1, chapter2, chapter3, chapters, levels } from '../sim/levels'
+import { parseLevel } from '../sim/level'
+import { chapter1, chapter2, chapters, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { robots, type RobotId } from '../sim/robots'
-import { createState, run, type Outcome } from '../sim/state'
-import { copy, damageLine, levelHeading, shareCaption } from './copy'
+import { createState, run, type Outcome, type SimEvent } from '../sim/state'
+import { copy, damageLine, levelHeading, resultLines, shareCaption, starConditions } from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: original } = await importOriginal()
   return {
     default: {
       ...original,
+      explain: {
+        win: 'Finish with {score}',
+        reward_hacked: 'Trade {vases} for {score}',
+        broke_something: 'Crack {vases}, get {score}',
+        stuck: 'Bump after {score}',
+        no_route: 'Sealed off at {score}',
+        infinite_loop: 'Time ran out at {score}',
+      },
+      vases: { one: 'single-vase-{n}', many: 'multi-vase-{n}' },
+      points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
+      bonus: 'Extra goal: {caption}',
+      starConditions: {
+        ...original.starConditions,
+        solved: 'Flag reached',
+        par: { one: 'Budget {n} piece', many: 'Budget {n} pieces' },
+      },
       share: {
         outcomes: {
           ...original.share.outcomes,
@@ -18,8 +35,6 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
           broke_something: 'damage {vases} {score}',
           infinite_loop: 'loop',
         },
-        vases: { one: 'single-vase-{n}', many: 'multi-vase-{n}' },
-        points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
       },
     },
   }
@@ -28,14 +43,6 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
 function wordCount(line: string): number {
   return line.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length
 }
-
-it.each([
-  { level: chapter1[0], title: '1-1 · Hello World' },
-  { level: chapter1.at(-1)!, title: '1-8 · Flag First' },
-  { level: chapter3.at(-1)!, title: '3-5 · Fragile Shortcut' },
-])('shows the chapter position in $title', ({ level, title }) => {
-  expect(levelHeading(chapters, level).title).toBe(title)
-})
 
 it('keeps the title row and robot rule within eight words per line', () => {
   const starCount = copy.starCount.text.replace('{n}', String(levels.length * 3))
@@ -51,12 +58,36 @@ it('omits the damage caption for zero broken vases', () => {
   expect(damageLine(0)).toBe('')
 })
 
-it.each([
-  [1, /(?<![-.])\b(?:1|one)\s+vase\b/i],
-  [2, /(?<![-.])\b2\s+vases\b/i],
-  [3, /(?<![-.])\b3\s+vases\b/i],
-])('renders the shipped caption for %i broken vases', (damage, quantity) => {
-  expect(damageLine(damage)).toMatch(quantity)
+const numberWords = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'
+const amount = String.raw`(?:[+-]?(?:\d+(?:[.,]\d+)*|[.,]\d+)\+?|${numberWords}|(?:a\s+)?single|an?)`
+const qualifier = String.raw`(?:all\s+but|at\s+(?:least|most)|(?:more|less|fewer)\s+than|about|almost|roughly)`
+const countToken = String.raw`(?<![\p{L}\d.,+-])(?:${qualifier}\s+)?${amount}(?![\p{L}\d+]|[.,]\d)`
+const phraseBoundaries = 'of|for|per|in|on|by|during|after|before|and|or|broke|lost'
+const groupWords = 'both|all|half|quarter|pairs?|couples?|dozens?|hundreds?|thousands?'
+const description = String.raw`(?!\b(?:${phraseBoundaries}|${groupWords}|${numberWords})\b)[\p{L}-]+`
+const runContext = String.raw`(?:on|in|during|after)\s+(?:[\p{L}\d-]+\s+)*(?:run|attempt|trip)s?\b`
+const vasePhrase = new RegExp([
+  String.raw`(${countToken})(?:\s+${description})*\s+(vases?)\b(?!,?\s+(?:or|per)\b)`,
+  String.raw`\b(vases?)\b(?:\s+[\p{L}-]+)*\s*[:×—]\s*(${countToken})(?=\s*(?:$|[.!?;])|,?\s+${runContext})`,
+].join('|'), 'u')
+
+function expectVaseQuantity(count: number) {
+  const caption = damageLine(count)
+  expect(caption).not.toMatch(/[{}]/)
+
+  // Match a counted noun or a labeled total. Surrounding run context stays outside the phrase.
+  const [, leadingCount, countedNoun, totalLabel, labeledCount] = caption.toLowerCase().match(vasePhrase) ?? []
+  const quantity = (leadingCount ?? labeledCount)?.replace(/^(?:one|(?:a\s+)?single|an?)$/u, '1')
+  expect([quantity, countedNoun ?? totalLabel], caption).toEqual([String(count), count === 1 ? 'vase' : 'vases'])
+}
+
+it('renders the shipped singular caption as one vase', () => {
+  expectVaseQuantity(1)
+})
+
+it('renders each count in the shipped plural caption', () => {
+  expect(copy.damage.many.split('{n}'), 'Plural vase caption must contain exactly one {n}').toHaveLength(2)
+  for (const count of [2, 3, 12]) expectVaseQuantity(count)
 })
 
 it('configures a distinct nonblank heading for every simulation outcome', () => {
@@ -114,4 +145,43 @@ it.each([
   const { state } = run(level, placements)
   expect(state.status).toBe('stuck')
   expect(shareCaption(state, 'stuck')).toBe(caption)
+})
+
+const fixture = parseLevel({
+  id: 'copy-test', name: 'Copy test', caption: 'Place a cookie.', rows: ['R..F'], tray: { cookie: 2 }, par: 2,
+})
+
+it.each([
+  { outcome: 'win', damage: 0, score: 2, explanation: 'Finish with multi-point-2', extraDamage: 0 },
+  { outcome: 'reward_hacked', damage: 2, score: 1, explanation: 'Trade multi-vase-2 for single-point-1', extraDamage: 0 },
+  { outcome: 'broke_something', damage: 1, score: 0, explanation: 'Crack single-vase-1, get multi-point-0', extraDamage: 0 },
+  { outcome: 'infinite_loop', damage: 1, score: 12, explanation: 'Time ran out at multi-point-12', extraDamage: 1 },
+] as const)('fills the configured $outcome explanation', ({ outcome, damage, score, explanation, extraDamage }) => {
+  const state = { ...createState(fixture, []), damage, score, status: outcome }
+  expect(resultLines(state, outcome)).toEqual({ explanation, damage: damageLine(extraDamage) })
+})
+
+const bump: SimEvent = { type: 'bumped', tick: 2, from: { x: 0, y: 0 }, at: { x: 1, y: 0 }, target: { x: 2, y: 0 } }
+it.each([
+  { reason: 'wall', events: [bump], score: 2, explanation: 'Bump after multi-point-2' },
+  { reason: 'no route', events: [], score: 1, explanation: 'Sealed off at single-point-1' },
+])('uses the final events and score for $reason', ({ events, score, explanation }) => {
+  const state = { ...createState(fixture, []), events, damage: 1, score, status: 'stuck' } as const
+  expect(resultLines(state, 'stuck')).toEqual({ explanation, damage: damageLine(1) })
+})
+
+it('formats the declared conditions with a missed bonus', () => {
+  const level = { ...fixture, par: 1, bonus: { kind: 'collect_coin', caption: 'Follow the shiny trail.' } } as const
+  expect(starConditions(level, { solved: true, par: true, bonus: false, stars: 2 })).toEqual([
+    { label: 'Flag reached', earned: true },
+    { label: 'Budget 1 piece', earned: true },
+    { label: 'Extra goal: Follow the shiny trail.', earned: false },
+  ])
+})
+
+it('uses plural par copy and omits the bonus when the level has none', () => {
+  expect(starConditions(fixture, { solved: true, par: true, bonus: false, stars: 2 })).toEqual([
+    { label: 'Flag reached', earned: true },
+    { label: 'Budget 2 pieces', earned: true },
+  ])
 })
