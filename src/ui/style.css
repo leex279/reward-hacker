@@ -31,6 +31,26 @@ body {
   gap: 12px;
 }
 
+.level-header {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.level-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.robot-rule {
+  margin: 0;
+  color: #334155;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
 .caption {
   margin: 0;
   text-align: center;
@@ -52,6 +72,16 @@ body {
 
 .game-heading .caption {
   flex: 1;
+}
+
+.game-heading:has(.hint-line) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.game-heading .hint-line {
+  flex: 1 0 max-content;
+  max-width: 100%;
 }
 
 .board {
@@ -362,15 +392,54 @@ body {
 }
 
 .ghost-hand::before {
-  position: absolute;
   bottom: 65%;
   left: 50%;
   translate: -50%;
   inline-size: 1.25rem;
   aspect-ratio: 1;
+}
+
+.ghost-hand::before,
+.cell.ghost::before {
+  position: absolute;
   background: var(--tile-sprite, none) center / contain no-repeat;
   content: '';
   opacity: 0.8;
+}
+
+.cell.ghost::before,
+.cell.hint-remove::before {
+  inset: 3px;
+  inline-size: auto;
+  aspect-ratio: auto;
+  border-radius: 4px;
+}
+
+.cell.ghost::before {
+  outline: 1px dashed #6366f1;
+}
+
+.cell.ghost.placed {
+  background-size: 44%;
+  background-position: left 5% bottom 10%;
+}
+
+.cell.ghost.placed::before {
+  background-size: 54%;
+  background-position: right center;
+}
+
+.cell.hint-remove::before {
+  outline: 1px solid #991b1b;
+}
+
+.cell.ghost.placed::before,
+.cell.hint-remove::before {
+  content: '×';
+  color: #991b1b;
+  font-weight: 800;
+  line-height: 1;
+  text-align: start;
 }
 
 @keyframes ghost-drag {
@@ -424,13 +493,19 @@ body {
   font-size: 1rem;
 }
 
-.chapter-badge {
+.chapter-badge,
+.rule-tag {
   padding: 2px 8px;
   border-radius: 12px;
   background: #e0e7ff;
   color: #3730a3;
   font-size: 0.75rem;
   font-weight: 650;
+}
+
+.rule-tag {
+  margin-inline-end: 6px;
+  white-space: nowrap;
 }
 
 .chapter-note,
@@ -461,6 +536,14 @@ body {
     border: 1px solid CanvasText;
     background: Canvas;
     color: CanvasText;
+  }
+
+  .cell.ghost::before {
+    outline: 2px dashed CanvasText;
+  }
+
+  .cell.hint-remove::before {
+    outline: 2px solid CanvasText;
   }
 
   .level-entry[aria-current='true'] {
@@ -504,6 +587,10 @@ body {
 #stars-earned {
   margin: 0 0 12px;
   font-size: 1.5rem;
+}
+
+#revealed-note {
+  margin: 0 0 12px;
 }
 
 @media (max-height: 640px) {

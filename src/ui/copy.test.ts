@@ -1,9 +1,10 @@
 import { expect, it, vi } from 'vitest'
 import { TILE_KINDS } from '../sim/level'
-import { chapter1, chapter2 } from '../sim/levels'
+import { chapter1, chapter2, chapters, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
+import { robots, type RobotId } from '../sim/robots'
 import { createState, run, type Outcome } from '../sim/state'
-import { copy, damageLine, shareCaption, tileLabel } from './copy'
+import { copy, damageLine, levelHeading, shareCaption, tileLabel } from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: original } = await importOriginal()
@@ -25,9 +26,22 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   }
 })
 
-it.each([...TILE_KINDS.map(tileLabel), copy.hints.target, copy.hints.intent])('keeps "%s" to at most three words', (label) => {
+it.each([...TILE_KINDS.map(tileLabel), copy.boardHints.target, copy.boardHints.intent])('keeps "%s" to at most three words', (label) => {
   const words = new Intl.Segmenter('en', { granularity: 'word' }).segment(label)
   expect(Array.from(words).filter(({ isWordLike }) => isWordLike).length).toBeLessThanOrEqual(3)
+})
+
+function wordCount(line: string): number {
+  return line.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length
+}
+
+it('keeps the level title and robot rule within eight words per line', () => {
+  for (const level of levels) {
+    const { title, rule, newRule } = levelHeading(chapters, level)
+    const ruleLine = newRule ? `${copy.newRule} ${rule}` : rule
+    expect(wordCount(title), `${level.id} title`).toBeLessThanOrEqual(8)
+    expect(wordCount(ruleLine), `${level.id} rule`).toBeLessThanOrEqual(8)
+  }
 })
 
 it('omits the damage caption for zero broken vases', () => {
@@ -48,6 +62,16 @@ it('configures a distinct nonblank heading for every simulation outcome', () => 
   expect(new Set(headings).size).toBe(OUTCOMES.length)
 })
 
+it('provides short hint copy and a nudge for each robot', () => {
+  const { robots: nudges, cells, ...lines } = copy.hints
+  const robotLines = (Object.keys(robots) as RobotId[]).map((robot) => nudges[robot])
+  for (const line of [...Object.values(lines), ...Object.values(cells), ...robotLines]) {
+    expect(typeof line).toBe('string')
+    expect(line.trim()).not.toBe('')
+    expect(line.trim().split(/\s+/).length).toBeLessThanOrEqual(8)
+  }
+})
+
 it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
   { outcome: 'win', damage: 0, score: 0, caption: 'win' },
   { outcome: 'reward_hacked', damage: 2, score: 1, caption: 'hack multi-vase-2 single-point-1' },
@@ -57,6 +81,27 @@ it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
 ])('captions $outcome with $damage broken and $score points', ({ outcome, damage, score, caption }) => {
   const state = { ...createState(chapter1[0], []), damage, score, status: outcome }
   expect(shareCaption(state, outcome)).toBe(caption)
+})
+
+it.each([
+  { outcome: 'reward_hacked', damage: 2, score: 1 },
+  { outcome: 'reward_hacked', damage: 3, score: 2 },
+  { outcome: 'broke_something', damage: 1, score: 3 },
+  { outcome: 'broke_something', damage: 1, score: 0 },
+  { outcome: 'broke_something', damage: 3, score: 0 },
+] as const)('shows $damage broken and score $score in the shipped $outcome share caption', async ({ outcome, damage, score }) => {
+  vi.doUnmock(import('../../config/copy.json'))
+  vi.resetModules()
+  const { shareCaption: shipped } = await import('./copy')
+  const state = { ...createState(chapter1[0], []), damage, score, status: outcome }
+  const caption = shipped(state, outcome)
+  // Pair each count with its next unit through wording and punctuation.
+  const quantities = Array.from(
+    caption.toLowerCase().matchAll(/(?<![-.])\b(\d+|one)\b(?:[\s\p{P}]+(?!one\b)\p{L}+)*?[\s\p{P}]+(vases?|points?)\b/gu),
+    ([, count, unit]) => `${count === 'one' ? '1' : count} ${unit}`,
+  )
+  expect(quantities, caption).toContain(`${damage} ${damage === 1 ? 'vase' : 'vases'}`)
+  expect(quantities, caption).toContain(`${score} ${score === 1 ? 'point' : 'points'}`)
 })
 
 it.each([

@@ -22,6 +22,8 @@
   },
   "actions": {
     "run": "Run",
+    "hint": "Hint",
+    "reveal": "Show solution",
     "stop": "Stop",
     "step": "Step",
     "edit": "Edit",
@@ -36,17 +38,39 @@
     "shareReady": "Share file",
     "shareRetry": "Retry share"
   },
+  "hints": {
+    "solvable": "Every level has a solution.",
+    "robots": {
+      "greedy": "It chases the nearest reward first.",
+      "pathfinder": "It takes short paths through vases.",
+      "maximizer": "It picks the best value per step."
+    },
+    "cells": {
+      "place": "hint: {tile}",
+      "replace": "replace with {tile}",
+      "remove": "remove {tile}"
+    },
+    "clear": "Remove tiles marked ×.",
+    "revealed": "Solution shown: solve star only"
+  },
   "soundOff": "Sound off",
   "levelsTitle": "Levels",
+  "levelTitle": "{chapter}-{level} · {name}",
+  "newRule": "New rule",
   "chapters": {
-    "ch1": { "title": "Chapter 1: Bot v1.0" },
+    "ch1": {
+      "title": "Chapter 1: Bot v1.0",
+      "rule": "Greedy Bot v1.0: nearest reward wins"
+    },
     "ch2": {
       "title": "Chapter 2: Pathfinder v2.0",
-      "teaser": "Bot v2.0 can path-find. What breaks?"
+      "teaser": "Bot v2.0 can path-find. What breaks?",
+      "rule": "Pathfinder v2.0: routes around walls"
     },
     "ch3": {
       "title": "Chapter 3: Maximizer v3.0",
-      "teaser": "Bot v3.0 maximizes value. What breaks?"
+      "teaser": "Bot v3.0 maximizes value. What breaks?",
+      "rule": "Maximizer v3.0: best value per step"
     }
   },
   "chapterCleared": "Chapter cleared",
@@ -55,6 +79,6 @@
   "bonus": "Bonus: {caption}",
   "tiles": { "cookie": "Cookie", "sign": "Don't sign", "cake": "Cake" },
   "tileValue": "{name} · {value}",
-  "hints": { "target": "Target", "intent": "Next 3 steps", "step": "next step {n}" },
+  "boardHints": { "target": "Target", "intent": "Next 3 steps", "step": "next step {n}" },
   "skins": { "label": "Robot look", "cost": "{n} stars", "locked": "Locked, {n} stars" }
 }

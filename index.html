@@ -14,8 +14,15 @@
         <div id="skins" class="skin-picker" role="group" aria-labelledby="skin-label"></div>
       </section>
       <div id="game" class="game" hidden>
+        <header class="level-header">
+          <h1 id="level-title" class="level-title"></h1>
+          <p id="robot-rule" class="robot-rule">
+            <span id="new-rule" class="rule-tag" hidden></span>
+            <span id="rule-text"></span>
+          </p>
+        </header>
         <div class="game-heading">
-          <p id="caption" class="caption"></p>
+          <p id="caption" class="caption" aria-live="polite"></p>
           <button id="edit-levels" class="action" type="button"></button>
         </div>
         <p id="bonus" class="bonus" hidden></p>
@@ -23,6 +30,7 @@
         <div id="tray" class="tray" role="group" aria-label="Tile tray" hidden></div>
         <div id="play-actions" class="play-actions">
           <button id="run" class="action primary" type="button"></button>
+          <button id="hint" class="action" type="button" hidden></button>
           <button id="stop" class="action" type="button" hidden></button>
           <button id="step" class="action" type="button" aria-keyshortcuts="S"></button>
           <button id="reset" class="action" type="button"></button>
@@ -32,14 +40,15 @@
           <p id="outcome"></p>
           <p id="damage" hidden></p>
           <p id="stars-earned" class="stars" role="img" hidden></p>
+          <p id="revealed-note" hidden></p>
           <p id="teaser" class="teaser" hidden></p>
           <p id="share-status" class="visually-hidden" role="status"></p>
           <div class="result-actions">
             <button id="share" class="action" type="button"></button>
-            <button id="edit" class="action" type="button" aria-describedby="outcome damage stars-earned bonus"></button>
-            <button id="result-reset" class="action" type="button" aria-describedby="outcome damage stars-earned bonus"></button>
-            <button id="result-levels" class="action" type="button" aria-describedby="outcome stars-earned teaser"></button>
-            <button id="next" class="action primary" type="button" aria-describedby="outcome stars-earned teaser"></button>
+            <button id="edit" class="action" type="button" aria-describedby="outcome damage stars-earned revealed-note bonus"></button>
+            <button id="result-reset" class="action" type="button" aria-describedby="outcome damage stars-earned revealed-note bonus"></button>
+            <button id="result-levels" class="action" type="button" aria-describedby="outcome stars-earned revealed-note teaser"></button>
+            <button id="next" class="action primary" type="button" aria-describedby="outcome stars-earned revealed-note teaser"></button>
           </div>
         </section>
         <button id="mute" class="action" type="button"></button>

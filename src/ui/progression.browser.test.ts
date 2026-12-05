@@ -17,7 +17,8 @@ function pickerStars(...opening: string[]): string[] {
 }
 
 it('marks the 15-star skin in forced colors and reloads it from native IndexedDB alone', async () => {
-  const { stored, ...picker } = await commands.chooseRobotSkin(spriteUrl('version-greedy'), spriteUrl('robot-alien'))
+  const { stored, emoji, ...picker } = await commands.chooseRobotSkin(spriteUrl('version-greedy'), spriteUrl('robot-alien'))
+  expect(emoji, 'Shiny with Alien after reload contains an emoji').toBeUndefined()
   expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
   expect(picker).toEqual({
     enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, paintedAlien: true,
@@ -60,7 +61,10 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   expect(afterLoss).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
   expect(twoWinPicker.stars).toEqual(pickerStars('★★★', '☆☆☆', '★★★'))
   expect(lockedBeforeClear).toBe(true)
-  expect(allCleared).toEqual(saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 3, 'ch1-03': 3, ...laterWins }))
+  expect(allCleared).toEqual({
+    ...saved(chapter2[0].id, { ...helloWorld, 'ch1-02': 3, 'ch1-03': 3, ...laterWins }),
+    fails: { 'ch1-03': { total: 1, atLastSolve: 1 } },
+  })
   expect(clearingTeaser).toBe(copy.chapters.ch2.teaser)
   expect(replayTeaser).toBe(false)
   expect(reopened).toEqual({

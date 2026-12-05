@@ -5,6 +5,7 @@ import type { RobotId } from '../sim/robots'
 import type { Intent, SimEvent, SimState } from '../sim/state'
 import { tiles, type RewardKind, type Terrain } from '../sim/tiles'
 import { copy } from '../ui/copy'
+import type { HintCell } from '../ui/hints'
 import { bindButton } from './button'
 import { createParticles } from './particles'
 import { paintSprite, robotSprites } from './sprites'
@@ -20,7 +21,7 @@ const effectClasses = Object.values(robotEffects)
 const LONG_PRESS_MS = 500
 const LONG_PRESS_TOLERANCE_PX = 10
 
-type EditOverlay = { cursor: Pos; placed: readonly Pos[] }
+type EditOverlay = { cursor: Pos; placed: readonly Pos[]; hints: readonly HintCell[] }
 
 export function createBoard(
   root: HTMLElement,
@@ -112,7 +113,7 @@ export function createBoard(
       const reward = rewards.get(target)
       const terrain = state.cells[target]!
       paintSprite(bubble, reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward])
-      bubble.setAttribute('aria-label', `${copy.hints.target}: ${reward ?? terrain}`)
+      bubble.setAttribute('aria-label', `${copy.boardHints.target}: ${reward ?? terrain}`)
     }
 
     const path = new Map<number, number[]>()
@@ -123,6 +124,7 @@ export function createBoard(
       path.set(index, orders)
     }
     const placed = new Set(overlay?.placed.map((pos) => cellIndex(pos, width)))
+    const hints = new Map(overlay?.hints.map((mark) => [cellIndex(mark, width), mark]))
     const cursor = overlay && cellIndex(overlay.cursor, width)
     const robotIndex = cellIndex(state.robot.pos, width)
     robotCell = cells[robotIndex]!.cell
@@ -131,7 +133,10 @@ export function createBoard(
       const terrain = state.cells[index]!
       const reward = rewards.get(index)
       const orders = path.get(index)
-      const stepLabel = orders === undefined ? '' : `, ${copy.hints.step.replace('{n}', orders.join(', '))}`
+      const stepLabel = orders === undefined ? '' : `, ${copy.boardHints.step.replace('{n}', orders.join(', '))}`
+      const mark = hints.get(index)
+      const ghost = mark !== undefined && mark.action !== 'remove'
+      const hintLabel = mark === undefined ? '' : `, ${copy.hints.cells[mark.action].replace('{tile}', mark.tile)}`
       const paintCell = () => {
         const glyph = reward === undefined ? terrainGlyph[terrain] : rewardGlyph[reward]
         const showTerrain = reward !== undefined && terrain !== 'floor'
@@ -141,7 +146,7 @@ export function createBoard(
         const terrainLabel = terrain === 'broken' ? 'broken vase' : terrain
         const label = showTerrain ? `${reward} on ${terrainLabel}` : reward ?? terrainLabel
         const occupied = index === robotIndex
-        cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${occupied ? ', robot' : ''}${stepLabel}`)
+        cell.setAttribute('aria-label', `${label} at ${pos.x}, ${pos.y}${occupied ? ', robot' : ''}${hintLabel}${stepLabel}`)
         cell.classList.toggle('broken', terrain === 'broken')
         cell.classList.toggle('shared', occupied && (glyph !== '' || badge !== ''))
       }
@@ -170,6 +175,9 @@ export function createBoard(
       cell.classList.toggle('intent', orders !== undefined)
       cell.classList.toggle('placed', placed.has(index))
       cell.classList.toggle('cursor', index === cursor)
+      cell.classList.toggle('ghost', ghost)
+      cell.classList.toggle('hint-remove', mark?.action === 'remove')
+      paintSprite(cell, ghost ? tileGlyph[mark.tile] : '', '--tile-sprite')
     }
 
     const effects = state.events.flatMap(({ type }) => robotEffects[type] ?? [])
@@ -190,13 +198,13 @@ export function createBoard(
   }
 
   function hintAt(x: number, y: number) {
-    const target = bubble.hidden ? undefined : { anchor: bubble.getBoundingClientRect(), text: copy.hints.target }
+    const target = bubble.hidden ? undefined : { anchor: bubble.getBoundingClientRect(), text: copy.boardHints.target }
     if (target && x >= target.anchor.left && x < target.anchor.right &&
       y >= target.anchor.top && y < target.anchor.bottom) return target
 
     const pos = cellAt(x, y)
     const cell = pos && cellElement(pos)
-    if (cell?.classList.contains('intent')) return { anchor: cell.getBoundingClientRect(), text: copy.hints.intent }
+    if (cell?.classList.contains('intent')) return { anchor: cell.getBoundingClientRect(), text: copy.boardHints.intent }
     if (cell === robotCell) return target
   }
 
