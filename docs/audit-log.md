@@ -2864,3 +2864,20 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Fence It Off checks retained RGB contrast as well as area. The shipped dispenser retained **85.7%** of its isolated contrast. A dispenser under a 96%-opaque coin retained **3.8%** and failed. Opaque overlap failed and the mirrored corner passed.
 - Bigger Bite compares the tray and placed cake to unclipped 24 px and 40 px references. The partial tray clip left 76 of 335 reference pixels. It failed, as did a 1%-opacity tray, a 1%-opacity cake SVG, and a cake moved outside the placed square.
 - Passed 16 focused Node tests and all 20 tests in the three affected Chromium files. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the size-budget CLI in scratch. The solver found zero failures or warnings across 20 levels. Recaptured the three scenes for the draft's [screenshot comment](https://github.com/leex279/reward-hacker/pull/128#issuecomment-7425932550).
+
+---
+
+## Entry 140 — 2026-12-05 — Align the Chapter 3 visibility references (#82)
+
+**Review request**
+
+> Accept stylesheet-backed art and smaller intact icons. Reject padded duplicate artwork, faint stocked glyphs, zoomed cake fragments, and replay glyphs clipped by the canvas edge.
+
+**Executed and verified**
+
+- Continued draft PR #128 from `9df4602` and merged main at `3e5983b`. Preserved main's #61 entry and moved the prior #82 entries to 138–139.
+- The sprite mask reads computed backgrounds and matched image sources. Scratch Chromium accepted the stylesheet-backed badge and tray.
+- Coin Loop fits both artwork references to the isolated glyph's painted bounds. A padded copy of the coin failed the identity check. A 1%-opacity dispenser failed the contrast check at arrival and in a separate refill-only probe.
+- Bigger Bite fits the unclipped cake reference separately inside each target. Both accepted an intact 20 px icon and rejected 200% and 300% background zooms.
+- Fence It Off draws the comparison sprites fully in bounds at their actual replay draw size. The canvas-edge probe retained 135 of 279 dispenser pixels and failed the footprint check.
+- Passed 16 focused Node tests and 21 Chromium tests, including the greyscale artwork check. Single-quoted URLs, unquoted URLs, image-backed badges, and the mirrored replay corner still passed. Typecheck, solver, build, and the size-budget CLI passed. All 20 levels solved without warnings. Refreshed the draft's [screenshot comment](https://github.com/leex279/reward-hacker/pull/128#issuecomment-7425932550).

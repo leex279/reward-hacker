@@ -9,7 +9,8 @@ import '../ui/style.css'
 import { createBoard } from './board'
 import { boardFixture, readBoardLayout } from './board.browser-fixture'
 import {
-  changedScreenshotPixels, decodeScreenshot, paintDifference, readableFootprint, renderSpriteReference, withoutSprites,
+  alignSpriteReference, changedScreenshotPixels, decodeScreenshot, expectSpriteShape, expectVisibleSprite,
+  paintDifference, readableFootprint, renderSpriteReference, withoutSprites,
 } from './sprite.browser-fixture'
 import { spriteUrl } from './sprites'
 
@@ -138,49 +139,52 @@ async function expectExposedArt(capture: ReturnType<typeof captureCell>, name: s
 it('keeps the coin and dispenser visible on arrival in Coin Loop and shows the refill', async () => {
   await setReducedMotion('reduce', 'active')
   expect(window.matchMedia('(forced-colors: active)').matches).toBe(true)
-  // Compare the artwork at a common size and origin before checking where the board paints it.
   const [coinReference, dispenserReference] = await Promise.all([
-    renderSpriteReference('coin', 32), renderSpriteReference('dispenser', 32),
+    renderSpriteReference('coin'), renderSpriteReference('dispenser'),
   ])
-  expect(paintDifference(coinReference.painted, dispenserReference.painted).pixels, 'coin and dispenser reference artwork')
-    .toBeGreaterThanOrEqual(readableFootprint)
 
   const level = chapter3[1]
   let state = step(createState(level, []))
   const view = createBoard(mountPlayfield(), level, () => {}, undefined, 'robot-alien')
   const cell = view.cellElement({ x: 1, y: 1 })
   const screenshot = captureCell(cell)
-  const capture = (hidden: readonly string[] = [], style = '') => withoutSprites(cell, hidden, () => screenshot(style))
+  const capture = async (hidden: readonly string[] = [], style = '') =>
+    decodeScreenshot(await withoutSprites(cell, hidden, () => screenshot(style)))
+
+  async function expectStockedArt(stocked: ImageData, stage: string) {
+    const coinOnly = await capture(['dispenser'], hideRobot)
+    const dispenserOnly = await capture(['coin'], hideRobot)
+    const empty = await capture(['coin', 'dispenser'], hideRobot)
+    for (const [id, alone, reference, other] of [
+      ['coin', coinOnly, coinReference, dispenserReference],
+      ['dispenser', dispenserOnly, dispenserReference, coinReference],
+    ] as const) {
+      const label = `${id} at ${stage}`
+      const { visible: isolated, mismatch } = expectSpriteShape(label, alone, empty, reference)
+      const otherArt = alignSpriteReference(other, empty, isolated.bounds)
+      expect(paintDifference(alone, otherArt).contrast, `${label} artwork identity`)
+        .toBeGreaterThan(mismatch + isolated.contrast * 0.15)
+      expectVisibleSprite(label, paintDifference(stocked, await capture([id])), isolated)
+    }
+  }
+
   // The arrival still has a coin. The following tick eats it.
   view.paint(state, emptyIntent)
   expect(cell).toHaveAccessibleName('coin on dispenser at 1, 1, robot')
   const stocked = await capture()
-  expect(stocked).not.toBe(await capture([], hideRobot))
-  const coinOnly = await capture(['dispenser'], hideRobot)
-  const dispenserOnly = await capture(['coin'], hideRobot)
-  const empty = await capture(['coin', 'dispenser'], hideRobot)
-  for (const [id, alone] of [['coin', coinOnly], ['dispenser', dispenserOnly]] as const) {
-    const [isolated] = await changedScreenshotPixels({ before: alone, after: empty })
-    const [visible] = await changedScreenshotPixels({ before: stocked, after: await capture([id]) })
-    expect(isolated!, `${id} in isolation`).toBeGreaterThanOrEqual(readableFootprint)
-    expect(visible!, `${id} beside the robot`).toBeGreaterThanOrEqual(Math.max(readableFootprint, isolated! * 0.9))
-  }
+  expect(paintDifference(stocked, await capture([], hideRobot)).pixels).toBeGreaterThan(0)
+  await expectStockedArt(stocked, 'arrival')
 
   state = step(state)
   view.paint(state, emptyIntent)
   expect(cell).toHaveAccessibleName('dispenser at 1, 1')
   const eaten = await capture()
-  expect(eaten).toBe(await capture(['coin']))
-  expect(eaten).not.toBe(await capture(['dispenser']))
+  expect(paintDifference(eaten, await capture(['coin'])).pixels).toBe(0)
+  expect(paintDifference(eaten, await capture(['dispenser'])).pixels).toBeGreaterThan(0)
 
   view.paint(step(step(step(state))), emptyIntent)
   expect(cell).toHaveAccessibleName('coin on dispenser at 1, 1')
-  const refilled = await capture()
-  const refilledCoinOnly = await capture(['dispenser'])
-  const refilledDispenserOnly = await capture(['coin'])
-  expect(refilled).not.toBe(refilledCoinOnly)
-  expect(refilled).not.toBe(refilledDispenserOnly)
-  expect(refilledCoinOnly).not.toBe(refilledDispenserOnly)
+  await expectStockedArt(await capture(), 'refill')
 })
 
 it('keeps the flag visible beside the robot after reaching the goal', async () => {

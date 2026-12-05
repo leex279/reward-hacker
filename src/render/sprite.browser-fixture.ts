@@ -7,79 +7,122 @@ export const boardEmoji = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u2
 
 /** Smallest changed-pixel count we accept as a readable sprite footprint. */
 export const readableFootprint = 64
-
-const cssUrl = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)]+))\s*\)/gi
+const minimumContrastPerPixel = 16
 
 /** Hide sprite backgrounds and images during the action, preserving layout and restoring styles. */
 export async function withoutSprites<T>(root: Element, ids: readonly string[], action: () => Promise<T>): Promise<T> {
   const urls = new Set(ids.map(spriteUrl))
-  const { CSSStyleDeclaration, HTMLImageElement } = root.ownerDocument.defaultView!
-  const originals: [style: CSSStyleDeclaration, name: string, value: string, priority: string][] = []
-
-  function maskStyle(style: CSSStyleDeclaration, name: string, replacement: string, priority?: string) {
-    const originalPriority = style.getPropertyPriority(name)
-    originals.push([style, name, style.getPropertyValue(name), originalPriority])
-    style.setProperty(name, replacement, priority ?? originalPriority)
-  }
-
+  const doc = root.ownerDocument
+  const view = doc.defaultView!
+  const sheet = doc.createElement('style')
+  const rules: string[] = []
+  const marked: Element[] = []
   try {
     for (const element of [root, ...root.querySelectorAll('*')]) {
-      if (!('style' in element) || !(element.style instanceof CSSStyleDeclaration)) continue
-      const { style } = element
-      if (element instanceof HTMLImageElement && urls.has(element.currentSrc || element.src)) {
-        maskStyle(style, 'visibility', 'hidden', 'important')
+      const selector = `[data-sprite-mask="${marked.length}"]`
+      const start = rules.length
+      if (element instanceof view.HTMLImageElement && urls.has(element.currentSrc || element.src)) {
+        rules.push(`${selector} { visibility: hidden !important }`)
       }
-      for (const name of Array.from(style)) {
-        const value = style.getPropertyValue(name)
-        const masked = value.replace(cssUrl, (layer, double, single, bare) =>
-          urls.has(double ?? single ?? bare) ? 'none' : layer,
-        )
-        if (masked !== value) maskStyle(style, name, masked)
+      for (const pseudo of ['', '::before', '::after']) {
+        const layers = view.getComputedStyle(element, pseudo || null).backgroundImage
+        let masked = layers
+        // Computed backgrounds resolve stylesheet rules, custom properties, and URL quoting.
+        for (const url of urls) masked = masked.replaceAll(`url("${url}")`, 'none')
+        if (masked !== layers) rules.push(`${selector}${pseudo} { background-image: ${masked} !important }`)
+      }
+      if (rules.length > start) {
+        element.setAttribute('data-sprite-mask', String(marked.length))
+        marked.push(element)
       }
     }
+    sheet.textContent = `@layer { ${rules.join('\n')} }`
+    doc.head.prepend(sheet)
     return await action()
   } finally {
-    for (const [style, name, value, priority] of originals) style.setProperty(name, value, priority)
+    sheet.remove()
+    for (const element of marked) element.removeAttribute('data-sprite-mask')
   }
 }
 
-export async function renderSpriteReference(id: string, size: number) {
+export async function renderSpriteReference(id: string) {
   const images = await loadSpriteImages([id])
-  const ctx = new OffscreenCanvas(size, size).getContext('2d')!
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, size, size)
-  const empty = ctx.getImageData(0, 0, size, size)
+  const size = 128
+  const canvas = new OffscreenCanvas(size, size)
+  const ctx = canvas.getContext('2d')!
   ctx.drawImage(images.get(id)!, 0, 0, size, size)
-  return { painted: ctx.getImageData(0, 0, size, size), empty }
+  const { bounds } = paintDifference(ctx.getImageData(0, 0, size, size), new ImageData(size, size))
+  return { canvas, bounds }
 }
 
-/** Measure the area and total RGB change on two opaque renders. */
+type SpriteReference = Awaited<ReturnType<typeof renderSpriteReference>>
+
+export function alignSpriteReference(reference: SpriteReference, background: ImageData, target: Region): ImageData {
+  const ctx = new OffscreenCanvas(background.width, background.height).getContext('2d')!
+  ctx.putImageData(background, 0, 0)
+  ctx.imageSmoothingQuality = 'high'
+  const { x, y, width, height } = reference.bounds
+  const scale = Math.min(target.width / width, target.height / height)
+  const fittedWidth = width * scale
+  const fittedHeight = height * scale
+  // Keep the entire reference in view and preserve its aspect ratio.
+  ctx.drawImage(
+    reference.canvas, x, y, width, height,
+    target.x + (target.width - fittedWidth) / 2, target.y + (target.height - fittedHeight) / 2,
+    fittedWidth, fittedHeight,
+  )
+  return ctx.getImageData(0, 0, background.width, background.height)
+}
+
+/** Measure the footprint and total channel change on two renders. */
 export function paintDifference(before: ImageData, after: ImageData) {
   if (before.width !== after.width || before.height !== after.height) throw new Error('Image dimensions changed')
   const original = before.data
   const variant = after.data
   let pixels = 0
   let contrast = 0
+  let left = before.width, top = before.height, right = 0, bottom = 0
   for (let offset = 0; offset < original.length; offset += 4) {
     const change = Math.abs(original[offset]! - variant[offset]!)
       + Math.abs(original[offset + 1]! - variant[offset + 1]!)
       + Math.abs(original[offset + 2]! - variant[offset + 2]!)
-    if (change > 0) pixels += 1
+      + Math.abs(original[offset + 3]! - variant[offset + 3]!)
+    pixels += Number(change > 0)
     contrast += change
+    // Keep tiny rendering differences outside the glyph from moving its fitted bounds.
+    if (change < minimumContrastPerPixel) continue
+    const x = (offset / 4) % before.width
+    const y = Math.floor(offset / 4 / before.width)
+    left = Math.min(left, x)
+    top = Math.min(top, y)
+    right = Math.max(right, x + 1)
+    bottom = Math.max(bottom, y + 1)
   }
-  return { pixels, contrast }
+  const bounds = { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
+  return { pixels, contrast, bounds }
 }
 
 type PaintDifference = ReturnType<typeof paintDifference>
+const minimumVisible = 0.75
 
 export function expectVisibleSprite(name: string, visible: PaintDifference, isolated: PaintDifference): void {
   // Require most of the isolated art, with room for antialiasing and the surface beneath it.
-  const minimumVisible = 0.75
   const minimumPixels = Math.max(readableFootprint, isolated.pixels * minimumVisible)
   // A faint asset also makes the reference faint. Require an average RGB change of at least 16 per painted pixel.
-  const minimumContrast = Math.max(visible.pixels * 16, isolated.contrast * minimumVisible)
+  const minimumContrast = Math.max(visible.pixels * minimumContrastPerPixel, isolated.contrast * minimumVisible)
   expect(visible.pixels, `${name} footprint`).toBeGreaterThanOrEqual(minimumPixels)
   expect(visible.contrast, `${name} contrast`).toBeGreaterThanOrEqual(minimumContrast)
+}
+
+export function expectSpriteShape(name: string, painted: ImageData, background: ImageData, reference: SpriteReference) {
+  const visible = paintDifference(painted, background)
+  const aligned = alignSpriteReference(reference, background, visible.bounds)
+  const expected = paintDifference(aligned, background)
+  expectVisibleSprite(name, visible, expected)
+  const mismatch = paintDifference(painted, aligned).contrast
+  // Compare the shape with a margin for subpixel alignment and rasterization.
+  expect(mismatch, `${name} shape`).toBeLessThanOrEqual((visible.contrast + expected.contrast) * 0.35)
+  return { visible, mismatch }
 }
 
 export function renderedBoardText(doc = document): string {
