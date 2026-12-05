@@ -590,7 +590,7 @@ body {
   .game {
     block-size: calc(100dvh - 2 * var(--page-gutter));
     row-gap: var(--panel-gap);
-    grid-template-columns: minmax(5rem, 1fr) 20rem minmax(0, 30rem);
+    grid-template-columns: minmax(5rem, 1fr) 22rem minmax(0, 30rem);
     grid-template-rows: auto auto minmax(60dvh, 1fr) minmax(7rem, 9rem);
     grid-template-areas:
       'heading heading heading'
@@ -614,6 +614,10 @@ body {
   .bonus { grid-area: bonus; }
   .tray { grid-area: tray; align-self: start; justify-content: flex-end; }
   .play-actions { grid-area: actions; align-items: start; }
+  .play-actions #hint {
+    flex-basis: auto;
+    overflow-wrap: anywhere;
+  }
 
   .result {
     grid-area: result;
