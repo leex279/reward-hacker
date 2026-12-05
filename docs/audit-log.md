@@ -2867,3 +2867,19 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - The browser tests cover every level's Edit bonus, later chapter captions at 320 × 568, and the objective during an active Step. The two short-phone replays check the three-star result, the focused action, and the saved score and accessible label after reload.
 - Passed 254 focused Node and Chromium tests in 12 files, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver verified all 20 levels with zero failures or warnings. Boot measured **20.73 kB gzip** at both budget viewports and the build occupied **64.02 kB**.
 - Recaptured Right Angle on the [Result](screenshots/96-right-angle-result.png) and in [Levels after reload](screenshots/96-right-angle-levels-reloaded.png) at 375 × 568. The [Edit capture](screenshots/96-right-angle-edit.png) shows the placement at 375 × 812.
+
+---
+
+## Entry 140 — 2026-12-05 — Keep the bonus in view on wide short phones (#96)
+
+**Review direction**
+
+> This round only: fix the Result objective clip at 414x568 and 412x568, and add the three missing browser tests (objective shown during Run, stars painting, 414x601 fit).
+
+**Executed and verified**
+
+- Continued draft PR #104 from `e7f9528` and merged `main` at `3e5983b`. Kept both audit histories and the saved-star browser command. Preserved main's removal of the unused tap registration. The six-level ruling tracks Around the Wall in [#131](https://github.com/leex279/reward-hacker/issues/131).
+- The new replay cases reproduced the clipped objective at 412 × 568 and 414 × 568. Reduced the Result buttons' horizontal padding in the existing short-screen rule so they fit on a single row at those widths. All six levels kept the objective and Next level in view at both widths and at 414 × 601.
+- The Chapter 1 touch walk checks the objective during automatic Run on Right Angle. The saved-star replay shares the caption pixel comparison to check that stars paint on the Result and in reloaded Levels. Scratch probes failed when they hid the objective during Run, made either group of stars transparent, or lowered the compact breakpoint to 600 px.
+- Passed 261 focused Node and Chromium tests in 13 files, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.75 kB gzip** at both budget viewports and the build occupied **64.06 kB**.
+- Captured Right Angle with the objective, three stars, and the focused Next level button visible at 414 × 568. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)

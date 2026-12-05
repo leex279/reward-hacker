@@ -35,6 +35,10 @@ body {
   .game:has(> .result:not([hidden])) {
     row-gap: 4px;
   }
+
+  .result-actions > .action {
+    padding-inline: 10px;
+  }
 }
 
 .caption {

@@ -103,7 +103,7 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   expect(view.getComputedStyle(square.element()).backgroundImage).toContain(spriteUrl('cake'))
 })
 
-it('clears Chapter 1 by touch and keeps objectives on one line in Edit, Step and results at 320 × 568', {
+it('clears Chapter 1 by touch and keeps objectives on one line in Edit, playback and results at 320 × 568', {
   timeout: 60_000,
 }, async () => {
   const sources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/ch1-*.json', {

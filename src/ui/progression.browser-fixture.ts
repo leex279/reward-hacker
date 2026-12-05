@@ -83,6 +83,12 @@ function isRendered(locator: Locator) {
   )
 }
 
+export async function paintsText(selector: string, capture: (style?: string) => Promise<Buffer>): Promise<boolean> {
+  const painted = await capture()
+  const blank = await capture(`${selector} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`)
+  return !painted.equals(blank)
+}
+
 export function renderedPath(app: Element) {
   const sample = new OffscreenCanvas(1, 1).getContext('2d')!
   const dots = Array.from(app.querySelectorAll<HTMLElement>('.cell.intent')).flatMap((cell) => {
@@ -508,12 +514,22 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
         focusInView: focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
       }
     })
+    const earnedStars = game.locator('#stars-earned')
+    const resultPaints = await paintsText('#stars-earned', (style) => earnedStars.screenshot({ animations: 'disabled', style }))
 
     await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
     await game.reload()
     const reloaded = await picker(game)
     const savedStars = game.locator('#levels').getByRole('button', { name: rightAngle }).getByRole('img')
-    return { before, result, reloaded: { ...reloaded, label: await savedStars.getAttribute('aria-label') } }
+    return {
+      before,
+      result: { ...result, starsPainted: resultPaints },
+      reloaded: {
+        ...reloaded,
+        label: await savedStars.getAttribute('aria-label'),
+        starsPainted: await paintsText('.stars', (style) => savedStars.screenshot({ animations: 'disabled', style })),
+      },
+    }
   }, viewport)
 }
 

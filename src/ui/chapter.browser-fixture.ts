@@ -4,6 +4,7 @@ import type { Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import type { Placement } from '../sim/level'
+import { paintsText } from './progression.browser-fixture'
 
 type ChapterLevel = { id: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
 type CampaignLevel = {
@@ -60,13 +61,8 @@ async function assertLine(game: Page, selector: string, name: string) {
   assert.ok(layout.fits, `${label} must fit above the board`)
   assert.ok(layout.unclipped, `${label} must be unclipped`)
 
-  // Compare just the text area with the same layout and the text paint suppressed.
-  const painted = await game.screenshot({ clip: layout.clip })
-  const blank = await game.screenshot({
-    clip: layout.clip,
-    style: `${selector} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`,
-  })
-  assert.ok(!painted.equals(blank), `${label} must paint visible text`)
+  assert.ok(await paintsText(selector, (style) => game.screenshot({ clip: layout.clip, style })),
+    `${label} must paint visible text`)
   return layout.text
 }
 
@@ -124,6 +120,11 @@ export async function playMobileChapter(
         await assertBonus(game, level, 'Step')
       }
       await run.tap({ timeout: 3000 })
+      if (level.id === 'ch1-04') {
+        await game.getByRole('button', { name: copy.actions.stop, exact: true }).and(game.locator('#run'))
+          .waitFor({ state: 'visible', timeout: 3000 })
+        await assertBonus(game, level, 'Run')
+      }
       await win.waitFor({ timeout: 8000 })
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
       if (index < chapter.length - 1) await next.tap({ timeout: 3000 })
