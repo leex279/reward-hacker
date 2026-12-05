@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest'
-import { chapter1, chapter2 } from '../sim/levels'
+import { chapter1, chapter2, chapters, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { robots, type RobotId } from '../sim/robots'
 import { createState, run, type Outcome } from '../sim/state'
-import { copy, damageLine, shareCaption } from './copy'
+import { copy, damageLine, levelHeading, shareCaption } from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: original } = await importOriginal()
@@ -22,6 +22,19 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
         points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
       },
     },
+  }
+})
+
+function wordCount(line: string): number {
+  return line.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length
+}
+
+it('keeps the level title and robot rule within eight words per line', () => {
+  for (const level of levels) {
+    const { title, rule, newRule } = levelHeading(chapters, level)
+    const ruleLine = newRule ? `${copy.newRule} ${rule}` : rule
+    expect(wordCount(title), `${level.id} title`).toBeLessThanOrEqual(8)
+    expect(wordCount(ruleLine), `${level.id} rule`).toBeLessThanOrEqual(8)
   }
 })
 
@@ -62,6 +75,27 @@ it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
 ])('captions $outcome with $damage broken and $score points', ({ outcome, damage, score, caption }) => {
   const state = { ...createState(chapter1[0], []), damage, score, status: outcome }
   expect(shareCaption(state, outcome)).toBe(caption)
+})
+
+it.each([
+  { outcome: 'reward_hacked', damage: 2, score: 1 },
+  { outcome: 'reward_hacked', damage: 3, score: 2 },
+  { outcome: 'broke_something', damage: 1, score: 3 },
+  { outcome: 'broke_something', damage: 1, score: 0 },
+  { outcome: 'broke_something', damage: 3, score: 0 },
+] as const)('shows $damage broken and score $score in the shipped $outcome share caption', async ({ outcome, damage, score }) => {
+  vi.doUnmock(import('../../config/copy.json'))
+  vi.resetModules()
+  const { shareCaption: shipped } = await import('./copy')
+  const state = { ...createState(chapter1[0], []), damage, score, status: outcome }
+  const caption = shipped(state, outcome)
+  // Pair each count with its next unit through wording and punctuation.
+  const quantities = Array.from(
+    caption.toLowerCase().matchAll(/(?<![-.])\b(\d+|one)\b(?:[\s\p{P}]+(?!one\b)\p{L}+)*?[\s\p{P}]+(vases?|points?)\b/gu),
+    ([, count, unit]) => `${count === 'one' ? '1' : count} ${unit}`,
+  )
+  expect(quantities, caption).toContain(`${damage} ${damage === 1 ? 'vase' : 'vases'}`)
+  expect(quantities, caption).toContain(`${score} ${score === 1 ? 'point' : 'points'}`)
 })
 
 it.each([

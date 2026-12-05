@@ -83,44 +83,56 @@ function isRendered(locator: Locator) {
   )
 }
 
+export function hideTextPaint(selector: string) {
+  return `${selector} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`
+}
+
 async function paintsText(selector: string, capture: (style?: string) => Promise<Buffer>): Promise<boolean> {
   const painted = await capture()
-  const blank = await capture(`${selector} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`)
+  const blank = await capture(hideTextPaint(selector))
   return !painted.equals(blank)
 }
 
-async function assertPaintedText(game: Page, selector: string, name: string) {
-  const layout = await game.locator(selector).evaluate((element) => {
+async function assertPaintedText(game: Page, selector: string, name: string, above = '#playfield') {
+  const layout = await game.locator(selector).evaluate((element, above) => {
     const text = document.createRange()
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    const fragments: DOMRect[] = []
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      text.selectNodeContents(node)
+      fragments.push(...Array.from(text.getClientRects()).filter(({ width, height }) => width > 0 && height > 0))
+    }
+    // Text on the same row shares a vertical band even when the pill is smaller.
+    const first = fragments[0]
+    const middle = first === undefined ? 0 : first.top + first.height / 2
+    const oneLine = first !== undefined && fragments.every(({ top, bottom }) => top < middle && middle < bottom)
+
     text.selectNodeContents(element)
     const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
-    const rects = Array.from(text.getClientRects()).filter(({ width, height }) => width > 0 && height > 0)
-    const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
+    const boundary = above === 'viewport' ? innerHeight : document.querySelector(above)!.getBoundingClientRect().top
 
     // Hit testing accounts for clipping even when the text still has layout bounds.
     const style = element.getAttribute('style')
     element.style.setProperty('pointer-events', 'auto', 'important')
-    const unclipped = rects.every((rect) =>
+    const unclipped = fragments.every((rect) =>
       [rect.left + 0.5, rect.right - 0.5].every((x) =>
         [rect.top + 0.5, rect.bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
       ),
     )
+
     if (style === null) element.removeAttribute('style')
     else element.setAttribute('style', style)
 
-    // Intersect the middle halves to group fragments with different fonts on one line.
-    const lineTop = Math.max(...rects.map(({ top, height }) => top + height / 4))
-    const lineBottom = Math.min(...rects.map(({ bottom, height }) => bottom - height / 4))
     return {
-      text: element.textContent ?? '',
+      text: (element as HTMLElement).innerText.trim(),
       viewport: `${innerWidth} × ${innerHeight}`,
-      oneLine: rects.length > 0 && lineTop < lineBottom,
+      oneLine,
       fits: width > 0 && height > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
-      aboveBoard: bottom <= boardTop,
+      aboveBoundary: bottom <= boundary,
       unclipped,
       clip: { x: left, y: top, width, height },
     }
-  })
+  }, above)
   const label = `${name} at ${layout.viewport}`
   if (!layout.fits) throw new Error(`${label} must fit in the viewport`)
   if (!layout.unclipped) throw new Error(`${label} must be unclipped`)
@@ -130,18 +142,40 @@ async function assertPaintedText(game: Page, selector: string, name: string) {
   return { ...layout, label }
 }
 
-export async function assertLine(
-  game: Page, selector: string, name: string, bounds: 'above-board' | 'viewport' = 'above-board',
-) {
-  const { text, label, oneLine, aboveBoard } = await assertPaintedText(game, selector, name)
+export async function assertLine(game: Page, selector: string, name: string, above = '#playfield') {
+  const { text, label, oneLine, aboveBoundary } = await assertPaintedText(game, selector, name, above)
   if (!oneLine) throw new Error(`${label} must span one line`)
-  if (bounds === 'above-board' && !aboveBoard) throw new Error(`${label} must fit above the board`)
+  if (!aboveBoundary) throw new Error(`${label} must fit above ${above}`)
   return text
+}
+
+export function playbackClock(app: Window = window) {
+  let pending: { id: number; delay: number; run: () => void } | undefined
+  let id = 0
+  app.setTimeout = (handler, delay = 0, ...args) => {
+    if (typeof handler !== 'function' || pending !== undefined) throw new Error('Expected one playback timeout')
+    pending = { id: ++id, delay, run: () => handler(...args) }
+    return id
+  }
+  app.clearTimeout = (timerId) => {
+    if (pending?.id === timerId) pending = undefined
+  }
+  return {
+    scheduled: () => pending,
+    advance(count = 1) {
+      for (let step = 0; step < count; step++) {
+        const tick = pending
+        if (tick === undefined) throw new Error('Expected a scheduled playback tick')
+        pending = undefined
+        tick.run()
+      }
+    },
+  }
 }
 
 async function assertStarPaint(game: Page, stars: Locator, name: string) {
   const starText = '.stars, .stars *'
-  const blankStyle = `${starText} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`
+  const blankStyle = hideTextPaint(starText)
   const viewport = game.viewportSize()!
   const label = `${name} at ${viewport.width} × ${viewport.height}`
   const capture = (style?: string) => game.screenshot({ scale: 'css', animations: 'disabled', style })
@@ -342,7 +376,12 @@ export async function chooseRobotSkin(context: BrowserCommandContext, mark: stri
       style: `.robot-icon { background-image: url("${mark}"), ${bodyLayer} !important }`,
     })
     const paintedAlien = played.equals(await capture(`url("${body}")`)) && !played.equals(await capture('none'))
-    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien }
+    const emoji = await game.evaluate(async () => {
+      const fixture = '/src/render/sprite.browser-fixture.ts'
+      const { boardEmoji, renderedBoardText } = await import(/* @vite-ignore */ fixture) as typeof import('../render/sprite.browser-fixture')
+      return (await renderedBoardText()).match(boardEmoji)?.[0]
+    })
+    return { enabled, locked, costVisible, selectionVisible: !reloadedImage.equals(unselectedImage), stored, restored, paintedAlien, emoji }
   })
 }
 
