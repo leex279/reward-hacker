@@ -5,36 +5,11 @@ import markup from '../../index.html?raw'
 import { chapter1 } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
-import { renderedPath, resetBrowserSave } from './progression.browser-fixture'
+import { playbackClock, renderedPath, resetBrowserSave } from './progression.browser-fixture'
 
 const base = tuning.tickMs
 const fast = base / 2
 type Motion = 'no-preference' | 'reduce'
-
-function playbackClock(app: Window) {
-  let pending: { id: number; delay: number; run: () => void } | undefined
-  let id = 0
-  app.setTimeout = (handler, delay = 0, ...args) => {
-    if (typeof handler !== 'function') throw new Error('Expected a playback callback')
-    expect(pending).toBeUndefined()
-    pending = { id: ++id, delay, run: () => handler(...args) }
-    return id
-  }
-  app.clearTimeout = (timerId) => {
-    if (pending?.id === timerId) pending = undefined
-  }
-  return {
-    scheduled: () => pending,
-    advance(count = 1) {
-      for (let step = 0; step < count; step++) {
-        const tick = pending
-        if (tick === undefined) throw new Error('Expected a scheduled playback tick')
-        pending = undefined
-        tick.run()
-      }
-    },
-  }
-}
 
 async function mountApp(motion: Motion = 'no-preference') {
   await resetBrowserSave()
@@ -211,8 +186,41 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   iframe.width = '375'
   iframe.height = '812'
   iframe.src = new URL('/index.html', location.origin).href
+  const session = cdp()
+  await session.send('Page.enable')
+  const { identifier } = await session.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "frameElement?.dispatchEvent(new Event('game-window-created'))",
+  })
+  let robot: HTMLElement | undefined
+  let playbackTick: TimerHandler | undefined
+  let heldTick: { callback: TimerHandler; until: number } | undefined
+  // Install before startup so a timer bound by the app still goes through the hold.
+  iframe.addEventListener('game-window-created', () => {
+    const gameWindow = iframe.contentWindow!
+    const setTimeout = gameWindow.setTimeout.bind(gameWindow)
+    gameWindow.setTimeout = (handler, delay = 0, ...args) => {
+      if (heldTick === undefined && playbackTick !== undefined && handler === playbackTick) {
+        heldTick = { callback: handler, until: gameWindow.performance.now() + delay }
+        return -1
+      }
+      const movingRobot = robot
+      if (movingRobot === undefined || playbackTick !== undefined || typeof handler !== 'function') {
+        return setTimeout(handler, delay, ...args)
+      }
+      // The callback that paints the first move has already scheduled the second one.
+      return setTimeout(function (this: Window, ...timerArgs: unknown[]) {
+        const transform = movingRobot.style.transform
+        handler.apply(this, timerArgs)
+        if (movingRobot.style.transform !== transform) playbackTick ??= handler
+      }, delay, ...args)
+    }
+  }, { once: true })
+  onTestFinished(async () => {
+    iframe.remove()
+    await session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+    await session.send('Page.disable')
+  })
   document.body.append(iframe)
-  onTestFinished(() => iframe.remove())
 
   await expect.poll(
     () => iframe.contentDocument?.querySelectorAll('#playfield .board .cell').length,
@@ -235,18 +243,32 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   expect(board.tabIndex).toBe(0)
   expect(tray.checkVisibility(visibility)).toBe(false)
 
-  const robot = board.querySelector<HTMLElement>('.robot')!
-  const gameWindow = iframe.contentWindow!
-  const robotTransform = () => gameWindow.getComputedStyle(robot).transform
+  robot = board.querySelector<HTMLElement>('.robot')!
+  const gameWindow = iframe.contentWindow! as Window & typeof globalThis
+  const robotTransform = () => gameWindow.getComputedStyle(robot!).transform
   const start = robotTransform()
-  const setInterval = gameWindow.setInterval
-  // Give the first tick its normal delay and hold playback there for the tap.
-  gameWindow.setInterval = gameWindow.setTimeout
+
+  const stopElements: Element[] = []
+  for (let element: Element | null = runButton; element !== null; element = element.parentElement) {
+    stopElements.push(element)
+  }
+  const visibilityProperties = ['opacity', 'visibility', 'display', 'contentVisibility']
+  const stopIsAnimating = () => stopElements.some((element) => element.getAnimations().some(({ effect, playState }) => {
+    if (playState !== 'running' || !(effect instanceof gameWindow.KeyframeEffect)) return false
+    return Number.isFinite(effect.getComputedTiming().endTime) && effect.getKeyframes().some((frame) =>
+      visibilityProperties.some((property) => property in frame))
+  }))
 
   runButton.focus()
   await userEvent.keyboard(' ')
   await expect.poll(robotTransform).not.toBe(start)
-  expect(runButton.checkVisibility(visibility)).toBe(true)
+  // Sample each frame through the held interval and any finite visibility effects.
+  for (;;) {
+    expect(runButton.checkVisibility(visibility)).toBe(true)
+    if (heldTick && gameWindow.performance.now() >= heldTick.until && !stopIsAnimating()) break
+    await new Promise<number>((resolve) => gameWindow.requestAnimationFrame(resolve))
+  }
+  expect(heldTick.callback, 'the held timer belongs to playback').toBe(playbackTick)
   // Chromium takes touch coordinates in the top-level viewport.
   const { left, top, width, height } = runButton.getBoundingClientRect()
   const runner = window.frameElement!
@@ -254,12 +276,10 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   const testerFrame = runner.getBoundingClientRect()
   const x = testerFrame.left + runner.clientLeft + gameFrame.left + iframe.clientLeft + left + width / 2
   const y = testerFrame.top + runner.clientTop + gameFrame.top + iframe.clientTop + top + height / 2
-  const session = cdp()
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect.poll(robotTransform).toBe(start)
 
-  gameWindow.setInterval = setInterval
   runButton.focus()
   await userEvent.keyboard(' ')
   const result = gameDocument.querySelector('#result')!

@@ -26,6 +26,7 @@ export type Action =
   | { type: 'place'; pos: Pos; tile: TileKind }
   | { type: 'moveCursor'; dx: number; dy: number }
   | { type: 'undo' }
+  | { type: 'reset' }
   | { type: 'run' }
   | { type: 'step' }
   | { type: 'tick' }
@@ -73,6 +74,10 @@ export function tileToPlace(level: Level, state: GameState): TileKind | undefine
 
 export function canGoNext(levels: readonly Level[], state: GameState): boolean {
   return state.mode === 'complete' && state.levelIndex + 1 < levels.length
+}
+
+export function canReset(state: GameState): boolean {
+  return state.outcome !== undefined || (state.mode === 'edit' && state.placements.length > 0)
 }
 
 export function cue(level: Level, state: GameState): Level['hint'] {
@@ -137,8 +142,9 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
   }
 
   if (state.outcome !== undefined) {
-    if (action.type === 'edit') {
-      return { ...state, mode: 'edit', sim: undefined, outcome: undefined, stars: undefined }
+    if (action.type === 'edit' || action.type === 'reset') {
+      const editing: GameState = { ...state, mode: 'edit', sim: undefined, outcome: undefined, stars: undefined }
+      return action.type === 'reset' && canReset(editing) ? changePlacements(editing, []) : editing
     }
     if (action.type === 'next' && canGoNext(levels, state)) {
       return { ...initialState(levels, state.levelIndex + 1), speed: state.speed }
@@ -167,6 +173,8 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
       return place(level, state, action.pos, action.tile)
     case 'moveCursor':
       return moveCursor(level, state, { x: state.cursor.x + action.dx, y: state.cursor.y + action.dy })
+    case 'reset':
+      return canReset(state) ? changePlacements(state, []) : state
     case 'undo': {
       const placements = state.history.at(-1)
       return placements === undefined ? state : { ...state, placements, history: state.history.slice(0, -1) }

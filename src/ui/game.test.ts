@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel, type Level } from '../sim/level'
-import { chapter1 } from '../sim/levels'
+import { chapter1, chapter2 } from '../sim/levels'
 import { run } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { canGoNext, cue, initialState, reduce, remaining, type Action, type GameState } from './game'
+import { canGoNext, canReset, cue, initialState, reduce, remaining, type Action, type GameState } from './game'
 
 const practice = parseLevel({
   id: 'practice',
@@ -153,6 +153,40 @@ describe('game modes', () => {
     expect(play(stopped, { type: 'stop' })).toBe(stopped)
     expect(play(stopped, { type: 'edit' })).toBe(stopped)
     expect(play(stopped, { type: 'next' })).toBe(stopped)
+  })
+
+  it('resets both tile kinds in Two Detours from Edit or a result and can undo the reset', () => {
+    const levels = [chapter2[4]]
+    const start = initialState(levels)
+    const cookie = reduce(levels, start, { type: 'place', tile: 'cookie', pos: { x: 2, y: 0 } })
+    const placed = reduce(levels, cookie, { type: 'place', tile: 'sign', pos: { x: 5, y: 1 } })
+    expect(placed.placements.map(({ tile }) => tile)).toEqual(['cookie', 'sign'])
+    const running = reduce(levels, placed, { type: 'run' })
+    const result = finishRun(levels, running)
+    expect(result.mode).toBe('complete')
+    const select = reduce(levels, placed, { type: 'levels' })
+    const reset = { type: 'reset' } as const
+
+    for (const before of [start, running, select]) {
+      expect(canReset(before)).toBe(false)
+      expect(reduce(levels, before, reset)).toBe(before)
+    }
+
+    for (const before of [placed, result]) {
+      expect(canReset(before)).toBe(true)
+      const cleared = reduce(levels, before, reset)
+      expect(cleared).toMatchObject({ mode: 'edit', placements: [], sim: undefined, outcome: undefined, stars: undefined })
+      expect(reduce(levels, cleared, { type: 'undo' })).toEqual({ ...placed, ran: before.ran })
+    }
+  })
+
+  it('returns to Edit after a failed run with no placements or new undo entry', () => {
+    const start = initialState(chapter1, 1)
+    const result = finishRun(chapter1, play(start, { type: 'run' }))
+
+    expect(result).toMatchObject({ mode: 'result', outcome: 'broke_something', sim: { damage: 1 } })
+    expect(canReset(result)).toBe(true)
+    expect(play(result, { type: 'reset' })).toEqual({ ...start, ran: true })
   })
 
   it('locks editing and a second run during Running, Result and Complete', () => {

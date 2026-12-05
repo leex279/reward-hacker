@@ -31,10 +31,6 @@ body {
   gap: 12px;
 }
 
-.game {
-  gap: 6px;
-}
-
 .level-header {
   display: grid;
   gap: 2px;
@@ -258,8 +254,13 @@ body {
 .play-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   touch-action: manipulation;
+}
+
+.play-actions .action,
+.result-actions .action {
+  padding-inline: 8px;
 }
 
 .play-actions .action {
@@ -267,11 +268,13 @@ body {
 }
 
 .play-actions #step {
-  flex: 0 0 calc(100% / 3);
+  flex: 0 1 20%;
 }
 
+.play-actions #reset,
 .play-actions #speed {
   flex: none;
+  min-width: 44px;
 }
 
 .action {
@@ -501,6 +504,26 @@ body {
 #stars-earned {
   margin: 0 0 12px;
   font-size: 1.5rem;
+}
+
+@media (max-height: 640px) {
+  .game:has(> .result:not([hidden])) {
+    row-gap: 4px;
+  }
+
+  .result {
+    padding-block: 4px;
+  }
+
+  :is(#outcome, #stars-earned):not([hidden]) {
+    display: inline-block;
+    margin-bottom: 0;
+    vertical-align: middle;
+  }
+
+  .teaser {
+    margin-bottom: 4px;
+  }
 }
 
 [hidden] {

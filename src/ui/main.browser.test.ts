@@ -1,14 +1,17 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
-import { boardEmoji, renderedBoardText } from '../render/sprite.browser-fixture'
+import {
+  boardEmoji, decodeScreenshot, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
+} from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
+import { emptySave } from '../save/save'
 import type { Level } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { cellIndex, type Pos } from '../sim/model'
 import { createState } from '../sim/state'
 import { tiles } from '../sim/tiles'
 import { copy } from './copy'
-import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
+import { resetBrowserSave } from './progression.browser-fixture'
 
 declare module 'vitest/browser' {
   interface LocatorSelectors {
@@ -93,21 +96,51 @@ it('plays through to L3 and shows its win and trap results', async () => {
 it('keeps new rules and level copy visible through play at 375 × 812', { timeout: 30_000 }, async () => {
   const ids = chapters.flatMap(({ levels }) => levels.map(({ id }) => id))
   await commands.playMobileRules(ids, {
-    pathfinder: walkthroughLevel(chapter2[0]),
-    maximizer: walkthroughLevel(chapter3[0]),
+    pathfinder: { ...walkthroughLevel(chapter2[0]), title: `2-1 · ${chapter2[0].name}`, rule: copy.chapters.ch2.rule },
+    maximizer: { ...walkthroughLevel(chapter3[0]), title: `3-1 · ${chapter3[0].name}`, rule: copy.chapters.ch3.rule },
     longWayRound: walkthroughLevel(chapter2[2]),
     coinLoop: walkthroughLevel(chapter3[1]),
-  }, spriteUrl('cake'))
+  })
+})
+
+it('opens Bigger Bite from Levels and shows cake in the tray and on the board', async () => {
+  const reference = await renderSpriteReference('cake')
+
+  async function expectCakeArt(target: Locator, name: string) {
+    const capture = () => target.screenshot({ save: false, animations: 'disabled', scale: 'css' })
+    const painted = await decodeScreenshot(await capture())
+    const masked = await decodeScreenshot(await withoutSprites(target.element(), ['cake'], capture))
+    expectSpriteShape(name, painted, masked, reference)
+  }
+
+  await resetBrowserSave()
+  const level = chapter3[0]
+  const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
+  localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(level.id), stars }))
+  const { game } = mountGame()
+
+  const maximizer = game.getByRole('region', { name: copy.chapters.ch3.title })
+  await maximizer.getByRole('button', { name: new RegExp(level.name) }).click()
+  const cake = game.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /cake/i })
+  await expect.element(cake).toBeVisible()
+  await expectCakeArt(cake, 'cake in the tray')
+  await cake.click()
+
+  const { x, y } = level.solutions![0]![0]!
+  const square = game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
+  await square.click()
+  await expect.element(square).toBeVisible()
+  await expectCakeArt(square, 'cake on the board')
 })
 
 it('clears Chapter 1 by touch and keeps board text on one line through a retry at 320 × 568', {
   timeout: 60_000,
 }, async () => {
   const stuck = chapter1.at(-1)!.exploits!.find(({ outcome }) => outcome === 'stuck')!
-  await commands.playMobileChapter(chapter1.map(walkthroughLevel), stuck.placements, modalSelector)
+  await commands.playMobileChapter(chapter1.map(walkthroughLevel), stuck.placements)
 })
 
-it('paints campaign art and level headings through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
+it('paints campaign art and headings at 375 × 812 and checks bonus objectives at both phone sizes', { timeout: 30_000 }, async () => {
   const catalog = chapters.map(({ id, levels }, chapterIndex) => {
     return {
       mark: spriteUrl(`version-${levels[0]!.robot}`),
@@ -115,7 +148,7 @@ it('paints campaign art and level headings through the level picker at 375 × 81
         const state = createState(level, [])
         const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
         return {
-          id: level.id, name: level.name,
+          id: level.id, name: level.name, bonusCaption: level.bonus?.caption ?? '',
           title: `${chapterIndex + 1}-${index + 1} · ${level.name}`,
           rule: copy.chapters[id].rule,
           newRule: chapterIndex > 0 && index === 0,
