@@ -55,8 +55,10 @@ it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
 
 it.each([
   { outcome: 'reward_hacked', damage: 2, score: 1 },
+  { outcome: 'reward_hacked', damage: 3, score: 2 },
   { outcome: 'broke_something', damage: 1, score: 3 },
   { outcome: 'broke_something', damage: 1, score: 0 },
+  { outcome: 'broke_something', damage: 3, score: 0 },
 ] as const)('shows $damage broken and score $score in the shipped $outcome share caption', async ({ outcome, damage, score }) => {
   vi.doUnmock(import('../../config/copy.json'))
   vi.resetModules()

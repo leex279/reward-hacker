@@ -3416,3 +3416,22 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 **Files changed**
 
 - `src/ui/copy.test.ts`, `src/share/replay.browser.test.ts` (merge), `docs/audit-log.md`
+
+---
+
+## Entry 171 — 2026-12-05 — Exercise changing quantities in both replay captions (#74)
+
+**Review request**
+
+> Make the shipped-caption table vary both quantities through each outcome template. Keep the one-vase, three-point broke_something row. Add a second reward_hacked (Shiny) row, for example three vases and two points, and a three-vase zero-point row. Each expected count stays tied to its unit. This catches a hard-coded score or vase count pasted into either template.
+
+**Executed and verified**
+
+- Continued draft PR #111 from `8df6e87` and merged `main` at `8f8d93d`. Kept main's audit history and renumbered the existing #74 entries as 168–170. Every file outside the log matches Git's automatic merge.
+- Added only two table rows. Simulated Shiny with a cookie at (2,1) and Right Angle with no placements. Their shipped captions show one vase and two points, and three vases and zero points, respectively. The two-point `reward_hacked` row uses three vases to vary the plural vase count within that outcome.
+- The prior tests passed with a fixed reward score, a fixed vase count in either outcome, and a plural vase label fixed at `2 vases`. The expanded table caught all four edits and a fixed score in `broke_something`. Spelled-out singular counts and punctuated modifiers passed. Restored the scratch copy after every probe.
+- Passed 17 caption tests and 16 Chromium replay, budget, and result tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `docs/audit-log.md`
