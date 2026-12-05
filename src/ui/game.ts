@@ -6,6 +6,7 @@ export type GameState = {
   readonly levelIndex: number
   readonly speed: 1 | 2
   readonly fresh: boolean
+  readonly ran: boolean
   readonly placements: readonly Placement[]
   readonly history: readonly (readonly Placement[])[]
   readonly cursor: Pos
@@ -42,6 +43,7 @@ export function initialState(levels: readonly Level[], levelIndex = 0, mode: 'ed
     auto: false,
     speed: 1,
     fresh: true,
+    ran: false,
     placements: [],
     history: [],
     cursor: levels[levelIndex]!.start,
@@ -128,7 +130,7 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
   const level = levels[state.levelIndex]!
   if (state.mode === 'running') {
     if (action.type === 'stop') return { ...state, mode: 'edit', sim: undefined, auto: false }
-    if (action.type === 'run') return state.auto ? state : { ...state, auto: true }
+    if (action.type === 'run') return state.auto ? state : { ...state, auto: true, ran: true }
     if (action.type === 'step' || (action.type === 'tick' && state.auto)) {
       return advance(level, state, state.sim, action.type === 'tick')
     }
@@ -156,7 +158,7 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
       const sim = createState(level, state.placements)
       const fresh = state.fresh && level.hint === 'drag'
       return action.type === 'run'
-        ? { ...state, mode: 'running', sim, auto: true, fresh }
+        ? { ...state, fresh, mode: 'running', sim, auto: true, ran: true }
         : advance(level, { ...state, fresh }, sim, false)
     }
     case 'select':
