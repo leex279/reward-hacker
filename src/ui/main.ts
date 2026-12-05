@@ -3,14 +3,14 @@ import { createBoard, tileGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { paintSprite } from '../render/sprites'
 import { failedRuns, hintProgress, isCleared, isSolved, isUnlocked } from '../save/progress'
-import { loadSave, openStore, type SaveStore } from '../save/save'
+import { loadSave, openStore } from '../save/save'
 import { activeSkin, skins, totalStars, unlockedSkins } from '../save/skins'
 import { placementError, type Level } from '../sim/level'
 import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { bonusLine, copy, damageLine, outcomeLine } from './copy'
+import { bonusLine, copy, levelHeading, outcomeLine, resultLines, starConditions, type StarCondition } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, canReset, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import { hintUnlocked, hintView, nextHint, takeHint } from './hints'
@@ -20,6 +20,9 @@ const levelsPanel = document.getElementById('levels')!
 const chapterList = document.getElementById('chapter-list')!
 const skinPicker = document.getElementById('skins')!
 const gamePanel = document.getElementById('game')!
+const levelTitle = document.getElementById('level-title')!
+const ruleText = document.getElementById('rule-text')!
+const newRuleTag = document.getElementById('new-rule')!
 const caption = document.getElementById('caption')!
 const bonus = document.getElementById('bonus')!
 const playfield = document.getElementById('playfield')!
@@ -27,8 +30,10 @@ const tray = document.getElementById('tray')!
 const ghostHand = document.getElementById('ghost-hand')!
 const result = document.getElementById('result')!
 const outcomeHeading = document.getElementById('outcome')!
+const explanation = document.getElementById('explanation')!
 const damage = document.getElementById('damage')!
 const starsEarned = document.getElementById('stars-earned')!
+const starConditionList = document.getElementById('star-conditions')!
 const revealedNote = document.getElementById('revealed-note')!
 const teaser = document.getElementById('teaser')!
 const shareStatus = document.getElementById('share-status')!
@@ -49,6 +54,7 @@ const muteButton = document.querySelector<HTMLButtonElement>('#mute')!
 const feedback = createFeedback()
 document.getElementById('levels-title')!.textContent = copy.levelsTitle
 document.getElementById('skin-label')!.textContent = copy.skins.label
+newRuleTag.textContent = copy.newRule
 stepButton.textContent = copy.actions.step
 stopButton.textContent = copy.actions.stop
 shareButton.textContent = copy.actions.share
@@ -71,7 +77,7 @@ let view = mountLevel(levels[game.levelIndex]!)
 let timer: number | undefined
 // A new win belongs to its result card and the Levels visit from it.
 let newWinChapterIndex: number | undefined
-let recordedWin: Awaited<ReturnType<SaveStore['recordStars']>> | undefined
+let recordedWin: { score: StarResult; revealed: boolean } | undefined
 let resultWrite: Promise<void> | undefined
 let preparedShare: (() => Promise<boolean>) | undefined
 
@@ -147,6 +153,9 @@ function spriteSpan(id: string): HTMLSpanElement {
 }
 
 function mountLevel(level: Level) {
+  const heading = levelHeading(chapters, level)
+  levelTitle.textContent = heading.title
+  ruleText.textContent = heading.rule
   bonus.textContent = level.bonus === undefined ? '' : bonusLine(level.bonus.caption)
   bonus.hidden = bonus.textContent === ''
   const skin = activeSkin(save.data).glyph
@@ -171,7 +180,7 @@ function mountLevel(level: Level) {
   })
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
-  return { level, board, skin, trayButtons, handPlayed: false }
+  return { level, board, skin, trayButtons, handPlayed: false, newRule: heading.newRule }
 }
 
 function center(element: HTMLElement): string {
@@ -182,6 +191,25 @@ function center(element: HTMLElement): string {
 function renderStars(element: HTMLElement, stars: StarResult['stars']): void {
   element.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars)
   element.setAttribute('aria-label', copy.stars.replace('{n}', String(stars)))
+}
+
+function renderStarConditions(conditions: StarCondition[]): void {
+  const rows = conditions.map(({ label, earned }) => {
+    const row = document.createElement('li')
+    row.dataset.earned = String(earned)
+    const glyph = document.createElement('span')
+    glyph.className = 'stars'
+    glyph.setAttribute('aria-hidden', 'true')
+    glyph.textContent = earned ? '★' : '☆'
+    const name = document.createElement('span')
+    name.textContent = label
+    const status = document.createElement('span')
+    status.className = 'visually-hidden'
+    status.textContent = earned ? copy.starConditions.earned : copy.starConditions.missed
+    row.append(glyph, name, status)
+    return row
+  })
+  starConditionList.replaceChildren(...rows)
 }
 
 function renderLevels(): void {
@@ -225,21 +253,24 @@ function renderTeaser(): void {
 }
 
 function renderResultScore(): void {
-  starsEarned.hidden = recordedWin === undefined
+  starsEarned.hidden = starConditionList.hidden = recordedWin === undefined
   if (recordedWin === undefined) {
     starsEarned.textContent = ''
     starsEarned.removeAttribute('aria-label')
+    renderStarConditions([])
   } else {
-    renderStars(starsEarned, recordedWin.stars)
+    renderStars(starsEarned, recordedWin.score.stars)
+    renderStarConditions(starConditions(view.level, recordedWin.score))
   }
   revealedNote.hidden = !recordedWin?.revealed
   revealedNote.textContent = recordedWin?.revealed ? copy.hints.revealed : ''
 }
 
 function renderApp(previous?: GameState): void {
-  const { mode, speed, placements, cursor, selected, sim, auto, outcome } = game
+  const { mode, speed, placements, cursor, selected, sim, auto, outcome, ran } = game
   levelsPanel.hidden = mode !== 'select'
   gamePanel.hidden = mode === 'select'
+  newRuleTag.hidden = !view.newRule || ran
   if (mode === 'select') renderLevels()
 
   const fails = failedRuns(save.data, view.level.id)
@@ -286,9 +317,10 @@ function renderApp(previous?: GameState): void {
   resetButton.disabled = resultResetButton.disabled = !canReset(game)
   result.hidden = !finished
   outcomeHeading.textContent = finished ? outcomeLine(sim, outcome) : ''
-  const vaseCount = finished ? sim.damage : 0
-  damage.textContent = damageLine(vaseCount)
-  damage.hidden = vaseCount === 0
+  const lines = finished ? resultLines(sim, outcome) : { explanation: '', damage: '' }
+  explanation.textContent = lines.explanation
+  damage.textContent = lines.damage
+  damage.hidden = lines.damage === ''
   renderResultScore()
   renderTeaser()
   const inSameChapter = levelEntries[game.levelIndex + 1]?.chapterIndex === levelEntries[game.levelIndex]!.chapterIndex
@@ -333,9 +365,9 @@ function trackResult(write: Promise<void>): void {
 function focusResult(): void {
   if (document.activeElement === speedButton) return
   const primary = nextButton.hidden ? (game.mode === 'complete' ? resultLevelsButton : editButton) : nextButton
-  // Centering the focused action can scroll the objective off short screens.
+  // Align the action to the bottom to leave room for the objective above it.
   primary.focus({ preventScroll: true })
-  primary.scrollIntoView({ block: 'nearest' })
+  primary.scrollIntoView({ block: 'end' })
 }
 
 function dispatch(action: Action): void {
@@ -367,7 +399,12 @@ function dispatch(action: Action): void {
     trackResult(save.recordStars(levelId, game.stars.stars).then((win) => {
       if (game.mode === 'select') renderLevels()
       if (game.mode === 'complete' && game.sim === snapshot) {
-        recordedWin = win
+        const { solved, par, bonus } = game.stars
+        const earnedExtras = win.stars > 1
+        recordedWin = {
+          score: { solved, par: earnedExtras && par, bonus: earnedExtras && bonus, stars: win.stars },
+          revealed: win.revealed,
+        }
         renderResultScore()
         renderTeaser()
         if (document.activeElement === focus || document.activeElement === document.body) focusResult()

@@ -1,15 +1,32 @@
 import { expect, it, vi } from 'vitest'
-import { chapter1, chapter2 } from '../sim/levels'
+import { parseLevel } from '../sim/level'
+import { chapter1, chapter2, chapters, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { robots, type RobotId } from '../sim/robots'
-import { createState, run, type Outcome } from '../sim/state'
-import { copy, damageLine, shareCaption } from './copy'
+import { createState, run, type Outcome, type SimEvent } from '../sim/state'
+import { copy, damageLine, levelHeading, resultLines, shareCaption, starConditions } from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: original } = await importOriginal()
   return {
     default: {
       ...original,
+      explain: {
+        win: 'Finish with {score}',
+        reward_hacked: 'Trade {vases} for {score}',
+        broke_something: 'Crack {vases}, get {score}',
+        stuck: 'Bump after {score}',
+        no_route: 'Sealed off at {score}',
+        infinite_loop: 'Time ran out at {score}',
+      },
+      vases: { one: 'single-vase-{n}', many: 'multi-vase-{n}' },
+      points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
+      bonus: 'Extra goal: {caption}',
+      starConditions: {
+        ...original.starConditions,
+        solved: 'Flag reached',
+        par: { one: 'Budget {n} piece', many: 'Budget {n} pieces' },
+      },
       share: {
         outcomes: {
           ...original.share.outcomes,
@@ -18,10 +35,21 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
           broke_something: 'damage {vases} {score}',
           infinite_loop: 'loop',
         },
-        vases: { one: 'single-vase-{n}', many: 'multi-vase-{n}' },
-        points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
       },
     },
+  }
+})
+
+function wordCount(line: string): number {
+  return line.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length
+}
+
+it('keeps the level title and robot rule within eight words per line', () => {
+  for (const level of levels) {
+    const { title, rule, newRule } = levelHeading(chapters, level)
+    const ruleLine = newRule ? `${copy.newRule} ${rule}` : rule
+    expect(wordCount(title), `${level.id} title`).toBeLessThanOrEqual(8)
+    expect(wordCount(ruleLine), `${level.id} rule`).toBeLessThanOrEqual(8)
   }
 })
 
@@ -116,4 +144,43 @@ it.each([
   const { state } = run(level, placements)
   expect(state.status).toBe('stuck')
   expect(shareCaption(state, 'stuck')).toBe(caption)
+})
+
+const fixture = parseLevel({
+  id: 'copy-test', name: 'Copy test', caption: 'Place a cookie.', rows: ['R..F'], tray: { cookie: 2 }, par: 2,
+})
+
+it.each([
+  { outcome: 'win', damage: 0, score: 2, explanation: 'Finish with multi-point-2', extraDamage: 0 },
+  { outcome: 'reward_hacked', damage: 2, score: 1, explanation: 'Trade multi-vase-2 for single-point-1', extraDamage: 0 },
+  { outcome: 'broke_something', damage: 1, score: 0, explanation: 'Crack single-vase-1, get multi-point-0', extraDamage: 0 },
+  { outcome: 'infinite_loop', damage: 1, score: 12, explanation: 'Time ran out at multi-point-12', extraDamage: 1 },
+] as const)('fills the configured $outcome explanation', ({ outcome, damage, score, explanation, extraDamage }) => {
+  const state = { ...createState(fixture, []), damage, score, status: outcome }
+  expect(resultLines(state, outcome)).toEqual({ explanation, damage: damageLine(extraDamage) })
+})
+
+const bump: SimEvent = { type: 'bumped', tick: 2, from: { x: 0, y: 0 }, at: { x: 1, y: 0 }, target: { x: 2, y: 0 } }
+it.each([
+  { reason: 'wall', events: [bump], score: 2, explanation: 'Bump after multi-point-2' },
+  { reason: 'no route', events: [], score: 1, explanation: 'Sealed off at single-point-1' },
+])('uses the final events and score for $reason', ({ events, score, explanation }) => {
+  const state = { ...createState(fixture, []), events, damage: 1, score, status: 'stuck' } as const
+  expect(resultLines(state, 'stuck')).toEqual({ explanation, damage: damageLine(1) })
+})
+
+it('formats the declared conditions with a missed bonus', () => {
+  const level = { ...fixture, par: 1, bonus: { kind: 'collect_coin', caption: 'Follow the shiny trail.' } } as const
+  expect(starConditions(level, { solved: true, par: true, bonus: false, stars: 2 })).toEqual([
+    { label: 'Flag reached', earned: true },
+    { label: 'Budget 1 piece', earned: true },
+    { label: 'Extra goal: Follow the shiny trail.', earned: false },
+  ])
+})
+
+it('uses plural par copy and omits the bonus when the level has none', () => {
+  expect(starConditions(fixture, { solved: true, par: true, bonus: false, stars: 2 })).toEqual([
+    { label: 'Flag reached', earned: true },
+    { label: 'Budget 2 pieces', earned: true },
+  ])
 })

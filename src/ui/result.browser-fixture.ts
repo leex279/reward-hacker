@@ -64,7 +64,7 @@ function occupiedRows(text: Range, linePitch: number) {
   return rows.length
 }
 
-export async function expectResultText(card: Locator, detail?: 'damage' | 'share') {
+export async function expectResultText(card: Locator, detail?: 'damage' | 'explanation' | 'share') {
   const result = card.element()
   const doc = result.ownerDocument
   const view = doc.defaultView!

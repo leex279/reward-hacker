@@ -2,43 +2,18 @@ import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
-import { changedScreenshotPixels } from '../render/sprite.browser-fixture'
+import { changedScreenshotPixels, decodeScreenshot, paintDifference } from '../render/sprite.browser-fixture'
 import { emptySave } from '../save/save'
 import type { Level, Placement } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters, levels } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
 import { initialState, reduce, tickMs } from './game'
-import { modalSelector, renderedPath, resetBrowserSave } from './progression.browser-fixture'
+import { modalSelector, playbackClock, renderedPath, resetBrowserSave } from './progression.browser-fixture'
 
 const base = tuning.tickMs
 const fast = base / 2
 type Motion = 'no-preference' | 'reduce'
-
-function playbackClock(app: Window) {
-  let pending: { id: number; delay: number; run: () => void } | undefined
-  let id = 0
-  app.setTimeout = (handler, delay = 0, ...args) => {
-    if (typeof handler !== 'function') throw new Error('Expected a playback callback')
-    expect(pending).toBeUndefined()
-    pending = { id: ++id, delay, run: () => handler(...args) }
-    return id
-  }
-  app.clearTimeout = (timerId) => {
-    if (pending?.id === timerId) pending = undefined
-  }
-  return {
-    scheduled: () => pending,
-    advance(count = 1) {
-      for (let step = 0; step < count; step++) {
-        const tick = pending
-        if (tick === undefined) throw new Error('Expected a scheduled playback tick')
-        pending = undefined
-        tick.run()
-      }
-    },
-  }
-}
 
 async function mountApp(motion: Motion = 'no-preference', level?: Level, failures = 0) {
   await resetBrowserSave()
@@ -72,11 +47,50 @@ async function mountApp(motion: Motion = 'no-preference', level?: Level, failure
   await expect.element(controls.getByRole('button', { name: copy.actions.run, exact: true })).toBeVisible()
   const clock = playbackClock(app)
   const speed = controls.getByRole('button', { name: /speed/i })
-  const expectSpeed = (rate: 1 | 2) => {
+  const captureSpeed = async (style?: string) => decodeScreenshot(await speed.screenshot({
+    save: false, scale: 'css', animations: 'allow', style,
+  }))
+  const expectSpeed = async (rate: 1 | 2) => {
+    const button = app.document.querySelector<HTMLElement>('#speed')!
+    const text = button.innerText
+    const ratePattern = new RegExp(`\\b${rate}\\s*[×x]`, 'i')
+    expect(text).toMatch(ratePattern)
+    expect(text).not.toMatch(new RegExp(`\\b${rate === 1 ? 2 : 1}\\s*[×x]`, 'i'))
     expect(speed).toHaveAccessibleName(new app.RegExp(`${rate}\\s*[×x]`, 'i'))
     expect(speed).toHaveAttribute('aria-pressed', String(rate === 2))
+    const before = await captureSpeed()
+    const after = await captureSpeed(`#speed, #speed * {
+      -webkit-text-fill-color: transparent !important;
+      -webkit-text-stroke-color: transparent !important;
+      text-shadow: none !important;
+    }`)
+    const box = button.getBoundingClientRect()
+    const label = ratePattern.exec(button.textContent!)!
+    for (const [part, offset] of [['numeral', label.index], ['multiplier', label.index + label[0].length - 1]] as const) {
+      const glyph = characterBounds(button, offset)
+      const { visiblePixels } = paintDifference(before, after, {
+        x: glyph.left - Math.floor(box.left), y: glyph.top - Math.floor(box.top),
+        width: glyph.width, height: glyph.height,
+      })
+      expect(visiblePixels, `painted ${rate}× ${part}`).toBeGreaterThanOrEqual(8)
+    }
   }
   return { app, clock, controls, speed, expectSpeed, setMotion }
+}
+
+function characterBounds(element: HTMLElement, offset: number): DOMRect {
+  const doc = element.ownerDocument
+  const text = doc.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  for (let node = text.nextNode() as Text | null; node; node = text.nextNode() as Text | null) {
+    if (offset < node.length) {
+      const range = doc.createRange()
+      range.setStart(node, offset)
+      range.setEnd(node, offset + 1)
+      return range.getBoundingClientRect()
+    }
+    offset -= node.length
+  }
+  throw new Error('Speed label glyph is missing')
 }
 
 type AppWindow = Window & typeof globalThis
@@ -203,6 +217,10 @@ it('keeps Flag First hints across Levels, Next, reload and Stop', async () => {
   for (const tile of [first, second, last]) gameCell(app, tile).click()
   await runToResult()
   await expect.element(controls.getByRole('img', { name: '1 of 3 stars', exact: true })).toBeVisible()
+  const conditions = controls.getByRole('list').getByRole('listitem')
+  await expect.element(conditions.nth(0)).toHaveAttribute('data-earned', 'true')
+  await expect.element(conditions.nth(1)).toHaveAttribute('data-earned', 'false')
+  await expect.element(conditions.nth(2)).toHaveAttribute('data-earned', 'false')
   const note = app.document.getElementById('revealed-note')!
   expect(note.checkVisibility(painted)).toBe(true)
   expect(note.textContent).toBe(copy.hints.revealed)
@@ -359,7 +377,7 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
 
   expect(base).toBeGreaterThanOrEqual(350)
   expect(base).toBeLessThanOrEqual(450)
-  expectSpeed(1)
+  await expectSpeed(1)
   expect(centerX(robot)).toBeCloseTo(cellCenter(0), 0)
   await controls.getByRole('button', { name: /run/i }).click()
   await userEvent.tab()
@@ -382,7 +400,7 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
     expect(centerX(robot)).toBeCloseTo(midpoint, 0)
 
     await speed.click()
-    expectSpeed(x === 0 ? 2 : 1)
+    await expectSpeed(x === 0 ? 2 : 1)
     tickEffects(robot, duration)
     expect(centerX(robot)).toBeCloseTo(midpoint, 0)
     for (const effect of effects) effect.play()
@@ -402,9 +420,11 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
   expect(result.hidden).toBe(false)
   expect(doc.activeElement).toBe(speedButton)
   await userEvent.keyboard(' ')
-  expectSpeed(2)
+  await expectSpeed(2)
   expect(result.hidden).toBe(false)
   expect(centerX(robot)).toBeCloseTo(cellCenter(4), 0)
+  await userEvent.tab()
+  expect(doc.activeElement).toBe(controls.getByRole('button', { name: copy.actions.share, exact: true }).element())
 })
 
 it.each(['no-preference', 'reduce'] as const)('keeps finished cues idle after speed and preference changes from %s motion', async (motion) => {
@@ -433,7 +453,7 @@ it.each(['no-preference', 'reduce'] as const)('keeps finished cues idle after sp
   speed.click()
   expect(clock.scheduled()).toBeUndefined()
   expect(icon.getAnimations().some((effect) => effect.playState === 'running')).toBe(false)
-  expectSpeed(1)
+  await expectSpeed(1)
   expect(result.hidden).toBe(false)
 
   for (const preference of [motion === 'reduce' ? 'no-preference' : 'reduce', motion] as const) {

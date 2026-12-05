@@ -7,7 +7,7 @@ import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { run } from '../sim/state'
-import { copy, damageLine, shareCaption } from './copy'
+import { copy, damageLine, resultLines, shareCaption } from './copy'
 import { resetBrowserSave, saveDatabaseRow } from './progression.browser-fixture'
 import { expectResultText } from './result.browser-fixture'
 import './style.css'
@@ -16,6 +16,8 @@ declare module 'vitest/browser' {
   interface BrowserCommands {
     tap(selector: string): Promise<void>
     overrideResetLabel(label: string): Promise<void>
+    playAboveParResult(): Promise<void>
+    playLongWayRoundResult(stars: SaveData['stars']): Promise<void>
   }
 }
 
@@ -38,19 +40,31 @@ it('starts hidden and renders result copy on one line at 375 px', { timeout: 30_
   onTestFinished(() => app.remove())
   const result = app.querySelector<HTMLElement>('#result')!
   const heading = result.querySelector<HTMLElement>('#outcome')!
+  const explanation = result.querySelector<HTMLElement>('#explanation')!
   const damage = result.querySelector<HTMLElement>('#damage')!
 
   expect(result.checkVisibility(visibilityOptions)).toBe(false)
   result.hidden = false
   const card = page.elementLocator(result)
-  for (const outcome of Object.values(copy.outcomes)) {
-    heading.textContent = outcome
+  const sample = { ...run(chapter1[0], []).state, damage: 12, score: 12 }
+  const wall = { ...sample, events: run(chapter1[5], []).state.events }
+  for (const key of Object.keys(copy.outcomes) as (keyof typeof copy.outcomes)[]) {
+    heading.textContent = copy.outcomes[key]
+    explanation.textContent = resultLines(key === 'stuck' ? wall : sample, key === 'no_route' ? 'stuck' : key).explanation
     for (const count of [0, 1, 2]) {
       damage.textContent = damageLine(count)
       damage.hidden = count === 0
-      await expectResultText(card, count === 0 ? undefined : 'damage')
+      await expectResultText(card, count === 0 ? 'explanation' : 'damage')
     }
   }
+})
+
+it('shows and announces the missed par on a 320 × 568 phone', async () => {
+  await commands.playAboveParResult()
+})
+
+it('keeps Long Way Round’s objective, star conditions and Next level in view at 360 × 640', async () => {
+  await commands.playLongWayRoundResult(Object.fromEntries(chapter1.map(({ id }) => [id, 1])))
 })
 
 async function mountGame() {
@@ -233,7 +247,7 @@ it('natively shares a fresh PNG and caption from each successive result', async 
 
   await action(copy.actions.next).click()
   const secondResult = await finishRun(chapter1[1])
-  await expectResultText(card, 'damage')
+  await expectResultText(card, 'explanation')
   await share.click()
   await expect.element(share).toBeEnabled()
   expect(shareFile).toHaveBeenCalledTimes(2)

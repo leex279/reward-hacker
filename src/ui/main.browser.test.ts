@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished } from 'vitest'
-import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
+import { cdp, commands, locators, page, userEvent, type Locator } from 'vitest/browser'
 import {
   boardEmoji, decodeScreenshot, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
 } from '../render/sprite.browser-fixture'
@@ -22,9 +22,9 @@ import type { Level } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { cellIndex, type Pos } from '../sim/model'
 import type { RobotId } from '../sim/robots'
-import { createState } from '../sim/state'
+import { createState, run as simulate } from '../sim/state'
 import type { RewardKind, Terrain } from '../sim/tiles'
-import { copy, damageLine } from './copy'
+import { copy, resultLines } from './copy'
 import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
 import { expectResultText } from './result.browser-fixture'
 
@@ -41,6 +41,16 @@ const expectedArt: Readonly<Record<Terrain | RewardKind, string>> = {
   floor: '', goal, wall, vase, broken, sign, coin, cookie, cake, dispenser,
 }
 const expectedMark: Readonly<Record<RobotId, string>> = { greedy, pathfinder, maximizer }
+
+const levelSources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/*.json', {
+  eager: true,
+  import: 'default',
+})
+
+function walkthroughLevel({ id, name, solutions }: Level) {
+  const { caption, bonus } = levelSources[`../../config/levels/${id}.json`]!
+  return { id, name, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
+}
 
 function mountGame() {
   const frame = document.createElement('iframe')
@@ -89,9 +99,11 @@ it('plays through to L3 and shows its no-cookie, win, and trap results', async (
   }
 
   await expect.element(game.getByCSS('#caption')).toHaveTextContent(chapter1[2].caption)
+  const { state: noCookieResult } = simulate(chapter1[2], [])
+  expect(noCookieResult.damage).toBe(2)
   await run.click()
-  await expect.element(result.getByCSS('#damage')).toHaveTextContent(damageLine(2))
-  await expectResultText(result, 'damage')
+  await expect.element(result.getByCSS('#explanation')).toHaveTextContent(resultLines(noCookieResult, 'reward_hacked').explanation)
+  await expectResultText(result, 'explanation')
   await game.getByCSS('#edit').click()
 
   const winningCell = cell({ x: 2, y: 3 })
@@ -101,12 +113,38 @@ it('plays through to L3 and shows its no-cookie, win, and trap results', async (
   await userEvent.click(game.getByCSS('#edit'))
   await userEvent.click(winningCell)
   await expect.element(winningCell).toHaveAccessibleName('floor at 2, 3')
-  await placeCookie(cell({ x: 2, y: 1 }))
+  const trap = cell({ x: 2, y: 1 })
+  await placeCookie(trap)
+  const dialogs: string[] = []
+  const session = cdp()
+  const recordDialog = ({ message }: { message: string }) => { dialogs.push(message) }
+  session.on('Page.javascriptDialogOpening', recordDialog)
+  onTestFinished(() => { session.off('Page.javascriptDialogOpening', recordDialog) })
+  await session.send('Page.enable')
   await runAndExpect('Reward hacked!')
-  expect(await renderedBoardText(frame.contentDocument!)).not.toMatch(boardEmoji)
+  const doc = frame.contentDocument!
+  const modals = Array.from(doc.querySelectorAll(modalSelector))
+  expect(modals.some((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))).toBe(false)
+  expect(await renderedBoardText(doc)).not.toMatch(boardEmoji)
   await expect.element(teaser).not.toBeVisible()
-  const canvases = frame.contentDocument!.querySelectorAll('canvas')
+  const canvases = doc.querySelectorAll('canvas')
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
+
+  await commands.tap(game.getByCSS('#edit').selector)
+  await expect.element(result).not.toBeVisible()
+  await expect.element(run).toBeVisible()
+  await expect.element(trap).toHaveAccessibleName('cookie at 2, 1')
+  expect(dialogs).toEqual([])
+})
+
+it('keeps new rules and level copy visible through play at 375 × 812', { timeout: 30_000 }, async () => {
+  const ids = chapters.flatMap(({ levels }) => levels.map(({ id }) => id))
+  await commands.playMobileRules(ids, {
+    pathfinder: { ...walkthroughLevel(chapter2[0]), title: `2-1 · ${chapter2[0].name}`, rule: copy.chapters.ch2.rule },
+    maximizer: { ...walkthroughLevel(chapter3[0]), title: `3-1 · ${chapter3[0].name}`, rule: copy.chapters.ch3.rule },
+    longWayRound: walkthroughLevel(chapter2[2]),
+    coinLoop: walkthroughLevel(chapter3[1]),
+  })
 })
 
 it('opens Bigger Bite from Levels and shows cake in the tray and on the board', async () => {
@@ -139,32 +177,27 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await expectCakeArt(square, 'cake on the board')
 })
 
-it('clears Chapter 1 by touch and keeps objectives on one line in Edit, playback and results at 320 × 568', {
+it('clears Chapter 1 by touch and keeps board text on one line through a retry at 320 × 568', {
   timeout: 60_000,
 }, async () => {
-  const sources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/ch1-*.json', {
-    eager: true,
-    import: 'default',
-  })
-  const chapter = chapter1.map(({ id, solutions }) => {
-    const { caption, bonus } = sources[`../../config/levels/${id}.json`]!
-    return { id, caption, bonusCaption: bonus?.caption ?? '', solution: solutions![0]! }
-  })
   const stuck = chapter1.at(-1)!.exploits!.find(({ outcome }) => outcome === 'stuck')!
-  await commands.playMobileChapter(chapter, stuck.placements, modalSelector, {
+  await commands.playMobileChapter(chapter1.map(walkthroughLevel), stuck.placements, {
     mark: expectedMark.greedy, skin: classic,
   })
 })
 
-it('paints campaign art and checks Edit objectives at 375 × 812 and on one line at 320 × 568', { timeout: 30_000 }, async () => {
-  const catalog = chapters.map(({ levels }) => {
+it('paints campaign art and headings at 375 × 812 and checks bonus objectives at both phone sizes', { timeout: 30_000 }, async () => {
+  const catalog = chapters.map(({ id, levels }, chapterIndex) => {
     return {
       mark: expectedMark[levels[0]!.robot],
-      levels: levels.map((level) => {
+      levels: levels.map((level, index) => {
         const state = createState(level, [])
         const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
         return {
           id: level.id, name: level.name, bonusCaption: level.bonus?.caption ?? '',
+          title: `${chapterIndex + 1}-${index + 1} · ${level.name}`,
+          rule: copy.chapters[id].rule,
+          newRule: chapterIndex > 0 && index === 0,
           cells: state.cells.map((terrain, index) => {
             const reward = rewards.get(index)
             return {
