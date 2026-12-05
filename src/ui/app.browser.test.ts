@@ -457,9 +457,11 @@ it('shows ordered intent and advances one tick by keyboard, mouse, and touch', a
   await placeCookie(1, 0)
   stepButton.click()
   stepButton.click()
+  stepButton.click()
   for (const effect of robot().getAnimations({ subtree: true })) effect.finish()
-  expect(pose()).toEqual([1, 0])
-  expect(await paintedPixels(goal.element(), hideBubbleArt), 'Detour flag glyph at the cookie cell')
+  expect(pose()).toEqual([2, 0])
+  expect(cell(1, 0)).toHaveAccessibleName('floor at 1, 0')
+  expect(await paintedPixels(goal.element(), hideBubbleArt), 'Detour flag glyph after eating the cookie')
     .toBeGreaterThanOrEqual(minimumPaintedPixels)
   await stop.click()
 

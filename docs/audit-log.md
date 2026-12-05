@@ -3310,3 +3310,17 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - The returned draft accepted all four reported mutations. The revised test rejected board clipping at 8 flag pixels and zero-size flag art at 0, under the 64-pixel minimum. Moving ordinal 2 into ordinal 1's cell left only 4 pixels from ordinal 1. Ignoring the placed cookie in Shiny failed the forecast comparison, whose clean third move reaches (2,1).
 - All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. The wider marker box passed, and the overlap and zero-size cookie controls failed. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings.
 - Captured Detour's settled Step and Shiny's Edit preview at 375 × 812 for PR #124.
+
+---
+
+## Entry 166 — 2026-12-05 — Check Detour flag paint on the eating Step (#58)
+
+**Prompt**
+
+> Move the Detour flag paint check one Step later. Advance to (2,0), verify that (1,0) has returned to floor (the cookie is consumed), and apply the existing 64-pixel comparison there with real timers. Keep the assertion otherwise unchanged.
+
+**Executed and verified**
+
+- Merged `main` at `df052a9` into PR #124. Kept its Project state and audit entries through 163, renumbered this branch's entries to 164–165, and verified that every other file matched Git's automatic merge.
+- Moved the existing flag comparison to the settled Step at (2,0) and checked that (1,0) is floor again. The eating-only mutation passed on `50048ec` and failed at 0 pixels after the move. Clean paint measured 116 pixels, and board clipping failed at 8 against the same 64-pixel minimum. Captured the new checkpoint at 375 × 812.
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. The wider marker box passed, and the Shiny overlap, missing glyph, and stale preview controls failed. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings.
