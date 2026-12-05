@@ -4,7 +4,7 @@ The owner wants routine changes merged without being asked. A change that our ch
 
 ## May land without an ask
 
-- **Checks.** Every CI check at the head commit passed, and the head is the commit our checks approved.
+- **Checks.** Every CI check at the head commit passed, and the head is the commit our checks approved, or the only commits after it are merges with `main` whose conflict resolution changes only tests, fixtures, screenshots, docs or the audit log. A catch-up that changes game code (`src/` outside tests and fixtures) needs our checks again.
 - **Approved.** Review and product review approved it, and no finding is open or disputed. Test gaps that were taken as is and filed as a follow-up issue count as closed.
 - **It merges.** It merges cleanly with `main`, or its only conflicts are in `docs/audit-log.md`. The land stage resolves those by keeping both histories.
 - **Linked.** The pull request body closes its issue (`Closes #N`).
