@@ -56,6 +56,7 @@
   "soundOff": "Sound off",
   "levelsTitle": "Levels",
   "levelTitle": "{chapter}-{level} · {name}",
+  "starCount": { "text": "★ {n}", "label": "{n} stars total" },
   "newRule": "New rule",
   "chapters": {
     "ch1": {

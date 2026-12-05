@@ -677,7 +677,14 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
     const before = await picker(game)
     const rightAngle = /^Right Angle\b/
     await openLevel(game, rightAngle)
+    const starCount = game.locator('#star-count').and(game.getByRole('img'))
+    const readTotal = async () => ({
+      text: await starCount.innerText(),
+      label: await starCount.getAttribute('aria-label'),
+    })
+    const openedTotal = await readTotal()
     await run(game, 'win', { x: 1, y: 3 })
+    const wonTotal = await readTotal()
     await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
     const result = await game.evaluate(() => {
       const stars = document.getElementById('stars-earned')!
@@ -705,6 +712,7 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
     await assertStarPaint(game, savedStars, 'Right Angle reloaded Levels stars')
     return {
       before,
+      totals: { opened: openedTotal, won: wonTotal },
       result: { ...result, bonus, teaser, nextLabel: next.text },
       reloaded: { ...reloaded, label: await savedStars.getAttribute('aria-label') },
     }

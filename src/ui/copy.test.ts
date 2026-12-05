@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { chapter1, chapter2, chapters, levels } from '../sim/levels'
+import { chapter1, chapter2, chapter3, chapters, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { robots, type RobotId } from '../sim/robots'
 import { createState, run, type Outcome } from '../sim/state'
@@ -29,11 +29,20 @@ function wordCount(line: string): number {
   return line.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length
 }
 
-it('keeps the level title and robot rule within eight words per line', () => {
+it.each([
+  { level: chapter1[0], title: '1-1 · Hello World' },
+  { level: chapter1.at(-1)!, title: '1-8 · Flag First' },
+  { level: chapter3.at(-1)!, title: '3-5 · Fragile Shortcut' },
+])('shows the chapter position in $title', ({ level, title }) => {
+  expect(levelHeading(chapters, level).title).toBe(title)
+})
+
+it('keeps the title row and robot rule within eight words per line', () => {
+  const starCount = copy.starCount.text.replace('{n}', String(levels.length * 3))
   for (const level of levels) {
     const { title, rule, newRule } = levelHeading(chapters, level)
     const ruleLine = newRule ? `${copy.newRule} ${rule}` : rule
-    expect(wordCount(title), `${level.id} title`).toBeLessThanOrEqual(8)
+    expect(wordCount(`${title} ${starCount}`), `${level.id} title row`).toBeLessThanOrEqual(8)
     expect(wordCount(ruleLine), `${level.id} rule`).toBeLessThanOrEqual(8)
   }
 })

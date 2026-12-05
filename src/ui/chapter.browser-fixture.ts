@@ -350,6 +350,8 @@ export async function checkMobileCampaign(
         await assertRobot(game, { mark, skin }, level.id, index === 0 ? versions : [], barReference)
         const title = await assertLine(game, '#level-title', `${level.id} title`, '#robot-rule')
         assert.equal(title, level.title, `${level.id} title must match the campaign order`)
+        await assertLine(game, '#star-count', `${level.id} star count`, '#robot-rule')
+        await assertLine(game, '.level-title-row', `${level.id} title row`, '#robot-rule')
         const rule = await assertLine(game, '#robot-rule', `${level.id} rule`)
         assert.equal(rule, level.newRule ? `${copy.newRule} ${level.rule}` : level.rule, `${level.id} rule text`)
         const words = (await bonus.innerText()).split(/\s+/).filter(Boolean)

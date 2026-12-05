@@ -96,6 +96,10 @@ const rightAngleWin = {
   focusInView: true,
 }
 
+function expectedStarCount(total: number) {
+  return { text: `★ ${total}`, label: `${total} stars total` }
+}
+
 it.each([
   { width: 375, height: 568 },
   { width: 375, height: 601 },
@@ -104,10 +108,11 @@ it.each([
   { width: 414, height: 601 },
 ])(
   'upgrades a saved Right Angle score with the bonus in view at $width × $height', async (viewport) => {
-    const { before, result, reloaded } = await commands.upgradeSavedStars(viewport, {
+    const { before, totals, result, reloaded } = await commands.upgradeSavedStars(viewport, {
       'ch1-01': 3, 'ch1-02': 3, 'ch1-03': 3, 'ch1-04': 2,
     })
     expect(before.stars).toEqual(pickerStars('★★★', '★★★', '★★★', '★★☆'))
+    expect(totals).toEqual({ opened: expectedStarCount(11), won: expectedStarCount(12) })
     expect(result).toEqual({ ...rightAngleWin, teaser: null })
     expect(reloaded).toMatchObject({ stars: pickerStars('★★★', '★★★', '★★★', '★★★'), label: rightAngleWin.label })
   },
@@ -116,8 +121,10 @@ it.each([
 it.each([{ width: 412, height: 568 }, { width: 414, height: 568 }])(
   'fits Right Angle with the chapter-clear teaser at $width × $height', async (viewport) => {
     const otherWins = Object.fromEntries(chapter1.filter(({ id }) => id !== rightAngle.id).map(({ id }) => [id, 3] as const))
-    const { before, result, reloaded } = await commands.upgradeSavedStars(viewport, otherWins)
+    const { before, totals, result, reloaded } = await commands.upgradeSavedStars(viewport, otherWins)
+    const startingTotal = Object.keys(otherWins).length * 3
     expect(before.stars).toEqual(pickerStars(...chapter1.map(({ id }) => id === rightAngle.id ? '☆☆☆' : '★★★')))
+    expect(totals).toEqual({ opened: expectedStarCount(startingTotal), won: expectedStarCount(startingTotal + 3) })
     expect(result).toEqual({ ...rightAngleWin, teaser: copy.chapters.ch2.teaser })
     expect(reloaded).toMatchObject({ stars: pickerStars(...chapter1.map(() => '★★★')), label: rightAngleWin.label })
   },

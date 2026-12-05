@@ -21,6 +21,7 @@ const chapterList = document.getElementById('chapter-list')!
 const skinPicker = document.getElementById('skins')!
 const gamePanel = document.getElementById('game')!
 const levelTitle = document.getElementById('level-title')!
+const starCount = document.getElementById('star-count')!
 const ruleText = document.getElementById('rule-text')!
 const newRuleTag = document.getElementById('new-rule')!
 const caption = document.getElementById('caption')!
@@ -231,6 +232,12 @@ function renderTeaser(): void {
   teaser.hidden = teaser.textContent === ''
 }
 
+function renderStarCount(): void {
+  const total = String(totalStars(save.data.stars))
+  starCount.textContent = copy.starCount.text.replace('{n}', total)
+  starCount.setAttribute('aria-label', copy.starCount.label.replace('{n}', total))
+}
+
 function renderResultScore(): void {
   starsEarned.hidden = recordedWin === undefined
   if (recordedWin === undefined) {
@@ -248,6 +255,7 @@ function renderApp(previous?: GameState): void {
   levelsPanel.hidden = mode !== 'select'
   gamePanel.hidden = mode === 'select'
   newRuleTag.hidden = !view.newRule || ran
+  renderStarCount()
   if (mode === 'select') renderLevels()
 
   const fails = failedRuns(save.data, view.level.id)
@@ -373,6 +381,7 @@ function dispatch(action: Action): void {
     // Record whether this solve is new before merging it with saved wins from other tabs.
     newWinChapterIndex = isSolved(save.data.stars, levelId) ? undefined : levelEntries[game.levelIndex]!.chapterIndex
     trackResult(save.recordStars(levelId, game.stars.stars).then((win) => {
+      renderStarCount()
       if (game.mode === 'select') renderLevels()
       if (game.mode === 'complete' && game.sim === snapshot) {
         recordedWin = win

@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, level headings with chapter robot rules, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, in-game level headings with total stars and chapter robot rules, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -3855,3 +3855,25 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Merged `main` at `27b447e` into PR #100 from `90a7437`. Preserved main's entries through 186 and renumbered PR #100's entries to 187–190. The Project state keeps the level headings and records the completed robot intent follow-up.
 - Combined the independent artwork checks from PR #118 with the heading and objective checks in the shared walkthroughs. Verified that all files outside the three conflicts match Git's automatic merge. The game and the approved screenshots match `90a7437`.
 - Passed 35 focused Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver checked all 20 levels with zero failures or warnings. Boot measured **23.76 kB gzip** on phone and desktop and the build occupied **73.25 kB**.
+
+---
+
+## Entry 197 — 2026-12-05 — Show total stars in the in-game header (#109)
+
+**Prompt**
+
+> In-game header: show level position (Level N of M) and total stars
+
+**Executed and verified**
+
+- Built from `main` at `b9a6fc6`, which includes the chapter and level number from #92. The header now shows the sum of saved best stars and refreshes it when a win is saved. The in-game copy uses `starCount` because PR #99 already uses `starTotal` for the Levels display with a campaign maximum.
+- Installed the frozen pnpm dependencies and Chromium in scratch. Passed 160 focused Node tests and 58 Chromium tests. The campaign checks every title and total on one line at 375 × 812. The Right Angle tests check both the visible count and its accessible label before and after a three-star win.
+- Removing the post-win refresh in scratch left the count and label at 11 after the upgrade, which failed the progression check. Moving the count below the title failed the campaign's one-line check. Restored the scratch sources after the probes.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **23.90 kB gzip** on phone and desktop and the build occupied **73.79 kB**.
+- Played the production build and captured [Flag First in Edit](screenshots/109-flag-first-edit.png) and [the Right Angle result with the total raised from 11 to 12](screenshots/109-right-angle-result.png) at 375 × 812. [Too Many Shortcuts in Edit](screenshots/109-too-many-shortcuts-edit.png) fits on one line with 60 stars at 320 × 568.
+
+**Files changed**
+
+- `index.html`, `config/copy.json`, `src/ui/copy.ts`, `src/ui/main.ts`, and `src/ui/style.css`
+- Heading copy, campaign layout, and saved-score progression tests under `src/ui/`
+- `README.md`, `docs/spec.md`, and the three screenshots linked above
