@@ -3212,7 +3212,67 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 160 — 2026-12-04 — Scale the desktop board and reserve room for results (#95)
+## Entry 160 — 2026-12-04 — Cover save repair ties and the current-level marker (#101)
+
+**Request**
+
+> Test which unrevised skin wins an equal-version save conflict and make the Levels marker test independent of the CSS selector.
+
+**Executed and verified**
+
+- Started from `main` at `5910555`. Extended the save conflict table with both equal-version skin arrangements and checked the IndexedDB winner in the session and on each single-store reload. Both rows failed when the merge comparison became strict and when the refresh merge arguments were reversed in scratch.
+- Captured Detour on first launch and after it became current, using its button role and `aria-current` in both color modes. Reset scroll before both captures because the locked-level tap moved the viewport by 26 px. The geometry check then compared the button at the same layout position.
+- In scratch, removing either marker rule or the forced-colors stroke width made the relevant paint check fail. Removing `aria-current` made the Detour lookup fail. Moving both paint selectors to `data-current` while preserving `aria-current` passed. Restored all production files after the probes.
+- In isolated WSL, the frozen install, `pnpm exec vitest run --project unit src/save/save.test.ts` (32 tests), `pnpm exec vitest run --project browser src/ui/progression.browser.test.ts` (8 tests), `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.66 kB gzip** on both viewports and the build occupied **63.40 kB**. Captured the production Levels screen with Detour current at 320 × 568 in both color modes.
+
+---
+
+## Entry 161 — 2026-12-05 — Check that the Levels marker belongs to the current row (#101)
+
+**Review request**
+
+> Catch paint shifted to the next row and accept omitted non-current ARIA attributes and valid row size changes.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `891c301`. Reproduced the passing next-row mutation and the failures when non-current rows omitted `aria-current`, current Detour grew to 48 px, or cleared Hello World grew to 52 px.
+- Sampled the midpoint of Detour's left edge in both states, with the cleared reference taken after the current row moves into Chapter 2. The sample follows Detour through size and position changes and excludes its title and earned stars.
+- The revised check rejected the next-row mutation in both color modes, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA. Removing both paint rules with a 48 px current row also failed. The two row height changes, omitted non-current attributes, and `data-current` styling all passed.
+- Both save tie cases still failed each merge mutation. After restoring scratch files, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in isolated WSL. The two fresh 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707).
+
+---
+
+## Entry 162 — 2026-12-05 — Check the current level's full perimeter (#101)
+
+**Review request**
+
+> Check the whole perimeter for a cue on current Detour and plain paint on a cleared row in the same picker state.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `4858cc9` and merged `main` at `3e5983b`. Kept #61 as entry 137 and renumbered the existing #101 entries to 138–139.
+- Compared all four edges of current Detour and cleared Hello World to a plain action button rendered at each row's bounds. The reference keeps each capture in the same picker state and restores the row after capture.
+- Reproduced the previous fixture passing paint on solved or non-current rows and failing valid top- and right-edge cues. The new fixture rejected solved-only and non-current paint, paint on both current and solved rows, the next-row selector, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA.
+- Scratch checks passed with the cue on each edge or on an outline, with changed row heights and a narrower current row, with omitted non-current ARIA, and with paint keyed to `data-current`. Changing layout without either paint rule failed in both color modes. Both save cases failed under each tie-break mutation.
+- In isolated WSL, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The two 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707) byte for byte.
+
+---
+
+## Entry 163 — 2026-12-05 — Integrate main into the save and Levels test change (#101)
+
+**Review request**
+
+> Update the existing PR with main and resolve the audit-log conflict, preserving both histories and the approved test changes. Confirm hosted CI passes on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `9781bf1` into PR #125 from `9f7ecb0`. Kept main's Project state and all entries through 159, then renumbered this branch's three #101 entries to 160–162.
+- Checked that every file outside the audit log matches Git's automatic merge and that the approved test changes match the prior PR diff byte for byte. The operator's deferred marker coverage is tracked in [#137](https://github.com/leex279/reward-hacker/issues/137).
+- Passed 32 save tests, 15 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated WSL. All 20 levels solved without warnings. Boot measured **20.92 kB gzip** on both viewports and the build occupied **64.72 kB**.
+
+---
+
+## Entry 164 — 2026-12-04 — Scale the desktop board and reserve room for results (#95)
 
 **Request**
 
@@ -3230,7 +3290,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 161 — 2026-12-05 — Fit the wide campaign boards on desktop (#95)
+## Entry 165 — 2026-12-05 — Fit the wide campaign boards on desktop (#95)
 
 **Review decision**
 
@@ -3242,4 +3302,5 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Played all 20 levels in production Chromium at both desktop sizes. Two Detours reached 501 px and 711 px tall. Flag First reached 501 px and 813 px. Bigger Bite alone fell below 60% and used the full 1,342 px and 1,896 px playfield widths for heights of 383.4 px and 541.7 px. Its square cells would need widths of 1,612.8 px and 2,268 px to reach 60%.
 - The board and persistent controls held their positions at the final Step across the campaign. Checked wins and losses at 1366 × 599 and 1280 × 570 without scrolling. The 375 × 812 Edit and result images matched the integrated baseline byte for byte.
 - Passed 82 focused Vitest tests and `pnpm typecheck`. Scratch regressions caught rectangular cells, viewport overflow, final-Step control movement, a result row sized by its content, an invisible card, the 600 px gate, and a 77 px portrait result board. `pnpm solve` verified all 20 levels with zero warnings. `pnpm build` and `pnpm size` passed with **21.25 kB gzip** at both budget viewports and **65.94 kB** total.
+- Merged the save and Levels tests from `main` at `df052a9`. Typecheck and all 63 focused save, progression, and result tests passed after integration. The square-cell assertion passed with an extra empty row on Right Angle in scratch.
 - Replaced the evidence captures with [Two Detours in Edit at 1366 × 768](screenshots/95-two-detours-edit-1366x768.png), [Two Detours on Result at 1920 × 1080](screenshots/95-two-detours-result-1920x1080.png), and [Flag First on Result at 1366 × 599](screenshots/95-flag-first-result-1366x599.png).
