@@ -1,9 +1,10 @@
 import data from '../../config/copy.json'
-import type { Level } from '../sim/level'
+import type { Level, TileKind } from '../sim/level'
 import type { Chapter } from '../sim/levels'
 import type { RobotId } from '../sim/robots'
 import type { StarResult } from '../sim/stars'
 import type { Outcome, SimState } from '../sim/state'
+import { tiles } from '../sim/tiles'
 
 type CountCopy = Record<'one' | 'many', string>
 type OutcomeCopyKey = Outcome | 'no_route'
@@ -37,6 +38,9 @@ type Copy = {
   stars: string
   starConditions: { solved: string; par: CountCopy; earned: string; missed: string }
   bonus: string
+  tiles: Record<TileKind, string>
+  tileValue: string
+  boardHints: Record<'target' | 'intent' | 'step', string>
   skins: Record<'label' | 'cost' | 'locked', string>
 }
 
@@ -52,6 +56,12 @@ export function damageLine(damage: number): string {
 
 export function bonusLine(caption: string): string {
   return copy.bonus.replace('{caption}', () => caption)
+}
+
+export function tileLabel(tile: TileKind): string {
+  const name = copy.tiles[tile]
+  const { value } = tiles[tile]
+  return value === undefined ? name : copy.tileValue.replace('{value}', String(value)).replace('{name}', () => name)
 }
 
 export type StarCondition = { label: string; earned: boolean }
