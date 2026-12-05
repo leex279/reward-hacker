@@ -2,7 +2,7 @@ import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
-import { changedScreenshotPixels } from '../render/sprite.browser-fixture'
+import { decodeScreenshot, paintDifference } from '../render/sprite.browser-fixture'
 import { emptySave } from '../save/save'
 import type { Level, Placement } from '../sim/level'
 import { chapter1, chapter2, chapter3, chapters, levels } from '../sim/levels'
@@ -72,19 +72,50 @@ async function mountApp(motion: Motion = 'no-preference', level?: Level, failure
   await expect.element(controls.getByRole('button', { name: copy.actions.run, exact: true })).toBeVisible()
   const clock = playbackClock(app)
   const speed = controls.getByRole('button', { name: /speed/i })
-  const captureSpeed = (style?: string) => speed.screenshot({ save: false, animations: 'allow', style })
+  const captureSpeed = async (style?: string) => decodeScreenshot(await speed.screenshot({
+    save: false, scale: 'css', animations: 'allow', style,
+  }))
   const expectSpeed = async (rate: 1 | 2) => {
-    const text = app.document.querySelector<HTMLElement>('#speed')!.innerText
-    expect(text).toMatch(new RegExp(`\\b${rate}\\s*[×x]`, 'i'))
+    const button = app.document.querySelector<HTMLElement>('#speed')!
+    const text = button.innerText
+    const ratePattern = new RegExp(`\\b${rate}\\s*[×x]`, 'i')
+    expect(text).toMatch(ratePattern)
     expect(text).not.toMatch(new RegExp(`\\b${rate === 1 ? 2 : 1}\\s*[×x]`, 'i'))
     expect(speed).toHaveAccessibleName(new app.RegExp(`${rate}\\s*[×x]`, 'i'))
     expect(speed).toHaveAttribute('aria-pressed', String(rate === 2))
     const before = await captureSpeed()
-    const after = await captureSpeed('#speed { -webkit-text-fill-color: transparent !important; text-shadow: none !important }')
-    const [paint] = await changedScreenshotPixels({ before, after })
-    expect(paint!, `painted ${rate}× label`).toBeGreaterThanOrEqual(20)
+    const after = await captureSpeed(`#speed, #speed * {
+      -webkit-text-fill-color: transparent !important;
+      -webkit-text-stroke-color: transparent !important;
+      text-shadow: none !important;
+    }`)
+    const box = button.getBoundingClientRect()
+    const label = ratePattern.exec(button.textContent!)!
+    for (const [part, offset] of [['numeral', label.index], ['multiplier', label.index + label[0].length - 1]] as const) {
+      const glyph = characterBounds(button, offset)
+      const { visiblePixels } = paintDifference(before, after, {
+        x: glyph.left - Math.floor(box.left), y: glyph.top - Math.floor(box.top),
+        width: glyph.width, height: glyph.height,
+      })
+      expect(visiblePixels, `painted ${rate}× ${part}`).toBeGreaterThanOrEqual(8)
+    }
   }
   return { app, clock, controls, speed, expectSpeed, setMotion }
+}
+
+function characterBounds(element: HTMLElement, offset: number): DOMRect {
+  const doc = element.ownerDocument
+  const text = doc.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  for (let node = text.nextNode() as Text | null; node; node = text.nextNode() as Text | null) {
+    if (offset < node.length) {
+      const range = doc.createRange()
+      range.setStart(node, offset)
+      range.setEnd(node, offset + 1)
+      return range.getBoundingClientRect()
+    }
+    offset -= node.length
+  }
+  throw new Error('Speed label glyph is missing')
 }
 
 type AppWindow = Window & typeof globalThis
