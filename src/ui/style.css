@@ -251,7 +251,7 @@ body {
 }
 
 .result-actions {
-  row-gap: 4px;
+  gap: 4px;
 }
 
 .play-actions {
@@ -565,9 +565,8 @@ body {
 }
 
 .star-conditions {
-  display: grid;
-  grid-template-columns: repeat(2, auto);
-  justify-items: center;
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 0 12px;
   margin: 0 0 4px;
@@ -581,10 +580,6 @@ body {
   display: grid;
   grid-template-columns: 1em auto;
   column-gap: 6px;
-}
-
-.star-conditions li:nth-child(3) {
-  grid-column: 1 / -1;
 }
 
 .star-conditions [data-earned='false'],

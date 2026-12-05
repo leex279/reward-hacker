@@ -118,6 +118,7 @@ it.each([
   { width: 412, height: 568 },
   { width: 414, height: 568 },
   { width: 414, height: 650 },
+  { width: 1280, height: 568 },
   { width: 1280, height: 650 },
 ])(
   'fits Right Angle with the chapter-clear teaser at $width × $height', async (viewport) => {

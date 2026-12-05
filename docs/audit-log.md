@@ -3618,3 +3618,17 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - The shipped-copy checks require distinct point and vase counts and both Par thresholds. The two-star browser checks reuse the result-line clipping and paint check. Around the Wall has exactly two conditions, and the Shiny trap checks for an HTML modal before the first Edit tap.
 - Scratch probes rejected the old desktop layout, missing point, vase and Par numbers, a clipped Par label and marker, a phantom Bonus row, and a real HTML dialog around Shiny's result.
 - Passed 157 focused Node tests and 63 Chromium tests in scratch. Rechecked the affected paths after deriving the displayed extras from the awarded total. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **24.02 kB gzip** at both budget viewports and the Linux build occupied **74.27 kB**.
+
+---
+
+## Entry 183 — 2026-12-05 — Keep the objective visible at 1280 × 568 (#91)
+
+**Review decision**
+
+> One narrow round for the layout regression only: at 1280x568 with Next level focused, the above-board objective must not be clipped.
+
+**Executed and verified**
+
+- Continued draft PR #103 from `d1dea8b`. The direct bounding-box assertion in the Right Angle chapter-clear test reproduced the regression at y=−34. Letting the conditions share a row recovered 16 px. Using the existing 4 px gap on both axes keeps the actions together when the board is at its width cap.
+- In the production build at the shipped playback pace, the objective spans y=30–46 at 1280 × 568 with the board, breakdown, teaser, and focused Next level in view. The 320 × 568 missed-Par result and forward Tab from Speed to Share replay still pass.
+- Passed 43 focused Chromium tests and `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **24.00 kB gzip** on phone and desktop.

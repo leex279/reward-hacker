@@ -722,6 +722,10 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
           focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
       }
     })
+    const objective = await game.locator('#bonus').boundingBox()
+    if (objective === null || objective.y < 0 || objective.y + objective.height > viewport.height) {
+      throw new Error(`Right Angle objective at ${viewport.width} × ${viewport.height} is outside the viewport: ${JSON.stringify(objective)}`)
+    }
     const bonus = await assertLine(game, '#bonus', 'Right Angle Result bonus')
     const teaser = await game.locator('#teaser').getAttribute('hidden') === null
       ? (await assertPaintedText(game, '#teaser', 'Right Angle chapter teaser')).text : null
