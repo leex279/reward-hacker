@@ -2933,3 +2933,25 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Passed 95 focused Node tests and 40 Chromium tests, including the 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
 - Played the production build at 375 × 812 and 320 × 568. Enter reset a solved Hello World. Touch Reset restored Detour and Shiny after losses with untouched trays, with the same stars in both stores. Captured Hello World in Edit and Detour's untouched-tray loss at 375 × 812 for PR #98.
 - Merged main at `3e5983b`, preserving the #61 audit entry and moving the original Reset entry to 138. The Reset browser test uses the Playwright `tap` registration, so the merge keeps that registration with its caller.
+
+---
+
+## Entry 143 — 2026-12-05 — Check Reset saves, board paint and focus (#90)
+
+**Review request**
+
+> In the existing Hello World solved case, wait for the win to reach both IndexedDB and localStorage, then compare the saved stars before and after Reset.
+>
+> Extend the Detour case. Compare the Edit cell and the restored vase with their starting appearance. Check that the cookie returned to the tray is usable right after the failed-run Reset, meaning enabled and not shown as ×1 on a disabled button.
+>
+> Assert that the configured Reset button is visible on entry to Detour, before any tile is placed.
+>
+> In the existing Tab-and-activate steps, check that the focused Reset button has a visible keyboard focus indicator. Leave the color and dimensions flexible.
+
+**Executed and verified**
+
+- Continued draft PR #98 from `3094aa4`. Merged main at `6440484`, kept the three #79 audit entries and moved the two Reset entries to 141–142.
+- Extended the existing browser cases. Hello World waits for both persisted star records and compares them after Reset. Detour checks Reset on entry, restored floor and vase paint, the enabled cookie with a visible ×1 count, and the focus outline after Tab on both buttons.
+- Ten scratch regressions passed the earlier tests and failed the revised assertions. They covered star loss in both stores and IndexedDB alone, stale floor and vase paint, a disabled returned cookie, hidden Reset on entry, and missing or invisible focus outlines. A visible outline with a different color and width passed.
+- Passed all nine Chromium cases in `src/ui/result.browser.test.ts` and all 56 focused Node tests in `src/ui/app.test.ts` and `src/ui/game.test.ts`. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+- Played Detour in the production build at 375 × 812 and 320 × 568. Tab showed a ring on both Reset buttons. Space and Enter restored the board, and the result returned an enabled cookie. Captured both focused controls at 375 × 812 for PR #98.

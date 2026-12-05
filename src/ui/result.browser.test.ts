@@ -20,6 +20,15 @@ declare module 'vitest/browser' {
 }
 
 const visibilityOptions = { opacityProperty: true, visibilityProperty: true }
+const helloWorldStars = { [chapter1[0].id]: 3 }
+const helloWorldSave = { indexed: helloWorldStars, local: helloWorldStars }
+
+async function savedStars() {
+  return {
+    indexed: (await saveDatabaseRow({}) as SaveData | undefined)?.stars,
+    local: (JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null') as SaveData | null)?.stars,
+  }
+}
 
 function expectVisibleSingleLine(element: HTMLElement): DOMRect {
   expect(element.checkVisibility(visibilityOptions), element.id).toBe(true)
@@ -94,56 +103,67 @@ it('resets Detour by touch and keyboard and preserves both saved star records', 
   const board = app.document.querySelector('.board')
   const cookie = action('cookie, 1 remaining')
   const floor = action('floor at 3, 0')
+  const vase = action('vase at 2, 1')
   const reset = action(resetLabel)
-  const floorPaint = () => {
-    const { backgroundImage, backgroundColor } = app.getComputedStyle(floor.element())
+  await expect.element(reset).toBeVisible()
+  const cellPaint = (cell: Element) => {
+    expect(cell.checkVisibility(visibilityOptions)).toBe(true)
+    const { backgroundImage, backgroundColor } = app.getComputedStyle(cell)
     return { backgroundImage, backgroundColor }
   }
-  const startPaint = floorPaint()
-  const vase = action('vase at 2, 1')
+  const startFloor = cellPaint(floor.element())
+  const startVase = cellPaint(vase.element())
   const placeCookie = async () => {
     await cookie.click()
     await floor.click()
   }
   const tabReset = async (key: string) => {
+    const button = reset.element()
+    const unfocusedOutline = app.getComputedStyle(button).outline
     await userEvent.tab()
-    expect(app.document.activeElement).toBe(reset.element())
+    expect(app.document.activeElement).toBe(button)
+    const { outline, outlineStyle, outlineWidth, outlineColor } = app.getComputedStyle(button)
+    const surround = result.contains(button) ? result : app.document.body
+    expect(outline).not.toBe(unfocusedOutline)
+    expect(outlineStyle).not.toBe('none')
+    expect(Number.parseFloat(outlineWidth)).toBeGreaterThan(0)
+    const swatch = new OffscreenCanvas(1, 1).getContext('2d')!
+    swatch.fillStyle = app.getComputedStyle(surround).backgroundColor
+    swatch.fillRect(0, 0, 1, 1)
+    const background = swatch.getImageData(0, 0, 1, 1).data
+    swatch.fillStyle = outlineColor
+    swatch.fillRect(0, 0, 1, 1)
+    expect(swatch.getImageData(0, 0, 1, 1).data).not.toEqual(background)
     await userEvent.keyboard(key)
     expect(app.document.activeElement).toBe(board)
   }
-  const savedStars = async () => ({
-    indexed: (await saveDatabaseRow({}) as SaveData | undefined)?.stars,
-    local: (JSON.parse(app.localStorage.getItem('reward-hacker:save') ?? 'null') as SaveData | null)?.stars,
-  })
 
   await placeCookie()
   action(copy.actions.step).element().focus()
   await tabReset(' ')
-  await expect.element(floor).toBeVisible()
+  expect(cellPaint(floor.element())).toEqual(startFloor)
 
   await placeCookie()
   await expect.element(action('cookie, 0 remaining').getByText('×0', { exact: true })).toBeVisible()
   await finishRun(chapter1[1], [{ tile: 'cookie', x: 3, y: 0 }])
   await expect.element(controls.getByText(copy.outcomes.reward_hacked, { exact: true })).toBeVisible()
-  const helloWorldStars = { [chapter1[0].id]: 3 }
-  const before = { indexed: helloWorldStars, local: helloWorldStars }
-  await expect.poll(savedStars).toEqual(before)
+  await expect.poll(savedStars).toEqual(helloWorldSave)
   await commands.tap(reset.selector)
 
   expect(result).not.toBeVisible()
+  await expect.element(cookie).toBeEnabled()
   await expect.element(cookie.getByText('×1', { exact: true })).toBeVisible()
-  await expect.element(floor).toBeVisible()
-  expect(floorPaint()).toEqual(startPaint)
-  await expect.element(vase).toBeVisible()
+  expect(cellPaint(floor.element())).toEqual(startFloor)
+  expect(cellPaint(vase.element())).toEqual(startVase)
   await expect.element(action('floor at 0, 1, robot')).toBeVisible()
   expect(app.document.activeElement).toBe(board)
-  expect(await savedStars()).toEqual(before)
+  expect(await savedStars()).toEqual(helloWorldSave)
 
   await finishRun(chapter1[1])
   await expect.element(action('broken vase at 2, 1')).toBeVisible()
   await tabReset('{Enter}')
   expect(result).not.toBeVisible()
-  await expect.element(vase).toBeVisible()
+  expect(cellPaint(vase.element())).toEqual(startVase)
 })
 
 it('offers Reset in Edit and after solving Hello World with an empty tray', async () => {
@@ -152,8 +172,10 @@ it('offers Reset in Edit and after solving Hello World with an empty tray', asyn
   await expect.element(reset).toBeVisible()
   await finishRun(chapter1[0])
   await expect.element(controls.getByText(copy.outcomes.win, { exact: true })).toBeVisible()
+  await expect.poll(savedStars).toEqual(helloWorldSave)
   await reset.click()
   await expect.element(action(copy.actions.run)).toBeVisible()
+  expect(await savedStars()).toEqual(helloWorldSave)
 })
 
 it.each([
