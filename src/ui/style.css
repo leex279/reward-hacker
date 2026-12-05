@@ -10,34 +10,38 @@ body {
 }
 
 body {
+  --page-gutter: 12px;
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 12px 3px;
+  padding: var(--page-gutter) 3px;
   background: #f1f5f9;
   color: #172554;
   font-family: system-ui, sans-serif;
 }
 
 #app {
-  width: min(100%, 480px);
+  --compact-width: min(100%, 480px);
+  width: var(--compact-width);
 }
 
 .game,
 .levels,
 .chapter-list,
 .level-list {
+  --panel-gap: 12px;
   display: grid;
-  gap: 12px;
+  gap: var(--panel-gap);
 }
 
-.game:has(> .result:not([hidden])) {
+/* Leave result placement to the desktop grid when it applies. */
+.game:where(:has(> .result:not([hidden]))) {
   grid-template-columns: minmax(0, 1fr) auto;
   row-gap: 4px;
 
   > * { grid-column: 1 / -1; }
-  > .game-heading { grid-area: 2 / 1; }
-  > .play-actions { grid-area: 2 / 2; }
+  > :where(.game-heading) { grid-area: 2 / 1; }
+  > :where(.play-actions) { grid-area: 2 / 2; }
 }
 
 .level-header {
@@ -651,6 +655,73 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Give wide boards the full width and reserve a row for controls and results. */
+@media (orientation: landscape) and (min-width: 900px) {
+  body { padding-inline: var(--page-gutter); }
+  #app { width: 100%; }
+
+  .levels {
+    width: var(--compact-width);
+    margin-inline: auto;
+  }
+
+  .game {
+    block-size: calc(100dvh - 2 * var(--page-gutter));
+    row-gap: 4px;
+    grid-template-columns: minmax(5rem, 1fr) 22rem minmax(0, 34rem);
+    grid-template-rows: auto auto minmax(60dvh, 1fr) minmax(7rem, 10rem);
+    grid-template-areas:
+      'level-header level-header heading'
+      'bonus        bonus        bonus'
+      'board        board        board'
+      'tray         actions      result';
+  }
+
+  #playfield {
+    grid-area: board;
+    container-type: size;
+    display: grid;
+    place-items: start center;
+  }
+
+  #playfield .board {
+    inline-size: min(100cqi, 100cqb * var(--cols) / var(--rows));
+  }
+
+  .level-header { grid-area: level-header; }
+  .game-heading {
+    grid-area: heading;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bonus { grid-area: bonus; }
+  .tray { grid-area: tray; align-self: start; justify-content: flex-end; }
+  .play-actions { grid-area: actions; align-items: start; }
+  .play-actions #hint {
+    flex-basis: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .result {
+    grid-area: result;
+    align-self: start;
+    max-block-size: 100%;
+    overflow: auto;
+    line-height: 1.15;
+  }
+
+  .result :is(#explanation, #damage, #revealed-note, #teaser):not([hidden]) {
+    display: inline;
+    vertical-align: middle;
+  }
+
+  #mute {
+    grid-area: actions;
+    place-self: end;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

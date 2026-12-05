@@ -219,7 +219,7 @@ it('clears Chapter 1 by touch and keeps board text on one line through a retry a
   })
 })
 
-it('paints campaign art and headings at 375 × 812 and checks bonus objectives at both phone sizes', { timeout: 30_000 }, async () => {
+it('checks campaign art, headings, bonus objectives, and the Flag First result at phone sizes', { timeout: 30_000 }, async () => {
   const catalog = chapters.map(({ id, levels }, chapterIndex) => {
     return {
       mark: expectedMark[levels[0]!.robot],
