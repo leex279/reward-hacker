@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-05)
+## Project state (updated 2026-12-04)
 
 | | |
 |---|---|
@@ -3212,7 +3212,102 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 160 — 2026-12-04 — Label tray tiles and explain board intent (#93)
+## Entry 160 — 2026-12-04 — Cover save repair ties and the current-level marker (#101)
+
+**Request**
+
+> Test which unrevised skin wins an equal-version save conflict and make the Levels marker test independent of the CSS selector.
+
+**Executed and verified**
+
+- Started from `main` at `5910555`. Extended the save conflict table with both equal-version skin arrangements and checked the IndexedDB winner in the session and on each single-store reload. Both rows failed when the merge comparison became strict and when the refresh merge arguments were reversed in scratch.
+- Captured Detour on first launch and after it became current, using its button role and `aria-current` in both color modes. Reset scroll before both captures because the locked-level tap moved the viewport by 26 px. The geometry check then compared the button at the same layout position.
+- In scratch, removing either marker rule or the forced-colors stroke width made the relevant paint check fail. Removing `aria-current` made the Detour lookup fail. Moving both paint selectors to `data-current` while preserving `aria-current` passed. Restored all production files after the probes.
+- In isolated WSL, the frozen install, `pnpm exec vitest run --project unit src/save/save.test.ts` (32 tests), `pnpm exec vitest run --project browser src/ui/progression.browser.test.ts` (8 tests), `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.66 kB gzip** on both viewports and the build occupied **63.40 kB**. Captured the production Levels screen with Detour current at 320 × 568 in both color modes.
+
+---
+
+## Entry 161 — 2026-12-05 — Check that the Levels marker belongs to the current row (#101)
+
+**Review request**
+
+> Catch paint shifted to the next row and accept omitted non-current ARIA attributes and valid row size changes.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `891c301`. Reproduced the passing next-row mutation and the failures when non-current rows omitted `aria-current`, current Detour grew to 48 px, or cleared Hello World grew to 52 px.
+- Sampled the midpoint of Detour's left edge in both states, with the cleared reference taken after the current row moves into Chapter 2. The sample follows Detour through size and position changes and excludes its title and earned stars.
+- The revised check rejected the next-row mutation in both color modes, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA. Removing both paint rules with a 48 px current row also failed. The two row height changes, omitted non-current attributes, and `data-current` styling all passed.
+- Both save tie cases still failed each merge mutation. After restoring scratch files, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in isolated WSL. The two fresh 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707).
+
+---
+
+## Entry 162 — 2026-12-05 — Check the current level's full perimeter (#101)
+
+**Review request**
+
+> Check the whole perimeter for a cue on current Detour and plain paint on a cleared row in the same picker state.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `4858cc9` and merged `main` at `3e5983b`. Kept #61 as entry 137 and renumbered the existing #101 entries to 138–139.
+- Compared all four edges of current Detour and cleared Hello World to a plain action button rendered at each row's bounds. The reference keeps each capture in the same picker state and restores the row after capture.
+- Reproduced the previous fixture passing paint on solved or non-current rows and failing valid top- and right-edge cues. The new fixture rejected solved-only and non-current paint, paint on both current and solved rows, the next-row selector, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA.
+- Scratch checks passed with the cue on each edge or on an outline, with changed row heights and a narrower current row, with omitted non-current ARIA, and with paint keyed to `data-current`. Changing layout without either paint rule failed in both color modes. Both save cases failed under each tie-break mutation.
+- In isolated WSL, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The two 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707) byte for byte.
+
+---
+
+## Entry 163 — 2026-12-05 — Integrate main into the save and Levels test change (#101)
+
+**Review request**
+
+> Update the existing PR with main and resolve the audit-log conflict, preserving both histories and the approved test changes. Confirm hosted CI passes on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `9781bf1` into PR #125 from `9f7ecb0`. Kept main's Project state and all entries through 159, then renumbered this branch's three #101 entries to 160–162.
+- Checked that every file outside the audit log matches Git's automatic merge and that the approved test changes match the prior PR diff byte for byte. The operator's deferred marker coverage is tracked in [#137](https://github.com/leex279/reward-hacker/issues/137).
+- Passed 32 save tests, 15 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated WSL. All 20 levels solved without warnings. Boot measured **20.92 kB gzip** on both viewports and the build occupied **64.72 kB**.
+
+---
+
+## Entry 164 — 2026-12-04 — Amend ADR 0002 for the size-budget tool (#70)
+
+**Prompt**
+
+> ADR 0002 matches how Playwright is used in the repo today.
+
+**Executed**
+
+- Traced `pnpm size` from `package.json` through `tools/size-budget-cli.ts` to the Playwright import in `tools/size-budget.ts`. Confirmed the Vitest provider and Playwright are development dependencies.
+- Searched `docs` for the stale wording and reviewed `git diff --stat` and `git diff --check`.
+
+**Result**
+
+ADR 0002 now records the size-budget tool's use of Playwright in a dated consequence amendment. The original date, accepted status, Context, and Decision match the starting revision.
+
+**Files changed**
+
+- `docs/adr/0002-render-tests-run-in-vitest-browser.md`
+- `docs/audit-log.md`
+
+---
+
+## Entry 165 — 2026-12-05 — Integrate main into the ADR 0002 amendment (#70)
+
+**Review request**
+
+> Update the branch with main and resolve the audit-log conflict, preserving both histories and the approved ADR amendment.
+
+**Executed and verified**
+
+- Merged `main` at `df052a9` into PR #130 from `c2de361`. Kept main's audit log through entry 163 and renumbered the amendment entry to 164.
+- Compared the resolved log with both parents and checked every other file against Git's automatic merge. The approved ADR matches `c2de361` byte for byte.
+
+---
+
+## Entry 166 — 2026-12-04 — Label tray tiles and explain board intent (#93)
 
 **Prompt**
 
@@ -3228,7 +3323,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 161 — 2026-12-05 — Correct the board hints after review (#93)
+## Entry 167 — 2026-12-05 — Correct the board hints after review (#93)
 
 **Review requests**
 
