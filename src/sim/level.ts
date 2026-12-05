@@ -55,6 +55,10 @@ function placementShapeError(value: unknown): string | undefined {
   return undefined
 }
 
+export function isPlacement(value: unknown): value is Placement {
+  return placementShapeError(value) === undefined
+}
+
 export function placementError(level: PlacementBoard, placements: unknown): string | undefined {
   if (!Array.isArray(placements)) return 'placements must be an array'
 
@@ -152,9 +156,7 @@ function readCaption(value: unknown, field: string): string {
 }
 
 function parseHints(value: unknown, field: string): readonly string[] {
-  const entries = readArray(value, field)
-  if (entries.length === 0) throw new LevelError(`${field} must not be empty`)
-  return Array.from(entries, (entry, index) => readCaption(entry, `${field}[${index}]`))
+  return Array.from(readArray(value, field), (entry, index) => readCaption(entry, `${field}[${index}]`))
 }
 
 function parseBonus(value: unknown, field: string): Bonus {

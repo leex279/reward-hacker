@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { failedRuns } from './progress'
+import { failedRuns, hintProgress, noHint } from './progress'
 import { emptySave, loadSave, migrate, openStore, recordStars, SAVE_VERSION, type SaveData } from './save'
 
 const levelIds = ['first', 'second', 'last'] as const
@@ -80,7 +80,10 @@ it('recovers failed runs from the backup and keeps a solve reset when a stale ba
   const save = await loadSave(backends, levelIds)
   await save.recordStars('first', 3)
   await save.recordFail('second')
-  backends.indexed.update.mockRejectedValueOnce(new Error('Transaction aborted'))
+  backends.indexed.update.mockImplementationOnce(async (change) => {
+    change(await backends.indexed.read())
+    throw new Error('Transaction aborted')
+  })
   await save.recordFail('first')
   expect((await backends.indexed.read() as SaveData).fails).toEqual({ second: { total: 1, atLastSolve: 0 } })
   const reloaded = await loadSave(backends, levelIds)
@@ -99,6 +102,31 @@ it('recovers failed runs from the backup and keeps a solve reset when a stale ba
   expect(failedRuns(repaired.data, 'first')).toBe(1)
 })
 
+it.each(['indexed', 'local'] as const)('records every failure and resets a stale solve in the shared %s store', async (backend) => {
+  const saved = recordStars(emptySave('first'), 'first', 3, levelIds)
+  const localStorage = stubStorage()
+  localStorage.setItem(key, JSON.stringify(saved))
+  const backends = backend === 'indexed'
+    ? { indexed: stubIndexed(saved), local: undefined }
+    : await openStore({ localStorage })
+  const open = () => loadSave(backends, levelIds)
+  const [first, stale] = await Promise.all([open(), open()])
+
+  await Promise.all([first.recordFail('first'), first.recordFail('first'), stale.recordFail('first')])
+  expect(failedRuns((await open()).data, 'first')).toBe(3)
+  await first.recordFail('first')
+  await first.recordFail('first')
+  const solution = [{ x: 1, y: 1, tile: 'sign' }] as const
+  await first.recordHint('first', () => ({ nudges: 1, tiles: [], solution }))
+  expect(hintProgress((await open()).data, 'first').solution).toEqual(solution)
+
+  expect(await stale.recordStars('first', 3)).toEqual({ stars: 1, revealed: true })
+  await first.refresh()
+  expect(first.data.stars.first).toBe(3)
+  expect(first.data.fails?.first).toEqual({ total: 5, atLastSolve: 5 })
+  expect(hintProgress(first.data, 'first')).toBe(noHint)
+})
+
 it('drops malformed fail entries and clamps a solve marker above the total', () => {
   const fresh = emptySave('first')
   const raw = {
@@ -111,10 +139,15 @@ it('drops malformed fail entries and clamps a solve marker above the total', () 
       fractional: { total: 1.5, atLastSolve: 0 },
       unsafe: { total: Number.MAX_SAFE_INTEGER + 1, atLastSolve: 0 },
       invalid: 0,
+      invalidHint: { total: 4, atLastSolve: 0, hint: { nudges: 1, tiles: [{ tile: 'donut', x: 1, y: 0 }] } },
     },
   }
   expect(migrate(raw, levelIds).data).toEqual({
-    ...fresh, fails: { first: { total: 5, atLastSolve: 3 }, second: { total: 2, atLastSolve: 2 } },
+    ...fresh, fails: {
+      first: { total: 5, atLastSolve: 3 },
+      second: { total: 2, atLastSolve: 2 },
+      invalidHint: { total: 4, atLastSolve: 0 },
+    },
   })
   expect(migrate({ ...fresh, fails: [] }, levelIds).data).toEqual(fresh)
 })
@@ -225,7 +258,9 @@ it('reads a full localStorage and keeps later wins in memory', async () => {
 it.each([
   ['absent', undefined],
   ['current', { version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 3 }, settings: {} }],
-  ['current with failures', { ...emptySave('first'), fails: { first: { total: 4, atLastSolve: 1 } } }],
+  ['current with hints', {
+    ...emptySave('first'), fails: { first: { total: 4, atLastSolve: 1, hint: { nudges: 1, tiles: [] } } },
+  }],
 ] as const)('leaves %s saves alone on boot and refresh', async (_state, stored) => {
   const localStorage = stubStorage()
   if (stored !== undefined) localStorage.setItem(key, JSON.stringify(stored))
@@ -300,7 +335,7 @@ it.each([
   const newerSkin = revised ? { skin: 'alien', skinRevision: 1 } : { skin: 'alien' }
   const newer = {
     version: SAVE_VERSION, progress: { current: 'second' }, stars: { first: 2 },
-    fails: { second: { total: 4, atLastSolve: 1 } },
+    fails: { second: { total: 4, atLastSolve: 1, hint: { nudges: 1, tiles: [] } } },
     settings: { ...newerSkin, sound: false, playback: { speed: 2 } },
   }
   const older = { ...emptySave('first'), settings: { ...olderSkin, sound: true, playback: { speed: 1 } } }

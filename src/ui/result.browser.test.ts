@@ -84,7 +84,6 @@ it.each([
 ])('can Tab to $leave and activate it while the replay is preparing', async ({ leave, level, key, tabs }) => {
   const { app, share, finishRun } = await mountGame()
   await finishRun(chapter1[0])
-  expect(app.document.querySelector('#edit')!).not.toHaveAccessibleDescription(new app.RegExp('Solution shown'))
   Object.defineProperty(app, 'MediaRecorder', { value: undefined })
   Object.defineProperty(app.navigator, 'share', { value: undefined })
   const encode = app.HTMLCanvasElement.prototype.toBlob

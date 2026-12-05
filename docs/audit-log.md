@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-04)
+## Project state (updated 2026-12-05)
 
 | | |
 |---|---|
@@ -2839,3 +2839,23 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Installed locked dependencies and the Chromium headless shell in scratch. Passed `pnpm typecheck`, 258 focused Node tests, 39 focused Chromium tests, and `pnpm build`. `pnpm solve` confirmed zero failures and zero warnings across 20 levels, with two winning placements for Flag First.
 - `pnpm size` measured **22.25 kB gzip** at phone and desktop startup and **68.20 kB** total.
 - Played Flag First on the production build at 375 × 812 through five failed runs, touch drags onto the ghost cells, the one-star result, and a reload. Checked 13 configured and fallback nudges at 320 × 568, the four play controls with Show solution visible, and the static ghost outline in forced colors and reduced motion. Captured [unlock](screenshots/108-flag-first-hint-unlocked.png), [single tile](screenshots/108-flag-first-ghost-tile.png), and [revealed solve](screenshots/108-flag-first-revealed-solve.png).
+
+---
+
+## Entry 138 — 2026-12-05 — Address the hint ladder review (#108)
+
+**Review direction**
+
+> Carry reveal use and consumed hint rungs per level across Levels, Next, reload and reopening, until the pending solve.
+
+**Changes and decisions**
+
+- Moved the hint ladder into per-level save progress and removed the visit's copy from the game reducer. The save applies each failure, hint and solve to the latest shared state. The scorer caps the next solve after reveal, and the same transaction clears its failure count and ladder while retaining the best score.
+- Ranked declared solutions by placed tiles. The single-tile rungs at three and four failures can include the last missing tile. The reveal holds the complete route, so Undo restores any needed ghost. The board marks wrong tiles to replace and extra tiles to remove, including when the winning board uses no tiles.
+- Allowed an empty nudge list to use the robot fallback. Updated the help and spec and strengthened checks for both stores, playback failures, scored results, accessible ghost names, touch input and responsive presentation.
+
+**Executed and verified**
+
+- In scratch, passed 261 focused Node tests and 42 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **23.10 kB gzip** on phone and desktop and the build occupied **70.65 kB**.
+- In the production build, two tabs saved all three overlapping Flag First failures. After five failures and a reveal in one tab, the stale tab earned and displayed one star, cleared the ladder and reset the count to zero. At 375 × 812 and at 320 × 568 with forced colors and reduced motion, checked Two Detours replacement marks and solved Around the Wall by following the removal mark.
+- Captured [replacement ghosts](screenshots/108-two-detours-replacements.png), [removal-only reveal](screenshots/108-around-the-wall-remove.png), and the [one-star result](screenshots/108-flag-first-revealed-solve.png) for the draft.

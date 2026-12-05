@@ -86,6 +86,10 @@ it('accepts a Run hint without a solution', () => {
   expect(parseLevel({ ...draft, hint: 'run' }).hint).toBe('run')
 })
 
+it('accepts an empty list of hint lines', () => {
+  expect(parseLevel({ ...draft, hints: [] }).hints).toEqual([])
+})
+
 it('rejects a non-object level', () => {
   expect(() => parseLevel([])).toThrow(LevelError)
 })
@@ -101,7 +105,6 @@ it.each([
   ['a drag hint without a solution', { hint: 'drag' }],
   ['a drag hint with an empty canonical solution', { hint: 'drag', solutions: [[]] }],
   ['a non-array hint ladder', { hints: 'Try a cookie.' }],
-  ['an empty hint ladder', { hints: [] }],
   ['a non-string nudge', { hints: [1] }],
   ['a blank nudge', { hints: ['  '] }],
   ['a long nudge', { hints: ['one two three four five six seven eight nine'] }],

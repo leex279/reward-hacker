@@ -15,7 +15,13 @@ type Copy = {
     'share' | 'sharePreparing' | 'shareReady' | 'shareRetry',
     string
   >
-  hints: { solvable: string; robots: Record<RobotId, string>; ghost: string; revealed: string }
+  hints: {
+    solvable: string
+    robots: Record<RobotId, string>
+    cells: Record<'place' | 'replace' | 'remove', string>
+    clear: string
+    revealed: string
+  }
   soundOff: string
   levelsTitle: string
   chapters: Record<Chapter['id'], { title: string; teaser?: string }>

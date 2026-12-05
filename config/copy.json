@@ -44,7 +44,12 @@
       "pathfinder": "It takes short paths through vases.",
       "maximizer": "It picks the best value per step."
     },
-    "ghost": "hint: {tile}",
+    "cells": {
+      "place": "hint: {tile}",
+      "replace": "replace with {tile}",
+      "remove": "remove {tile}"
+    },
+    "clear": "Remove tiles marked ×.",
     "revealed": "Solution shown: solve star only"
   },
   "soundOff": "Sound off",

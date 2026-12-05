@@ -1,9 +1,16 @@
-import type { StarResult } from '../sim/stars'
+import { isPlacement, type Placement } from '../sim/level'
+import { awardStars, type EarnedStars } from '../sim/stars'
+import { failedRuns, hintProgress } from './progress'
 
 export const SAVE_VERSION = 1
-type EarnedStars = Exclude<StarResult['stars'], 0>
 type JsonRecord = Record<string, unknown>
-type FailCount = { total: number; atLastSolve: number }
+export type HintProgress = {
+  readonly nudges: number
+  readonly tiles: readonly Placement[]
+  readonly solution?: readonly Placement[]
+}
+type FailCount = { total: number; atLastSolve: number; hint?: HintProgress }
+type RecordedWin = { stars: EarnedStars; revealed: boolean }
 
 export type SaveData = {
   version: typeof SAVE_VERSION
@@ -32,21 +39,27 @@ function isCounter(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
 
-function isFailEntry(entry: [string, unknown]): entry is [string, FailCount] {
-  const [, value] = entry
-  return isRecord(value) && isCounter(value.total) && isCounter(value.atLastSolve)
+function isPlacements(value: unknown): value is readonly Placement[] {
+  return Array.isArray(value) && Array.from(value).every(isPlacement)
+}
+
+function isHintProgress(value: unknown): value is HintProgress {
+  return isRecord(value) && isCounter(value.nudges) && isPlacements(value.tiles) &&
+    (value.solution === undefined || isPlacements(value.solution))
 }
 
 function readFails(value: unknown): SaveData['fails'] {
   if (!isRecord(value)) return
   const entries = Object.entries(value)
-  const valid = entries.filter(isFailEntry)
-  if (valid.length === entries.length && valid.every(([, count]) => count.atLastSolve <= count.total)) {
-    return value as SaveData['fails']
-  }
-  return Object.fromEntries(valid.map(([id, { total, atLastSolve }]) =>
-    [id, { total, atLastSolve: Math.min(total, atLastSolve) }],
-  ))
+  const clean = entries.flatMap(([id, count]) => {
+    if (!isRecord(count) || !isCounter(count.total) || !isCounter(count.atLastSolve)) return []
+    const { total, atLastSolve, hint } = count
+    const validHint = isHintProgress(hint) && total > atLastSolve
+    if (atLastSolve <= total && (hint === undefined || validHint)) return [[id, count] as const]
+    return [[id, { total, atLastSolve: Math.min(total, atLastSolve), ...(validHint ? { hint } : {}) }] as const]
+  })
+  return (clean.length === entries.length && clean.every(([, count], index) => count === entries[index]![1])
+    ? value : Object.fromEntries(clean)) as SaveData['fails']
 }
 
 function currentLevel(levelIds: readonly string[], stars: SaveData['stars']): string {
@@ -102,8 +115,9 @@ export function recordStars(
   save: SaveData, levelId: string, earned: EarnedStars, levelIds: readonly string[],
 ): SaveData {
   const scored = withStars(save, { [levelId]: earned }, levelIds)
-  const total = save.fails?.[levelId]?.total
-  return total === undefined ? scored : withFails(scored, { [levelId]: { total, atLastSolve: total } })
+  const count = save.fails?.[levelId]
+  return count === undefined || count.atLastSolve === count.total
+    ? scored : withFailCount(scored, levelId, { total: count.total, atLastSolve: count.total })
 }
 
 function withStars(save: SaveData, earned: SaveData['stars'], levelIds: readonly string[]): SaveData {
@@ -118,19 +132,32 @@ function withStars(save: SaveData, earned: SaveData['stars'], levelIds: readonly
 }
 
 function recordFail(save: SaveData, levelId: string): SaveData {
-  const total = (save.fails?.[levelId]?.total ?? 0) + 1
-  return withFails(save, { [levelId]: { total: Math.min(total, Number.MAX_SAFE_INTEGER), atLastSolve: 0 } })
+  const count = save.fails?.[levelId] ?? { total: 0, atLastSolve: 0 }
+  return withFailCount(save, levelId, { ...count, total: Math.min(count.total + 1, Number.MAX_SAFE_INTEGER) })
+}
+
+function withFailCount(save: SaveData, levelId: string, count: FailCount): SaveData {
+  return { ...save, fails: { ...save.fails, [levelId]: count } }
+}
+
+function hintStage(hint: HintProgress | undefined): number {
+  if (hint === undefined) return 0
+  return hint.solution === undefined ? hint.nudges + hint.tiles.length : Infinity
 }
 
 function withFails(save: SaveData, incoming: SaveData['fails']): SaveData {
-  // Both counters grow, so a stale copy cannot undo a recorded solve.
+  // Merge replicas for recovery. Player actions update the latest counts in the write transaction.
   const changes = Object.entries(incoming ?? {}).flatMap(([id, count]) => {
     const previous = save.fails?.[id]
-    const total = Math.max(previous?.total ?? 0, count.total)
-    const atLastSolve = Math.max(previous?.atLastSolve ?? 0, count.atLastSolve)
-    return previous?.total === total && previous.atLastSolve === atLastSolve
-      ? []
-      : [[id, { total, atLastSolve }] as const]
+    if (previous === undefined) return [[id, count] as const]
+    const total = Math.max(previous.total, count.total)
+    const atLastSolve = Math.max(previous.atLastSolve, count.atLastSolve)
+    // A solve starts a new ladder. Within it, keep the furthest rung reached.
+    const useIncoming = count.atLastSolve > previous.atLastSolve ||
+      (count.atLastSolve === previous.atLastSolve && hintStage(count.hint) > hintStage(previous.hint))
+    const hint = useIncoming ? count.hint : previous.hint
+    return previous.total === total && previous.atLastSolve === atLastSolve && previous.hint === hint
+      ? [] : [[id, { total, atLastSolve, ...(hint === undefined ? {} : { hint }) }] as const]
   })
   return changes.length === 0 ? save : { ...save, fails: { ...save.fails, ...Object.fromEntries(changes) } }
 }
@@ -177,11 +204,13 @@ export interface SaveStore {
   readonly data: SaveData
   refresh(): Promise<void>
   recordFail(levelId: string): Promise<void>
-  recordStars(levelId: string, earned: EarnedStars): Promise<void>
+  recordHint(levelId: string, take: (hint: HintProgress, fails: number) => HintProgress): Promise<void>
+  recordStars(levelId: string, earned: EarnedStars): Promise<RecordedWin>
   setSkin(id: string): Promise<void>
 }
 
 type Update = (raw: unknown) => SaveData | undefined
+type Change = (data: SaveData) => SaveData
 type Backend = { read(): Promise<unknown>; update(change: Update): Promise<void> }
 type Backends = { indexed: Backend | undefined; local: Backend | undefined }
 type LocalStorage = Pick<Storage, 'getItem' | 'setItem'>
@@ -265,24 +294,47 @@ async function read(backend: Backend | undefined): Promise<unknown> {
 
 export async function loadSave({ indexed, local }: Backends, levelIds: readonly string[]): Promise<SaveStore> {
   let save = migrate(undefined, levelIds)
+  let pending = Promise.resolve()
 
-  function reconcile(raw: unknown, stored = migrate(raw, levelIds)): SaveData | undefined {
-    save = mergeSaves(stored, save, levelIds)
-    if (isRecord(raw) && (versionOf(raw) ?? 0) > SAVE_VERSION) return
+  function serial<T>(work: () => Promise<T>): Promise<T> {
+    const result = pending.then(work)
+    pending = result.then(() => {}, () => {})
+    return result
+  }
+
+  function writable(raw: unknown): boolean {
+    return !isRecord(raw) || (versionOf(raw) ?? 0) <= SAVE_VERSION
+  }
+
+  function needsWrite(raw: unknown, stored: VersionedSave, data: SaveData): boolean {
     // An absent record already represents an empty save.
-    if (save.data !== (raw === undefined ? stored.data : raw)) return save.data
+    return data !== (raw === undefined ? stored.data : raw)
   }
 
-  async function persist(backend: Backend | undefined): Promise<void> {
+  async function persist(backend: Backend | undefined, change?: Change): Promise<boolean> {
+    if (backend === undefined) return false
+    let updated: SaveData | undefined
     try {
-      await backend?.update(reconcile)
-    } catch { /* The other backend and the in-memory scores remain usable. */ }
+      await backend.update((raw) => {
+        const stored = migrate(raw, levelIds)
+        save = mergeSaves(stored, save, levelIds)
+        if (!writable(raw)) return
+        updated = change?.(save.data) ?? save.data
+        return needsWrite(raw, stored, updated) ? updated : undefined
+      })
+    } catch { return false }
+    if (updated === undefined) return false
+    save.data = updated
+    return true
   }
 
-  async function commit(): Promise<void> {
-    await persist(indexed)
-    // Keep a copy that can still be read when the database closes in another tab.
-    await persist(local)
+  function commit(change: Change): Promise<void> {
+    return serial(async () => {
+      // Include progress from a session that could only write the backup.
+      save = mergeSaves(save, migrate(await read(local), levelIds), levelIds)
+      if (await persist(indexed, change)) await persist(local)
+      else if (!await persist(local, change)) save.data = change(save.data)
+    })
   }
 
   async function refresh(): Promise<void> {
@@ -292,27 +344,40 @@ export async function loadSave({ indexed, local }: Backends, levelIds: readonly 
     const recovered = mergeSaves(backup, stored, levelIds)
     save = mergeSaves(save, recovered, levelIds)
     // Check the snapshots first. Persist merges again against the record it would replace.
-    if (reconcile(indexedRaw, stored) !== undefined) await persist(indexed)
-    if (reconcile(localRaw, backup) !== undefined) await persist(local)
+    for (const [backend, raw, snapshot] of [[indexed, indexedRaw, stored], [local, localRaw, backup]] as const) {
+      save = mergeSaves(snapshot, save, levelIds)
+      if (writable(raw) && needsWrite(raw, snapshot, save.data)) await persist(backend)
+    }
   }
 
   await refresh()
   return {
     get data() { return save.data },
-    refresh,
-    async recordFail(levelId) {
-      save.data = recordFail(save.data, levelId)
-      await commit()
+    refresh: () => serial(refresh),
+    recordFail: (levelId) => commit((data) => recordFail(data, levelId)),
+    recordHint(levelId, take) {
+      return commit((data) => {
+        const count = data.fails?.[levelId]
+        if (count === undefined) return data
+        const current = hintProgress(data, levelId)
+        const hint = take(current, failedRuns(data, levelId))
+        return hint === current ? data : withFailCount(data, levelId, { ...count, hint })
+      })
     },
     async recordStars(levelId, earned) {
-      save.data = recordStars(save.data, levelId, earned, levelIds)
-      await commit()
+      let win!: RecordedWin
+      await commit((data) => {
+        const revealed = hintProgress(data, levelId).solution !== undefined
+        win = { stars: awardStars(earned, revealed), revealed }
+        return recordStars(data, levelId, win.stars, levelIds)
+      })
+      return win
     },
-    async setSkin(id) {
-      const { data } = save
-      const revision = Math.max(Date.now(), skinRevision(data.settings) + 1)
-      save.data = { ...data, settings: { ...data.settings, skin: id, skinRevision: revision } }
-      await commit()
+    setSkin(id) {
+      return commit((data) => {
+        const revision = Math.max(Date.now(), skinRevision(data.settings) + 1)
+        return { ...data, settings: { ...data.settings, skin: id, skinRevision: revision } }
+      })
     },
   }
 }

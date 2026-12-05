@@ -3,11 +3,11 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { emptySave } from '../save/save'
-import type { Level } from '../sim/level'
-import { chapter1 } from '../sim/levels'
+import type { Level, Placement } from '../sim/level'
+import { chapter1, chapter2, chapters } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
-import { renderedPath, resetBrowserSave } from './progression.browser-fixture'
+import { modalSelector, renderedPath, resetBrowserSave } from './progression.browser-fixture'
 
 const base = tuning.tickMs
 const fast = base / 2
@@ -38,11 +38,15 @@ function playbackClock(app: Window) {
   }
 }
 
-async function mountApp(motion: Motion = 'no-preference', level?: Level) {
+async function mountApp(motion: Motion = 'no-preference', level?: Level, failures = 0) {
   await resetBrowserSave()
   if (level !== undefined) {
+    const index = chapters.findIndex(({ levels }) => levels.some((entry) => entry.id === level.id))
+    const unlocked = chapters.slice(0, index).flatMap(({ levels }) => [...levels])
     localStorage.setItem('reward-hacker:save', JSON.stringify({
-      ...emptySave(level.id), stars: { [chapter1[0].id]: 3 },
+      ...emptySave(level.id),
+      stars: Object.fromEntries([...unlocked, chapter1[0]].map(({ id }) => [id, 3])),
+      fails: { [level.id]: { total: failures, atLastSolve: 0 } },
     }))
   }
   const session = cdp()
@@ -73,84 +77,227 @@ async function mountApp(motion: Motion = 'no-preference', level?: Level) {
   return { app, clock, controls, speed, expectSpeed, setMotion }
 }
 
-it('reveals Flag First in rungs across failed runs and a reload', async () => {
+type AppWindow = Window & typeof globalThis
+
+const painted = { opacityProperty: true, visibilityProperty: true }
+
+function gameCell(app: AppWindow, { x, y }: { x: number; y: number }): HTMLButtonElement {
+  return app.document.querySelector<HTMLButtonElement>('.cell[data-x="' + x + '"][data-y="' + y + '"]')!
+}
+
+function expectGhost(app: AppWindow, placement: Placement): HTMLButtonElement {
+  const cell = gameCell(app, placement)
+  expect(cell.classList.contains('ghost')).toBe(true)
+  expect(cell.checkVisibility(painted)).toBe(true)
+  expect(cell).toHaveAccessibleName(new app.RegExp('\\b' + placement.tile + '\\b'))
+  const sprite = app.getComputedStyle(cell, '::before')
+  expect(sprite.backgroundImage).toContain('data:image/svg+xml')
+  expect(sprite.visibility).toBe('visible')
+  expect(sprite.display).not.toBe('none')
+  expect(sprite.content).not.toBe('none')
+  expect(Number(sprite.opacity)).toBeGreaterThan(0)
+  return cell
+}
+
+function finishPlayback(clock: ReturnType<typeof playbackClock>): void {
+  for (let tick = 0; clock.scheduled() && tick <= tuning.maxTicks; tick += 1) clock.advance()
+}
+
+it('keeps Flag First hints across Levels, Next, reload and Stop', async () => {
   const level = chapter1[7]
   const { app, clock, controls } = await mountApp('reduce', level)
   expect(app.innerWidth).toBe(375)
   const button = (name: string) => controls.getByRole('button', { name, exact: true })
-  const hint = button('Hint')
-  const reveal = button('Show solution')
-  const run = button('Run')
-  const edit = button('Edit')
+  const hint = button(copy.actions.hint)
+  const reveal = button(copy.actions.reveal)
+  const run = button(copy.actions.run)
+  const edit = button(copy.actions.edit)
+  const caption = () => app.document.getElementById('caption')!
+  const hintButton = () => app.document.getElementById('hint')!
   const ghostCells = () => app.document.querySelectorAll<HTMLButtonElement>('.cell.ghost')
   const backup = () => JSON.parse(app.localStorage.getItem('reward-hacker:save')!)
-  const firstGhost = button('floor at 0, 0, hint: cookie')
+  const [first, second, last] = level.solutions![1]! as readonly [Placement, Placement, Placement]
+  const chooseLevel = () => controls.getByText(level.name, { exact: true }).click()
   let playback = clock
   async function runToResult() {
     await run.click()
+    expect(hintButton().checkVisibility(painted)).toBe(false)
     expect(ghostCells()).toHaveLength(0)
-    for (let tick = 0; playback.scheduled() && tick <= tuning.maxTicks; tick += 1) playback.advance()
+    finishPlayback(playback)
     await expect.element(edit).toBeVisible()
   }
 
+  const nativeDialog = vi.fn()
+  app.alert = nativeDialog
+  app.confirm = () => { nativeDialog(); return false }
+  app.prompt = () => { nativeDialog(); return null }
+
   await run.click()
-  await button('Stop').click()
+  await button(copy.actions.stop).click()
   for (let fails = 0; fails < 3; fails++) {
-    expect(app.document.getElementById('hint')).not.toBeVisible()
+    expect(hintButton().checkVisibility(painted)).toBe(false)
     await runToResult()
     await edit.click()
   }
   await expect.element(hint).toBeEnabled()
-  await expect.element(controls.getByText('Every level has a solution.', { exact: true })).toBeVisible()
+  expect(hintButton().checkVisibility(painted)).toBe(true)
+  expect(caption().textContent).toBe(copy.hints.solvable)
 
   await hint.click()
-  await expect.element(controls.getByText('Flags end the chase. Lure it away first.', { exact: true })).toBeVisible()
+  await expect.poll(() => caption().textContent).toBe(level.hints![0])
+  expect(caption().checkVisibility(painted)).toBe(true)
   const line = app.document.createRange()
-  line.selectNodeContents(app.document.querySelector('#caption')!)
+  line.selectNodeContents(caption())
   expect(line.getClientRects()).toHaveLength(1)
   await hint.click()
-  await expect.element(firstGhost).toBeVisible()
-  expect(ghostCells()).toHaveLength(1)
-  const target = ghostCells()[0]!
-  expect(app.getComputedStyle(target, '::before').backgroundImage).toContain('data:image/svg+xml')
-  expect(target.getAnimations({ subtree: true })).toHaveLength(0)
+  await expect.poll(() => ghostCells().length).toBe(1)
+  expectGhost(app, first)
+  expect(nativeDialog).not.toHaveBeenCalled()
+  expect(app.document.querySelector(modalSelector + ', dialog[open]')).toBeNull()
+
+  await button(copy.actions.levels).click()
+  const previous = chapter1[6]
+  await controls.getByText(previous.name, { exact: true }).click()
+  await button('cookie, 2 remaining').click()
+  for (const tile of previous.solutions![0]!) gameCell(app, tile).click()
+  await runToResult()
+  await button(copy.actions.next).click()
   await expect.element(hint).toBeDisabled()
+  expectGhost(app, first)
+  expect(caption().textContent).toBe(level.hints![0])
 
-  await expect.poll(() => backup().fails?.[level.id]?.total).toBe(3)
-  app.location.reload()
-  await controls.getByText(level.name, { exact: true }).click()
-  playback = playbackClock(app)
-  await expect.element(hint).toBeEnabled()
-  expect(ghostCells()).toHaveLength(0)
-  await hint.click()
-  await hint.click()
-
-  await button('Step').click()
-  await expect.element(edit).toBeVisible()
+  await button(copy.actions.step).click()
   await edit.click()
   await hint.click()
-  expect(ghostCells()).toHaveLength(2)
+  await expect.poll(() => ghostCells().length).toBe(2)
   await expect.element(hint).toBeDisabled()
-
+  await button('cookie, 3 remaining').click()
+  gameCell(app, last).click()
   await runToResult()
   await edit.click()
+
   await reveal.click()
+  await expect.element(hint).toBeDisabled()
+  expect(ghostCells()).toHaveLength(2)
+  expect(nativeDialog).not.toHaveBeenCalled()
+  expect(app.document.querySelector(modalSelector + ', dialog[open]')).toBeNull()
+  app.document.querySelector<HTMLElement>('.board')!.focus()
+  await userEvent.keyboard('z')
+  expectGhost(app, last)
+
+  app.location.reload()
+  await chooseLevel()
+  playback = playbackClock(app)
+  await expect.element(hint).toBeDisabled()
+  expect(ghostCells()).toHaveLength(3)
+  for (const tile of [first, second, last]) {
+    expect(expectGhost(app, tile).getAnimations({ subtree: true })).toHaveLength(0)
+  }
+
+  await run.click()
+  await button(copy.actions.stop).click()
   expect(ghostCells()).toHaveLength(3)
   await button('cookie, 3 remaining').click()
-  for (const { x, y } of level.solutions![0]!) {
-    await button(`floor at ${x}, ${y}, hint: cookie`).click()
-    await expect.element(button(`cookie at ${x}, ${y}`)).toBeVisible()
-  }
+  for (const tile of [first, second, last]) gameCell(app, tile).click()
   await runToResult()
   await expect.element(controls.getByRole('img', { name: '1 of 3 stars', exact: true })).toBeVisible()
-  await expect.element(controls.getByText('Solution shown: solve star only', { exact: true })).toBeVisible()
-  expect(edit).toHaveAccessibleDescription(new app.RegExp('Solution shown: solve star only'))
+  const note = app.document.getElementById('revealed-note')!
+  expect(note.checkVisibility(painted)).toBe(true)
+  expect(note.textContent).toBe(copy.hints.revealed)
+  expect(app.document.getElementById('edit')!.getAttribute('aria-describedby')!.split(' ')).toContain(note.id)
   await expect.poll(() => backup()).toMatchObject({
     stars: { [level.id]: 1 },
     fails: { [level.id]: { total: 5, atLastSolve: 5 } },
   })
+  await edit.click()
+  expect(hintButton().checkVisibility(painted)).toBe(false)
+  expect(ghostCells()).toHaveLength(0)
+  expect(caption().textContent).toBe(level.caption)
 })
 
+it('allows a touch drag onto the last tile hint and gives a normal three-star result', async () => {
+  const level = chapter1[7]
+  const { app, clock, controls } = await mountApp('reduce', level, 3)
+  const button = (name: string) => controls.getByRole('button', { name, exact: true })
+  const [first, missing, last] = level.solutions![1]! as readonly [Placement, Placement, Placement]
+  await button('cookie, 3 remaining').click()
+  gameCell(app, first).click()
+  gameCell(app, last).click()
+
+  const hint = button(copy.actions.hint)
+  await hint.click()
+  await expect.poll(() => app.document.getElementById('caption')!.textContent).toBe(level.hints![0])
+  await hint.click()
+  await expect.poll(() => gameCell(app, missing).classList.contains('ghost')).toBe(true)
+  const trayTile = app.document.querySelector('#tray button')!
+  const start = touchPoint(trayTile)
+  const end = touchPoint(expectGhost(app, missing))
+  const session = cdp()
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchMove', touchPoints: [{ x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }],
+  })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  expect(gameCell(app, missing).classList.contains('placed')).toBe(true)
+
+  await button(copy.actions.run).click()
+  finishPlayback(clock)
+  await expect.element(controls.getByRole('img', { name: '3 of 3 stars', exact: true })).toBeVisible()
+  expect(app.document.getElementById('revealed-note')!.checkVisibility(painted)).toBe(false)
+  expect(app.document.getElementById('revealed-note')!.textContent).toBe('')
+})
+
+it('shows cookie and sign replacement ghosts over the wrong tiles in Two Detours', async () => {
+  const level = chapter2[4]
+  const { app, controls } = await mountApp('reduce', level, 5)
+  const button = (name: string) => controls.getByRole('button', { name, exact: true })
+  const cookie = { x: 2, y: 0, tile: 'cookie' } as const
+  const sign = { x: 5, y: 1, tile: 'sign' } as const
+  await button('sign, 1 remaining').click()
+  gameCell(app, cookie).click()
+  await button('cookie, 1 remaining').click()
+  gameCell(app, sign).click()
+
+  const hint = button(copy.actions.hint)
+  await hint.click()
+  await expect.poll(() => app.document.getElementById('caption')!.textContent).toBe(level.hints![0])
+  await hint.click()
+  await expect.poll(() => gameCell(app, cookie).classList.contains('ghost')).toBe(true)
+  expectGhost(app, cookie)
+  expect(app.document.getElementById('caption')!.textContent).toBe(copy.hints.clear)
+  await hint.click()
+  await button(copy.actions.reveal).click()
+  await expect.element(hint).toBeDisabled()
+
+  for (const tile of [cookie, sign]) {
+    const cell = expectGhost(app, tile)
+    expect(cell.classList.contains('placed')).toBe(true)
+    expect(cell.getAttribute('aria-label')).toContain(copy.hints.cells.replace.replace('{tile}', tile.tile))
+    expect(app.getComputedStyle(cell, '::before').content).toContain('×')
+  }
+})
+
+it('reveals the removal-only solution for Around the Wall', async () => {
+  const { app, clock, controls } = await mountApp('reduce', chapter2[0], 5)
+  const button = (name: string) => controls.getByRole('button', { name, exact: true })
+  await button('sign, 1 remaining').click()
+  const blockingCell = gameCell(app, { x: 2, y: 0 })
+  blockingCell.click()
+
+  await button(copy.actions.hint).click()
+  await button(copy.actions.reveal).click()
+  await expect.poll(() => app.document.getElementById('caption')!.textContent).toBe(copy.hints.clear)
+  expect(blockingCell.classList.contains('hint-remove')).toBe(true)
+  expect(blockingCell.getAttribute('aria-label')).toContain(copy.hints.cells.remove.replace('{tile}', 'sign'))
+  expect(app.getComputedStyle(blockingCell, '::before').content).toContain('×')
+  blockingCell.click()
+  expect(blockingCell.classList.contains('hint-remove')).toBe(false)
+  await button(copy.actions.run).click()
+  finishPlayback(clock)
+  await expect.element(controls.getByRole('img', { name: '1 of 3 stars', exact: true })).toBeVisible()
+  expect(app.document.getElementById('revealed-note')!.textContent).toBe(copy.hints.revealed)
+})
 function centerX(element: Element): number {
   const rect = element.getBoundingClientRect()
   return rect.x + rect.width / 2
@@ -273,6 +420,17 @@ function center(element: Element): Point {
   return { x: x + width / 2, y: y + height / 2 }
 }
 
+function touchPoint(element: Element): Point {
+  const point = center(element)
+  // CDP input uses the top-level viewport, including the Vitest runner iframe.
+  for (let frame = element.ownerDocument.defaultView?.frameElement; frame; frame = frame.ownerDocument.defaultView?.frameElement) {
+    const bounds = frame.getBoundingClientRect()
+    point.x += bounds.left + frame.clientLeft
+    point.y += bounds.top + frame.clientTop
+  }
+  return point
+}
+
 function coordinates(cell: HTMLElement): [number, number] {
   return [Number(cell.dataset.x), Number(cell.dataset.y)]
 }
@@ -333,15 +491,8 @@ it('boots the first level and plays it with keyboard and touch', async () => {
   await userEvent.keyboard(' ')
   await expect.poll(robotTransform).not.toBe(start)
   expect(runButton.checkVisibility(visibility)).toBe(true)
-  // Chromium takes touch coordinates in the top-level viewport.
-  const { left, top, width, height } = runButton.getBoundingClientRect()
-  const runner = window.frameElement!
-  const gameFrame = iframe.getBoundingClientRect()
-  const testerFrame = runner.getBoundingClientRect()
-  const x = testerFrame.left + runner.clientLeft + gameFrame.left + iframe.clientLeft + left + width / 2
-  const y = testerFrame.top + runner.clientTop + gameFrame.top + iframe.clientTop + top + height / 2
   const session = cdp()
-  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchPoint(runButton)] })
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect.poll(robotTransform).toBe(start)
 

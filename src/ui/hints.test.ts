@@ -1,72 +1,96 @@
 import { expect, it } from 'vitest'
-import { chapter1, chapter2 } from '../sim/levels'
+import { noHint } from '../save/progress'
+import type { HintProgress } from '../save/save'
+import type { Level, Placement } from '../sim/level'
+import { chapter1, chapter2, chapter3, levels } from '../sim/levels'
 import { copy } from './copy'
-import { closestSolution, hintLine, hintUnlocked, nextHint, noHint, takeHint } from './hints'
+import { closestSolution, hintUnlocked, hintView, nextHint, takeHint } from './hints'
 
 const flagFirst = chapter1[7]
 const firstCookie = { x: 0, y: 0, tile: 'cookie' } as const
 const secondCookie = { x: 2, y: 2, tile: 'cookie' } as const
 const coinRouteCookie = { x: 6, y: 3, tile: 'cookie' } as const
 
-it('matches the tile kind as well as coordinates and hints the closest route', () => {
+function take(level: Level, hint: HintProgress, board: readonly Placement[], fails: number) {
+  return takeHint(hint, nextHint(level, hint, board, fails))
+}
+
+it('matches tile kind and position and offers the last missing tile at three failures', () => {
   const [canonical, coinRoute] = flagFirst.solutions!
   const board = [coinRouteCookie]
   expect(closestSolution(flagFirst, board)).toBe(coinRoute)
   expect(closestSolution(flagFirst, [{ ...coinRouteCookie, tile: 'sign' }])).toBe(canonical)
 
-  const nudge = takeHint(flagFirst, noHint, board, 3)
-  const tile = takeHint(flagFirst, nudge, board, 3)
-  expect(tile.ghosts).toEqual([firstCookie])
-  expect(nextHint(flagFirst, tile, board, 4)).toBeUndefined()
-  expect(takeHint(flagFirst, tile, board, 5)).toMatchObject({
-    ghosts: [firstCookie, secondCookie], revealed: true,
-  })
+  const nudge = take(flagFirst, noHint, board, 3)
+  expect(take(flagFirst, nudge, board, 3).tiles).toEqual([firstCookie])
+  const almostDone = [firstCookie, coinRouteCookie]
+  expect(take(flagFirst, nudge, almostDone, 3)).toEqual({ nudges: 1, tiles: [secondCookie] })
 })
 
-it('unlocks at three failures, spaces tile rungs, and reserves the final tile for the reveal', () => {
+it('unlocks at three failures and spaces the rungs through Show solution', () => {
   const board = [] as const
   expect(closestSolution(flagFirst, board)).toBe(flagFirst.solutions![0])
-  expect(hintUnlocked(noHint, 2)).toBe(false)
-  expect(hintLine(flagFirst, noHint, 2)).toBeUndefined()
-  expect(takeHint(flagFirst, noHint, board, 2)).toBe(noHint)
-  expect(hintUnlocked(noHint, 3)).toBe(true)
-  expect(hintLine(flagFirst, noHint, 3)).toBe(copy.hints.solvable)
+  expect(hintUnlocked(2)).toBe(false)
+  expect(take(flagFirst, noHint, board, 2)).toBe(noHint)
+  expect(hintUnlocked(3)).toBe(true)
+  expect(hintView(flagFirst, noHint, board).line).toBe(copy.hints.solvable)
 
-  const nudge = takeHint(flagFirst, noHint, board, 3)
-  expect(hintLine(flagFirst, nudge, 3)).toBe(flagFirst.hints![0])
-  expect(nudge.ghosts).toEqual([])
-  const first = takeHint(flagFirst, nudge, board, 3)
-  expect(first.ghosts).toEqual([firstCookie])
-  expect(takeHint(flagFirst, first, board, 3)).toBe(first)
-  const second = takeHint(flagFirst, first, board, 4)
-  expect(second.ghosts).toEqual([firstCookie, secondCookie])
-  expect(takeHint(flagFirst, second, board, 4)).toBe(second)
+  const nudge = take(flagFirst, noHint, board, 3)
+  expect(hintView(flagFirst, nudge, board)).toEqual({ line: flagFirst.hints![0], cells: [] })
+  const first = take(flagFirst, nudge, board, 3)
+  expect(first.tiles).toEqual([firstCookie])
+  expect(take(flagFirst, first, board, 3)).toBe(first)
+  const second = take(flagFirst, first, board, 4)
+  expect(second.tiles).toEqual([firstCookie, secondCookie])
+  expect(take(flagFirst, second, board, 4)).toBe(second)
   expect(nextHint(flagFirst, second, board, 5)?.kind).toBe('reveal')
-  const revealed = takeHint(flagFirst, second, board, 5)
-  expect(revealed).toMatchObject({ ghosts: flagFirst.solutions![0], revealed: true })
-  expect(takeHint(flagFirst, revealed, board, 6)).toBe(revealed)
+  const revealed = take(flagFirst, second, board, 5)
+  expect(revealed.solution).toEqual(flagFirst.solutions![0])
+  expect(take(flagFirst, revealed, board, 6)).toBe(revealed)
 })
 
 it('presents all configured nudges in order before showing a tile', () => {
   const level = { ...flagFirst, hints: ['First clue.', 'Second clue.'] }
-  const first = takeHint(level, noHint, [], 3)
-  const second = takeHint(level, first, [], 3)
-  expect(hintLine(level, first, 3)).toBe('First clue.')
-  expect(hintLine(level, second, 3)).toBe('Second clue.')
-  expect(second.ghosts).toEqual([])
+  const first = take(level, noHint, [], 3)
+  const second = take(level, first, [], 3)
+  expect(hintView(level, first, []).line).toBe('First clue.')
+  expect(hintView(level, second, [])).toEqual({ line: 'Second clue.', cells: [] })
   expect(nextHint(level, second, [], 3)?.kind).toBe('tile')
 })
 
-it('reserves the only tile for Show solution on Tie Break', () => {
-  const tieBreak = chapter1[4]
-  const nudge = takeHint(tieBreak, noHint, [], 3)
-  expect(nextHint(tieBreak, nudge, [], 4)).toBeUndefined()
-  expect(nextHint(tieBreak, nudge, [], 5)?.kind).toBe('reveal')
-  expect(takeHint(tieBreak, nudge, [], 5).ghosts).toEqual(tieBreak.solutions![0])
+it('ranks a changed board by placed tiles and remembers which tile hints were spent', () => {
+  const level = chapter3[4]
+  const nudge = take(level, noHint, [], 3)
+  const first = take(level, nudge, [], 3)
+  expect(first.tiles).toEqual([{ x: 2, y: 1, tile: 'sign' }])
+
+  const board = [{ x: 3, y: 3, tile: 'cake' }] as const
+  expect(hintView(level, first, board).cells).toEqual([])
+  expect(take(level, first, board, 3)).toBe(first)
+  const second = take(level, first, board, 4)
+  expect(hintView(level, second, board).cells).toEqual([{ x: 1, y: 0, tile: 'sign', action: 'place' }])
+  expect(take(level, second, board, 5).solution).toEqual(level.solutions![2])
 })
 
-it('uses the robot nudge on a level without custom hints', () => {
-  const pathfinder = chapter2[0]
-  const nudge = takeHint(pathfinder, noHint, [], 3)
-  expect(hintLine(pathfinder, nudge, 3)).toBe(copy.hints.robots.pathfinder)
+it('offers a single-tile solution as an ordinary tile hint', () => {
+  const tieBreak = chapter1[4]
+  const nudge = take(tieBreak, noHint, [], 3)
+  const tile = take(tieBreak, nudge, [], 3)
+  expect(tile.tiles).toEqual(tieBreak.solutions![0])
+  expect(nextHint(tieBreak, tile, [], 4)).toBeUndefined()
+})
+
+it.each([chapter1[1], chapter2[0], chapter3[0]])('uses the $robot nudge for omitted and empty hint lines', (level) => {
+  for (const variant of [{ ...level, hints: undefined }, { ...level, hints: [] }]) {
+    const nudge = take(variant, noHint, [], 3)
+    expect(hintView(variant, nudge, []).line).toBe(copy.hints.robots[level.robot])
+  }
+})
+
+it('provides custom nudges on the ten levels named in the issue', () => {
+  const ids = ['ch1-05', 'ch1-06', 'ch1-07', 'ch1-08', 'ch2-05', 'ch2-06', 'ch2-07', 'ch3-03', 'ch3-04', 'ch3-05']
+  for (const id of ids) {
+    const level = levels.find((candidate) => candidate.id === id)!
+    expect(level.hints?.length, id).toBeGreaterThan(0)
+  }
 })

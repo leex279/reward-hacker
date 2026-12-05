@@ -4,7 +4,6 @@ import { chapter1 } from '../sim/levels'
 import { run } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { canGoNext, cue, initialState, reduce, remaining, type Action, type GameState } from './game'
-import { noHint } from './hints'
 
 const practice = parseLevel({
   id: 'practice',
@@ -43,7 +42,6 @@ describe('edit placements', () => {
       auto: false,
       speed: 1,
       fresh: true,
-      hint: noHint,
       cursor: chapter1[0].start,
       placements: [],
       history: [],
@@ -164,7 +162,6 @@ describe('game modes', () => {
       { type: 'place', pos: { x: 3, y: 0 }, tile: 'cookie' },
       { type: 'moveCursor', dx: 1, dy: 0 },
       { type: 'undo' },
-      { type: 'hint', fails: 5 },
       { type: 'run' },
     ]
 
@@ -198,7 +195,6 @@ describe('game modes', () => {
   it('retains the winning attempt in Complete and starts the next level fresh', () => {
     const game = play(
       initialState(chapter1, 1),
-      { type: 'hint', fails: 3 },
       { type: 'select', tile: 'cookie' },
       { type: 'toggle', pos: floor },
       { type: 'moveCursor', dx: 1, dy: 0 },
@@ -215,7 +211,7 @@ describe('game modes', () => {
   })
 
   it('opens a fresh attempt from Levels, including a replay of the same level', () => {
-    const edit = play(initialState(chapter1, 1), { type: 'hint', fails: 3 }, { type: 'place', pos: floor, tile: 'cookie' })
+    const edit = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
     const result = finishRun(chapter1, play(initialState(chapter1, 1), { type: 'run' }))
     const complete = finishRun(chapter1, play(edit, { type: 'run' }))
 
@@ -223,7 +219,6 @@ describe('game modes', () => {
       const select = play(game, { type: 'levels' })
       expect(select.mode).toBe('select')
       expect(play(select, { type: 'run' })).toBe(select)
-      expect(play(select, { type: 'hint', fails: 5 })).toBe(select)
       expect(play(select, { type: 'open', levelIndex: 1 })).toEqual(initialState(chapter1, 1))
     }
   })
@@ -236,31 +231,6 @@ describe('game modes', () => {
 
     expect(result).toMatchObject({ mode: 'complete', outcome: 'win' })
     expect(canGoNext(chapter1, result)).toBe(false)
-  })
-
-  it.each([
-    { rungs: [3], stars: 3 },
-    { rungs: [3, 3], stars: 3 },
-    { rungs: [3, 3, 5], stars: 1 },
-  ])('scores a Flag First win with hint taps at $rungs failures', ({ rungs, stars }) => {
-    const levelIndex = 7
-    const [first, second, last] = chapter1[levelIndex].solutions![1]!
-    const attempt = play(
-      initialState(chapter1, levelIndex),
-      { type: 'place', pos: last!, tile: 'cookie' },
-      ...rungs.map((fails): Action => ({ type: 'hint', fails })),
-    )
-    const failed = finishRun(chapter1, play(attempt, { type: 'run' }))
-    expect(failed.mode).toBe('result')
-    const retry = play(failed, { type: 'edit' })
-    expect(retry.hint).toBe(attempt.hint)
-
-    const win = finishRun(chapter1, play(retry,
-      { type: 'place', pos: first!, tile: 'cookie' },
-      { type: 'place', pos: second!, tile: 'cookie' },
-      { type: 'run' },
-    ))
-    expect(win).toMatchObject({ mode: 'complete', stars: { stars } })
   })
 
   it.each([

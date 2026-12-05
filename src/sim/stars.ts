@@ -2,6 +2,12 @@ import type { Bonus, Level, Placement } from './level'
 import { run, type SimEvent, type SimState } from './state'
 
 export type StarResult = { solved: boolean; par: boolean; bonus: boolean; stars: 0 | 1 | 2 | 3 }
+export type EarnedStars = Exclude<StarResult['stars'], 0>
+
+/** A win after Show solution earns just the solve star (spec D17). */
+export function awardStars(stars: EarnedStars, revealed: boolean): EarnedStars {
+  return revealed ? 1 : stars
+}
 
 function meetsBonus(kind: Bonus['kind'], state: SimState, log: readonly SimEvent[]): boolean {
   switch (kind) {
@@ -10,13 +16,11 @@ function meetsBonus(kind: Bonus['kind'], state: SimState, log: readonly SimEvent
   }
 }
 
-/** A win after Show solution earns just the solve star (spec D17). */
-export function scoreRun(level: Level, placements: readonly Placement[], revealed = false): StarResult {
+export function scoreRun(level: Level, placements: readonly Placement[]): StarResult {
   const { state, log } = run(level, placements)
   const solved = state.status === 'win'
-  const canEarnExtras = solved && !revealed
-  const par = canEarnExtras && placements.length <= level.par
-  const bonus = canEarnExtras && level.bonus !== undefined && meetsBonus(level.bonus.kind, state, log)
+  const par = solved && placements.length <= level.par
+  const bonus = solved && level.bonus !== undefined && meetsBonus(level.bonus.kind, state, log)
   const stars = (Number(solved) + Number(par) + Number(bonus)) as StarResult['stars']
   return { solved, par, bonus, stars }
 }
