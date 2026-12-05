@@ -10,25 +10,28 @@ body {
 }
 
 body {
+  --page-gutter: 12px;
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 12px 3px;
+  padding: var(--page-gutter) 3px;
   background: #f1f5f9;
   color: #172554;
   font-family: system-ui, sans-serif;
 }
 
 #app {
-  width: min(100%, 480px);
+  --compact-width: min(100%, 480px);
+  width: var(--compact-width);
 }
 
 .game,
 .levels,
 .chapter-list,
 .level-list {
+  --panel-gap: 12px;
   display: grid;
-  gap: 12px;
+  gap: var(--panel-gap);
 }
 
 .caption {
@@ -542,7 +545,7 @@ body {
 }
 
 @media (max-height: 640px) {
-  .game:has(> .result:not([hidden])) {
+  .game:where(:has(> .result:not([hidden]))) {
     row-gap: 4px;
   }
 
@@ -572,6 +575,67 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Give wide boards the full width and reserve a row for controls and results. */
+@media (orientation: landscape) and (min-width: 900px) {
+  body { padding-inline: var(--page-gutter); }
+  #app { width: 100%; }
+
+  .levels {
+    width: var(--compact-width);
+    margin-inline: auto;
+  }
+
+  .game {
+    block-size: calc(100dvh - 2 * var(--page-gutter));
+    row-gap: var(--panel-gap);
+    grid-template-columns: minmax(5rem, 1fr) 22rem minmax(0, 30rem);
+    grid-template-rows: auto auto minmax(60dvh, 1fr) minmax(7rem, 9rem);
+    grid-template-areas:
+      'heading heading heading'
+      'bonus   bonus   bonus'
+      'board   board   board'
+      'tray    actions result';
+  }
+
+  #playfield {
+    grid-area: board;
+    container-type: size;
+    display: grid;
+    place-items: start center;
+  }
+
+  #playfield .board {
+    inline-size: min(100cqi, 100cqb * var(--cols) / var(--rows));
+  }
+
+  .game-heading { grid-area: heading; }
+  .bonus { grid-area: bonus; }
+  .tray { grid-area: tray; align-self: start; justify-content: flex-end; }
+  .play-actions { grid-area: actions; align-items: start; }
+  .play-actions #hint {
+    flex-basis: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .result {
+    grid-area: result;
+    align-self: start;
+    max-block-size: 100%;
+    overflow: auto;
+    padding-block: 4px;
+  }
+
+  .result :is(#outcome, #damage, #stars-earned, #revealed-note):not([hidden]) {
+    display: inline;
+    vertical-align: middle;
+  }
+
+  #mute {
+    grid-area: actions;
+    place-self: end;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

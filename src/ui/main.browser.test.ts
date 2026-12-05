@@ -150,7 +150,7 @@ it('clears Chapter 1 by touch and keeps objectives on one line in Edit, playback
   })
 })
 
-it('paints campaign art and checks Edit objectives at 375 × 812 and on one line at 320 × 568', { timeout: 30_000 }, async () => {
+it('paints campaign art and fits the Flag First result at 375 × 812 and later objectives at 320 × 568', { timeout: 30_000 }, async () => {
   const catalog = chapters.map(({ levels }) => {
     return {
       mark: expectedMark[levels[0]!.robot],
