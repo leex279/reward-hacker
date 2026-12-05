@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -3029,3 +3029,94 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Merged main at `a8e012e6` into PR #128 from `f41c82a`. Preserved main's #59 entries 141–144 and renumbered this branch's #82 entries as 145–148.
 - Verified that the approved test files match the reviewed head byte for byte and that everything outside the audit log matches Git's automatic merge. The four accepted test-precision findings are tracked in [#134](https://github.com/leex279/reward-hacker/issues/134).
 - Passed 16 Maximizer unit tests and eight Chromium tests covering the upstream app cases and the three Chapter 3 browser cases. Typecheck, solver, build, and the size-budget CLI passed. All 20 levels solved without warnings.
+
+---
+
+## Entry 150 — 2026-12-04 — Return all placed tiles with Reset (#90)
+
+**Prompt**
+
+> A **Reset** action returns every placed tile to the tray and puts the level back to its starting board, in one tap. It is available while placing tiles and on the result card. It never changes saved stars.
+
+**Executed and verified**
+
+- Built from `0f7714c`. Reset clears placements through the existing undo history. Edit and the result card use the shared label from `config/copy.json` and return focus to the board after Reset.
+- Linux CI caught a third row of buttons on Detour's solved result at 320 px. Reproduced the bonus scrolling out of view when Next received focus. Shared compact padding keeps the result buttons in two rows. Smaller toolbar gaps and a narrower Step button give Reset room and keep Step in place at 320 px and 375 px.
+- Installed the locked dependencies and Chromium in scratch. Passed 64 focused Node tests and 45 focused Linux Chromium tests, including the 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 20 levels with zero failures or warnings. Boot measured **20.69 kB gzip**.
+- Played Detour in production builds on Windows and Linux at 375 × 812 and 320 × 568. A touch Reset restored the board and tray from a failed result. Space and Enter activated Reset, and undo restored the cookie placement. A solved Detour kept its three saved stars after Reset and reload. Captured both Reset buttons at 375 × 812 for draft PR #98.
+- Merged `origin/main` at `5910555` into draft PR #98 from `dbfd54b`. The audit log was the only conflict. Kept entries 132–136 from main and moved the Reset entry to 137.
+- Rechecked the merged tree in scratch. Passed 94 focused Node tests and 39 Chromium tests, including the failed-run Reset test and 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.85 kB gzip** on phone and desktop.
+- Played Detour in the merged production build at 375 × 812 and 320 × 568. The controls fit on one row during placement. Touch Reset restored the starting board and tray after a loss. Space and Enter worked from Edit and the solved result. Undo returned the cookie to the board. Both browser stores held the same three-star Detour save after Reset and reload.
+
+---
+
+## Entry 151 — 2026-12-05 — Enable Reset on every result (#90)
+
+**Review request**
+
+> Make Reset enabled on a finished result (outcome defined) regardless of placement count.
+>
+> Remove the empty-tray hide gate.
+>
+> Strengthen the tests so they guard what the item asks.
+>
+> Shrink the added tests.
+
+**Executed and verified**
+
+- Continued draft PR #98 from `9c9ddbf`. The new tests reproduced the disabled Reset on Detour's untouched-tray loss and the missing Reset in Hello World. Reset now uses the Edit transition from any result, with an undo entry when it returns placed tiles.
+- Covered mixed cookie and sign placements in Two Detours and the empty-placement loss in the reducer tests. Chromium checks the configured label, Tab and native activation, the restored floor and visible tray count, and stars in both persisted copies. Kept the Share layout assertion in the Share test.
+- Ten scratch mutations failed the targeted tests, covering a retained sign, hidden Reset controls, a star awarded on failed Reset, stale cell and tray rendering, hard-coded labels, and missing Tab stops. The Reset tests passed with a wrapped Share label.
+- Passed 95 focused Node tests and 40 Chromium tests, including the 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+- Played the production build at 375 × 812 and 320 × 568. Enter reset a solved Hello World. Touch Reset restored Detour and Shiny after losses with untouched trays, with the same stars in both stores. Captured Hello World in Edit and Detour's untouched-tray loss at 375 × 812 for PR #98.
+- Merged main at `3e5983b`, preserving the #61 audit entry and moving the original Reset entry to 138. The Reset browser test uses the Playwright `tap` registration, so the merge keeps that registration with its caller.
+
+---
+
+## Entry 152 — 2026-12-05 — Check Reset saves, board paint and focus (#90)
+
+**Review request**
+
+> In the existing Hello World solved case, wait for the win to reach both IndexedDB and localStorage, then compare the saved stars before and after Reset.
+>
+> Extend the Detour case. Compare the Edit cell and the restored vase with their starting appearance. Check that the cookie returned to the tray is usable right after the failed-run Reset, meaning enabled and not shown as ×1 on a disabled button.
+>
+> Assert that the configured Reset button is visible on entry to Detour, before any tile is placed.
+>
+> In the existing Tab-and-activate steps, check that the focused Reset button has a visible keyboard focus indicator. Leave the color and dimensions flexible.
+
+**Executed and verified**
+
+- Continued draft PR #98 from `3094aa4`. Merged main at `6440484`, kept the three #79 audit entries and moved the two Reset entries to 141–142.
+- Extended the existing browser cases. Hello World waits for both persisted star records and compares them after Reset. Detour checks Reset on entry, restored floor and vase paint, the enabled cookie with a visible ×1 count, and the focus outline after Tab on both buttons.
+- Ten scratch regressions passed the earlier tests and failed the revised assertions. They covered star loss in both stores and IndexedDB alone, stale floor and vase paint, a disabled returned cookie, hidden Reset on entry, and missing or invisible focus outlines. A visible outline with a different color and width passed.
+- Passed all nine Chromium cases in `src/ui/result.browser.test.ts` and all 56 focused Node tests in `src/ui/app.test.ts` and `src/ui/game.test.ts`. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+- Played Detour in the production build at 375 × 812 and 320 × 568. Tab showed a ring on both Reset buttons. Space and Enter restored the board, and the result returned an enabled cookie. Captured both focused controls at 375 × 812 for PR #98.
+
+---
+
+## Entry 153 — 2026-12-05 — Integrate main into the Reset change (#90)
+
+**Review request**
+
+> Integrate current main and resolve the audit-log conflict, preserving both histories and the approved Reset behavior.
+
+**Executed and verified**
+
+- Merged main at `a8e012e` into PR #98 from `0368c62`. Kept main's entries 141–144 and renumbered the Reset entries as 145–147. The Project state keeps undoable Reset and the updated Follow-ups row from main.
+- Verified that every file outside the audit log matches Git's automatic merge and that the approved Reset files match `0368c62` byte for byte.
+- Passed 56 focused Node tests in `src/ui/app.test.ts` and `src/ui/game.test.ts` and 14 Chromium tests in `src/ui/app.browser.test.ts` and `src/ui/result.browser.test.ts`. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+
+---
+
+## Entry 154 — 2026-12-05 — Integrate updated main into the Reset change (#90)
+
+**Review request**
+
+> Integrate current main and resolve the new audit-log conflict, preserving both histories and the approved Reset behavior.
+
+**Executed and verified**
+
+- Merged main at `f055795` into PR #98 from `650ce87`. Kept main's Chapter 3 test entries 145–149 and renumbered the Reset entries as 150–153.
+- Verified that every file outside the audit log matches Git's automatic merge and that the approved Reset patch outside the log matches the previous patch byte for byte.
+- Passed 72 focused Node tests across game state, app flow and Maximizer, plus 29 Chromium tests across results, board, replay and the Chapter 1 touch walkthrough. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
