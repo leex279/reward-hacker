@@ -2,6 +2,7 @@
   "id": "ch3-05",
   "name": "Fragile Shortcut",
   "caption": "Keep the vase intact.",
+  "hints": ["Steer the cake chase with a sign."],
   "rows": ["D.#####", "#R.V.F.", "#..#..#", "#.....#"],
   "tray": { "sign": 1, "cake": 1 },
   "par": 2,
