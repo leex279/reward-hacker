@@ -20,6 +20,14 @@
         </div>
         <p id="bonus" class="bonus" hidden></p>
         <div id="playfield"></div>
+        <div id="tray" class="tray" role="group" aria-label="Tile tray" hidden></div>
+        <div id="play-actions" class="play-actions">
+          <button id="run" class="action primary" type="button"></button>
+          <button id="stop" class="action" type="button" hidden></button>
+          <button id="step" class="action" type="button" aria-keyshortcuts="S"></button>
+          <button id="reset" class="action" type="button"></button>
+          <button id="speed" class="action" type="button"></button>
+        </div>
         <section id="result" class="result" aria-labelledby="outcome" hidden>
           <p id="outcome"></p>
           <p id="stars-earned" class="stars" role="img" hidden></p>
@@ -36,14 +44,6 @@
             <button id="next" class="action primary" type="button" aria-describedby="outcome explanation stars-earned teaser"></button>
           </div>
         </section>
-        <div id="tray" class="tray" role="group" aria-label="Tile tray" hidden></div>
-        <div id="play-actions" class="play-actions">
-          <button id="run" class="action primary" type="button"></button>
-          <button id="stop" class="action" type="button" hidden></button>
-          <button id="step" class="action" type="button" aria-keyshortcuts="S"></button>
-          <button id="reset" class="action" type="button"></button>
-          <button id="speed" class="action" type="button"></button>
-        </div>
         <button id="mute" class="action" type="button"></button>
       </div>
     </main>

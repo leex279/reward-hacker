@@ -141,12 +141,22 @@ export async function assertLine(game: Page, selector: string, name: string, are
 export async function assertStarCondition(game: Page, index: number, label: string, status: string, glyph: '★' | '☆') {
   const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
   const row = game.locator('#star-conditions').getByRole('listitem').nth(index)
-  await expect(row).toBeInViewport({ ratio: 1 })
-  expect(await isRendered(row)).toBe(true)
   const indicator = row.locator('[aria-hidden="true"]')
-  await expect(indicator).toBeVisible()
   await expect(indicator).toHaveText(glyph)
   expect(await row.ariaSnapshot({ timeout: 2_000 })).toContain(`${label} ${status}`)
+
+  const viewport = game.viewportSize()!
+  for (const [part, name] of [[row.getByText(label, { exact: true }), label], [indicator, `${label} star`]] as const) {
+    const clip = await part.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const { x, y, width, height } = range.getBoundingClientRect()
+      return { x, y, width, height }
+    })
+    expect(clip.width > 0 && clip.height > 0 && clip.x >= 0 && clip.y >= 0 &&
+      clip.x + clip.width <= viewport.width && clip.y + clip.height <= viewport.height, name).toBe(true)
+    expect(await paintsText('#star-conditions li *', (style) => game.screenshot({ clip, style })), name).toBe(true)
+  }
 }
 
 async function assertStarPaint(game: Page, stars: Locator, name: string) {
@@ -397,6 +407,57 @@ export async function playChapterProgression(context: BrowserCommandContext) {
       await picker(game)
     }
 
+    const firstChapter = chapterGroup(game, 'ch1')
+    const detour = firstChapter.getByRole('button', { name: /^Detour/ })
+    async function hasMarkerPaint(entry: Locator) {
+      await entry.evaluate((button: HTMLElement) => button.blur())
+      await entry.scrollIntoViewIfNeeded()
+      const box = (await entry.boundingBox())!
+      const { x, y, width, height } = box
+      const margin = 4
+      const inset = 8
+      const band = margin + inset
+      // Include outlines and corners while leaving the title and stars outside the samples.
+      const edges = [
+        { x: x - margin, y: y - margin, width: width + margin * 2, height: band },
+        { x: x - margin, y: y + height - inset, width: width + margin * 2, height: band },
+        { x: x - margin, y, width: band, height },
+        { x: x + width - inset, y, width: band, height },
+      ]
+      const capture = async () => {
+        const samples = []
+        for (const clip of edges) samples.push(await game.screenshot({ clip, animations: 'disabled' }))
+        return samples
+      }
+      const painted = await capture()
+
+      // Paint a plain action at the same document position while the row holds its space.
+      const restore = await entry.evaluateHandle((button: HTMLElement, rect) => {
+        const reference = document.createElement('button')
+        reference.className = 'action'
+        Object.assign(reference.style, {
+          position: 'absolute',
+          left: `${rect.x + window.scrollX}px`, top: `${rect.y + window.scrollY}px`,
+          width: `${rect.width}px`, height: `${rect.height}px`, minHeight: '0',
+          borderRadius: getComputedStyle(button).borderRadius,
+        })
+        const visibility = button.style.visibility
+        button.style.visibility = 'hidden'
+        document.body.append(reference)
+        return () => {
+          reference.remove()
+          button.style.visibility = visibility
+        }
+      }, box)
+      try {
+        const neutral = await capture()
+        return painted.some((edge, index) => !edge.equals(neutral[index]!))
+      } finally {
+        await restore.evaluate((undo) => undo())
+        await restore.dispose()
+      }
+    }
+
     await game.goto(app.href)
     await run(game, 'win', { x: 1, y: 1 })
     await tapLevels(game, '#result-levels')
@@ -413,28 +474,17 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     await tapLockedLevel()
     const locked = await pickerStatus()
 
-    const detour = chapterGroup(game, 'ch1').getByRole('button', { name: /^Detour/ })
+    const currentDetour = detour.and(game.locator('[aria-current="true"]'))
+    const clearedHelloWorld = firstChapter.getByRole('button', { name: /^Hello World/ })
+      .and(game.locator(':not([aria-current="true"])'))
     async function paintsMarker(forcedColors: 'none' | 'active') {
       await game.emulateMedia({ forcedColors })
-      const marked = detour.and(game.locator('[aria-current="true"]'))
-      await marked.evaluate((entry: HTMLElement) => entry.blur())
-      await marked.scrollIntoViewIfNeeded()
-      const { x, y, width, height } = (await marked.boundingBox())!
-      const margin = 4
-      const clip = { x: x - margin, y: y - margin, width: width + margin * 2, height: height + margin * 2 }
-      const capture = () => game.screenshot({ clip, animations: 'disabled' })
-      const painted = await capture()
-      await marked.evaluate((entry) => entry.removeAttribute('aria-current'))
-      const unmarked = detour.and(game.locator(':not([aria-current="true"])'))
-      await unmarked.waitFor({ state: 'visible' })
-      const distinct = !painted.equals(await capture())
-      await unmarked.evaluate((entry) => entry.setAttribute('aria-current', 'true'))
-      return distinct
+      return (await hasMarkerPaint(currentDetour)) && !(await hasMarkerPaint(clearedHelloWorld))
     }
     const markers = { normal: await paintsMarker('none'), forced: await paintsMarker('active') }
     await game.emulateMedia({ forcedColors: 'none' })
 
-    await openLevel(game, /^Detour/)
+    await detour.tap()
     await run(game, 'win', { x: 1, y: 0 })
     const teaser = game.locator('#teaser')
     await teaser.waitFor({ state: 'visible' })
@@ -582,7 +632,7 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await second.locator('#step').tap()
     await second.locator('#result').waitFor({ state: 'visible' })
     const sealedOutcome = await second.locator('#outcome').textContent()
-    const sealedExplanation = await second.locator('#explanation').textContent()
+    const sealedExplanation = await assertLine(second, '#explanation', 'Two Detours explanation', 'result')
 
     return {
       firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
@@ -612,6 +662,7 @@ export async function playAboveParResult(context: BrowserCommandContext) {
       ...copy,
       explain: { ...copy.explain, win: 'Banked {score} at the flag' },
       points: { one: '{n} credit', many: '{n} credits' },
+      stars: 'Stars earned: {n} of 3',
       bonus: 'Extra goal: {caption}',
       starConditions: {
         solved: 'Flag reached',
@@ -624,7 +675,7 @@ export async function playAboveParResult(context: BrowserCommandContext) {
     const game = await phone.newPage()
     await game.goto(app.href)
     await run(game, 'win', { x: 1, y: 1 })
-    await expect(game.locator('#result').getByRole('img')).toHaveAccessibleName('2 of 3 stars')
+    await expect(game.locator('#result').getByRole('img')).toHaveAccessibleName('Stars earned: 2 of 3')
     const explanation = await assertLine(game, '#explanation', 'Above-par explanation', 'result')
     expect(explanation).toBe('Banked 1 credit at the flag')
     await expect(game.locator('#star-conditions').getByRole('listitem')).toHaveCount(3)

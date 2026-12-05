@@ -141,6 +141,8 @@ it('keeps an active tick at one pace and applies both pointer speed changes at t
   expectSpeed(2)
   expect(result.hidden).toBe(false)
   expect(centerX(robot)).toBeCloseTo(cellCenter(4), 0)
+  await userEvent.tab()
+  expect(doc.activeElement).toBe(controls.getByRole('button', { name: copy.actions.share, exact: true }).element())
 })
 
 it.each(['no-preference', 'reduce'] as const)('keeps finished cues idle after speed and preference changes from %s motion', async (motion) => {

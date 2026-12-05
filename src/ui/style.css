@@ -510,9 +510,14 @@ body {
   color: #64748b;
 }
 
-@media (max-height: 640px) {
+@media (max-width: 480px), (max-height: 640px) {
   .game:has(> .result:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 4px;
+
+    > * { grid-column: 1 / -1; }
+    > .game-heading { grid-area: 1 / 1; }
+    > .play-actions { grid-area: 1 / 2; }
   }
 
   .result {

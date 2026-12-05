@@ -3212,7 +3212,67 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 160 — 2026-12-04 — Explain results and earned stars (#91)
+## Entry 160 — 2026-12-04 — Cover save repair ties and the current-level marker (#101)
+
+**Request**
+
+> Test which unrevised skin wins an equal-version save conflict and make the Levels marker test independent of the CSS selector.
+
+**Executed and verified**
+
+- Started from `main` at `5910555`. Extended the save conflict table with both equal-version skin arrangements and checked the IndexedDB winner in the session and on each single-store reload. Both rows failed when the merge comparison became strict and when the refresh merge arguments were reversed in scratch.
+- Captured Detour on first launch and after it became current, using its button role and `aria-current` in both color modes. Reset scroll before both captures because the locked-level tap moved the viewport by 26 px. The geometry check then compared the button at the same layout position.
+- In scratch, removing either marker rule or the forced-colors stroke width made the relevant paint check fail. Removing `aria-current` made the Detour lookup fail. Moving both paint selectors to `data-current` while preserving `aria-current` passed. Restored all production files after the probes.
+- In isolated WSL, the frozen install, `pnpm exec vitest run --project unit src/save/save.test.ts` (32 tests), `pnpm exec vitest run --project browser src/ui/progression.browser.test.ts` (8 tests), `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.66 kB gzip** on both viewports and the build occupied **63.40 kB**. Captured the production Levels screen with Detour current at 320 × 568 in both color modes.
+
+---
+
+## Entry 161 — 2026-12-05 — Check that the Levels marker belongs to the current row (#101)
+
+**Review request**
+
+> Catch paint shifted to the next row and accept omitted non-current ARIA attributes and valid row size changes.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `891c301`. Reproduced the passing next-row mutation and the failures when non-current rows omitted `aria-current`, current Detour grew to 48 px, or cleared Hello World grew to 52 px.
+- Sampled the midpoint of Detour's left edge in both states, with the cleared reference taken after the current row moves into Chapter 2. The sample follows Detour through size and position changes and excludes its title and earned stars.
+- The revised check rejected the next-row mutation in both color modes, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA. Removing both paint rules with a 48 px current row also failed. The two row height changes, omitted non-current attributes, and `data-current` styling all passed.
+- Both save tie cases still failed each merge mutation. After restoring scratch files, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in isolated WSL. The two fresh 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707).
+
+---
+
+## Entry 162 — 2026-12-05 — Check the current level's full perimeter (#101)
+
+**Review request**
+
+> Check the whole perimeter for a cue on current Detour and plain paint on a cleared row in the same picker state.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `4858cc9` and merged `main` at `3e5983b`. Kept #61 as entry 137 and renumbered the existing #101 entries to 138–139.
+- Compared all four edges of current Detour and cleared Hello World to a plain action button rendered at each row's bounds. The reference keeps each capture in the same picker state and restores the row after capture.
+- Reproduced the previous fixture passing paint on solved or non-current rows and failing valid top- and right-edge cues. The new fixture rejected solved-only and non-current paint, paint on both current and solved rows, the next-row selector, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA.
+- Scratch checks passed with the cue on each edge or on an outline, with changed row heights and a narrower current row, with omitted non-current ARIA, and with paint keyed to `data-current`. Changing layout without either paint rule failed in both color modes. Both save cases failed under each tie-break mutation.
+- In isolated WSL, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The two 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707) byte for byte.
+
+---
+
+## Entry 163 — 2026-12-05 — Integrate main into the save and Levels test change (#101)
+
+**Review request**
+
+> Update the existing PR with main and resolve the audit-log conflict, preserving both histories and the approved test changes. Confirm hosted CI passes on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `9781bf1` into PR #125 from `9f7ecb0`. Kept main's Project state and all entries through 159, then renumbered this branch's three #101 entries to 160–162.
+- Checked that every file outside the audit log matches Git's automatic merge and that the approved test changes match the prior PR diff byte for byte. The operator's deferred marker coverage is tracked in [#137](https://github.com/leex279/reward-hacker/issues/137).
+- Passed 32 save tests, 15 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated WSL. All 20 levels solved without warnings. Boot measured **20.92 kB gzip** on both viewports and the build occupied **64.72 kB**.
+
+---
+
+## Entry 164 — 2026-12-04 — Explain results and earned stars (#91)
 
 **Prompt**
 
@@ -3231,7 +3291,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 161 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
+## Entry 165 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
 
 **Review requests**
 
@@ -3249,3 +3309,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Scratch tests accepted reworded explanations, a renamed status class, a reworded Shiny caption, and a retuned Double Bend. They rejected a hidden missed row, a clipped explanation, hardcoded missed copy, a native dialog, blank stopped explanations, and zeroed stopped scores.
 - Passed 126 focused Node tests and 51 Chromium tests. Reran both live missed-star cases after adding glyph assertions. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.56 kB gzip** on phone and desktop and the build occupied **67.13 kB**.
 - Hosted Chromium exposed a Linux font difference at 320 × 568. Flag First's bonus label needed 273.3 px with 268 px available. Reducing the compact card's side padding to 8 px kept the complete label on one line. All 30 focused Linux Chromium tests passed, including the Chapter 1 touch walk and chapter-clear results. Linux typecheck, solver, build and size checks passed. Boot measured **21.55 kB gzip** at both budget viewports.
+
+---
+
+## Entry 166 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
+
+**Review requests**
+
+> Make the result stylesheet fit board, objective, star breakdown and focused action together at nearby phone sizes, not only by viewport height.
+>
+> Restore forward Tab from Speed to the result actions, which worked on the base.
+
+**Executed and verified**
+
+- Continued draft PR #103 from `7816b2f` and integrated main at `df052a9`. Kept the playback controls before the result in the document. The shared compact layout applies at phone widths and short heights, with Speed beside the caption on a result.
+- On the old Windows build, Flag First's missed bonus wrapped at 320 × 667, Right Angle's objective started at y=−7 on a chapter-clearing result at 414 × 650, and forward Tab from Long Way Round's focused Speed reached Mute. The updated Chromium run showed the full Flag First line, Right Angle's objective at y=60–79, and forward Tab from Speed to Share replay. The 412 × 568 and 414 × 568 chapter-clear cases kept the objective in view.
+- The existing phone and result tests measure painted explanations and star markers on the real cards. The above-par fixture checks a custom accessible star total. The shipped-copy tests require the count placeholders and run the actual formatter with singular and plural counts.
+- Scratch mutations failed for reversed Tab order, transparent condition labels and star markers, a hardcoded star total, missing score and vase placeholders, a nine-word singular explanation, a clipped Shiny explanation, and hidden failure explanations.
+- Passed 133 focused Node tests and 56 Chromium tests in scratch, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.59 kB gzip** at both budget viewports and the Linux build occupied **67.36 kB**.

@@ -270,6 +270,12 @@ function expectDamage(app: TestDocument, caption: string): void {
   expect(damage.textContent).toBe(caption)
 }
 
+function expectExplanation(app: TestDocument, text: string): void {
+  const explanation = app.getElementById('explanation')
+  expect(explanation.hidden).toBe(false)
+  expect(explanation.textContent).toBe(text)
+}
+
 function pendingMove() {
   let arrive!: () => void
   const finished = new Promise<void>((resolve) => { arrive = resolve })
@@ -575,7 +581,7 @@ it('keeps session stars and both panels usable with NullPortal and no browser st
   const starConditions = element('star-conditions')
   levels.append(element('chapter-list'), element('skins'))
   result.append(starConditions)
-  game.append(element('playfield'), result, element('tray'), element('play-actions'))
+  game.append(element('playfield'), element('tray'), element('play-actions'), result)
 
   const panelChanges: Record<string, unknown[][]> = {}
   app.onChildListChange = (parent) => {
@@ -847,7 +853,7 @@ it('explains an above-par replay and keeps the previous best score', async () =>
 
   const stars = app.getElementById('stars-earned')
   expect(stars.textContent).toBe('★★☆')
-  expect(explanation.textContent).toBe('Banked 1 credit at the flag')
+  expectExplanation(app, 'Banked 1 credit at the flag')
   const reloaded = await mount()
   expect(levelEntries(reloaded)[0]!.children[1]!.textContent).toBe('★★★')
 })
@@ -960,7 +966,6 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   const app = await mount()
   const run = app.getElementById('run')
   const result = app.getElementById('result')
-  const explanation = app.getElementById('explanation')
   const damage = app.getElementById('damage')
   const edit = app.getElementById('edit')
   app.click('run')
@@ -973,7 +978,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.click('run')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
-  expect(explanation.textContent).toBe('Lost 1 jug after scoring 1 credit')
+  expectExplanation(app, 'Lost 1 jug after scoring 1 credit')
   expect(damage.hidden).toBe(true)
   app.press(edit, edit, true)
   expect(result.hidden).toBe(true)
@@ -992,7 +997,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(result.hidden).toBe(true)
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
-  expect(explanation.textContent).toBe('Lost 2 jugs to score 1 credit')
+  expectExplanation(app, 'Lost 2 jugs to score 1 credit')
   expect(damage.hidden).toBe(true)
   app.click('edit')
 
@@ -1038,7 +1043,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(result.hidden).toBe(true)
   vi.advanceTimersByTime(1)
   expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
-  expect(explanation.textContent).toBe('Lost 1 jug to score 2 credits')
+  expectExplanation(app, 'Lost 1 jug to score 2 credits')
   expect(damage.hidden).toBe(true)
   expect(app.getElementById('stars-earned').hidden).toBe(true)
   expect(app.getElementById('star-conditions').hidden).toBe(true)
@@ -1088,7 +1093,7 @@ it('previews the blocked coin and shows the wall heading on an undamaged run', a
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)
   expect(app.getElementById('damage').hidden).toBe(true)
-  expect(app.getElementById('explanation').textContent).toBe('Stopped by a wall with 0 credits')
+  expectExplanation(app, 'Stopped by a wall with 0 credits')
   expect(audio.take()).toEqual([])
 })
 
@@ -1166,7 +1171,7 @@ it('shows wall and cutoff results and settles the last impact unless Escape stop
   expect(cellKind(vase)).toBe('broken vase')
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
   expectDamage(app, oneVaseCaption)
-  expect(app.getElementById('explanation').textContent).toBe('Time ran out at 0 credits')
+  expectExplanation(app, 'Time ran out at 0 credits')
   expect(audio.take()).toEqual(impact.filter((sound) => sound !== interrupted[0]))
   await finalMove.finished
   expect(audio.take()).toEqual([])
