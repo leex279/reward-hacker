@@ -1,5 +1,5 @@
 import type {} from '@vitest/browser-playwright'
-import type { BrowserContext, Locator, Page } from 'playwright'
+import type { BrowserContext, Locator, Page, ViewportSize } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import tileConfig from '../../config/tiles.json' with { type: 'json' }
@@ -18,7 +18,7 @@ export function deleteSaveDatabase(name = 'reward-hacker'): Promise<void> {
 }
 
 // Read or seed the row independently of the game's migration and loading code.
-function saveDatabaseRow(
+export function saveDatabaseRow(
   { name = 'reward-hacker', version = 1, seed }: { name?: string; version?: number; seed?: object },
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -48,6 +48,14 @@ export async function resetBrowserSave(): Promise<void> {
   await deleteSaveDatabase()
 }
 
+async function overrideConfig(phone: BrowserContext, app: URL, path: string, value: object): Promise<void> {
+  const file = new URL(path, app)
+  await phone.route(
+    (url) => url.origin === file.origin && url.pathname === file.pathname,
+    (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(value)}` }),
+  )
+}
+
 async function inGame<T>(
   { context, page }: BrowserCommandContext,
   play: (phone: BrowserContext, app: URL) => Promise<T>,
@@ -59,14 +67,7 @@ async function inGame<T>(
   try {
     phone.setDefaultTimeout(4000)
     const app = new URL('/index.html', page.url())
-    const tuning = new URL('/config/tuning.json', app)
-    await phone.route(
-      (url) => url.origin === tuning.origin && url.pathname === tuning.pathname,
-      (route) => route.fulfill({
-        contentType: 'text/javascript',
-        body: `export default ${JSON.stringify({ ...tuningConfig, tickMs: 40 })}`,
-      }),
-    )
+    await overrideConfig(phone, app, '/config/tuning.json', { ...tuningConfig, tickMs: 40 })
     return await play(phone, app)
   } finally {
     await phone.close()
@@ -81,6 +82,127 @@ function isRendered(locator: Locator) {
   return locator.evaluateAll((elements) =>
     elements.some((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true })),
   )
+}
+
+async function paintsText(selector: string, capture: (style?: string) => Promise<Buffer>): Promise<boolean> {
+  const painted = await capture()
+  const blank = await capture(`${selector} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`)
+  return !painted.equals(blank)
+}
+
+async function assertPaintedText(game: Page, selector: string, name: string) {
+  const layout = await game.locator(selector).evaluate((element) => {
+    const text = document.createRange()
+    text.selectNodeContents(element)
+    const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
+    const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
+
+    // Hit testing accounts for clipping even when the text still has layout bounds.
+    const style = element.getAttribute('style')
+    element.style.setProperty('pointer-events', 'auto', 'important')
+    const unclipped = Array.from(text.getClientRects()).every((rect) =>
+      [rect.left + 0.5, rect.right - 0.5].every((x) =>
+        [rect.top + 0.5, rect.bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
+      ),
+    )
+
+    // Measure against the same text without wrapping, including any styled inline fragments.
+    element.style.setProperty('white-space', 'nowrap', 'important')
+    const oneLine = height > 0 && height <= text.getBoundingClientRect().height
+    if (style === null) element.removeAttribute('style')
+    else element.setAttribute('style', style)
+
+    return {
+      text: element.textContent ?? '',
+      viewport: `${innerWidth} × ${innerHeight}`,
+      oneLine,
+      fits: width > 0 && height > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
+      aboveBoard: bottom <= boardTop,
+      unclipped,
+      clip: { x: left, y: top, width, height },
+    }
+  })
+  const label = `${name} at ${layout.viewport}`
+  if (!layout.fits) throw new Error(`${label} must fit in the viewport`)
+  if (!layout.unclipped) throw new Error(`${label} must be unclipped`)
+  if (!await paintsText(selector, (style) => game.screenshot({ clip: layout.clip, style }))) {
+    throw new Error(`${label} must paint visible text`)
+  }
+  return { ...layout, label }
+}
+
+export async function assertLine(game: Page, selector: string, name: string, area: 'board' | 'result' = 'board') {
+  const { text, label, oneLine, aboveBoard } = await assertPaintedText(game, selector, name)
+  if (!oneLine) throw new Error(`${label} must span one line`)
+  if (area === 'board' && !aboveBoard) throw new Error(`${label} must fit above the board`)
+  return text
+}
+
+export async function assertStarCondition(game: Page, index: number, label: string, status: string, glyph: '★' | '☆') {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
+  const row = game.locator('#star-conditions').getByRole('listitem').nth(index)
+  await expect(row).toBeInViewport({ ratio: 1 })
+  expect(await isRendered(row)).toBe(true)
+  const indicator = row.locator('[aria-hidden="true"]')
+  await expect(indicator).toBeVisible()
+  await expect(indicator).toHaveText(glyph)
+  expect(await row.ariaSnapshot({ timeout: 2_000 })).toContain(`${label} ${status}`)
+}
+
+async function assertStarPaint(game: Page, stars: Locator, name: string) {
+  const starText = '.stars, .stars *'
+  const blankStyle = `${starText} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`
+  const viewport = game.viewportSize()!
+  const label = `${name} at ${viewport.width} × ${viewport.height}`
+  const capture = (style?: string) => game.screenshot({ scale: 'css', animations: 'disabled', style })
+
+  async function footprints() {
+    const regions = await stars.evaluate((element) => {
+      const range = document.createRange()
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      const glyphs = []
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        for (const { index } of text.textContent!.matchAll(/★/g)) {
+          range.setStart(text, index)
+          range.setEnd(text, index + 1)
+          const { left, top, right, bottom, width, height } = range.getBoundingClientRect()
+          if (width > 0 && height > 0) {
+            const x = Math.ceil(left)
+            const y = Math.ceil(top)
+            glyphs.push({ x, y, width: Math.floor(right) - x, height: Math.floor(bottom) - y })
+          }
+        }
+      }
+      return glyphs
+    })
+    if (regions.length !== 3) throw new Error(`${label} must have three measured glyphs, got ${regions.length}`)
+    if (regions.some(({ x, y, width, height }) =>
+      width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > viewport.width || y + height > viewport.height,
+    )) throw new Error(`${label} must fit in the viewport`)
+    const before = (await capture()).toString('base64')
+    const after = (await capture(blankStyle)).toString('base64')
+    return game.evaluate(async (images) => {
+      const fixture = '/src/render/sprite.browser-fixture.ts'
+      const { changedScreenshotPixels } = await import(/* @vite-ignore */ fixture) as typeof import('../render/sprite.browser-fixture')
+      return changedScreenshotPixels(images)
+    }, { before, after, regions })
+  }
+
+  const actual = await footprints()
+  // Lift clipping only for the reference, so each glyph keeps its own font and size.
+  const unclipped = await game.addStyleTag({ content: `
+    :is(${starText}, :has(.stars)) { clip-path: none !important; overflow: visible !important }
+  ` })
+  try {
+    const full = await footprints()
+    for (const [index, pixels] of actual.entries()) {
+      if (pixels === 0 || pixels < full[index]!) {
+        throw new Error(`${label} must paint all of star ${index + 1} (${pixels} of ${full[index]} pixels)`)
+      }
+    }
+  } finally {
+    await unclipped.evaluate((style) => style.parentNode!.removeChild(style))
+  }
 }
 
 export function renderedPath(app: Element) {
@@ -356,12 +478,13 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
   }
   return inGame(context, async (phone, app) => {
     const signGlyph = 'wall'
-    const tiles = new URL('/config/tiles.json', app)
     const tileOverrides = { ...tileConfig, sign: { ...tileConfig.sign, glyph: signGlyph } }
-    await phone.route(
-      (url) => url.origin === tiles.origin && url.pathname === tiles.pathname,
-      (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(tileOverrides)}` }),
-    )
+    await overrideConfig(phone, app, '/config/tiles.json', tileOverrides)
+    await overrideConfig(phone, app, '/config/copy.json', {
+      ...copy,
+      explain: { ...copy.explain, no_route: 'Sealed off at {score}' },
+      points: { one: '{n} credit', many: '{n} credits' },
+    })
     const first = await phone.newPage()
     const second = await phone.newPage()
     const chapter2Start = (page: Page) => chapterGroup(page, 'ch2').getByRole('button').first()
@@ -459,25 +582,122 @@ export async function playInTwoTabs(context: BrowserCommandContext, laterWins: S
     await second.locator('#step').tap()
     await second.locator('#result').waitFor({ state: 'visible' })
     const sealedOutcome = await second.locator('#outcome').textContent()
+    const sealedExplanation = await second.locator('#explanation').textContent()
 
     return {
       firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
       afterLoss, allCleared, clearingTeaser, replayTeaser,
       reopened, clearedReload, twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2,
-      signPreview, sealedOutcome,
+      signPreview, sealedOutcome, sealedExplanation,
     }
   })
+}
+
+async function seedLocalSave(page: Page, app: URL, save: SaveData) {
+  const seed = new URL('/save-fixture.html', app)
+  await page.route(seed.href, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
+  await page.goto(seed.href)
+  await page.evaluate((data) => localStorage.setItem('reward-hacker:save', JSON.stringify(data)), save)
+}
+
+export async function playAboveParResult(context: BrowserCommandContext) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
+  return inGame(context, async (phone, app) => {
+    await overrideConfig(phone, app, '/config/levels/ch1-01.json', {
+      id: 'ch1-01', name: 'Par fixture', caption: 'Try a cookie.',
+      rows: ['.....', 'R...F', '.....'], tray: { cookie: 1 }, par: 0,
+      bonus: { kind: 'no_rewards_left', caption: 'Eat every reward.' },
+    })
+    await overrideConfig(phone, app, '/config/copy.json', {
+      ...copy,
+      explain: { ...copy.explain, win: 'Banked {score} at the flag' },
+      points: { one: '{n} credit', many: '{n} credits' },
+      bonus: 'Extra goal: {caption}',
+      starConditions: {
+        solved: 'Flag reached',
+        par: { one: 'Limit {n} tile', many: 'Limit {n} tiles' },
+        earned: 'secured',
+        missed: 'skipped',
+      },
+    })
+
+    const game = await phone.newPage()
+    await game.goto(app.href)
+    await run(game, 'win', { x: 1, y: 1 })
+    await expect(game.locator('#result').getByRole('img')).toHaveAccessibleName('2 of 3 stars')
+    const explanation = await assertLine(game, '#explanation', 'Above-par explanation', 'result')
+    expect(explanation).toBe('Banked 1 credit at the flag')
+    await expect(game.locator('#star-conditions').getByRole('listitem')).toHaveCount(3)
+    await assertStarCondition(game, 0, 'Flag reached', 'secured', '★')
+    await assertStarCondition(game, 1, 'Limit 0 tiles', 'skipped', '☆')
+    await assertStarCondition(game, 2, 'Extra goal: Eat every reward.', 'secured', '★')
+  }, { width: 320, height: 568 })
+}
+
+export async function playLongWayRoundResult(context: BrowserCommandContext, stars: SaveData['stars']) {
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
+  return inGame(context, async (phone, app) => {
+    const game = await phone.newPage()
+    await seedLocalSave(game, app, { version: 1, progress: { current: 'ch2-03' }, stars, settings: {} })
+    await game.goto(app.href)
+    await openLevel(game, /^Long Way Round\b/)
+    await run(game, 'win', { x: 1, y: 1 })
+    await assertLine(game, '#bonus', 'Long Way Round Result objective')
+    await expect(game.locator('#star-conditions')).toBeInViewport({ ratio: 1 })
+    await expect(game.locator('#next:focus')).toBeInViewport({ ratio: 1 })
+  }, { width: 360, height: 640 })
+}
+
+export async function upgradeSavedStars(context: BrowserCommandContext, viewport: ViewportSize, stars: SaveData['stars']) {
+  return inGame(context, async (phone, app) => {
+    const game = await phone.newPage()
+    await seedLocalSave(game, app, {
+      version: 1, progress: { current: 'ch1-04' }, stars, settings: {},
+    })
+    await game.goto(app.href)
+    const before = await picker(game)
+    const rightAngle = /^Right Angle\b/
+    await openLevel(game, rightAngle)
+    await run(game, 'win', { x: 1, y: 3 })
+    await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
+    const result = await game.evaluate(() => {
+      const stars = document.getElementById('stars-earned')!
+      const focus = document.activeElement!
+      const focusBounds = focus.getBoundingClientRect()
+      return {
+        stars: stars.textContent,
+        label: stars.getAttribute('aria-label'),
+        focus: focus.id,
+        // Chromium snaps scroll offsets to whole pixels.
+        focusInView: focusBounds.left >= 0 && focusBounds.right <= innerWidth &&
+          focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
+      }
+    })
+    const bonus = await assertLine(game, '#bonus', 'Right Angle Result bonus')
+    const teaser = await game.locator('#teaser').getAttribute('hidden') === null
+      ? (await assertPaintedText(game, '#teaser', 'Right Angle chapter teaser')).text : null
+    const next = await assertPaintedText(game, '#next', 'Right Angle Next level label')
+    await assertStarPaint(game, game.locator('#stars-earned'), 'Right Angle Result stars')
+
+    await game.reload()
+    const reloaded = await picker(game)
+    const savedStars = game.locator('#levels').getByRole('button', { name: rightAngle }).getByRole('img')
+    await savedStars.scrollIntoViewIfNeeded()
+    await assertStarPaint(game, savedStars, 'Right Angle reloaded Levels stars')
+    return {
+      before,
+      result: { ...result, bonus, teaser, nextLabel: next.text },
+      reloaded: { ...reloaded, label: await savedStars.getAttribute('aria-label') },
+    }
+  }, viewport)
 }
 
 export async function recoverLocalProgress(context: BrowserCommandContext) {
   return inGame(context, async (phone, app) => {
     const game = await phone.newPage()
-    const seed = new URL('/save-fixture.html', app)
-    await game.route(seed.href, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
-    await game.goto(seed.href)
-    await game.evaluate(() => localStorage.setItem('reward-hacker:save', JSON.stringify({
+    await seedLocalSave(game, app, {
       version: 1, progress: { current: 'ch1-03' }, stars: { 'ch1-01': 3, 'ch1-02': 1 }, settings: { sound: false },
-    })))
+    })
     await browserSave(game, 2)
     // The app opens schema v1, so a native v2 database rejects it with VersionError.
     await game.goto(app.href)
@@ -535,6 +755,7 @@ declare module 'vitest/browser' {
     chooseRobotSkin(mark: string, body: string): ReturnType<typeof chooseRobotSkin>
     playChapterProgression(): ReturnType<typeof playChapterProgression>
     playInTwoTabs(laterWins: SaveData['stars'], expectedStars: string): ReturnType<typeof playInTwoTabs>
+    upgradeSavedStars(viewport: ViewportSize, stars: SaveData['stars']): ReturnType<typeof upgradeSavedStars>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>
     recoverAfterWriteFailure(failure: WriteFailure): ReturnType<typeof recoverAfterWriteFailure>
   }

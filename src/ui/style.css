@@ -234,8 +234,13 @@ body {
 .play-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   touch-action: manipulation;
+}
+
+.play-actions .action,
+.result-actions .action {
+  padding-inline: 8px;
 }
 
 .play-actions .action {
@@ -243,11 +248,13 @@ body {
 }
 
 .play-actions #step {
-  flex: 0 0 calc(100% / 3);
+  flex: 0 1 20%;
 }
 
+.play-actions #reset,
 .play-actions #speed {
   flex: none;
+  min-width: 44px;
 }
 
 .action {
@@ -361,13 +368,12 @@ body {
 }
 
 #outcome {
-  margin: 0 0 8px;
   font-size: 1.125rem;
   font-weight: 700;
 }
 
 #explanation {
-  margin: 0 0 8px;
+  margin: 4px 0 8px;
 }
 
 .levels h1 {
@@ -473,8 +479,14 @@ body {
 }
 
 #stars-earned {
-  margin: 0 0 12px;
+  margin-inline-start: 4px;
   font-size: 1.5rem;
+}
+
+:is(#outcome, #stars-earned):not([hidden]) {
+  display: inline-block;
+  margin-block: 0;
+  vertical-align: middle;
 }
 
 .star-conditions {
@@ -498,31 +510,45 @@ body {
   color: #64748b;
 }
 
-@media (max-height: 600px) {
+@media (max-height: 640px) {
+  .game:has(> .result:not([hidden])) {
+    row-gap: 4px;
+  }
+
   .result {
-    display: flex;
-    flex-direction: column;
-    padding-block: 8px;
-  }
-
-  #outcome,
-  #explanation,
-  #stars-earned {
-    margin-bottom: 4px;
-  }
-
-  #explanation {
-    font-size: 0.875rem;
+    padding-block: 4px;
   }
 
   #stars-earned {
     font-size: 1.125rem;
   }
 
-  /* Keep the summary with the actions when the detailed rows need more room. */
+  #explanation,
   .star-conditions {
-    order: 1;
-    margin: 8px 0 0;
+    margin-bottom: 4px;
+    font-size: 0.875rem;
+  }
+
+  #explanation {
+    margin-top: 0;
+  }
+
+  .star-conditions {
+    grid-template-columns: repeat(2, auto);
+    gap: 0 12px;
+    justify-items: center;
+  }
+
+  .star-conditions li:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .teaser {
+    margin-bottom: 4px;
+  }
+
+  .result-actions {
+    row-gap: 4px;
   }
 }
 

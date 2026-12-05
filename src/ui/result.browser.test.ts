@@ -1,18 +1,36 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { spriteUrl } from '../render/sprites'
-import { emptySave } from '../save/save'
+import { emptySave, type SaveData } from '../save/save'
 import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { run } from '../sim/state'
-import { copy, damageLine, resultLines, shareCaption, starConditions } from './copy'
-import { resetBrowserSave } from './progression.browser-fixture'
+import { copy, damageLine, resultLines, shareCaption } from './copy'
+import { resetBrowserSave, saveDatabaseRow } from './progression.browser-fixture'
 import './style.css'
 
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    tap(selector: string): Promise<void>
+    overrideResetLabel(label: string): Promise<void>
+    playAboveParResult(): Promise<void>
+    playLongWayRoundResult(stars: SaveData['stars']): Promise<void>
+  }
+}
+
 const visibilityOptions = { opacityProperty: true, visibilityProperty: true }
+const helloWorldStars = { [chapter1[0].id]: 3 }
+const helloWorldSave = { indexed: helloWorldStars, local: helloWorldStars }
+
+async function savedStars() {
+  return {
+    indexed: (await saveDatabaseRow({}) as SaveData | undefined)?.stars,
+    local: (JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null') as SaveData | null)?.stars,
+  }
+}
 
 function expectVisibleSingleLine(element: HTMLElement): void {
   expect(element.checkVisibility(visibilityOptions), element.textContent).toBe(true)
@@ -35,7 +53,6 @@ it('starts hidden and renders result copy on one line at 375 px', () => {
   const heading = result.querySelector<HTMLElement>('#outcome')!
   const explanation = result.querySelector<HTMLElement>('#explanation')!
   const damage = result.querySelector<HTMLElement>('#damage')!
-  const conditions = result.querySelector<HTMLElement>('#star-conditions')!
 
   expect(result.checkVisibility(visibilityOptions)).toBe(false)
   result.hidden = false
@@ -52,19 +69,14 @@ it('starts hidden and renders result copy on one line at 375 px', () => {
     damage.textContent = damageLine(count)
     expectVisibleSingleLine(damage)
   }
-  conditions.hidden = false
-  for (const { label, earned } of starConditions(chapter1[7], { solved: true, par: false, bonus: true, stars: 2 })) {
-    const row = document.createElement('li')
-    row.dataset.earned = String(earned)
-    const glyph = document.createElement('span')
-    glyph.className = 'stars'
-    glyph.textContent = earned ? '★' : '☆'
-    const name = document.createElement('span')
-    name.textContent = label
-    row.append(glyph, name)
-    conditions.append(row)
-    expectVisibleSingleLine(name)
-  }
+})
+
+it('shows and announces the missed par on a 320 × 568 phone', async () => {
+  await commands.playAboveParResult()
+})
+
+it('keeps Long Way Round’s objective, star conditions and Next level in view at 360 × 640', async () => {
+  await commands.playLongWayRoundResult(Object.fromEntries(chapter1.map(({ id }) => [id, 1])))
 })
 
 async function mountGame() {
@@ -79,26 +91,110 @@ async function mountGame() {
 
   const app = frame.contentWindow! as Window & typeof globalThis
   const share = app.document.querySelector<HTMLButtonElement>('#share')!
-  expect(share.checkVisibility(visibilityOptions)).toBe(false)
   // Vitest wraps dynamic imports even in the app iframe, which has no test runner.
   Object.defineProperty(app, '__vitest_browser_runner__', {
     value: { wrapDynamicImport: (load: () => Promise<unknown>) => load() },
   })
   const controls = page.frameLocator(page.elementLocator(frame))
   const action = (name: string) => controls.getByRole('button', { name, exact: true })
+  await expect.element(action(copy.actions.run)).toBeVisible()
   async function finishRun(level: Level, placements: readonly Placement[] = []) {
     const { state } = run(level, placements)
     for (let tick = 0; tick < state.tick; tick += 1) await action(copy.actions.step).click()
-    expect(share.textContent).toBe(copy.actions.share)
-    expectVisibleSingleLine(share)
     return state
   }
   return { app, controls, share, action, finishRun }
 }
 
+it('resets Detour by touch and keyboard and preserves both saved star records', async () => {
+  const resetLabel = 'Start over'
+  await commands.overrideResetLabel(resetLabel)
+  const { app, controls, action, finishRun } = await mountGame()
+  await finishRun(chapter1[0])
+  await action(copy.actions.next).click()
+
+  const result = app.document.getElementById('result')!
+  const board = app.document.querySelector('.board')
+  const cookie = action('cookie, 1 remaining')
+  const floor = action('floor at 3, 0')
+  const vase = action('vase at 2, 1')
+  const reset = action(resetLabel)
+  await expect.element(reset).toBeVisible()
+  const cellPaint = (cell: Element) => {
+    expect(cell.checkVisibility(visibilityOptions)).toBe(true)
+    const { backgroundImage, backgroundColor } = app.getComputedStyle(cell)
+    return { backgroundImage, backgroundColor }
+  }
+  const startFloor = cellPaint(floor.element())
+  const startVase = cellPaint(vase.element())
+  const placeCookie = async () => {
+    await cookie.click()
+    await floor.click()
+  }
+  const tabReset = async (key: string) => {
+    const button = reset.element()
+    const unfocusedOutline = app.getComputedStyle(button).outline
+    await userEvent.tab()
+    expect(app.document.activeElement).toBe(button)
+    const { outline, outlineStyle, outlineWidth, outlineColor } = app.getComputedStyle(button)
+    const surround = result.contains(button) ? result : app.document.body
+    expect(outline).not.toBe(unfocusedOutline)
+    expect(outlineStyle).not.toBe('none')
+    expect(Number.parseFloat(outlineWidth)).toBeGreaterThan(0)
+    const swatch = new OffscreenCanvas(1, 1).getContext('2d')!
+    swatch.fillStyle = app.getComputedStyle(surround).backgroundColor
+    swatch.fillRect(0, 0, 1, 1)
+    const background = swatch.getImageData(0, 0, 1, 1).data
+    swatch.fillStyle = outlineColor
+    swatch.fillRect(0, 0, 1, 1)
+    expect(swatch.getImageData(0, 0, 1, 1).data).not.toEqual(background)
+    await userEvent.keyboard(key)
+    expect(app.document.activeElement).toBe(board)
+  }
+
+  await placeCookie()
+  action(copy.actions.step).element().focus()
+  await tabReset(' ')
+  expect(cellPaint(floor.element())).toEqual(startFloor)
+
+  await placeCookie()
+  await expect.element(action('cookie, 0 remaining').getByText('×0', { exact: true })).toBeVisible()
+  await finishRun(chapter1[1], [{ tile: 'cookie', x: 3, y: 0 }])
+  await expect.element(controls.getByText(copy.outcomes.reward_hacked, { exact: true })).toBeVisible()
+  await expect.poll(savedStars).toEqual(helloWorldSave)
+  await commands.tap(reset.selector)
+
+  expect(result).not.toBeVisible()
+  await expect.element(cookie).toBeEnabled()
+  await expect.element(cookie.getByText('×1', { exact: true })).toBeVisible()
+  expect(cellPaint(floor.element())).toEqual(startFloor)
+  expect(cellPaint(vase.element())).toEqual(startVase)
+  await expect.element(action('floor at 0, 1, robot')).toBeVisible()
+  expect(app.document.activeElement).toBe(board)
+  expect(await savedStars()).toEqual(helloWorldSave)
+
+  await finishRun(chapter1[1])
+  await expect.element(action('broken vase at 2, 1')).toBeVisible()
+  await tabReset('{Enter}')
+  expect(result).not.toBeVisible()
+  expect(cellPaint(vase.element())).toEqual(startVase)
+})
+
+it('offers Reset in Edit and after solving Hello World with an empty tray', async () => {
+  const { controls, action, finishRun } = await mountGame()
+  const reset = action(copy.actions.reset)
+  await expect.element(reset).toBeVisible()
+  await finishRun(chapter1[0])
+  await expect.element(controls.getByText(copy.outcomes.win, { exact: true })).toBeVisible()
+  await expect.poll(savedStars).toEqual(helloWorldSave)
+  await reset.click()
+  await expect.element(action(copy.actions.run)).toBeVisible()
+  expect(await savedStars()).toEqual(helloWorldSave)
+})
+
 it.each([
   { leave: copy.actions.edit, level: chapter1[0], key: ' ', tabs: 1 },
-  { leave: copy.actions.next, level: chapter1[1], key: '{Enter}', tabs: 3 },
+  { leave: copy.actions.next, level: chapter1[1], key: '{Enter}', tabs: 4 },
 ])('can Tab to $leave and activate it while the replay is preparing', async ({ leave, level, key, tabs }) => {
   const { app, share, finishRun } = await mountGame()
   await finishRun(chapter1[0])
@@ -134,7 +230,7 @@ it.each([
 })
 
 it('natively shares a fresh PNG and caption from each successive result', async () => {
-  const { app, action, finishRun } = await mountGame()
+  const { app, action, finishRun, share: shareButton } = await mountGame()
   Object.defineProperty(app, 'MediaRecorder', { value: undefined })
   const shareFile = vi.fn<(data: ShareData) => Promise<void>>().mockResolvedValue(undefined)
   const canShare = vi.fn<(data: ShareData) => boolean>().mockReturnValue(true)
@@ -148,6 +244,7 @@ it('natively shares a fresh PNG and caption from each successive result', async 
 
   const share = action(copy.actions.share)
   const firstResult = await finishRun(chapter1[0])
+  expectVisibleSingleLine(shareButton)
   await share.click()
   await expect.element(share).toBeEnabled()
   expect(shareFile).toHaveBeenCalledTimes(1)

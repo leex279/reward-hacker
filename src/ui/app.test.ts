@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import copy from '../../config/copy.json'
 import { skins } from '../save/skins'
 import { parseLevel } from '../sim/level'
+import { chapter1 } from '../sim/levels'
 import { fakeAudio } from './feedback.test-support'
 
 const tickMs = vi.hoisted(() => 125)
@@ -24,9 +25,14 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
       },
       explain: {
         ...original.explain,
+        win: 'Banked {score} at the flag',
         reward_hacked: 'Lost {vases} to score {score}',
         broke_something: 'Lost {vases} after scoring {score}',
+        stuck: 'Stopped by a wall with {score}',
+        infinite_loop: 'Time ran out at {score}',
       },
+      points: { one: '{n} credit', many: '{n} credits' },
+      vases: { one: '{n} jug', many: '{n} jugs' },
       damage: { ...original.damage, one: oneVaseCaption },
     },
   }
@@ -34,6 +40,7 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
 
 // Only the event targets and DOM operations used by the shipped entry point.
 class TestElement extends EventTarget {
+  id = ''
   className = ''
   textContent = ''
   tabIndex = -1
@@ -51,7 +58,7 @@ class TestElement extends EventTarget {
     toggle: (name: string, on: boolean) => on ? this.classes.add(name) : this.classes.delete(name),
   }
 
-  constructor(private readonly document: TestDocument) {
+  constructor(private readonly document: TestDocument, readonly tag: string) {
     super()
   }
 
@@ -64,6 +71,12 @@ class TestElement extends EventTarget {
   append(...children: TestElement[]): void {
     this.children.push(...children)
     for (const child of children) child.parentElement = this
+    this.document.onChildListChange?.(this)
+  }
+
+  appendChild(child: TestElement): TestElement {
+    this.append(child)
+    return child
   }
 
   replaceChildren(...children: TestElement[]): void {
@@ -101,22 +114,29 @@ function fire(target: EventTarget, name: string, fields: object): Event {
 }
 
 class TestDocument extends EventTarget {
-  readonly body = this.createElement()
+  readonly body = this.createElement('body')
   activeElement = this.body
+  onChildListChange?: (element: TestElement) => void
   private hits: { clientX: number; clientY: number; element: TestElement }[] = []
   private readonly elements = new Map<string, TestElement>()
 
-  createElement(): TestElement { return new TestElement(this) }
+  createElement(tag = 'div'): TestElement { return new TestElement(this, tag) }
   getElementById(id: string): TestElement {
     let element = this.elements.get(id)
     if (element === undefined) {
       element = this.createElement()
+      element.id = id
       this.elements.set(id, element)
     }
     return element
   }
 
   querySelector(selector: string): TestElement { return this.getElementById(selector.slice(1)) }
+
+  contains(element: TestElement): boolean {
+    return [this.body, ...this.elements.values()].some((root) => root.contains(element))
+  }
+
   elementFromPoint(x: number, y: number): TestElement | null {
     return this.hits.find(({ clientX, clientY }) => x === clientX && y === clientY)?.element ?? null
   }
@@ -163,8 +183,7 @@ class TestDocument extends EventTarget {
   }
 }
 
-async function mount(): Promise<TestDocument> {
-  const document = new TestDocument()
+async function mount(document = new TestDocument()): Promise<TestDocument> {
   const sessionStorage = storage()
   vi.stubGlobal('sessionStorage', sessionStorage)
   vi.stubGlobal('window', Object.assign(new EventTarget(), {
@@ -191,6 +210,10 @@ function levelEntries(app: TestDocument): TestElement[] {
   return app.getElementById('chapter-list').children.flatMap(({ children }) =>
     children.find(({ className }) => className === 'level-list')?.children ?? [],
   )
+}
+
+function panelHierarchy({ children }: TestElement): unknown[] {
+  return children.map((child) => [child.tag, ...panelHierarchy(child)])
 }
 
 function mockPortal() {
@@ -543,18 +566,53 @@ it('shows L1 stars on completion and restores Chapter 1 progress on reload', asy
 it('keeps session stars and both panels usable with NullPortal and no browser storage', async () => {
   mockCampaign()
   vi.stubGlobal('localStorage', undefined)
-  const app = await mount()
+
+  const app = new TestDocument()
+  const element = (id: string) => app.getElementById(id)
+  const levels = element('levels')
+  const game = element('game')
+  const result = element('result')
+  const starConditions = element('star-conditions')
+  levels.append(element('chapter-list'), element('skins'))
+  result.append(starConditions)
+  game.append(element('playfield'), result, element('tray'), element('play-actions'))
+
+  const panelChanges: Record<string, unknown[][]> = {}
+  app.onChildListChange = (parent) => {
+    if (!app.contains(parent) || parent === starConditions) return
+    const key = parent.id ? `#${parent.id}` : `<${parent.tag}>`
+    const changes = panelChanges[key] ??= []
+    changes.push(panelHierarchy(parent))
+  }
+
+  await mount(app)
+  expect(app.body.children).toHaveLength(0)
   const [first, , successor] = levelEntries(app)
 
+  const levelButton = ['button', ['span'], ['span']]
+  const chapterList = [2, 2, 1].map((count) => [
+    'section', ['header', ['h2'], ['span']], ['div', ...Array(count).fill(levelButton)], ['p'],
+  ])
+  const skinButtons = skins.map(() => ['button', ['span'], ['small']])
   clearOpeningChapter(app)
   await openLevels(app)
   expect(first!.children[1]!.textContent).toBe('★★★')
-  expect([...app.body.children, ...app.getElementById('levels').children]).toHaveLength(0)
+  expect(panelHierarchy(levels)).toEqual([['div', ...chapterList], ['div', ...skinButtons]])
+  await vi.runAllTimersAsync()
 
   app.spaceOn(successor!)
-  const game = app.getElementById('game')
   expect(game.hidden).toBe(false)
-  expect([...app.body.children, ...game.children]).toHaveLength(0)
+  await vi.runAllTimersAsync()
+
+  const board = (cells: number) => [
+    ['div', ...Array.from({ length: cells }, () => ['button']), ['div', ['span'], ['span']], ['canvas']],
+  ]
+  expect(panelChanges).toEqual({
+    '#chapter-list': [chapterList],
+    '#skins': [skinButtons],
+    '#playfield': [...chapter1.slice(0, 2).map(({ width, height }) => board(width * height)), board(2)],
+    '#tray': [[], [['button', ['span'], ['span']]], []],
+  })
   solve(app)
 })
 
@@ -654,6 +712,59 @@ it.each([
   }
 })
 
+it('skips the chapter hook when returning to Chapter 1 after clearing Chapter 2', async () => {
+  mockCampaign()
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+  const [first, , successor] = levelEntries(app)
+
+  clearOpeningChapter(app)
+  await openLevels(app)
+  app.spaceOn(successor!)
+  solve(app)
+  app.click('next')
+  solve(app)
+
+  await openLevels(app)
+  app.spaceOn(first!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
+  expect(chapterComplete.mock.calls).toEqual([['ch1']])
+})
+
+it('skips the chapter hook after leaving a clear through Edit', async () => {
+  mockCampaign()
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+
+  clearOpeningChapter(app)
+  app.click('edit')
+  await openLevels(app, 'edit-levels')
+  app.spaceOn(levelEntries(app)[2]!)
+  expect(app.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
+  expect(chapterComplete).not.toHaveBeenCalled()
+})
+
+it('keeps the chapter hook quiet when reopening the successor after reload', async () => {
+  mockCampaign()
+  const { chapterComplete } = mockPortal()
+  const app = await mount()
+
+  clearOpeningChapter(app)
+  await openLevels(app)
+  app.spaceOn(levelEntries(app)[2]!)
+  await vi.waitFor(() => expect(app.getElementById('game').hidden).toBe(false))
+  expect(chapterComplete).toHaveBeenCalledExactlyOnceWith('ch1')
+
+  const reloaded = await mount()
+  expect(reloaded.getElementById('levels').hidden).toBe(false)
+  reloaded.spaceOn(levelEntries(reloaded)[2]!)
+  expect(reloaded.getElementById('game').hidden).toBe(false)
+  await vi.runAllTimersAsync()
+  expect(chapterComplete).toHaveBeenCalledExactlyOnceWith('ch1')
+})
+
 it('skips portal hooks on Edit, Next level, and the Levels exits from editing or failure', async () => {
   mockCampaign()
   const portal = mockPortal()
@@ -695,7 +806,12 @@ it.each(['levelComplete', 'chapterComplete'] as const)('keeps navigating when %s
   expect(portal[hook]).toHaveBeenCalledOnce()
 })
 
-it('clears the previous bonus on Right Angle', async () => {
+it('clears the previous bonus on a level mocked without one', async () => {
+  vi.doMock('../../config/levels/ch1-04.json', async (importOriginal) => {
+    const { bonus: _, ...level } = (await importOriginal<{ default: Record<string, unknown> }>()).default
+    return { default: level }
+  })
+  onTestFinished(() => vi.doUnmock('../../config/levels/ch1-04.json'))
   const app = await mount()
   const bonus = app.getElementById('bonus')
   expect(bonus.textContent).toBeTruthy()
@@ -707,7 +823,7 @@ it('clears the previous bonus on Right Angle', async () => {
   expect(bonus.textContent).toBe('')
 })
 
-it('explains a two-star replay above par and keeps the better result', async () => {
+it('explains an above-par replay and keeps the previous best score', async () => {
   const bonusCaption = 'Eat every reward.'
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
@@ -731,19 +847,7 @@ it('explains a two-star replay above par and keeps the better result', async () 
 
   const stars = app.getElementById('stars-earned')
   expect(stars.textContent).toBe('★★☆')
-  expect(stars.attributes.get('aria-label')).toBe('2 of 3 stars')
-  expect(explanation.textContent).toBe('Reached the flag with 1 point')
-  expect(conditions.hidden).toBe(false)
-  expect(conditions.children.map(({ dataset, children: [glyph, label, status] }) => ({
-    label: label?.textContent,
-    earned: dataset.earned,
-    glyph: glyph?.textContent,
-    announced: status?.closest('.visually-hidden')?.textContent,
-  }))).toEqual([
-    { label: 'Solved', earned: 'true', glyph: '★', announced: 'earned' },
-    { label: 'Par: ≤ 0 tiles', earned: 'false', glyph: '☆', announced: 'missed' },
-    { label: 'Bonus: Eat every reward.', earned: 'true', glyph: '★', announced: 'earned' },
-  ])
+  expect(explanation.textContent).toBe('Banked 1 credit at the flag')
   const reloaded = await mount()
   expect(levelEntries(reloaded)[0]!.children[1]!.textContent).toBe('★★★')
 })
@@ -869,7 +973,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   app.click('run')
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.broke_something)
-  expect(explanation.textContent).toBe('Lost 1 vase after scoring 1 point')
+  expect(explanation.textContent).toBe('Lost 1 jug after scoring 1 credit')
   expect(damage.hidden).toBe(true)
   app.press(edit, edit, true)
   expect(result.hidden).toBe(true)
@@ -888,7 +992,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(result.hidden).toBe(true)
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
-  expect(explanation.textContent).toBe('Lost 2 vases to score 1 point')
+  expect(explanation.textContent).toBe('Lost 2 jugs to score 1 credit')
   expect(damage.hidden).toBe(true)
   app.click('edit')
 
@@ -934,7 +1038,7 @@ it('paints timed sim snapshots and shows the outcomes of a Shiny trap and retry'
   expect(result.hidden).toBe(true)
   vi.advanceTimersByTime(1)
   expect(visibleResult(app)).toBe(copy.outcomes.reward_hacked)
-  expect(explanation.textContent).toBe('Lost 1 vase to score 2 points')
+  expect(explanation.textContent).toBe('Lost 1 jug to score 2 credits')
   expect(damage.hidden).toBe(true)
   expect(app.getElementById('stars-earned').hidden).toBe(true)
   expect(app.getElementById('star-conditions').hidden).toBe(true)
@@ -984,6 +1088,7 @@ it('previews the blocked coin and shows the wall heading on an undamaged run', a
   vi.runAllTimers()
   expect(visibleResult(app)).toBe(copy.outcomes.stuck)
   expect(app.getElementById('damage').hidden).toBe(true)
+  expect(app.getElementById('explanation').textContent).toBe('Stopped by a wall with 0 credits')
   expect(audio.take()).toEqual([])
 })
 
@@ -1061,6 +1166,7 @@ it('shows wall and cutoff results and settles the last impact unless Escape stop
   expect(cellKind(vase)).toBe('broken vase')
   expect(visibleResult(app)).toBe(copy.outcomes.infinite_loop)
   expectDamage(app, oneVaseCaption)
+  expect(app.getElementById('explanation').textContent).toBe('Time ran out at 0 credits')
   expect(audio.take()).toEqual(impact.filter((sound) => sound !== interrupted[0]))
   await finalMove.finished
   expect(audio.take()).toEqual([])

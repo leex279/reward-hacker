@@ -12,7 +12,7 @@ import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { bonusLine, copy, outcomeLine, resultLines, starConditions, type StarCondition } from './copy'
 import { createFeedback } from './feedback'
-import { canGoNext, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
+import { canGoNext, canReset, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import './style.css'
 
 const levelsPanel = document.getElementById('levels')!
@@ -36,9 +36,11 @@ const runButton = document.querySelector<HTMLButtonElement>('#run')!
 const editLevelsButton = document.querySelector<HTMLButtonElement>('#edit-levels')!
 const stepButton = document.querySelector<HTMLButtonElement>('#step')!
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
+const resetButton = document.querySelector<HTMLButtonElement>('#reset')!
 const speedButton = document.querySelector<HTMLButtonElement>('#speed')!
 const shareButton = document.querySelector<HTMLButtonElement>('#share')!
 const editButton = document.querySelector<HTMLButtonElement>('#edit')!
+const resultResetButton = document.querySelector<HTMLButtonElement>('#result-reset')!
 const resultLevelsButton = document.querySelector<HTMLButtonElement>('#result-levels')!
 const nextButton = document.querySelector<HTMLButtonElement>('#next')!
 const muteButton = document.querySelector<HTMLButtonElement>('#mute')!
@@ -167,7 +169,6 @@ function mountLevel(level: Level) {
   })
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
-  tray.hidden = trayButtons.length === 0
   return { level, board, skin, trayButtons, handPlayed: false }
 }
 
@@ -198,7 +199,6 @@ function renderStarConditions(conditions: StarCondition[]): void {
     return row
   })
   starConditionList.replaceChildren(...rows)
-  starConditionList.hidden = rows.length === 0
 }
 
 function renderLevels(): void {
@@ -269,25 +269,30 @@ function renderApp(previous?: GameState): void {
   }
 
   const finished = outcome !== undefined
+  tray.hidden = view.trayButtons.length === 0 || finished
   editLevelsButton.hidden = mode !== 'edit'
   runButton.textContent = auto ? copy.actions.stop : copy.actions.run
   runButton.hidden = finished
   stepButton.hidden = finished
   stopButton.hidden = mode !== 'running' || auto
+  resetButton.hidden = finished
+  resetButton.disabled = resultResetButton.disabled = !canReset(game)
   result.hidden = !finished
   outcomeHeading.textContent = finished ? outcomeLine(sim, outcome) : ''
   const lines = finished ? resultLines(sim, outcome) : { explanation: '', damage: '' }
   explanation.textContent = lines.explanation
   damage.textContent = lines.damage
   damage.hidden = lines.damage === ''
-  starsEarned.hidden = mode !== 'complete'
-  if (mode === 'complete') {
-    renderStars(starsEarned, game.stars.stars)
-    renderStarConditions(starConditions(view.level, game.stars))
-  } else {
-    starsEarned.textContent = ''
-    starsEarned.removeAttribute('aria-label')
-    renderStarConditions([])
+  if (mode !== previous?.mode) {
+    starsEarned.hidden = starConditionList.hidden = mode !== 'complete'
+    if (mode === 'complete') {
+      renderStars(starsEarned, game.stars.stars)
+      renderStarConditions(starConditions(view.level, game.stars))
+    } else if (previous?.mode === 'complete') {
+      starsEarned.textContent = ''
+      starsEarned.removeAttribute('aria-label')
+      renderStarConditions([])
+    }
   }
   renderTeaser()
   const inSameChapter = levelEntries[game.levelIndex + 1]?.chapterIndex === levelEntries[game.levelIndex]!.chapterIndex
@@ -465,6 +470,13 @@ for (const button of [editLevelsButton, resultLevelsButton]) {
   button.addEventListener('click', async () => {
     await save.refresh()
     dispatch({ type: 'levels' })
+  })
+}
+for (const button of [resetButton, resultResetButton]) {
+  button.textContent = copy.actions.reset
+  button.addEventListener('click', () => {
+    dispatch({ type: 'reset' })
+    if (button === resetButton) view.board.focus()
   })
 }
 editButton.addEventListener('click', () => dispatch({ type: 'edit' }))

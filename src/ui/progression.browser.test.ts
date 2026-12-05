@@ -50,7 +50,8 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
   const {
     firstSave, firstArrival, resultBackupReload, refreshedTab, editBackupReload,
     afterLoss, allCleared, clearingTeaser, replayTeaser, reopened, clearedReload,
-    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview, sealedOutcome,
+    twoWinPicker, lockedBeforeClear, unlockedAfterClear, unlockedAfterReload, openedChapter2, signPreview,
+    sealedOutcome, sealedExplanation,
   } = await commands.playInTwoTabs(laterWins, '3 of 3 stars')
   expect(firstSave).toEqual(saved('ch1-02', helloWorld))
   expect(firstArrival).toEqual({ stars: pickerStars('★★★'), current: [1], modal: false })
@@ -80,7 +81,45 @@ it('unlocks real Chapter 2 after wins across tabs and previews a sign detour', {
     coin: true,
   })
   expect(sealedOutcome).toBe(copy.outcomes.no_route)
+  expect(sealedExplanation).toBe('Sealed off at 0 credits')
 })
+
+const rightAngle = chapter1[3]
+const rightAngleWin = {
+  stars: '★★★',
+  label: copy.stars.replace('{n}', '3'),
+  bonus: expect.stringContaining(rightAngle.bonus!.caption),
+  nextLabel: copy.actions.next,
+  focus: 'next',
+  focusInView: true,
+}
+
+it.each([
+  { width: 375, height: 568 },
+  { width: 375, height: 601 },
+  { width: 412, height: 568 },
+  { width: 414, height: 568 },
+  { width: 414, height: 601 },
+])(
+  'upgrades a saved Right Angle score with the bonus in view at $width × $height', async (viewport) => {
+    const { before, result, reloaded } = await commands.upgradeSavedStars(viewport, {
+      'ch1-01': 3, 'ch1-02': 3, 'ch1-03': 3, 'ch1-04': 2,
+    })
+    expect(before.stars).toEqual(pickerStars('★★★', '★★★', '★★★', '★★☆'))
+    expect(result).toEqual({ ...rightAngleWin, teaser: null })
+    expect(reloaded).toMatchObject({ stars: pickerStars('★★★', '★★★', '★★★', '★★★'), label: rightAngleWin.label })
+  },
+)
+
+it.each([{ width: 412, height: 568 }, { width: 414, height: 568 }])(
+  'fits Right Angle with the chapter-clear teaser at $width × $height', async (viewport) => {
+    const otherWins = Object.fromEntries(chapter1.filter(({ id }) => id !== rightAngle.id).map(({ id }) => [id, 3] as const))
+    const { before, result, reloaded } = await commands.upgradeSavedStars(viewport, otherWins)
+    expect(before.stars).toEqual(pickerStars(...chapter1.map(({ id }) => id === rightAngle.id ? '☆☆☆' : '★★★')))
+    expect(result).toEqual({ ...rightAngleWin, teaser: copy.chapters.ch2.teaser })
+    expect(reloaded).toMatchObject({ stars: pickerStars(...chapter1.map(() => '★★★')), label: rightAngleWin.label })
+  },
+)
 
 it('keeps both overlapping wins in native IndexedDB', async () => {
   const name = 'reward-hacker-overlap'
