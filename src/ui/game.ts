@@ -75,7 +75,7 @@ export function canGoNext(levels: readonly Level[], state: GameState): boolean {
 }
 
 export function canReset(state: GameState): boolean {
-  return state.placements.length > 0 && (state.mode === 'edit' || state.outcome !== undefined)
+  return state.outcome !== undefined || (state.mode === 'edit' && state.placements.length > 0)
 }
 
 export function cue(level: Level, state: GameState): Level['hint'] {
@@ -140,9 +140,9 @@ export function reduce(levels: readonly Level[], state: GameState, action: Actio
   }
 
   if (state.outcome !== undefined) {
-    if (action.type === 'edit' || (action.type === 'reset' && canReset(state))) {
+    if (action.type === 'edit' || action.type === 'reset') {
       const editing: GameState = { ...state, mode: 'edit', sim: undefined, outcome: undefined, stars: undefined }
-      return action.type === 'reset' ? changePlacements(editing, []) : editing
+      return action.type === 'reset' && canReset(editing) ? changePlacements(editing, []) : editing
     }
     if (action.type === 'next' && canGoNext(levels, state)) {
       return { ...initialState(levels, state.levelIndex + 1), speed: state.speed }

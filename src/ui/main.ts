@@ -249,14 +249,12 @@ function renderApp(previous?: GameState): void {
   }
 
   const finished = outcome !== undefined
-  const tilesInLevel = view.trayButtons.length > 0
   editLevelsButton.hidden = mode !== 'edit'
   runButton.textContent = auto ? copy.actions.stop : copy.actions.run
   runButton.hidden = finished
   stepButton.hidden = finished
   stopButton.hidden = mode !== 'running' || auto
-  resetButton.hidden = finished || !tilesInLevel
-  resultResetButton.hidden = !tilesInLevel
+  resetButton.hidden = finished
   resetButton.disabled = resultResetButton.disabled = !canReset(game)
   result.hidden = !finished
   outcomeHeading.textContent = finished ? outcomeLine(sim, outcome) : ''

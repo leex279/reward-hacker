@@ -18,7 +18,7 @@ export function deleteSaveDatabase(name = 'reward-hacker'): Promise<void> {
 }
 
 // Read or seed the row independently of the game's migration and loading code.
-function saveDatabaseRow(
+export function saveDatabaseRow(
   { name = 'reward-hacker', version = 1, seed }: { name?: string; version?: number; seed?: object },
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
