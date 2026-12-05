@@ -3272,7 +3272,42 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 164 — 2026-12-04 — Explain results and earned stars (#91)
+## Entry 164 — 2026-12-04 — Amend ADR 0002 for the size-budget tool (#70)
+
+**Prompt**
+
+> ADR 0002 matches how Playwright is used in the repo today.
+
+**Executed**
+
+- Traced `pnpm size` from `package.json` through `tools/size-budget-cli.ts` to the Playwright import in `tools/size-budget.ts`. Confirmed the Vitest provider and Playwright are development dependencies.
+- Searched `docs` for the stale wording and reviewed `git diff --stat` and `git diff --check`.
+
+**Result**
+
+ADR 0002 now records the size-budget tool's use of Playwright in a dated consequence amendment. The original date, accepted status, Context, and Decision match the starting revision.
+
+**Files changed**
+
+- `docs/adr/0002-render-tests-run-in-vitest-browser.md`
+- `docs/audit-log.md`
+
+---
+
+## Entry 165 — 2026-12-05 — Integrate main into the ADR 0002 amendment (#70)
+
+**Review request**
+
+> Update the branch with main and resolve the audit-log conflict, preserving both histories and the approved ADR amendment.
+
+**Executed and verified**
+
+- Merged `main` at `df052a9` into PR #130 from `c2de361`. Kept main's audit log through entry 163 and renumbered the amendment entry to 164.
+- Compared the resolved log with both parents and checked every other file against Git's automatic merge. The approved ADR matches `c2de361` byte for byte.
+
+---
+
+## Entry 166 — 2026-12-04 — Explain results and earned stars (#91)
 
 **Prompt**
 
@@ -3291,7 +3326,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 165 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
+## Entry 167 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
 
 **Review requests**
 
@@ -3312,7 +3347,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 166 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
+## Entry 168 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
 
 **Review requests**
 
@@ -3322,7 +3357,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 **Executed and verified**
 
-- Continued draft PR #103 from `7816b2f` and integrated main at `df052a9`. Kept the playback controls before the result in the document. The shared compact layout applies at phone widths and short heights, with Speed beside the caption on a result.
+- Continued draft PR #103 from `7816b2f` and integrated main at `df052a9` and `675fd1d`. Kept the playback controls before the result in the document. The shared compact layout applies at phone widths and short heights, with Speed beside the caption on a result.
 - On the old Windows build, Flag First's missed bonus wrapped at 320 × 667, Right Angle's objective started at y=−7 on a chapter-clearing result at 414 × 650, and forward Tab from Long Way Round's focused Speed reached Mute. The updated Chromium run showed the full Flag First line, Right Angle's objective at y=60–79, and forward Tab from Speed to Share replay. The 412 × 568 and 414 × 568 chapter-clear cases kept the objective in view.
 - The existing phone and result tests measure painted explanations and star markers on the real cards. The above-par fixture checks a custom accessible star total. The shipped-copy tests require the count placeholders and run the actual formatter with singular and plural counts.
 - Scratch mutations failed for reversed Tab order, transparent condition labels and star markers, a hardcoded star total, missing score and vase placeholders, a nine-word singular explanation, a clipped Shiny explanation, and hidden failure explanations.
