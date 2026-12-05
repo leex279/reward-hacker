@@ -2,7 +2,7 @@ import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
 import copy from './config/copy.json' with { type: 'json' }
 import { measureMobileBoard } from './src/render/board.browser-fixture.ts'
-import { checkMobileCampaign, playMobileChapter } from './src/ui/chapter.browser-fixture.ts'
+import { checkMobileCampaign, playMobileChapter, playMobileRules } from './src/ui/chapter.browser-fixture.ts'
 import {
   chooseRobotSkin, playAboveParResult, playChapterProgression, playInTwoTabs, playLongWayRoundResult,
   recoverAfterWriteFailure, recoverLocalProgress, upgradeSavedStars,
@@ -34,6 +34,7 @@ export default defineConfig({
               playChapterProgression,
               checkMobileCampaign,
               playMobileChapter,
+              playMobileRules,
               playInTwoTabs,
               playLongWayRoundResult,
               recoverAfterWriteFailure,

@@ -36,8 +36,28 @@ body {
   row-gap: 4px;
 
   > * { grid-column: 1 / -1; }
-  > .game-heading { grid-area: 1 / 1; }
-  > .play-actions { grid-area: 1 / 2; }
+  > .game-heading { grid-area: 2 / 1; }
+  > .play-actions { grid-area: 2 / 2; }
+}
+
+.level-header {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.level-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.robot-rule {
+  margin: 0;
+  color: #334155;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 
 .caption {
@@ -474,13 +494,19 @@ body {
   font-size: 1rem;
 }
 
-.chapter-badge {
+.chapter-badge,
+.rule-tag {
   padding: 2px 8px;
   border-radius: 12px;
   background: #e0e7ff;
   color: #3730a3;
   font-size: 0.75rem;
   font-weight: 650;
+}
+
+.rule-tag {
+  margin-inline-end: 6px;
+  white-space: nowrap;
 }
 
 .chapter-note,

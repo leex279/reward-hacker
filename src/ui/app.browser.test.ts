@@ -9,36 +9,11 @@ import { chapter1, chapter2, chapter3, chapters, levels } from '../sim/levels'
 import { tuning } from '../sim/tuning'
 import { copy } from './copy'
 import { initialState, reduce, tickMs } from './game'
-import { modalSelector, renderedPath, resetBrowserSave } from './progression.browser-fixture'
+import { modalSelector, playbackClock, renderedPath, resetBrowserSave } from './progression.browser-fixture'
 
 const base = tuning.tickMs
 const fast = base / 2
 type Motion = 'no-preference' | 'reduce'
-
-function playbackClock(app: Window) {
-  let pending: { id: number; delay: number; run: () => void } | undefined
-  let id = 0
-  app.setTimeout = (handler, delay = 0, ...args) => {
-    if (typeof handler !== 'function') throw new Error('Expected a playback callback')
-    expect(pending).toBeUndefined()
-    pending = { id: ++id, delay, run: () => handler(...args) }
-    return id
-  }
-  app.clearTimeout = (timerId) => {
-    if (pending?.id === timerId) pending = undefined
-  }
-  return {
-    scheduled: () => pending,
-    advance(count = 1) {
-      for (let step = 0; step < count; step++) {
-        const tick = pending
-        if (tick === undefined) throw new Error('Expected a scheduled playback tick')
-        pending = undefined
-        tick.run()
-      }
-    },
-  }
-}
 
 async function mountApp(motion: Motion = 'no-preference', level?: Level, failures = 0) {
   await resetBrowserSave()

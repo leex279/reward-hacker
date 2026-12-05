@@ -29,7 +29,9 @@ type Copy = {
   }
   soundOff: string
   levelsTitle: string
-  chapters: Record<Chapter['id'], { title: string; teaser?: string }>
+  levelTitle: string
+  newRule: string
+  chapters: Record<Chapter['id'], { title: string; teaser?: string; rule: string }>
   chapterCleared: string
   locked: string
   stars: string
@@ -63,6 +65,17 @@ export function starConditions(level: Level, stars: StarResult): StarCondition[]
     conditions.push({ label: bonusLine(level.bonus.caption), earned: stars.bonus })
   }
   return conditions
+}
+
+export function levelHeading(chapters: readonly Chapter[], level: Level): { title: string; rule: string; newRule: boolean } {
+  const chapterIndex = chapters.findIndex((chapter) => chapter.levels.includes(level))
+  const chapter = chapters[chapterIndex]!
+  const number = chapter.levels.indexOf(level) + 1
+  const title = copy.levelTitle
+    .replace('{chapter}', () => String(chapterIndex + 1))
+    .replace('{level}', () => String(number))
+    .replace('{name}', () => level.name)
+  return { title, rule: copy.chapters[chapter.id].rule, newRule: chapterIndex > 0 && number === 1 }
 }
 
 function outcomeCopyKey({ events }: SimState, outcome: Outcome): OutcomeCopyKey {

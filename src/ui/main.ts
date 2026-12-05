@@ -10,7 +10,7 @@ import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { bonusLine, copy, outcomeLine, resultLines, starConditions, type StarCondition } from './copy'
+import { bonusLine, copy, levelHeading, outcomeLine, resultLines, starConditions, type StarCondition } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, canReset, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import { hintUnlocked, hintView, nextHint, takeHint } from './hints'
@@ -20,6 +20,9 @@ const levelsPanel = document.getElementById('levels')!
 const chapterList = document.getElementById('chapter-list')!
 const skinPicker = document.getElementById('skins')!
 const gamePanel = document.getElementById('game')!
+const levelTitle = document.getElementById('level-title')!
+const ruleText = document.getElementById('rule-text')!
+const newRuleTag = document.getElementById('new-rule')!
 const caption = document.getElementById('caption')!
 const bonus = document.getElementById('bonus')!
 const playfield = document.getElementById('playfield')!
@@ -51,6 +54,7 @@ const muteButton = document.querySelector<HTMLButtonElement>('#mute')!
 const feedback = createFeedback()
 document.getElementById('levels-title')!.textContent = copy.levelsTitle
 document.getElementById('skin-label')!.textContent = copy.skins.label
+newRuleTag.textContent = copy.newRule
 stepButton.textContent = copy.actions.step
 stopButton.textContent = copy.actions.stop
 shareButton.textContent = copy.actions.share
@@ -149,6 +153,9 @@ function spriteSpan(id: string): HTMLSpanElement {
 }
 
 function mountLevel(level: Level) {
+  const heading = levelHeading(chapters, level)
+  levelTitle.textContent = heading.title
+  ruleText.textContent = heading.rule
   bonus.textContent = level.bonus === undefined ? '' : bonusLine(level.bonus.caption)
   bonus.hidden = bonus.textContent === ''
   const skin = activeSkin(save.data).glyph
@@ -173,7 +180,7 @@ function mountLevel(level: Level) {
   })
 
   tray.replaceChildren(...trayButtons.map(({ button }) => button))
-  return { level, board, skin, trayButtons, handPlayed: false }
+  return { level, board, skin, trayButtons, handPlayed: false, newRule: heading.newRule }
 }
 
 function center(element: HTMLElement): string {
@@ -260,9 +267,10 @@ function renderResultScore(): void {
 }
 
 function renderApp(previous?: GameState): void {
-  const { mode, speed, placements, cursor, selected, sim, auto, outcome } = game
+  const { mode, speed, placements, cursor, selected, sim, auto, outcome, ran } = game
   levelsPanel.hidden = mode !== 'select'
   gamePanel.hidden = mode === 'select'
+  newRuleTag.hidden = !view.newRule || ran
   if (mode === 'select') renderLevels()
 
   const fails = failedRuns(save.data, view.level.id)
@@ -357,9 +365,9 @@ function trackResult(write: Promise<void>): void {
 function focusResult(): void {
   if (document.activeElement === speedButton) return
   const primary = nextButton.hidden ? (game.mode === 'complete' ? resultLevelsButton : editButton) : nextButton
-  // Centering the focused action can scroll the objective off short screens.
+  // Align the action to the bottom to leave room for the objective above it.
   primary.focus({ preventScroll: true })
-  primary.scrollIntoView({ block: 'nearest' })
+  primary.scrollIntoView({ block: 'end' })
 }
 
 function dispatch(action: Action): void {

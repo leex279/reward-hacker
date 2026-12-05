@@ -11,7 +11,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, level headings with chapter robot rules, first-minute cues, intent preview, hint ladder and solution reveal, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with outcome explanations and star conditions, captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
@@ -3776,7 +3776,89 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 192 — 2026-12-04 — Explain results and earned stars (#91)
+## Entry 192 — 2026-12-04 — Show level headings and robot rules (#92)
+
+**Prompt**
+
+> Show the level number, name and the robot's rule above the board
+
+**Executed and verified**
+
+- Built from `0f7714c`. The heading uses the campaign order and the chapter's rule from `config/copy.json`. The game records the first Run or Step of a visit, which dismisses the tag through Stop and Edit. Opening the level again restores the tag on the two chapter openers.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a Windows scratch copy with its own browser profile. Passed 71 focused Node tests and 27 Chromium tests. The campaign walkthrough checks all 20 headings and rules at 375 × 812, and the Chapter 1 touch walkthrough checks the headings alongside the caption and bonus at 320 × 568. The artwork captures run before the text paint checks to preserve the campaign's pixel comparisons.
+- Both chapter opener tests failed in scratch when the tag was left visible after Run and passed after the dismissal was restored.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.92 kB gzip** on phone and desktop and the build occupied **64.39 kB**.
+- Played the production build at both viewports. Run, Edit, reopening, Step, and Stop gave the expected tag state. Captured [Shiny in Edit](screenshots/92-shiny-edit.png), [Around the Wall with the tag](screenshots/92-around-the-wall-new-rule.png), and [Around the Wall after Run and Edit](screenshots/92-around-the-wall-after-run.png).
+
+---
+
+## Entry 193 — 2026-12-05 — Keep rules visible through Step and fit phone results (#92)
+
+**Review request**
+
+> Step must not dismiss the New rule tag.
+>
+> Make the solved Long Way Round screen fit inside 375 × 812 again, so the whole Mute control shows without scrolling.
+
+**Executed and verified**
+
+- Continued draft PR #100 from `14c8356` and merged `origin/main` at `5910555`. Preserved main's save-backup history and moved the original #92 entry to 137.
+- Reproduced the tag dismissal on Step, an 843 px solved Long Way Round screen, and a 431 px document on Bigger Bite at 24 px text. Run now records dismissal from Edit or from a paused Step. The game uses 6 px row gaps, and header text can wrap when the player's text size requires it.
+- Opened both chapter starters in Chromium and checked the painted cue through Step, Stop, Run, the result, and Edit. The walkthroughs check title updates on Next, nested rule and caption lines, native dialogs, Coin Loop's authored caption and bonus, and distinct replacement rule copy for each chapter.
+- Nineteen scratch regressions failed their focused checks. A seven-word level name passed the word-limit test, which counts the numeric prefix and skips standalone punctuation. Restored the tested sources afterward.
+- Played the production build at 375 × 812 and 320 × 568. The solved Long Way Round document stayed 812 px tall, with Mute ending at y=795. Bigger Bite stayed 375 px wide at 24 px text. Refreshed the three board captures, including [Around the Wall after Step and Stop](screenshots/92-around-the-wall-new-rule.png).
+- Passed 110 focused Node tests and 38 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.09 kB gzip** on phone and desktop and the build occupied **64.90 kB**.
+
+---
+
+## Entry 194 — 2026-12-05 — Keep target bubbles clear of bonus text (#92)
+
+**Review request**
+
+> Restore clearance above the board for the target bubble, for example 6 px above the board when the bonus is visible, while keeping solved Long Way Round within 375 × 812 (Mute button bottom ≤ 812).
+
+**Executed and verified**
+
+- Continued draft PR #100 from `007a935`. Merged `main` at `9781bf1` and then `df052a9`, preserving upstream entries through 163 and the two earlier #92 entries as 164–165. Retained the Reset flows, the strengthened cake artwork test, and the shared text checks from `main`.
+- At 375 × 812 the original draft lost 26 painted bonus pixels on Long Way Round and 58 on Do Not Enter. Removing the compact gap override restored all lettering on both levels. The current result layout fits Long Way Round without scrolling, with Mute ending at y=788.
+- Reused the chapter’s modal observer, the playback clock, and the existing painted-text check. The phone walkthrough checks the title and rule independently at a held active tick and on the result, the tag on a Step-only result and after Edit, the tag on a fresh visit, and the caption, bonus, and viewport width.
+- Fourteen isolated regressions failed their focused checks. The probes included covered bonus letters, title or rule changes during playback and results, a once-per-session tag, a wrapped Bigger Bite caption, a late hidden bonus, a wide playback row, and an HTML modal removed on the next animation frame. Restored the tested sources afterward.
+- Refreshed the three board captures at 375 × 812 and played the production build at both phone sizes. Bigger Bite fit within 375 px with 24 px text.
+- Passed 151 focused Node tests and 54 Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.34 kB gzip** on phone and desktop and the build occupied **66.21 kB**.
+
+---
+
+## Entry 195 — 2026-12-05 — Integrate main into the approved level heading change (#92)
+
+**Review request**
+
+> Bring the existing PR up to date with main and resolve its merge conflicts.
+
+**Executed and verified**
+
+- Merged `main` at `c06bc4b` into PR #100 from `d4b401a`. Kept main's audit history through entry 178 and renumbered the earlier #92 entries as 179–181. The two deferred test gaps remain tracked in [#140](https://github.com/leex279/reward-hacker/issues/140).
+- Kept the header in `mountLevel` and the hint-aware caption in `renderApp`. The app browser suite uses the approved shared playback clock with main's hint setup. Verified that all files outside the four named conflicts match Git's automatic merge and that the combined PR touches the same 18 paths as the approved change.
+- Passed 228 focused Node tests, 53 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **23.76 kB gzip** at both budget viewports and the build occupied **73.25 kB**.
+- Played the production build at 375 × 812 and 320 × 568. The tag behavior held at both sizes, Long Way Round's solved screen fit at 375 × 812, and Bigger Bite fit at 24 px text. All three new captures matched every pixel in the [approved PR screenshots](https://github.com/leex279/reward-hacker/pull/100#issuecomment-7422213845).
+- Both hosted attempts on `8ecc321` failed the Step-only result screenshot. Holding the score save in scratch reproduced the failure. When the stars appeared, the tag moved up 22 px and the original crop missed its lettering. The existing walkthroughs now wait for the score row before measuring solved screens. All five tests in `main.browser.test.ts` and `pnpm typecheck` passed with that wait. [Hosted attempts](https://github.com/leex279/reward-hacker/actions/runs/47509207229)
+
+---
+
+## Entry 196 — 2026-12-05 — Integrate main after the visual test changes (#92)
+
+**Review request**
+
+> Merge current main and resolve the audit-log conflict, preserving both histories.
+
+**Executed and verified**
+
+- Merged `main` at `27b447e` into PR #100 from `90a7437`. Preserved main's entries through 186 and renumbered PR #100's entries to 187–190. The Project state keeps the level headings and records the completed robot intent follow-up.
+- Combined the independent artwork checks from PR #118 with the heading and objective checks in the shared walkthroughs. Verified that all files outside the three conflicts match Git's automatic merge. The game and the approved screenshots match `90a7437`.
+- Passed 35 focused Chromium tests, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver checked all 20 levels with zero failures or warnings. Boot measured **23.76 kB gzip** on phone and desktop and the build occupied **73.25 kB**.
+
+---
+
+## Entry 197 — 2026-12-04 — Explain results and earned stars (#91)
 
 **Prompt**
 
@@ -3795,7 +3877,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 193 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
+## Entry 198 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
 
 **Review requests**
 
@@ -3816,7 +3898,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 194 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
+## Entry 199 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
 
 **Review requests**
 
@@ -3834,7 +3916,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 195 — 2026-12-05 — Fit the result at every width (#91)
+## Entry 200 — 2026-12-05 — Fit the result at every width (#91)
 
 **Review requests**
 
@@ -3852,7 +3934,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 196 — 2026-12-05 — Keep the objective visible at 1280 × 568 (#91)
+## Entry 201 — 2026-12-05 — Keep the objective visible at 1280 × 568 (#91)
 
 **Review decision**
 
@@ -3866,7 +3948,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 197 — 2026-12-05 — Integrate main into the approved result card (#91)
+## Entry 202 — 2026-12-05 — Integrate main into the approved result card (#91)
 
 **Review request**
 
@@ -3877,3 +3959,18 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Merged `main` at `2731c2f` into PR #103 from the reviewed `d7a55f0`. Preserved main's audit entries through 191 and renumbered the five result-card entries to 192–196.
 - Combined the chapter fixture imports. The Shiny test keeps its modal and first Edit tap checks and awaits main's board-artwork scan. The result-card source files and the clipping helper match the reviewed revision.
 - Passed 62 focused Node tests and 54 Chromium tests, including the 1280 × 568 chapter-clear case and the 320 × 568 missed-Par case. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. All 20 levels solved without warnings. The production files and all three [PR captures](https://github.com/leex279/reward-hacker/pull/103#issuecomment-7433584174) reproduced byte for byte.
+
+---
+
+## Entry 203 — 2026-12-05 — Integrate level headings into the approved result card (#91)
+
+**Review request**
+
+> Integrate current main, resolve the eight conflicts while preserving both approved changes, and obtain passing hosted CI on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `b9a6fc6` into PR #103 from the reviewed `5cc1064`. Preserved main's audit entries through 196 and renumbered the result-card entries to 197–202.
+- Kept the level heading and robot rule above the caption and Speed row. The chapter walkthrough retains both the heading and result checks, and the Shiny modal check has its selector import. The result copy tests and clipping calculations retain their existing coverage.
+- With the heading in place, the existing bounding-box check found Right Angle's objective at y=−16 on a 1280 × 568 chapter-clear result. Aligning the focused action at the viewport bottom put the objective at y=30–46 in the production build. [Updated PR captures](https://github.com/leex279/reward-hacker/pull/103#issuecomment-7433584174)
+- Passed 92 focused Node tests, 60 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings. Boot measured **24.37 kB gzip** on phone and desktop.
