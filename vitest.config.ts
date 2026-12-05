@@ -7,7 +7,7 @@ import {
   chooseRobotSkin, playAboveParResult, playChapterProgression, playInTwoTabs, playLongWayRoundResult,
   recoverAfterWriteFailure, recoverLocalProgress, upgradeSavedStars,
 } from './src/ui/progression.browser-fixture.ts'
-import { measureResultLayout } from './src/ui/result.browser-fixture.ts'
+import { measureResultLayout } from './src/ui/result-layout.browser-fixture.ts'
 
 export default defineConfig({
   test: {

@@ -6,10 +6,10 @@ import { emptySave, type SaveData } from '../save/save'
 import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
 import { chapter1, chapter2, chapter3, levels } from '../sim/levels'
-import { OUTCOMES } from '../sim/model'
 import { run } from '../sim/state'
 import { copy, damageLine, resultLines, shareCaption } from './copy'
 import { resetBrowserSave, saveDatabaseRow } from './progression.browser-fixture'
+import { expectResultText } from './result.browser-fixture'
 import './style.css'
 
 declare module 'vitest/browser' {
@@ -98,18 +98,7 @@ it.each(desktopCases)('fits $level.name and keeps its controls steady on Result 
   }
 })
 
-function expectVisibleSingleLine(element: HTMLElement): void {
-  expect(element.checkVisibility(visibilityOptions), element.textContent).toBe(true)
-  const text = document.createRange()
-  text.selectNodeContents(element)
-  const lines = text.getClientRects()
-  expect(lines.length, element.textContent).toBe(1)
-  const { left, right } = element.getBoundingClientRect()
-  expect(lines[0]!.left).toBeGreaterThanOrEqual(left)
-  expect(lines[0]!.right).toBeLessThanOrEqual(right)
-}
-
-it('starts hidden and renders result copy on one line at 375 px', () => {
+it('starts hidden and renders result copy on one line at 375 px', { timeout: 30_000 }, async () => {
   expect(window.innerWidth).toBe(375)
   const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
   app.querySelector<HTMLElement>('#game')!.hidden = false
@@ -122,18 +111,17 @@ it('starts hidden and renders result copy on one line at 375 px', () => {
 
   expect(result.checkVisibility(visibilityOptions)).toBe(false)
   result.hidden = false
+  const card = page.elementLocator(result)
   const sample = { ...run(chapter1[0], []).state, damage: 12, score: 12 }
   const wall = { ...sample, events: run(chapter1[5], []).state.events }
-  for (const key of [...OUTCOMES, 'no_route'] as const) {
+  for (const key of Object.keys(copy.outcomes) as (keyof typeof copy.outcomes)[]) {
     heading.textContent = copy.outcomes[key]
     explanation.textContent = resultLines(key === 'stuck' ? wall : sample, key === 'no_route' ? 'stuck' : key).explanation
-    expectVisibleSingleLine(heading)
-    expectVisibleSingleLine(explanation)
-  }
-  damage.hidden = false
-  for (const count of [1, 2]) {
-    damage.textContent = damageLine(count)
-    expectVisibleSingleLine(damage)
+    for (const count of [0, 1, 2]) {
+      damage.textContent = damageLine(count)
+      damage.hidden = count === 0
+      await expectResultText(card, count === 0 ? 'explanation' : 'damage')
+    }
   }
 })
 
@@ -296,7 +284,7 @@ it.each([
 })
 
 it('natively shares a fresh PNG and caption from each successive result', async () => {
-  const { app, action, finishRun, share: shareButton } = await mountGame()
+  const { app, controls, action, finishRun } = await mountGame()
   Object.defineProperty(app, 'MediaRecorder', { value: undefined })
   const shareFile = vi.fn<(data: ShareData) => Promise<void>>().mockResolvedValue(undefined)
   const canShare = vi.fn<(data: ShareData) => boolean>().mockReturnValue(true)
@@ -309,8 +297,9 @@ it('natively shares a fresh PNG and caption from each successive result', async 
   onTestFinished(() => download.mockRestore())
 
   const share = action(copy.actions.share)
+  const card = controls.getByRole('region')
   const firstResult = await finishRun(chapter1[0])
-  expectVisibleSingleLine(shareButton)
+  await expectResultText(card, 'share')
   await share.click()
   await expect.element(share).toBeEnabled()
   expect(shareFile).toHaveBeenCalledTimes(1)
@@ -324,6 +313,7 @@ it('natively shares a fresh PNG and caption from each successive result', async 
 
   await action(copy.actions.next).click()
   const secondResult = await finishRun(chapter1[1])
+  await expectResultText(card, 'explanation')
   await share.click()
   await expect.element(share).toBeEnabled()
   expect(shareFile).toHaveBeenCalledTimes(2)
