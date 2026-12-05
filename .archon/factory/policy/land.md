@@ -10,8 +10,10 @@ The owner wants routine changes merged without being asked. A change that our ch
 - **Linked.** The pull request body closes its issue (`Closes #N`).
 - **Size.** Fewer than 800 changed lines, tests included. Not counted: `docs/screenshots/`, `docs/audit-log.md` and browser fixture images.
 - **Protected paths.** It does not change any of these:
-  - The game's direction: `docs/spec.md` beyond rewording that the item's issue asked for, `docs/adr/`, `AGENTS.md`, `CLAUDE.md`.
-  - Build, CI and dependencies: `.github/`, `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `vitest.config.ts`, any Vite config, `index.html`.
+  - The game's direction: `docs/adr/`, `AGENTS.md`, `CLAUDE.md`, and any `docs/spec.md` edit that changes a rule, a number, the scope or the v1/v1.1 boundary. Spec text that only describes what the item's own issue adds is fine.
+  - Build, CI and dependencies: `.github/`, `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, any Vite config.
+  - `index.html` `<head>`, scripts, meta tags and external resources. New or changed markup in `<body>` is fine.
+  - A `vitest.config.ts` edit that skips, excludes or weakens tests or changes the test environment. Registering a browser command is fine.
   - The factory and agent setup: `.archon/`, `.claude/`, `.agents/`.
   - Code that reads input from outside the game: share-link decoding (`src/share/`), the portal integration (`src/portal/`), and the format of saved progress (`src/save/`) when existing saves would stop loading.
 - **Security.** It adds no network request, no `eval` or `new Function`, no `innerHTML` built from share-link or saved data, and no new third-party script.
