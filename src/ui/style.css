@@ -516,7 +516,7 @@ body {
   }
 
   .result {
-    padding-block: 4px;
+    padding: 4px 8px;
   }
 
   #stars-earned {
