@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { parseLevel } from '../sim/level'
 import type { Chapter } from '../sim/levels'
-import { failedRuns, isCleared, isUnlocked } from './progress'
+import { failedRuns, isCleared, isUnlocked, lockingChapter } from './progress'
 import { emptySave, type SaveData } from './save'
 
 function level(id: string) {
@@ -41,6 +41,11 @@ it.each([
 it('unlocks Chapter 3 when Chapter 2 clears', () => {
   expect(isUnlocked(campaign, 2, oneStarEach)).toBe(false)
   expect(isUnlocked(campaign, 2, { intro: 1, bridge: 1 })).toBe(true)
+})
+
+it('identifies the previous chapter while it blocks access', () => {
+  expect(lockingChapter(campaign, 1, {})).toBe(0)
+  expect(lockingChapter(campaign, 2, oneStarEach)).toBe(1)
 })
 
 it('leaves the empty chapter uncleared', () => {

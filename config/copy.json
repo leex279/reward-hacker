@@ -83,8 +83,9 @@
     }
   },
   "chapterCleared": "Chapter cleared",
-  "locked": "Locked",
+  "locked": "Clear Chapter {n} to unlock",
   "stars": "{n} of 3 stars",
+  "starTotal": { "text": "★ {n} / {max}", "label": "{n} of {max} stars" },
   "starConditions": {
     "solved": "Solved",
     "par": { "one": "Par: ≤ {n} tile", "many": "Par: ≤ {n} tiles" },
@@ -95,5 +96,11 @@
   "tiles": { "cookie": "Cookie", "sign": "Don't sign", "cake": "Cake" },
   "tileValue": "{name} · {value}",
   "boardHints": { "target": "Target", "intent": "Next 3 steps", "step": "next step {n}" },
-  "skins": { "label": "Robot look", "cost": "{n} stars", "locked": "Locked, {n} stars" }
+  "skins": {
+    "label": "Robot look",
+    "cost": "{n} stars",
+    "locked": "Locked, {n} stars",
+    "names": { "classic": "Classic", "alien": "Alien", "ghost": "Ghost" },
+    "next": { "one": "{n} more star for {name}", "many": "{n} more stars for {name}" }
+  }
 }

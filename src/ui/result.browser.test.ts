@@ -5,7 +5,7 @@ import { spriteUrl } from '../render/sprites'
 import { emptySave, type SaveData } from '../save/save'
 import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
-import { chapter1 } from '../sim/levels'
+import { chapter1, chapter2, chapter3, levels } from '../sim/levels'
 import type { Pos } from '../sim/model'
 import { run } from '../sim/state'
 import { copy, damageLine, resultLines, shareCaption } from './copy'
@@ -34,6 +34,72 @@ async function savedStars() {
     local: (JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null') as SaveData | null)?.stars,
   }
 }
+
+const desktopViewports = [
+  { width: 1366, height: 768 },
+  { width: 1920, height: 1080 },
+]
+const shortDesktop = { width: 1366, height: 599 }
+const flagFirst = chapter1[7]
+const biggerBite = chapter3[0]
+const desktopGutterAllowance = 12
+const layoutTolerance = 0.1
+
+const desktopCases: {
+  level: Level
+  viewport: typeof shortDesktop
+  minimumHeight?: number
+  placements?: readonly Placement[]
+}[] = [
+  ...desktopViewports.flatMap((viewport) => [
+    { level: flagFirst, viewport },
+    { level: chapter2[4], viewport },
+    {
+      level: biggerBite, viewport,
+      minimumHeight: (viewport.width - 2 * desktopGutterAllowance) * biggerBite.height / biggerBite.width,
+    },
+  ]),
+  { level: chapter1[3], viewport: shortDesktop, placements: [] },
+  { level: flagFirst, viewport: shortDesktop },
+  { level: flagFirst, viewport: { width: 900, height: 641 } },
+]
+
+it.each(desktopCases)('fits $level.name and keeps its controls steady on Result at $viewport.width × $viewport.height', async ({
+  level, viewport, minimumHeight = viewport.height * 0.6, placements = level.solutions![0]!,
+}) => {
+  const save = emptySave(level.id)
+  save.stars = Object.fromEntries(levels.slice(0, levels.indexOf(level)).map(({ id }) => [id, 1]))
+  const reveal = level === flagFirst
+  if (reveal) {
+    save.fails = { [level.id]: { total: 5, atLastSolve: 0, hint: { nudges: level.hints!.length, tiles: placements.slice(0, 2) } } }
+  }
+  const { state } = run(level, placements)
+  const resultContent = reveal ? ['#stars-earned', '#revealed-note', '#teaser'] : [state.status === 'win' ? '#stars-earned' : '#outcome']
+  const { phases, result } = await commands.measureResultLayout(viewport, {
+    name: level.name, placements, ticks: state.tick, save, reveal, resultContent,
+  })
+  const edit = phases[0]!.layout
+  expect(edit.page).toEqual({
+    clientWidth: viewport.width, clientHeight: viewport.height, scrollWidth: viewport.width, scrollHeight: viewport.height,
+    scrollX: 0, scrollY: 0,
+  })
+  expect([result.scrollLeft, result.scrollTop, result.overflowX, result.overflowY]).toEqual([0, 0, 0, 0])
+  for (const { x, y, width, height } of [edit.board, edit.speed, edit.mute, result]) {
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(y).toBeGreaterThanOrEqual(0)
+    expect(x + width).toBeLessThanOrEqual(viewport.width)
+    expect(y + height).toBeLessThanOrEqual(viewport.height)
+  }
+  for (const { phase, layout, cellBounds } of phases) {
+    expect(layout.board.height, phase).toBeGreaterThanOrEqual(minimumHeight - layoutTolerance)
+    expect(cellBounds, phase).toHaveLength(level.width * level.height)
+    for (const { width, height } of cellBounds) {
+      expect(Math.abs(width - height), `${phase} cell width and height`).toBeLessThan(layoutTolerance)
+    }
+    expect(layout.pointerTargets, phase).toEqual(['speed', 'speed', 'mute', 'mute'])
+    expect(layout, phase).toEqual(edit)
+  }
+})
 
 it('starts hidden and renders result copy on one line at 375 px', { timeout: 30_000 }, async () => {
   expect(window.innerWidth).toBe(375)
@@ -325,7 +391,7 @@ it('shares the mounted Alien skin in WebM and PNG', async () => {
   await expect.element(levels).toBeVisible()
   app.localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(level.id), stars }))
   await levels.click()
-  const alien = action('Alien')
+  const alien = action(copy.skins.names.alien)
   await alien.click()
   await expect.element(alien).toHaveAttribute('aria-pressed', 'true')
   await controls.getByText(level.name, { exact: true }).click()
