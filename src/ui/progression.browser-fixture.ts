@@ -83,10 +83,84 @@ function isRendered(locator: Locator) {
   )
 }
 
-export async function paintsText(selector: string, capture: (style?: string) => Promise<Buffer>): Promise<boolean> {
+async function paintsText(selector: string, capture: (style?: string) => Promise<Buffer>): Promise<boolean> {
   const painted = await capture()
   const blank = await capture(`${selector} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`)
   return !painted.equals(blank)
+}
+
+export async function assertLine(game: Page, selector: string, name: string) {
+  const layout = await game.locator(selector).evaluate((element) => {
+    const text = document.createRange()
+    text.selectNodeContents(element)
+    const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
+    const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
+
+    // Hit testing accounts for clipping even when the text still has layout bounds.
+    const style = element.getAttribute('style')
+    element.style.setProperty('pointer-events', 'auto', 'important')
+    const unclipped = [left + 0.5, right - 0.5].every((x) =>
+      [top + 0.5, bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
+    )
+
+    // Measure against the same text without wrapping, including any styled inline fragments.
+    element.style.setProperty('white-space', 'nowrap', 'important')
+    const oneLine = height > 0 && height <= text.getBoundingClientRect().height
+    if (style === null) element.removeAttribute('style')
+    else element.setAttribute('style', style)
+
+    return {
+      text: element.textContent ?? '',
+      viewport: `${innerWidth} × ${innerHeight}`,
+      oneLine,
+      fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= Math.min(innerHeight, boardTop),
+      unclipped,
+      clip: { x: left, y: top, width, height },
+    }
+  })
+  const label = `${name} at ${layout.viewport}`
+  if (!layout.oneLine) throw new Error(`${label} must span one line`)
+  if (!layout.fits) throw new Error(`${label} must fit above the board`)
+  if (!layout.unclipped) throw new Error(`${label} must be unclipped`)
+  if (!await paintsText(selector, (style) => game.screenshot({ clip: layout.clip, style }))) {
+    throw new Error(`${label} must paint visible text`)
+  }
+  return layout.text
+}
+
+async function assertStarPaint(game: Page, stars: Locator, name: string) {
+  const { glyphs, cropped, viewport } = await stars.evaluate((element) => {
+    const text = element.firstChild as Text
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const line = range.getBoundingClientRect()
+    let cropped = line.left < 0 || line.right > innerWidth || line.top < 0 || line.bottom > innerHeight
+    // Font metrics can extend beyond the element's box when its overflow is visible.
+    for (let box: Element | null = element; box !== null && !cropped; box = box.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(box)
+      const bounds = box.getBoundingClientRect()
+      const left = bounds.left + box.clientLeft
+      const top = bounds.top + box.clientTop
+      cropped = (overflowX !== 'visible' && (line.left < left - 0.5 || line.right > left + box.clientWidth + 0.5)) ||
+        (overflowY !== 'visible' && (line.top < top - 0.5 || line.bottom > top + box.clientHeight + 0.5))
+    }
+    const glyphs = Array.from({ length: text.length }, (_, index) => {
+      range.setStart(text, index)
+      range.setEnd(text, index + 1)
+      const { left, top, right, bottom } = range.getBoundingClientRect()
+      const x = Math.ceil(left)
+      const y = Math.ceil(top)
+      return { x, y, width: Math.floor(right) - x, height: Math.floor(bottom) - y }
+    })
+    return { glyphs, cropped, viewport: `${innerWidth} × ${innerHeight}` }
+  })
+  const label = `${name} at ${viewport}`
+  if (cropped) throw new Error(`${label} must be unclipped`)
+  for (const [index, clip] of glyphs.entries()) {
+    if (!await paintsText('.stars', (style) => game.screenshot({ clip, animations: 'disabled', style }))) {
+      throw new Error(`${label} must paint star ${index + 1}`)
+    }
+  }
 }
 
 export function renderedPath(app: Element) {
@@ -482,53 +556,48 @@ async function seedLocalSave(page: Page, app: URL, save: SaveData) {
   await page.evaluate((data) => localStorage.setItem('reward-hacker:save', JSON.stringify(data)), save)
 }
 
-export async function upgradeSavedStars(context: BrowserCommandContext, viewport: ViewportSize) {
+export async function upgradeSavedStars(context: BrowserCommandContext, viewport: ViewportSize, stars: SaveData['stars']) {
   return inGame(context, async (phone, app) => {
     const game = await phone.newPage()
     await seedLocalSave(game, app, {
-      version: 1, progress: { current: 'ch1-04' },
-      stars: { 'ch1-01': 3, 'ch1-02': 3, 'ch1-03': 3, 'ch1-04': 2 }, settings: {},
+      version: 1, progress: { current: 'ch1-04' }, stars, settings: {},
     })
     await game.goto(app.href)
     const before = await picker(game)
     const rightAngle = /^Right Angle\b/
     await openLevel(game, rightAngle)
     await run(game, 'win', { x: 1, y: 3 })
+    await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
     const result = await game.evaluate(() => {
       const stars = document.getElementById('stars-earned')!
-      const bonus = document.getElementById('bonus')!
+      const teaser = document.getElementById('teaser')!
       const focus = document.activeElement!
-      const bonusBounds = bonus.getBoundingClientRect()
-      const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
+      const teaserBounds = teaser.getBoundingClientRect()
       const focusBounds = focus.getBoundingClientRect()
-      const visibility = { opacityProperty: true, visibilityProperty: true }
+      const teaserInView = teaser.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        teaserBounds.top >= 0 && teaserBounds.bottom <= innerHeight
       return {
         stars: stars.textContent,
         label: stars.getAttribute('aria-label'),
-        starsVisible: stars.checkVisibility(visibility),
-        bonus: bonus.textContent,
-        bonusVisible: bonus.checkVisibility(visibility),
-        bonusInView: bonusBounds.top >= 0 && bonusBounds.bottom <= Math.min(boardTop, innerHeight),
+        teaser: teaserInView ? teaser.textContent : null,
         focus: focus.id,
         // Chromium snaps scroll offsets to whole pixels.
-        focusInView: focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
+        focusInView: focusBounds.left >= 0 && focusBounds.right <= innerWidth &&
+          focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
       }
     })
-    const earnedStars = game.locator('#stars-earned')
-    const resultPaints = await paintsText('#stars-earned', (style) => earnedStars.screenshot({ animations: 'disabled', style }))
+    const bonus = await assertLine(game, '#bonus', 'Right Angle Result bonus')
+    await assertStarPaint(game, game.locator('#stars-earned'), 'Right Angle Result stars')
 
-    await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
     await game.reload()
     const reloaded = await picker(game)
     const savedStars = game.locator('#levels').getByRole('button', { name: rightAngle }).getByRole('img')
+    await savedStars.scrollIntoViewIfNeeded()
+    await assertStarPaint(game, savedStars, 'Right Angle reloaded Levels stars')
     return {
       before,
-      result: { ...result, starsPainted: resultPaints },
-      reloaded: {
-        ...reloaded,
-        label: await savedStars.getAttribute('aria-label'),
-        starsPainted: await paintsText('.stars', (style) => savedStars.screenshot({ animations: 'disabled', style })),
-      },
+      result: { ...result, bonus },
+      reloaded: { ...reloaded, label: await savedStars.getAttribute('aria-label') },
     }
   }, viewport)
 }
@@ -596,7 +665,7 @@ declare module 'vitest/browser' {
     chooseRobotSkin(mark: string, body: string): ReturnType<typeof chooseRobotSkin>
     playChapterProgression(): ReturnType<typeof playChapterProgression>
     playInTwoTabs(laterWins: SaveData['stars'], expectedStars: string): ReturnType<typeof playInTwoTabs>
-    upgradeSavedStars(viewport: ViewportSize): ReturnType<typeof upgradeSavedStars>
+    upgradeSavedStars(viewport: ViewportSize, stars: SaveData['stars']): ReturnType<typeof upgradeSavedStars>
     recoverLocalProgress(): ReturnType<typeof recoverLocalProgress>
     recoverAfterWriteFailure(failure: WriteFailure): ReturnType<typeof recoverAfterWriteFailure>
   }

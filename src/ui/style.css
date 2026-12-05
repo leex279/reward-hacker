@@ -482,9 +482,14 @@ body {
     padding-block: 4px;
   }
 
-  #outcome,
-  #stars-earned {
+  :is(#outcome, #stars-earned):not([hidden]) {
+    display: inline-block;
     margin-bottom: 0;
+    vertical-align: middle;
+  }
+
+  .teaser {
+    margin-bottom: 4px;
   }
 }
 

@@ -3009,3 +3009,20 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Passed 261 focused Node and Chromium tests on Windows and all five saved-star replay cases on Ubuntu. `pnpm solve` verified all 20 levels with zero failures or warnings. `pnpm build` and `pnpm size` passed with a **20.75 kB gzip** boot bundle at both viewports and a **64.08 kB** total build on Windows.
 - Merged `main` at `6440484` and preserved the NullPortal test coverage and both audit histories. Reran `pnpm typecheck` and all 46 app and scoring tests successfully.
 - Captured Right Angle with the objective, three stars, and the focused Next level button visible at 414 × 568. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)
+
+---
+
+## Entry 148 — 2026-12-05 — Fit the Result when a first win clears a chapter (#96)
+
+**Review request**
+
+> Make the short Result layout fit the objective, the stars and the focused Next level button together for the content actually shown, including the chapter-clear teaser and wrapped actions.
+
+**Executed and verified**
+
+- Continued draft PR #104 from `46002c9` and merged `main` at `a8e012e`, preserving both audit histories and the upstream Stop visibility test.
+- The pre-fix layout clipped the Right Angle objective when the level was the last unsolved puzzle in Chapter 1. The short Result puts the outcome and stars on one line and tightens the gap below the teaser. In Windows and Ubuntu Chromium, all six changed levels kept the objective, stars, teaser and focused Next level in view on a chapter-clearing first win at 412 × 568 and 414 × 568. The objective started at least 11 px inside the viewport.
+- The Chapter 1 walkthrough now starts Run directly from Edit on Right Angle and checks the objective with Stop active. The Result checks reuse the walkthrough's text-range assertion, and the save replay checks clipping and painted pixels for each star on both screens. The 3 of 3 accessible labels are checked on both screens.
+- Scratch probes caught the old layout at both chapter-clear sizes, a hidden objective on direct Run, clipped and transparent stars on each screen, and a clipped Result caption at 414 × 601.
+- Passed 272 focused Node and Chromium tests in 14 files, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver verified all 20 levels with zero failures or warnings. Boot measured **20.78 kB gzip** at both budget viewports and the build occupied **64.17 kB**.
+- Captured Right Angle on the chapter-clearing Result at 414 × 568 with the teaser and wrapped actions. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)

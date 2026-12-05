@@ -4,7 +4,7 @@ import type { Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import type { Placement } from '../sim/level'
-import { paintsText } from './progression.browser-fixture'
+import { assertLine } from './progression.browser-fixture'
 
 type ChapterLevel = { id: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
 type CampaignLevel = {
@@ -25,45 +25,6 @@ async function placeTiles(game: Page, id: string, placements: readonly Placement
     await cell.tap({ timeout: 3000 })
     assert.equal(await cell.getAttribute('aria-label'), `${tile} at ${x}, ${y}`, `${id} placement`)
   }
-}
-
-async function assertLine(game: Page, selector: string, name: string) {
-  const layout = await game.locator(selector).evaluate((element) => {
-    const text = document.createRange()
-    text.selectNodeContents(element)
-    const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
-    const boardTop = document.getElementById('playfield')!.getBoundingClientRect().top
-
-    // Hit testing accounts for clipping even when the text still has layout bounds.
-    const style = element.getAttribute('style')
-    element.style.setProperty('pointer-events', 'auto', 'important')
-    const unclipped = [left + 0.5, right - 0.5].every((x) =>
-      [top + 0.5, bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
-    )
-
-    // Measure against the same text without wrapping, including any styled inline fragments.
-    element.style.setProperty('white-space', 'nowrap', 'important')
-    const oneLine = height > 0 && height <= text.getBoundingClientRect().height
-    if (style === null) element.removeAttribute('style')
-    else element.setAttribute('style', style)
-
-    return {
-      text: element.textContent ?? '',
-      viewport: `${innerWidth} × ${innerHeight}`,
-      oneLine,
-      fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= Math.min(innerHeight, boardTop),
-      unclipped,
-      clip: { x: left, y: top, width, height },
-    }
-  })
-  const label = `${name} at ${layout.viewport}`
-  assert.ok(layout.oneLine, `${label} must span one line`)
-  assert.ok(layout.fits, `${label} must fit above the board`)
-  assert.ok(layout.unclipped, `${label} must be unclipped`)
-
-  assert.ok(await paintsText(selector, (style) => game.screenshot({ clip: layout.clip, style })),
-    `${label} must paint visible text`)
-  return layout.text
 }
 
 async function assertBonus(game: Page, level: Pick<ChapterLevel, 'id' | 'bonusCaption'>, state: string) {
@@ -114,13 +75,14 @@ export async function playMobileChapter(
       assert.equal(caption, level.caption, `${level.id} caption must match its level JSON`)
       await assertBonus(game, level, 'Edit')
       await placeTiles(game, level.id, level.solution)
-      if (index > 0 && level.bonusCaption !== '') {
+      const checkRun = level.id === 'ch1-04'
+      if (!checkRun && index > 0 && level.bonusCaption !== '') {
         await step.tap({ timeout: 3000 })
         await game.locator('#stop').waitFor({ state: 'visible', timeout: 3000 })
         await assertBonus(game, level, 'Step')
       }
       await run.tap({ timeout: 3000 })
-      if (level.id === 'ch1-04') {
+      if (checkRun) {
         await game.getByRole('button', { name: copy.actions.stop, exact: true }).and(game.locator('#run'))
           .waitFor({ state: 'visible', timeout: 3000 })
         await assertBonus(game, level, 'Run')
