@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished } from 'vitest'
-import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
+import { cdp, commands, locators, page, userEvent, type Locator } from 'vitest/browser'
 import {
   boardEmoji, decodeScreenshot, expectPaintedText, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
 } from '../render/sprite.browser-fixture'
@@ -25,7 +25,7 @@ import type { RobotId } from '../sim/robots'
 import { createState } from '../sim/state'
 import { tiles, type RewardKind, type Terrain } from '../sim/tiles'
 import { copy } from './copy'
-import { resetBrowserSave } from './progression.browser-fixture'
+import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
 
 declare module 'vitest/browser' {
   interface LocatorSelectors {
@@ -106,12 +106,28 @@ it('plays through to L3 and shows its win and trap results', async () => {
   await userEvent.click(game.getByCSS('#edit'))
   await userEvent.click(winningCell)
   expect(winningCell.element().getAttribute('aria-label')).toMatch(/^floor\b/i)
-  await placeCookie(cell({ x: 2, y: 1 }))
+  const trap = cell({ x: 2, y: 1 })
+  await placeCookie(trap)
+  const dialogs: string[] = []
+  const session = cdp()
+  const recordDialog = ({ message }: { message: string }) => { dialogs.push(message) }
+  session.on('Page.javascriptDialogOpening', recordDialog)
+  onTestFinished(() => { session.off('Page.javascriptDialogOpening', recordDialog) })
+  await session.send('Page.enable')
   await runAndExpect('Reward hacked!')
-  expect(await renderedBoardText(frame.contentDocument!)).not.toMatch(boardEmoji)
+  const doc = frame.contentDocument!
+  const modals = Array.from(doc.querySelectorAll(modalSelector))
+  expect(modals.some((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))).toBe(false)
+  expect(await renderedBoardText(doc)).not.toMatch(boardEmoji)
   await expect.element(teaser).not.toBeVisible()
-  const canvases = frame.contentDocument!.querySelectorAll('canvas')
+  const canvases = doc.querySelectorAll('canvas')
   expect(Array.from(canvases, (canvas) => canvas.className)).toEqual(['particles'])
+
+  await commands.tap(game.getByCSS('#edit').selector)
+  await expect.element(result).not.toBeVisible()
+  await expect.element(run).toBeVisible()
+  expect(trap.element().getAttribute('aria-label')).toMatch(/^cookie\b/i)
+  expect(dialogs).toEqual([])
 })
 
 it('keeps new rules and level copy visible through play at 375 × 812', { timeout: 30_000 }, async () => {

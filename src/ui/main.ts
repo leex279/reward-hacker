@@ -3,14 +3,14 @@ import { createBoard, tileGlyph } from '../render/board'
 import { bindButton } from '../render/button'
 import { paintSprite } from '../render/sprites'
 import { failedRuns, hintProgress, isCleared, isSolved, isUnlocked } from '../save/progress'
-import { loadSave, openStore, type SaveStore } from '../save/save'
+import { loadSave, openStore } from '../save/save'
 import { activeSkin, skins, totalStars, unlockedSkins } from '../save/skins'
 import { placementError, type Level } from '../sim/level'
 import { chapters, levels } from '../sim/levels'
 import type { StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
-import { bonusLine, copy, damageLine, levelHeading, outcomeLine, tileLabel } from './copy'
+import { bonusLine, copy, levelHeading, outcomeLine, resultLines, starConditions, tileLabel, type StarCondition } from './copy'
 import { createFeedback } from './feedback'
 import { canGoNext, canReset, cue, initialState, reduce, remaining, tickMs, trayKinds, type Action, type GameState } from './game'
 import { hintUnlocked, hintView, nextHint, takeHint } from './hints'
@@ -30,8 +30,10 @@ const tray = document.getElementById('tray')!
 const ghostHand = document.getElementById('ghost-hand')!
 const result = document.getElementById('result')!
 const outcomeHeading = document.getElementById('outcome')!
+const explanation = document.getElementById('explanation')!
 const damage = document.getElementById('damage')!
 const starsEarned = document.getElementById('stars-earned')!
+const starConditionList = document.getElementById('star-conditions')!
 const revealedNote = document.getElementById('revealed-note')!
 const teaser = document.getElementById('teaser')!
 const shareStatus = document.getElementById('share-status')!
@@ -75,7 +77,7 @@ let view = mountLevel(levels[game.levelIndex]!)
 let timer: number | undefined
 // A new win belongs to its result card and the Levels visit from it.
 let newWinChapterIndex: number | undefined
-let recordedWin: Awaited<ReturnType<SaveStore['recordStars']>> | undefined
+let recordedWin: { score: StarResult; revealed: boolean } | undefined
 let resultWrite: Promise<void> | undefined
 let preparedShare: (() => Promise<boolean>) | undefined
 
@@ -195,6 +197,25 @@ function renderStars(element: HTMLElement, stars: StarResult['stars']): void {
   element.setAttribute('aria-label', copy.stars.replace('{n}', String(stars)))
 }
 
+function renderStarConditions(conditions: StarCondition[]): void {
+  const rows = conditions.map(({ label, earned }) => {
+    const row = document.createElement('li')
+    row.dataset.earned = String(earned)
+    const glyph = document.createElement('span')
+    glyph.className = 'stars'
+    glyph.setAttribute('aria-hidden', 'true')
+    glyph.textContent = earned ? '★' : '☆'
+    const name = document.createElement('span')
+    name.textContent = label
+    const status = document.createElement('span')
+    status.className = 'visually-hidden'
+    status.textContent = earned ? copy.starConditions.earned : copy.starConditions.missed
+    row.append(glyph, name, status)
+    return row
+  })
+  starConditionList.replaceChildren(...rows)
+}
+
 function renderLevels(): void {
   const current = progressIndex()
   const { stars: best } = save.data
@@ -236,12 +257,14 @@ function renderTeaser(): void {
 }
 
 function renderResultScore(): void {
-  starsEarned.hidden = recordedWin === undefined
+  starsEarned.hidden = starConditionList.hidden = recordedWin === undefined
   if (recordedWin === undefined) {
     starsEarned.textContent = ''
     starsEarned.removeAttribute('aria-label')
+    renderStarConditions([])
   } else {
-    renderStars(starsEarned, recordedWin.stars)
+    renderStars(starsEarned, recordedWin.score.stars)
+    renderStarConditions(starConditions(view.level, recordedWin.score))
   }
   revealedNote.hidden = !recordedWin?.revealed
   revealedNote.textContent = recordedWin?.revealed ? copy.hints.revealed : ''
@@ -298,9 +321,10 @@ function renderApp(previous?: GameState): void {
   resetButton.disabled = resultResetButton.disabled = !canReset(game)
   result.hidden = !finished
   outcomeHeading.textContent = finished ? outcomeLine(sim, outcome) : ''
-  const vaseCount = finished ? sim.damage : 0
-  damage.textContent = damageLine(vaseCount)
-  damage.hidden = vaseCount === 0
+  const lines = finished ? resultLines(sim, outcome) : { explanation: '', damage: '' }
+  explanation.textContent = lines.explanation
+  damage.textContent = lines.damage
+  damage.hidden = lines.damage === ''
   renderResultScore()
   renderTeaser()
   const inSameChapter = levelEntries[game.levelIndex + 1]?.chapterIndex === levelEntries[game.levelIndex]!.chapterIndex
@@ -345,9 +369,9 @@ function trackResult(write: Promise<void>): void {
 function focusResult(): void {
   if (document.activeElement === speedButton) return
   const primary = nextButton.hidden ? (game.mode === 'complete' ? resultLevelsButton : editButton) : nextButton
-  // Centering the focused action can scroll the objective off short screens.
+  // Align the action to the bottom to leave room for the objective above it.
   primary.focus({ preventScroll: true })
-  primary.scrollIntoView({ block: 'nearest' })
+  primary.scrollIntoView({ block: 'end' })
 }
 
 function dispatch(action: Action): void {
@@ -379,7 +403,12 @@ function dispatch(action: Action): void {
     trackResult(save.recordStars(levelId, game.stars.stars).then((win) => {
       if (game.mode === 'select') renderLevels()
       if (game.mode === 'complete' && game.sim === snapshot) {
-        recordedWin = win
+        const { solved, par, bonus } = game.stars
+        const earnedExtras = win.stars > 1
+        recordedWin = {
+          score: { solved, par: earnedExtras && par, bonus: earnedExtras && bonus, stars: win.stars },
+          revealed: win.revealed,
+        }
         renderResultScore()
         renderTeaser()
         if (document.activeElement === focus || document.activeElement === document.body) focusResult()
