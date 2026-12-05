@@ -5,7 +5,7 @@ import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import type { Region } from '../render/sprite.browser-fixture'
 import type { Placement } from '../sim/level'
-import { assertLine } from './progression.browser-fixture'
+import { assertLine, hideTextPaint } from './progression.browser-fixture'
 
 type ChapterLevel = { id: string; caption: string; bonusCaption: string; solution: readonly Placement[] }
 type CampaignLevel = {
@@ -186,7 +186,9 @@ async function assertSprites(game: Page, level: CampaignLevel) {
   })
 }
 
-async function assertRobot(game: Page, { mark, skin }: RobotArt, id: string, versions: readonly VersionMark[] = []) {
+async function assertRobot(
+  game: Page, { mark, skin }: RobotArt, id: string, versions: readonly VersionMark[] = [], barReference?: string,
+) {
   const robot = game.locator('.robot-icon')
   const capture = async (layers: string) => (await robot.screenshot({
     scale: 'css', style: `.robot-icon { background-image: ${layers} !important }`,
@@ -216,27 +218,58 @@ async function assertRobot(game: Page, { mark, skin }: RobotArt, id: string, ver
   for (const [index, { label }] of pairs.entries()) {
     assert.ok(versionChanges[index]![0]! >= 0.015 * iconArea, `${label} marks must differ visibly`)
   }
+  if (barReference !== undefined) {
+    const alternate = await capture(`url("${barReference}"), ${body}`)
+    const bars = await game.evaluate(async ({ actual, alternate }) => {
+      const fixture = '/src/render/sprite.browser-fixture.ts'
+      const { decodeScreenshot, lightness } = await import(fixture) as typeof import('../render/sprite.browser-fixture')
+      const [greedy, pathfinder] = await Promise.all([decodeScreenshot(actual), decodeScreenshot(alternate)])
+      let pixels = 0
+      for (let offset = 0; offset < greedy.data.length; offset += 4) {
+        // The shifted bars expose the same plate at each other's bar positions.
+        const ink = lightness(greedy.data, offset)
+        const plate = Math.max(ink, lightness(pathfinder.data, offset))
+        if (plate - ink >= 0.25) pixels += 1
+      }
+      return pixels
+    }, { actual, alternate })
+    // Both the bare plate and the sampled plate measured 10 bar pixels on Flag First.
+    assert.ok(bars >= 6, `${id} version bars must be visible against the plate (painted ${bars} px)`)
+  }
 }
 
 async function assertPageSurface(game: Page) {
   const floor = await game.locator('#playfield').getByRole('button', { name: /^floor at \d+, \d+$/ }).first().boundingBox()
   assert.ok(floor, 'Expected a visible empty floor cell')
-  const screenshot = (await game.screenshot({ scale: 'css' })).toString('base64')
-  const samples = await game.evaluate(async ({ screenshot, floor }) => {
+  const screenshot = (await game.screenshot({ scale: 'css', style: hideTextPaint('#caption, #caption *') })).toString('base64')
+  const { samples, captionLightness } = await game.evaluate(async ({ screenshot, floor }) => {
     const fixture = '/src/render/sprite.browser-fixture.ts'
     const { decodeScreenshot, lightness } = await import(fixture) as typeof import('../render/sprite.browser-fixture')
     const { width, height, data } = await decodeScreenshot(screenshot)
     const bounds = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    const sample = (x: number, y: number) => lightness(data, (y * width + x) * 4)
+    const text = document.createRange()
+    text.selectNodeContents(document.getElementById('caption')!)
+    const { left, top, right, bottom } = text.getBoundingClientRect()
+    let captionLightness = 1
+    for (let y = Math.ceil(top); y < Math.floor(bottom); y += 1) {
+      for (let x = Math.ceil(left); x < Math.floor(right); x += 1) {
+        captionLightness = Math.min(captionLightness, sample(x, y))
+      }
+    }
     const centre = Math.floor(width / 2)
     // Sample the body's padding and the exposed gaps near the instructions and controls.
-    return ([
+    const samples = ([
       [2, 2], [width - 3, 2], [2, height - 3], [width - 3, height - 3],
       [centre, Math.floor((bounds('.game-heading').bottom + bounds('#bonus').top) / 2)],
       [centre, Math.floor((bounds('#playfield').bottom + bounds('#play-actions').top) / 2)],
       [Math.floor(floor.x + floor.width / 2), Math.floor(floor.y + floor.height / 2)],
-    ] as const).map(([x, y]) => ({ x, y, value: lightness(data, (y * width + x) * 4) }))
+    ] as const).map(([x, y]) => ({ x, y, value: sample(x, y) }))
+    return { samples, captionLightness }
   }, { screenshot, floor })
-  for (const { x, y, value } of samples) assert.ok(value > 0.75, `shipped page surface at (${x}, ${y}) must be light`)
+  const minimumLightness = 0.75
+  for (const { x, y, value } of samples) assert.ok(value > minimumLightness, `shipped page surface at (${x}, ${y}) must be light`)
+  assert.ok(captionLightness > minimumLightness, `shipped caption backdrop must be light (measured ${captionLightness.toFixed(3)})`)
 }
 
 export async function checkMobileCampaign(
@@ -263,6 +296,7 @@ export async function checkMobileCampaign(
     await ghost.tap()
     await ghost.and(game.locator('[aria-pressed="true"]')).waitFor()
     const bonus = game.locator('#bonus')
+    const pathfinderMark = versions.find(({ name }) => name === 'pathfinder')!.url
     const levelEntry = (name: string) => game.locator('.level-entry').filter({ has: game.getByText(name, { exact: true }) })
     for (const { levels, mark } of chapters) {
       for (const [index, level] of levels.entries()) {
@@ -272,9 +306,8 @@ export async function checkMobileCampaign(
         await assertBonus(game, level, 'Edit from Levels')
         await assertSprites(game, level)
         if (level === first) await assertPageSurface(game)
-        if (index === 0 || level.id === 'ch1-08') {
-          await assertRobot(game, { mark, skin }, level.id, index === 0 ? versions : [])
-        }
+        const barReference = level.id === 'ch1-08' ? pathfinderMark : undefined
+        await assertRobot(game, { mark, skin }, level.id, index === 0 ? versions : [], barReference)
         await game.locator('#edit-levels').tap()
       }
     }

@@ -5,90 +5,21 @@ import { tiles } from '../sim/tiles'
 import { boardEmoji, lightness, renderedBoardText, svgText } from './sprite.browser-fixture'
 import { loadSpriteImages, robotSprites } from './sprites'
 
-const size = 32
+const size = 128
 const surface = '#e2e8f0'
-const svgNamespace = 'http://www.w3.org/2000/svg'
 
-function expandUses(svg: SVGSVGElement) {
-  // Keep the original targets available while their instances retain IDs for stylesheet rules.
-  const targets = new Map(Array.from(svg.querySelectorAll('[id]'), (target) => [target.id, target.cloneNode(true) as Element]))
-  for (let pass = 0; ; pass += 1) {
-    const uses = Array.from(svg.querySelectorAll('use')).filter((use) => use.getClientRects().length > 0)
-    if (uses.length === 0) return
-    if (pass === 8) throw new Error('SVG <use> references nested more than eight levels')
-
-    for (const use of uses) {
-      const href = use.getAttribute('href') ?? use.getAttributeNS('http://www.w3.org/1999/xlink', 'href')
-      const target = href?.startsWith('#') ? targets.get(href.slice(1)) : undefined
-      if (!target) throw new Error(`Unresolved SVG <use> reference: ${href}`)
-
-      // Capture the cascade on <use> before its wrapper takes its place.
-      const computed = getComputedStyle(use)
-      const properties = Array.from(computed, (name) => [name, computed.getPropertyValue(name)] as const)
-      const group = document.createElementNS(svgNamespace, 'g')
-      for (const attr of use.attributes) {
-        if (['href', 'xlink:href', 'x', 'y', 'width', 'height', 'transform'].includes(attr.name)) continue
-        group.setAttributeNS(attr.namespaceURI, attr.name, attr.value)
-      }
-      const translate = `translate(${computed.x}, ${computed.y})`
-      const transform = computed.transform === 'none' ? translate : `${computed.transform} ${translate}`
-      group.style.setProperty('transform', transform, 'important')
-
-      let clone = target.cloneNode(true) as Element
-      if (clone.localName === 'symbol') {
-        const viewport = document.createElementNS(svgNamespace, 'svg')
-        for (const attr of clone.attributes) viewport.setAttributeNS(attr.namespaceURI, attr.name, attr.value)
-        viewport.setAttribute('width', computed.width === 'auto' ? use.getAttribute('width') ?? '100%' : computed.width)
-        viewport.setAttribute('height', computed.height === 'auto' ? use.getAttribute('height') ?? '100%' : computed.height)
-        viewport.append(...clone.childNodes)
-        clone = viewport
-      }
-      group.append(clone)
-      use.replaceWith(group)
-
-      const wrapperStyle = getComputedStyle(group)
-      const overrides = properties.filter(([name, value]) => name !== 'transform' && wrapperStyle.getPropertyValue(name) !== value)
-      for (const [name, value] of overrides) group.style.setProperty(name, value, 'important')
-    }
-  }
-}
-
-async function neutralPaint(source: string): Promise<HTMLImageElement> {
-  const parsed = new DOMParser().parseFromString(source, 'image/svg+xml')
-  const svg = document.importNode(parsed.querySelector('svg')!, true)
-  const host = document.createElement('div')
-  host.style.cssText = `position: fixed; left: -${size}px; top: 0; width: ${size}px; height: ${size}px`
-  host.attachShadow({ mode: 'open' }).append(svg)
-
-  // Keep the boundaries between different inks, including filled details.
-  const shades = ['#fff', '#111', '#888', '#555', '#bbb']
-  const palette = new Map<string, string>()
-  function shade(paint: string) {
-    if (paint === 'none') return paint
-    const value = palette.get(paint) ?? shades[palette.size % shades.length]!
-    palette.set(paint, value)
-    return value
-  }
-  document.body.append(host)
-  try {
-    expandUses(svg)
-    const shapes = svg.querySelectorAll<SVGElement>('path, rect, circle, ellipse, polygon, polyline, line')
-    // Definitions and display:none subtrees have no client rects in Chromium.
-    const visible = Array.from(shapes).filter((shape) => shape.getClientRects().length > 0
-      && shape.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-    const paints = visible.map((shape) => {
-      const { fill, stroke } = getComputedStyle(shape)
-      return { shape, fill, stroke }
-    })
-    for (const { shape, fill, stroke } of paints) {
-      shape.style.setProperty('fill', shade(fill), 'important')
-      shape.style.setProperty('stroke', shade(stroke), 'important')
-    }
-  } finally {
-    host.remove()
-  }
-
-  return svgImage(new XMLSerializer().serializeToString(svg))
+function neutralPaint(data: Uint8ClampedArray) {
+  const pixels = new Uint32Array(data.buffer)
+  const palette = new Map([[0, 0]])
+  // Sample flat paint in the browser's raster. A larger raster leaves room inside thin strokes.
+  return Array.from(pixels, (ink, index) => {
+    const x = index % size
+    if (x === 0 || x === size - 1 || pixels[index - 1] !== ink || pixels[index + 1] !== ink
+      || pixels[index - size] !== ink || pixels[index + size] !== ink) return undefined
+    const shade = palette.get(ink) ?? palette.size
+    palette.set(ink, shade)
+    return shade
+  })
 }
 
 async function svgImage(source: string): Promise<HTMLImageElement> {
@@ -125,26 +56,37 @@ function meanLightnessDifference(first: Uint8ClampedArray, second: Uint8ClampedA
   return difference / pixels
 }
 
+function paintGeometryDifference(
+  first: ReturnType<typeof neutralPaint>, second: ReturnType<typeof neutralPaint>, masks?: readonly Uint8ClampedArray[],
+) {
+  let compared = 0
+  let different = 0
+  for (const [index, shade] of first.entries()) {
+    const other = second[index]
+    if (shade === undefined || other === undefined || masks?.every((mask) => mask[index * 4 + 3] === 0)) continue
+    compared += 1
+    different += Number(shade !== other)
+  }
+  return different / compared
+}
+
 it('distinguishes tiles, skins and version marks in greyscale', async () => {
   const tileIds = Object.values(tiles).map(({ glyph }) => glyph).filter(Boolean)
   const skinIds = skins.map(({ glyph }) => glyph)
   const versions = Object.keys(robots) as RobotId[]
   const marks = versions.map((robot) => robotSprites(skinIds[0]!, robot)[0])
   const images = await loadSpriteImages([...tileIds, ...skinIds, ...marks])
-  const shapeImages = new Map(await Promise.all(
-    Array.from(images, async ([id, image]) => {
-      const source = await (await fetch(image.src)).text()
-      return [id, await neutralPaint(source)] as const
-    }),
-  ))
   const ctx = new OffscreenCanvas(size, size).getContext('2d')!
-  const plateMasks = new Map<string, Uint8ClampedArray>(marks.map((mark) => [mark, raster(ctx, [images.get(mark)!])]))
+  const paint = new Map(Array.from(images, ([id, image]) => [id, raster(ctx, [image])]))
+  const shapes = new Map(Array.from(paint, ([id, data]) => [id, neutralPaint(data)]))
 
   function compare(variants: readonly string[][], comparePlates = false) {
     const samples = variants.map((layers) => ({
       grey: raster(ctx, layers.map((id) => images.get(id)!), surface),
-      shape: raster(ctx, layers.map((id) => shapeImages.get(id)!), surface),
-      mask: comparePlates ? plateMasks.get(layers[0]!)! : undefined,
+      shape: layers.map((id) => shapes.get(id)!).reduceRight((behind, front) =>
+        front.map((shade, index) => shade === 0 ? behind[index] : shade),
+      ),
+      mask: comparePlates ? paint.get(layers[0]!)! : undefined,
     }))
 
     for (const [index, first] of samples.entries()) {
@@ -153,7 +95,7 @@ it('distinguishes tiles, skins and version marks in greyscale', async () => {
         const masks = comparePlates ? [first.mask!, second.mask!] : undefined
         const label = `${variants[index]!.join(' + ')} vs ${variants[other]!.join(' + ')}`
         expect(meanLightnessDifference(first.grey, second.grey, masks), label).toBeGreaterThan(0.06)
-        expect(meanLightnessDifference(first.shape, second.shape, masks), `${label} with matching paint colours`).toBeGreaterThan(0.02)
+        expect(paintGeometryDifference(first.shape, second.shape, masks), `${label} with matching paint colours`).toBeGreaterThan(0.02)
       }
     }
   }
@@ -166,7 +108,7 @@ it('distinguishes tiles, skins and version marks in greyscale', async () => {
 })
 
 function svg(body: string) {
-  return `<svg xmlns="${svgNamespace}" viewBox="0 0 ${size} ${size}">${body}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${body}</svg>`
 }
 
 it('gives a recoloured sprite the same neutral paint with unused definitions and hidden shapes', async () => {
@@ -178,12 +120,13 @@ it('gives a recoloured sprite the same neutral paint with unused definitions and
     <g display="none"><rect width="4" height="4" fill="#fedcba"/></g>
     <rect width="4" height="4" fill="#abcdef" visibility="hidden"/>
     <g opacity="0"><rect width="4" height="4" fill="#789abc"/></g>
+    <rect width="4" height="4" fill="#101828" fill-opacity="0" stroke="#2364aa" stroke-opacity="0"/>
     ${artwork('#caf0f8', '#1d3557')}
   `)
   const ctx = new OffscreenCanvas(size, size).getContext('2d')!
-  const first = raster(ctx, [await neutralPaint(original)], surface)
-  const second = raster(ctx, [await neutralPaint(recoloured)], surface)
-  expect(meanLightnessDifference(first, second), 'neutral artwork').toBe(0)
+  const first = neutralPaint(raster(ctx, [await svgImage(original)]))
+  const second = neutralPaint(raster(ctx, [await svgImage(recoloured)]))
+  expect(paintGeometryDifference(first, second), 'neutral artwork').toBe(0)
 })
 
 it('normalises <use> instances with inherited paint like equivalent inline artwork', async () => {
@@ -192,23 +135,24 @@ it('normalises <use> instances with inherited paint like equivalent inline artwo
   const inline = svg(`
     <rect ${plate} stroke="#172554" stroke-width="2"/>
     <path ${bars} stroke="#3730a3" stroke-width="2" stroke-linecap="round"/>
+    <path d="M16 11v9" stroke="#3730a3" stroke-width="2" stroke-linecap="round"/>
   `)
   const instance = svg(`
     <style>
-      use { stroke: #172554; stroke-width: 2; stroke-linecap: round }
+      :root { stroke: #172554; stroke-width: 2; stroke-linecap: round }
       #bars { stroke: #3730a3 }
+      g > path { stroke-width: 0 }
+      use + path { stroke: #3730a3 }
     </style>
     <defs><rect id="plate" ${plate}/><path id="bars" ${bars}/></defs>
     <use href="#plate"/><use href="#bars"/>
+    <path d="M16 11v9"/>
   `)
   const ctx = new OffscreenCanvas(size, size).getContext('2d')!
-  const original = raster(ctx, [await svgImage(inline)], surface)
-  const copy = raster(ctx, [await svgImage(instance)], surface)
+  const original = raster(ctx, [await svgImage(inline)])
+  const copy = raster(ctx, [await svgImage(instance)])
   expect(meanLightnessDifference(original, copy), 'original artwork').toBe(0)
-
-  const neutralOriginal = raster(ctx, [await neutralPaint(inline)], surface)
-  const neutralCopy = raster(ctx, [await neutralPaint(instance)], surface)
-  expect(meanLightnessDifference(neutralOriginal, neutralCopy), 'neutral artwork').toBe(0)
+  expect(paintGeometryDifference(neutralPaint(original), neutralPaint(copy)), 'neutral artwork').toBe(0)
 })
 
 it('keeps the board sprite catalog free of emoji text', () => {

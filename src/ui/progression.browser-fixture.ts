@@ -83,9 +83,13 @@ function isRendered(locator: Locator) {
   )
 }
 
+export function hideTextPaint(selector: string) {
+  return `${selector} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`
+}
+
 async function paintsText(selector: string, capture: (style?: string) => Promise<Buffer>): Promise<boolean> {
   const painted = await capture()
-  const blank = await capture(`${selector} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`)
+  const blank = await capture(hideTextPaint(selector))
   return !painted.equals(blank)
 }
 
@@ -139,7 +143,7 @@ export async function assertLine(game: Page, selector: string, name: string) {
 
 async function assertStarPaint(game: Page, stars: Locator, name: string) {
   const starText = '.stars, .stars *'
-  const blankStyle = `${starText} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`
+  const blankStyle = hideTextPaint(starText)
   const viewport = game.viewportSize()!
   const label = `${name} at ${viewport.width} × ${viewport.height}`
   const capture = (style?: string) => game.screenshot({ scale: 'css', animations: 'disabled', style })
