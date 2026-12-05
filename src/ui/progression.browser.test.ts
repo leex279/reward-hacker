@@ -17,7 +17,8 @@ function pickerStars(...opening: string[]): string[] {
 }
 
 it('marks the 15-star skin in forced colors and reloads it from native IndexedDB alone', async () => {
-  const { stored, ...picker } = await commands.chooseRobotSkin(spriteUrl('version-greedy'), spriteUrl('robot-alien'))
+  const { stored, emoji, ...picker } = await commands.chooseRobotSkin(spriteUrl('version-greedy'), spriteUrl('robot-alien'))
+  expect(emoji, 'Shiny with Alien after reload contains an emoji').toBeUndefined()
   expect(stored).toMatchObject({ version: 1, settings: { skin: 'alien' } })
   expect(picker).toEqual({
     enabled: 2, locked: true, costVisible: true, selectionVisible: true, restored: true, paintedAlien: true,

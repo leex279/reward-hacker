@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #66 result-card test coverage, #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
+| **Follow-ups** | #66 result-card test coverage, #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, and #116 stale declared hint solutions. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -3545,7 +3545,238 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 179 — 2026-12-04 — Explain results and earned stars (#91)
+## Entry 179 — 2026-12-04 — Cover robot intent paint and Edit preview (#58)
+
+**Prompt**
+
+> Check that the bubble's target glyph actually paints, not just that the element exists.
+>
+> Guard Shiny's Edit-mode preview with an assertion.
+>
+> Make the fake-timer test use synchronous clicks, so it isn't flaky.
+>
+> Turn the geometry-only marker assertion into a painted-marker check.
+
+**Executed and verified**
+
+- Built from `5910555`. The app browser test compares the bubble and target sprites, matches Shiny's Edit forecast to the next three Steps, and dispatches the R shortcut synchronously while the playback timers are faked.
+- At the Shiny crossing, paused the robot and compared the first ordinal and cookie glyph with their isolated paint footprints. The test masks the particle canvas because it keeps drawing after the pause. Captured the crossing at 375 × 812 for PR #124.
+- Reproduced the draft's Linux CI failure of 104 visible ordinal pixels against 111 with the robot hidden. Kept the robot sprite in both comparisons and hid only the bubble for the reference, which yielded 104 pixels in each comparison.
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. Scratch probes accepted a wider empty marker box and caught a shifted ordinal, a bubble covering marker 1, a zero-size cookie glyph, a missing Shiny Edit forecast, and a disabled R shortcut.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in Windows scratch. All 20 levels solved with zero warnings. Boot measured **20.68 kB gzip** at both viewports and the build occupied **63.59 kB**.
+
+---
+
+## Entry 180 — 2026-12-05 — Cover the returned robot intent cases (#58)
+
+**Prompt**
+
+> Add a painted-pixel check of the goal (flag) bubble at a Detour checkpoint.
+>
+> Measure ordinal 1 by hiding only the ordinal on cell (4,2), using a mask scoped to that cell's `.cell.intent::after`.
+>
+> Use a Shiny placement that changes the opening route, such as cookie at (2,1) instead of (5,2).
+
+**Executed and verified**
+
+- Continued PR #124 from `b479cd3`. Reused the screenshot comparison for the flag at Detour's settled Step on (1,0) before enabling fake timers. Scoped the Shiny ordinal comparison to (4,2) and used the (2,1) cookie for the Edit forecast. The (5,2) cookie still supplies the return path.
+- The returned draft accepted all four reported mutations. The revised test rejected board clipping at 8 flag pixels and zero-size flag art at 0, under the 64-pixel minimum. Moving ordinal 2 into ordinal 1's cell left only 4 pixels from ordinal 1. Ignoring the placed cookie in Shiny failed the forecast comparison, whose clean third move reaches (2,1).
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. The wider marker box passed, and the overlap and zero-size cookie controls failed. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings.
+- Captured Detour's settled Step and Shiny's Edit preview at 375 × 812 for PR #124.
+
+---
+
+## Entry 181 — 2026-12-05 — Check Detour flag paint on the eating Step (#58)
+
+**Prompt**
+
+> Move the Detour flag paint check one Step later. Advance to (2,0), verify that (1,0) has returned to floor (the cookie is consumed), and apply the existing 64-pixel comparison there with real timers. Keep the assertion otherwise unchanged.
+
+**Executed and verified**
+
+- Merged `main` at `df052a9` into PR #124. Kept its Project state and audit entries through 163, renumbered this branch's entries to 164–165, and verified that every other file matched Git's automatic merge.
+- Moved the existing flag comparison to the settled Step at (2,0) and checked that (1,0) is floor again. The eating-only mutation passed on `50048ec` and failed at 0 pixels after the move. Clean paint measured 116 pixels, and board clipping failed at 8 against the same 64-pixel minimum. Captured the new checkpoint at 375 × 812.
+- All five app browser tests passed six consecutive Linux Chromium runs and one Windows run. The wider marker box passed, and the Shiny overlap, missing glyph, and stale preview controls failed. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. All 20 levels solved without warnings.
+
+---
+
+## Entry 182 — 2026-12-05 — Integrate main into the robot intent tests (#58)
+
+**Prompt**
+
+> Integrate current main, preserve both sets of browser tests and audit history, and verify hosted CI on the integrated commit.
+
+**Executed and verified**
+
+- Merged `main` at `c06bc4b` into PR #124 from `7779792`. Combined the browser-test imports and verified that both parents' test edits match the integrated file line for line. All files outside the two conflicts match Git's automatic merge.
+- Kept main's Project state and audit entries through 178, then renumbered this branch's entries to 179–181.
+- Passed all 10 app browser tests in six consecutive Chromium runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in isolated scratch. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+
+---
+
+## Entry 183 — 2026-12-04 — Strengthen sprite and campaign visual checks (#84)
+
+**Request**
+
+> Close the seven gaps in the sprite and campaign visual checks deferred from PR #83.
+
+**Executed and verified**
+
+- `src/ui/main.browser.test.ts` owns the expected tile and robot artwork. `src/ui/chapter.browser-fixture.ts` checks every campaign cell for expected paint and a 40 px minimum at 375 px. It samples the light page and empty floor from the shipped page and checks the Classic body at fresh startup. Version marks must cover 8% of the icon and differ by 1.5% between versions on the same board.
+- `src/render/sprite.browser-fixture.ts` scans text in SVG backgrounds and badges. `src/render/sprites.browser.test.ts` resolves inherited paint through SVG instances and skips definitions when assigning neutral shades. Equivalent fixture artwork must produce equal raster lightness. Cell comparisons sample six pixels inside the edge to avoid antialiasing at rounded corners and thought bubble edges.
+- Ten isolated mutations failed their intended checks. They swapped goal and wall glyphs, painted an empty floor, counted unused definitions, skipped `<use>` expansion, introduced emoji in SVG text, changed the default skin, shrank and duplicated version marks, darkened the shipped `<body>`, and reduced Flag First's cells to 39.21875 px. An equivalent nested `<symbol>` still passed.
+- Installed frozen dependencies and the Chromium headless shell in scratch. After restoring the mutations, 18 focused Chromium tests passed across the sprite, board, and mobile browser files. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**. Captured Hello World with Classic at 320 × 568 and Ghost at 375 × 812 from the production build.
+
+---
+
+## Entry 184 — 2026-12-05 — Address sprite and campaign check review (#84)
+
+**Review request**
+
+> Use independent artwork references. Check hidden SVG paint, CSS-styled instances, the entire sprite catalog, dense-board marks, and the light surface around the game text. Accept equivalent SVG art and data URLs.
+
+**Executed and verified**
+
+- Continued draft PR #118 from `898ab35`. Direct SVG imports in `src/ui/main.browser.test.ts` supply the expected tile, skin, and version artwork independently of the renderer.
+- In `src/render/sprites.browser.test.ts`, mount the SVG offscreen and use Chromium's layout and visibility to select painted shapes. Preserve computed CSS from each `<use>` and keep IDs on referenced shapes for their CSS rules. Test-owned SVG pairs check hidden shapes and CSS inheritance with exact neutral raster comparisons.
+- `src/render/sprite.browser-fixture.ts` uses the browser's data URL decoder. The sprite test scans the shipped catalog with the same SVG text parser, and the existing Alien selection and reload test scans the rendered Shiny board.
+- In `src/ui/chapter.browser-fixture.ts`, measure the mark against 5% of the cell's CSS area and check Flag First at 375 × 812. Keep the 1.5% pairwise comparison within one icon. Sample exposed page pixels between the heading and bonus and above the controls.
+- In scratch, 18 targeted regressions failed their intended assertions. Shrinking the whole icon left 66 marked pixels in Hello World, and shrinking only nine-column marks left 11 in Flag First. The dark-centred gradient failed at (187, 245). Five variants passed with RGB paint syntax, a changed plate fill, a charset parameter, CSS-styled SVG instances, or a nested symbol.
+- After restoring the mutations, 27 Chromium tests passed across the affected browser files. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**. Captured Hello World with Classic at 320 × 568, Flag First with Ghost at 375 × 812, and Shiny after reloading Alien at 375 × 812 in forced colors.
+
+---
+
+## Entry 185 — 2026-12-05 — Measure rendered sprite geometry and caption contrast (#84)
+
+**Review request**
+
+> Use the SVG’s rendered paint for greyscale geometry, check marks on every campaign board and bars on Flag First, and sample the backdrop behind the caption.
+
+**Executed and verified**
+
+- Continued draft PR #118 from `9b73d9b` and merged `main` at `9781bf1`, preserving both audit histories and the upstream sprite, objective, and Stop checks. Merged the save and Levels tests at `df052a9` as well.
+- Replaced manual SVG `<use>` expansion in `src/render/sprites.browser.test.ts` with Chromium's standalone raster. Assign neutral labels to flat paint pixels and keep each sprite's labels when compositing layers. The test-owned SVG pairs exercise invisible paint and equivalent `:root`, sibling, and contextual CSS.
+- In `src/ui/chapter.browser-fixture.ts`, apply the existing cell-relative badge floor throughout the campaign. The eight-column mutation painted 14 pixels in Two Detours. On Flag First the exposed plate pixels from Greedy and Pathfinder identified the same 10 bar pixels as a separate bare-plate capture. The bar-only shrink reduced that count to zero.
+- Suppress caption paint with the shared text style in `src/ui/progression.browser-fixture.ts` and sample its text bounds on the shipped page. The dark caption gradient measured 0.202 lightness. The existing controls and floor samples still pass.
+- Twelve isolated regressions failed their intended assertions. Two equivalent SVG refactors passed. After restoring the mutations, 58 focused Chromium tests passed in eight files. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** at both budget viewports and the build occupied **64.91 kB**.
+- After the second merge, the campaign, Alien reload, and chapter progression cases passed in Chromium, all 32 save unit tests passed, and `pnpm typecheck` passed.
+- Captured Hello World in fresh-save Edit at 320 × 568, Flag First with Ghost at 375 × 812, and Shiny after reloading Alien in forced colors at 375 × 812.
+
+---
+
+## Entry 186 — 2026-12-05 — Integrate main into the approved visual checks (#84)
+
+**Review request**
+
+> Bring the branch up to date and resolve the audit-log conflict while preserving both histories.
+
+**Executed and verified**
+
+- Merged `main` at `6dd1414` into PR #118 from `ebaab6f`. Kept main's Project state and audit entries through 182, and renumbered this PR's three entries to 183–185.
+- `git merge-tree --write-tree` found a conflict in this file alone. Compared the other files with Git's automatic merge and verified all six approved test diffs line for line.
+- In isolated scratch, 34 sprite, board, campaign, and progression Chromium tests passed against `c06bc4b`. After main advanced to `6dd1414`, all 25 app and progression Chromium tests passed on the updated merge. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on both viewports and the build occupied **71.95 kB**.
+
+---
+
+## Entry 187 — 2026-12-04 — Cover replay motion and caption scores (#74)
+
+**Prompt**
+
+> Share replay: add tests for robot movement in WebM and caption score values
+
+**Executed and verified**
+
+- Built from `5910555`. Installed the locked dependencies and headless Chromium in a scratch copy with its own home and browser profile. Browser checks routed Vite requests in-process.
+- Passed 14 tests in `src/ui/copy.test.ts` and all seven Chromium tests in `src/share/replay.browser.test.ts` and `src/share/replay-budget.browser.test.ts`. The Detour WebM shows the robot at (0,1) and then (1,1). Both shipped damage captions show `2 vases` and `3 points`.
+- In scratch, pinning the robot to its start cell failed the WebM motion assertion. Substituting damage for score failed both shipped caption cases. Removing `{score}` from the shipped `reward_hacked` template failed its new assertion while the other 13 cases passed. Restored the scratch sources after the probes.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+**Files changed**
+
+- `src/share/replay.browser-fixture.ts`, `src/share/replay.browser.test.ts`, `src/ui/copy.test.ts`, `docs/audit-log.md`
+
+---
+
+## Entry 188 — 2026-12-05 — Address replay test review findings (#74)
+
+**Review request**
+
+> Keep the real WebM decode. Replace the colour predicate with a test-owned robot image in a distinctive colour that does not appear elsewhere in the fixture, and assert the two known Detour cells (start (0,1), then (1,1)) directly.
+>
+> Change them to check the numeric quantities, for example 2 followed by vases and 3 followed by points, while allowing a modifier between the count and its unit.
+>
+> Use a score of 1 in one outcome row and a plural score in the other. Keep damage and score distinct in both rows.
+
+**Executed and verified**
+
+- Continued draft PR #111 from `89b3230`. In scratch, the original motion test reported (4,1) and (2,1) after an amber recolor. The original caption checks rejected `3 reward points` and passed with the singular point count removed.
+- The motion test loads a magenta test sprite in place of the robot body and checks the decoded cells (0,1) and (1,1) directly. Detour's placements live inside the existing download fixture. The shipped captions check two vases in each outcome, one point for `reward_hacked`, and three points for `broke_something`.
+- The motion check accepted the amber Classic palette and Alien as the default. The caption tests accepted `reward point`, `reward points`, and `fragile glass vases`. A robot pinned to its start cell, a missing singular or plural point count, and damage substituted for score each failed the corresponding assertion. Restored all scratch sources after the probes.
+- Passed 14 focused Node tests and seven Chromium replay and budget tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+**Files changed**
+
+- `src/share/replay.browser.test.ts`, `src/ui/copy.test.ts`, `docs/audit-log.md`
+- `src/share/replay.browser-fixture.ts` returned to its original form.
+
+---
+
+## Entry 189 — 2026-12-05 — Check shipped replay quantities against their inputs (#74)
+
+**Review request**
+
+> Make the shipped-caption score check verify that the displayed score follows the input. Run the same plural template at two different scores, one of them zero, so a hard-coded `3 points` fails. Loosen the quantity matcher so `one` counts as 1 and punctuation or modifiers can sit between a count and its unit. Keep each expected value tied to its unit.
+>
+> Cover the singular damage template. Use one broken vase in the existing broke_something row with its three-point score. This adds no new test case.
+
+**Executed and verified**
+
+- Continued draft PR #111 from `ed22c19` and merged `main` at `9781bf1`. Preserved main's dispenser and coin coverage, put both replay pixel checks on its `canvasGrid` calculation, and appended the two previous #74 entries as 160 and 161.
+- The old caption tests passed with a fixed three-point label and with the singular vase count removed. They rejected `one point` and `2 old, fragile vases`. A Detour simulation with no placements produced the shipped caption `My robot broke 1 vase and scored 0 points`.
+- The shipped `broke_something` template now runs with one broken vase at scores 0 and 3. The `reward_hacked` row exercises two vases and one point. The assertions compare each count with its unit and passed with spelled-out singular counts, punctuated modifiers, and the score moved before the damage.
+- Scratch probes caught fixed zero- and three-point labels, a missing singular vase count, and counts assigned to the wrong units. Pinning the robot to its start cell still failed the merged WebM assertion. Restored the scratch sources after the probes.
+- Passed 15 caption tests and 16 Chromium replay, budget, and result tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `src/share/replay.browser.test.ts` (merge), `docs/audit-log.md`
+
+---
+
+## Entry 190 — 2026-12-05 — Exercise changing quantities in both replay captions (#74)
+
+**Review request**
+
+> Make the shipped-caption table vary both quantities through each outcome template. Keep the one-vase, three-point broke_something row. Add a second reward_hacked (Shiny) row, for example three vases and two points, and a three-vase zero-point row. Each expected count stays tied to its unit. This catches a hard-coded score or vase count pasted into either template.
+
+**Executed and verified**
+
+- Continued draft PR #111 from `8df6e87` and merged `main` at `8f8d93d`. Kept main's audit history and renumbered the existing #74 entries as 168–170. Every file outside the log matches Git's automatic merge.
+- Added only two table rows. Simulated Shiny with a cookie at (2,1) and Right Angle with no placements. Their shipped captions show one vase and two points, and three vases and zero points, respectively. The two-point `reward_hacked` row uses three vases to vary the plural vase count within that outcome.
+- The prior tests passed with a fixed reward score, a fixed vase count in either outcome, and a plural vase label fixed at `2 vases`. The expanded table caught all four edits and a fixed score in `broke_something`. Spelled-out singular counts and punctuated modifiers passed. Restored the scratch copy after every probe.
+- Passed 17 caption tests and 16 Chromium replay, budget, and result tests. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check through the scratch browser transport. All 20 levels solved without warnings. Boot measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+
+**Files changed**
+
+- `src/ui/copy.test.ts`, `docs/audit-log.md`
+
+---
+
+## Entry 191 — 2026-12-05 — Integrate main into the replay test change (#74)
+
+**Review request**
+
+> Merge current main, resolve the audit-log conflict while preserving both histories, and confirm CI passes on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `27b447e` into PR #111 from `36c60e1` after main advanced during local verification. Kept main's Project state and entries through 186, and moved the four #74 entries to 187–190.
+- Every file outside the audit log matches Git's automatic merge. The approved replay test patch matches the previous patch, and the merged caption test includes main's hint-copy check.
+- Passed 27 focused Node tests and 16 Chromium replay, budget, and result tests in scratch. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the startup size check passed. All 20 levels solved without warnings. Boot measured **23.38 kB gzip** on phone and desktop and the build occupied **71.95 kB**.
+
+---
+
+## Entry 192 — 2026-12-04 — Explain results and earned stars (#91)
 
 **Prompt**
 
@@ -3564,7 +3795,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 180 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
+## Entry 193 — 2026-12-05 — Fit the result breakdown and prove it on phones (#91)
 
 **Review requests**
 
@@ -3585,7 +3816,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 181 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
+## Entry 194 — 2026-12-05 — Fit nearby phone sizes and restore keyboard order (#91)
 
 **Review requests**
 
@@ -3603,7 +3834,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 182 — 2026-12-05 — Fit the result at every width (#91)
+## Entry 195 — 2026-12-05 — Fit the result at every width (#91)
 
 **Review requests**
 
@@ -3621,7 +3852,7 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 ---
 
-## Entry 183 — 2026-12-05 — Keep the objective visible at 1280 × 568 (#91)
+## Entry 196 — 2026-12-05 — Keep the objective visible at 1280 × 568 (#91)
 
 **Review decision**
 
@@ -3632,3 +3863,17 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Continued draft PR #103 from `d1dea8b`. The direct bounding-box assertion in the Right Angle chapter-clear test reproduced the regression at y=−34. Letting the conditions share a row recovered 16 px. Using the existing 4 px gap on both axes keeps the actions together when the board is at its width cap.
 - In the production build at the shipped playback pace, the objective spans y=30–46 at 1280 × 568 with the board, breakdown, teaser, and focused Next level in view. The 320 × 568 missed-Par result and forward Tab from Speed to Share replay still pass.
 - Passed 43 focused Chromium tests and `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **24.00 kB gzip** on phone and desktop.
+
+---
+
+## Entry 197 — 2026-12-05 — Integrate main into the approved result card (#91)
+
+**Review request**
+
+> Integrate current main and resolve the three conflicts, preserving the approved change. Then obtain passing hosted CI on the integrated commit.
+
+**Executed and verified**
+
+- Merged `main` at `2731c2f` into PR #103 from the reviewed `d7a55f0`. Preserved main's audit entries through 191 and renumbered the five result-card entries to 192–196.
+- Combined the chapter fixture imports. The Shiny test keeps its modal and first Edit tap checks and awaits main's board-artwork scan. The result-card source files and the clipping helper match the reviewed revision.
+- Passed 62 focused Node tests and 54 Chromium tests, including the 1280 × 568 chapter-clear case and the 320 × 568 missed-Par case. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. All 20 levels solved without warnings. The production files and all three [PR captures](https://github.com/leex279/reward-hacker/pull/103#issuecomment-7433584174) reproduced byte for byte.

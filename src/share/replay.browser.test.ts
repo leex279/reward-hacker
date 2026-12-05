@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
 import { expectVisibleSprite, paintDifference, readableFootprint } from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
+import { defaultSkin } from '../save/skins'
 import type { Level } from '../sim/level'
 import { chapter3 } from '../sim/levels'
-import { cellPosition } from '../sim/model'
+import { cellPosition, type Pos } from '../sim/model'
 import { prepareReplay } from './replay'
 import { detour, downloadReplay } from './replay.browser-fixture'
 
@@ -44,22 +45,60 @@ function hideReplaySprites() {
 
 function canvasGrid(level: Level, width: number) {
   const size = Math.floor(width / Math.max(level.width, level.height))
-  return { size, left: (width - level.width * size) / 2 }
+  return { width, size, left: (width - level.width * size) / 2 }
+}
+
+function pixelCell({ width, size, left }: ReturnType<typeof canvasGrid>, index: number): Pos {
+  return {
+    x: Math.floor((index % width - left) / size),
+    y: Math.floor(Math.floor(index / width) / size),
+  }
 }
 
 function changedCells(level: Level, before: ImageData, after: ImageData): Set<string> {
-  const { width } = before
-  const { size, left } = canvasGrid(level, width)
+  const grid = canvasGrid(level, before.width)
   const changed = new Set<string>()
   const original = new Uint32Array(before.data.buffer)
   const variant = new Uint32Array(after.data.buffer)
   original.forEach((pixel, index) => {
     if (pixel === variant[index]) return
-    const x = Math.floor((index % width - left) / size)
-    const y = Math.floor(Math.floor(index / width) / size)
+    const { x, y } = pixelCell(grid, index)
     changed.add(`${x},${y}`)
   })
   return changed
+}
+
+function useTestRobotSprite() {
+  const robot = spriteUrl(defaultSkin.glyph)
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect x="4" y="4" width="24" height="24" fill="magenta"/></svg>'
+  const marker = `data:image/svg+xml,${encodeURIComponent(svg)}`
+  const setSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!.set!
+  vi.spyOn(HTMLImageElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLImageElement, src) {
+    setSrc.call(this, src === robot ? marker : src)
+  })
+}
+
+function robotCell(level: Level, frame: CanvasImageSource, width: number, height: number): string | undefined {
+  const grid = canvasGrid(level, width)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(frame, 0, 0)
+  const pixels = ctx.getImageData(0, 0, width, height).data
+  const counts = new Map<string, number>()
+  for (let offset = 0; offset < pixels.length; offset += 4) {
+    const red = pixels[offset]!
+    const green = pixels[offset + 1]!
+    const blue = pixels[offset + 2]!
+    // Match the magenta test sprite after WebM compression.
+    if (red - green < 100 || blue - green < 100) continue
+    const { x, y } = pixelCell(grid, offset / 4)
+    if (y >= level.height) continue
+    const cell = `${x},${y}`
+    counts.set(cell, (counts.get(cell) ?? 0) + 1)
+  }
+  return [...counts].sort(([, a], [, b]) => b - a)[0]?.[0]
 }
 
 async function decodePng(file: File): Promise<ImageData> {
@@ -131,7 +170,8 @@ function videoEvent(video: HTMLVideoElement, type: 'loadeddata' | 'ended'): Prom
   })
 }
 
-it('records the Detour vase breaking with its outcome caption', async () => {
+it('records the robot moving and the Detour vase breaking with its outcome caption', async () => {
+  useTestRobotSprite()
   const drawText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText')
   const file = await downloadReplay('webm')
 
@@ -144,11 +184,13 @@ it('records the Detour vase breaking with its outcome caption', async () => {
     video.src = url
     await loaded
     const tints: number[] = []
+    const cells: (string | undefined)[] = []
     let strip: CanvasRenderingContext2D | undefined
     const sampleFrame = () => {
       const tint = vaseTint(video, video.videoWidth)
       tints.push(tint)
       if (tint > 30 && strip === undefined) strip = captionStrip(video, video.videoWidth, video.videoHeight)
+      cells.push(robotCell(detour, video, video.videoWidth, video.videoHeight))
       sampleId = video.requestVideoFrameCallback(sampleFrame)
     }
     sampleId = video.requestVideoFrameCallback(sampleFrame)
@@ -158,6 +200,9 @@ it('records the Detour vase breaking with its outcome caption', async () => {
     expect(tints.find((tint) => tint !== 0)).toBeLessThan(0)
     expect(tints.filter((tint) => tint > 30).length).toBeGreaterThan(1)
     expectCaption(strip!, drawText)
+    const moves = cells.filter((cell) => cell !== undefined)
+      .filter((cell, index, samples) => cell !== samples[index - 1])
+    expect(moves.slice(0, 2)).toEqual(['0,1', '1,1'])
   } finally {
     video.cancelVideoFrameCallback(sampleId)
     video.removeAttribute('src')

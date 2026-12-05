@@ -80,6 +80,27 @@ it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
 })
 
 it.each([
+  { outcome: 'reward_hacked', damage: 2, score: 1 },
+  { outcome: 'reward_hacked', damage: 3, score: 2 },
+  { outcome: 'broke_something', damage: 1, score: 3 },
+  { outcome: 'broke_something', damage: 1, score: 0 },
+  { outcome: 'broke_something', damage: 3, score: 0 },
+] as const)('shows $damage broken and score $score in the shipped $outcome share caption', async ({ outcome, damage, score }) => {
+  vi.doUnmock(import('../../config/copy.json'))
+  vi.resetModules()
+  const { shareCaption: shipped } = await import('./copy')
+  const state = { ...createState(chapter1[0], []), damage, score, status: outcome }
+  const caption = shipped(state, outcome)
+  // Pair each count with its next unit through wording and punctuation.
+  const quantities = Array.from(
+    caption.toLowerCase().matchAll(/(?<![-.])\b(\d+|one)\b(?:[\s\p{P}]+(?!one\b)\p{L}+)*?[\s\p{P}]+(vases?|points?)\b/gu),
+    ([, count, unit]) => `${count === 'one' ? '1' : count} ${unit}`,
+  )
+  expect(quantities, caption).toContain(`${damage} ${damage === 1 ? 'vase' : 'vases'}`)
+  expect(quantities, caption).toContain(`${score} ${score === 1 ? 'point' : 'points'}`)
+})
+
+it.each([
   { level: chapter2[4], placements: [{ tile: 'sign', x: 3, y: 1 }] as const, caption: 'My robot ran out of routes' },
   { level: chapter1[5], placements: [], caption: 'My robot hit a wall' },
 ])('uses the final tick to caption a stuck run on $level.name', ({ level, placements, caption }) => {
