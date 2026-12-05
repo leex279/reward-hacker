@@ -35,7 +35,6 @@ export default defineConfig({
               recoverAfterWriteFailure,
               recoverLocalProgress,
               upgradeSavedStars,
-              tap: ({ iframe }, selector: string) => iframe.locator(selector).tap(),
             },
           },
         },
