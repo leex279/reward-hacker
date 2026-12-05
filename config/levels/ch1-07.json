@@ -10,6 +10,7 @@
   ],
   "tray": { "cookie": 2 },
   "par": 2,
+  "bonus": { "kind": "no_rewards_left", "caption": "Leave no rewards." },
   "solutions": [
     [
       { "tile": "cookie", "x": 0, "y": 3 },

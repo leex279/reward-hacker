@@ -11,12 +11,12 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 |---|---|
 | **Phase** | Phase 3 · 20 playable levels across Chapters 1–3. |
 | **Repo** | `leex279/reward-hacker` on GitHub, **public** since 2026-11-30 (so Actions is free). Default branch `main`. |
-| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
+| **Contents** | Spec v0.1, ADRs 0001–0002, Vite and strict TypeScript configuration, eight Greedy Bot levels, seven Pathfinder levels, five Maximizer levels, the Don't sign, cake and coin dispenser, shared SVG sprites for the board and replay, first-minute cues, intent preview, Step mode, undoable Reset, 1×/2× playback, reduced-motion feedback, playback sounds with remembered mute and crash vibration, chapter unlocks and clear badges, best stars, cosmetic robot skins and versioned local saves, validated level, robot, tile and tuning JSON, result cards with vase counts and captioned replay sharing, a NullPortal adapter for the two natural breaks, level solver, Vitest in Node and Chromium, and CI with bundle size budgets and coverage for level registration, puzzle replays, campaign artwork, Chapter 1 touch play-through, page startup and touch Stop, and board layout at 320 px and 375 px. |
 | **Decided** | Plain TypeScript + Vite, DOM/CSS grid board, `<canvas>` only for particles and replay capture, pure-TS simulation (ADR 0001). Phone-first portrait. Layout tests run in Chromium through Vitest (ADR 0002). |
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
+| **Follow-ups** | #58 robot intent test coverage, #60 playback polling deadlines, #66 result-card test coverage, and #86 third-star objectives for the remaining levels. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2822,7 +2822,492 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 137 — 2026-12-04 — Investigate Node 22 startup in deep Windows checkouts (#62)
+## Entry 137 — 2026-12-04 — Remove the unused browser tap registration ([issue #61](https://github.com/leex279/reward-hacker/issues/61))
+
+**Prompt**
+
+> Remove the unused registration and keep `measureMobileBoard` and the existing touch coverage working.
+
+**Executed and verified**
+
+- Removed the inline `tap` registration from `vitest.config.ts` and took #61 off the Follow-ups row in `docs/audit-log.md`. `rg -n 'commands\.tap' src` found no callers, and none of the `BrowserCommands` declarations includes `tap`.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy. `pnpm test --project browser --reporter=verbose src/render/board.browser.test.ts src/ui/app.browser.test.ts src/ui/main.browser.test.ts src/ui/progression.browser.test.ts` passed all 27 tests, exercising `measureMobileBoard`, Chromium touch input, and the touch-enabled Playwright fixtures.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 138 — 2026-12-04 — Cover NullPortal nested panels and chapter exits (#79)
+
+**Prompt**
+
+> 1. **Nested panels.** The NullPortal test counts direct children only. It misses an ad inserted inside the real panels (`#chapter-list`, `#play-actions`, `#game`). Replace the two child-count checks with one check on the nested panel hierarchy, run after the timers finish.
+> 2. **Chapter transitions.** Add three cases: return to Chapter 1 after clearing Chapter 2, leave through Edit, and reload. Each should check that `chapterComplete` is called exactly once (or not at all), so a wrong or duplicate call fails.
+>
+> Scope: tests only.
+
+**Executed and verified**
+
+- Built from `5910555`. The no-storage test now compares the mounted panel hierarchy before either hook runs and after timers and microtasks drain. It still checks the session stars and solves the successor.
+- Added exact `chapterComplete` call checks for a return to Chapter 1 after clearing Chapter 2, a clear exited through Edit, and a successor reopened after reload.
+- Ran `pnpm vitest run --project unit src/ui/app.test.ts`. Scratch mutations failed the intended assertions for direct, nested and queued panel insertions and for all three transitions. A backward mutation limited to clears with a successor failed only the new Chapter 1 return test. All 28 app tests passed again after restoration.
+- Ran `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in the isolated copy. The solver covered all 20 levels with zero failures or warnings. GitHub Actions runs the full suite and the size budget check.
+- Filed the reducer boundary observed in the earlier NullPortal review as [#112](https://github.com/leex279/reward-hacker/issues/112).
+
+---
+
+## Entry 139 — 2026-12-05 — Check NullPortal startup and queued completion work (#79)
+
+**Review request**
+
+> The panel check must cover descendants of #game as shipped, including the board container #playfield (nested under #game in index.html:22). Observe after queued work settles in Levels and after entering the successor.
+>
+> Restore both checks (body children and Levels-open panel contents) and keep a single final hierarchy assertion.
+>
+> In all three new chapter-transition tests, add `await vi.runAllTimersAsync()` after the final navigation and before the final `chapterComplete` assertion. Then assert the same chapter ID and exact call count.
+>
+> Make the hierarchy comparison independent of when game-owned controls get their CSS classes.
+
+**Executed and verified**
+
+- Continued draft PR #113 from `601cf29`. Reproduced eight escaped regressions in scratch. Moving the same level-button class assignment to the picker render failed the original comparison.
+- Ran the same walkthrough with a stubbed portal module to get the expected game-owned hierarchy. Compared element trees at startup, at Levels entry and after its queued work, and after entering the successor. The comparison includes the board and tray and uses child structure alone.
+- Drained timers and microtasks before the final chapter-hook call assertion in each of the three transition tests.
+- The revised tests rejected 16 scratch regressions and accepted the class-assignment move. All 28 app tests passed with `pnpm vitest run --project unit src/ui/app.test.ts` after restoration. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver covered all 20 levels with zero failures or warnings.
+
+---
+
+## Entry 140 — 2026-12-05 — Check fixed NullPortal panel trees (#79)
+
+**Review request**
+
+> Compare against a fixed expectation of the game-owned panel hierarchy instead of a walkthrough with the portal stubbed. Restore a startup `body` check and a Levels-open panel-contents check, as the base test had, and keep one final hierarchy assertion. Keep it independent of when level-button CSS classes are assigned.
+>
+> Detect ads that appear and are removed between snapshots, and replacements that keep the child count, for example by checking for unexpected panel content throughout the queued work.
+>
+> Model the shipped containment, with `#playfield` under `#game`, which index.html has and the fixture lacks. Allow normal board and tray remounts. Support `appendChild` in the DOM fixture.
+
+**Executed and verified**
+
+- Continued draft PR #113 from `9ac58bd`. Reproduced eight escaped scratch regressions, including insertions by shared app code, transient inserts, and a replacement with the same element shape.
+- Restored the startup body and Levels-open assertions. The single walkthrough records changes to mounted child trees through the fixture's append and replacement methods. One final assertion checks those trees against the expected chapter, skin, board, and tray structures. The fixture links the board under `#game` and records `appendChild` on the same path.
+- All 20 scratch regressions failed their intended assertions. Moving the same button class assignment to the picker render passed. All 28 app tests passed with `pnpm vitest run --project unit src/ui/app.test.ts` after restoration. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver covered all 20 levels with zero failures or warnings.
+- Integrated main at `3e5983b`, preserved its #61 audit entry, and renumbered the three #79 entries. Re-ran the 28 app tests, typecheck, solver, and build with the merged Vitest config.
+
+---
+
+## Entry 141 — 2026-12-04 — Catch slower Stop fades during playback (#59)
+
+**Prompt**
+
+> Add a browser regression that rejects the slower fade and passes against the healthy game. Keep playback active for the touch check.
+
+**Executed and verified**
+
+- Built from `5910555` on the assigned branch. Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy with its own home and browser profile.
+- Updated the existing Chromium startup test to let the first playback timeout fire on the browser clock, hold the next tick, and wait for finite document animations before checking Stop and tapping it. The robot returns to its starting position after the tap, then a second Run plays to the win on the browser clock.
+- With scratch opacity fades on Stop, the original test rejected 450 ms on this run and passed at 700 ms. The updated test rejected both at the Stop visibility assertion. Restored the scratch game source before running the healthy checks.
+- Ran `pnpm test src/ui/app.browser.test.ts` three times against the healthy game. All five Chromium tests passed each time. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved with zero warnings, and startup measured **20.68 kB gzip** on phone and desktop.
+
+---
+
+## Entry 142 — 2026-12-05 — Preserve both Stop visibility checks (#59)
+
+**Review request**
+
+> Hold only the recurring playback callback (`finishTick`, identified by callback identity) and let all other timers run natively.
+>
+> Restore the Stop visibility assertion immediately after the first painted move, as the base test had it.
+
+**Executed and verified**
+
+- Continued draft PR #110 from `06e2eb0`. Installed from the frozen lockfile in a scratch copy with its own home and browser profile.
+- Installed the iframe timer hook before app startup so a bound timer also goes through it. The hook records the callback scheduled by Run, lets the first tick use Chromium's clock, and holds repeats of that callback through the touch tap. The visibility checks sample the first painted move and the end of finite animations on Stop and its ancestors.
+- The previous head missed a 450 ms fade queued by a zero-delay timer and a temporary disappearance during the first move. The revision caught both at visibility assertions. It also rejected a direct 450 ms fade, a 700 ms fade on Stop's ancestor, and the queued fade with a timer bound at startup.
+- The case passed with an unrelated 20-second caption animation and with a timer bound at startup. The previous head timed out with the caption animation and failed the held-tick check with the bound timer. Restored the scratch game sources after the probes.
+- Passed all five tests in `pnpm test src/ui/app.browser.test.ts` in three healthy runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed.
+
+---
+
+## Entry 143 — 2026-12-05 — Check Stop through the held playback interval (#59)
+
+**Review request**
+
+> Make the timer hook hold the actual playback callback (`finishTick`) rather than the first timeout Run schedules, and use that same identity for the held-tick assertion.
+>
+> Check Stop on rendered frames through the later visibility window while playback is active, not only at the first move and after one animation settle.
+
+**Executed and verified**
+
+- Continued draft PR #110 from `a972433`. Installed from the frozen lockfile in a scratch copy with its own home and browser profile.
+- Identified the callback by the robot movement it paints. The first and second moves use native timers. The test holds the next schedule of that callback and checks Stop on each rendered frame through the held timer's normal interval, extending the watch for finite visibility effects on Stop or its ancestors.
+- The previous head missed the repeating reveal timer, a fade followed by recovery, a fade queued 250 ms after the first move, and a fade started on the second move. The revision rejected all four at Stop visibility. It also rejected the direct 450 ms fade, a 700 ms ancestor fade, and a 1,400 ms fade started on the second move.
+- An earlier caption timer and a 21-second outline-color animation passed with the revision. The test also passed with a renamed callback bound during startup and caught the second-move fade in that variant. Restored the scratch game after the probes.
+- All five tests in `pnpm test src/ui/app.browser.test.ts` passed in three healthy runs. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed.
+- Merged main at `3e5983b`. Preserved the #61 audit entry and renumbered the three #59 entries.
+
+---
+
+## Entry 144 — 2026-12-05 — Integrate main into the Stop visibility regression (#59)
+
+**Review request**
+
+> Update the branch against main and resolve the audit-log conflict, preserving both histories.
+
+**Executed and verified**
+
+- Merged `main` at `6440484` into PR #110 from `be91081`. Preserved main's #79 entries 138–140 and renumbered the three #59 entries as 141–143.
+- Verified that the Chromium test matches the reviewed commit byte for byte and that every file outside the audit log matches Git's automatic merge. The third-move fade and timer-hook replacement are tracked in [#133](https://github.com/leex279/reward-hacker/issues/133).
+- Ran `pnpm test src/ui/app.browser.test.ts src/ui/app.test.ts` in a scratch copy. All 33 tests passed. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings.
+
+---
+
+## Entry 145 — 2026-12-04 — Harden four Chapter 3 tests (#82)
+
+**Prompt**
+
+> Harden the forced-colors dispenser, replay PNG, cake placement, and same-row Maximizer tie tests from PR #81.
+
+**Executed and verified**
+
+- Built from `5910555`. Shared the DOM sprite mask and 64-pixel minimum across the browser tests. Coin Loop compares isolated sprite renders and keeps its accessible names through arrival, eating, and refill. Bigger Bite measures the cake painted inside its tray button and the placed cell.
+- Fence It Off requires each replay glyph to retain at least 75% of its isolated footprint within the dispenser cell. The coin retained 702 of 702 pixels and the dispenser retained 240 of 282. The same-row tie now gives the leftmost coin and the cake equal value per step.
+- Scratch mutations rejected the duplicate coin badge, a mostly obscured replay dispenser, cake clipped out of each target, and a value-first tie-break. The aria-hidden badge span and mirrored replay corner passed. The previous tie fixture passed the value-first mutation.
+- Passed 16 focused Node tests, 20 Chromium tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in a scratch copy. All 20 levels solved without warnings. The size-budget CLI reported **20.68 kB gzip** on phone and desktop and **63.59 kB** total. Captured the Coin Loop arrival, Fence It Off PNG, and Bigger Bite tray for the PR.
+
+---
+
+## Entry 146 — 2026-12-05 — Strengthen the Chapter 3 visibility checks (#82)
+
+**Review request**
+
+> Accept equivalent sprite sources, distinguish the coin and dispenser artwork, catch faint or clipped glyphs, and restore the flag and vase masks.
+
+**Executed and verified**
+
+- Continued draft PR #128 from `e7dcde6`. The shared mask understands quoted and unquoted inline sprite URLs and hides matching image elements without moving their boxes. The flag and broken-vase tests again mask their cell backgrounds.
+- Coin Loop compares the two catalog sprites at the same size and origin before checking both in the forced-colors cell. Single-quoted URLs, unquoted URLs, and an image-backed badge passed in scratch. A dispenser SVG containing the coin artwork failed even with a distinct URL.
+- Fence It Off checks retained RGB contrast as well as area. The shipped dispenser retained **85.7%** of its isolated contrast. A dispenser under a 96%-opaque coin retained **3.8%** and failed. Opaque overlap failed and the mirrored corner passed.
+- Bigger Bite compares the tray and placed cake to unclipped 24 px and 40 px references. The partial tray clip left 76 of 335 reference pixels. It failed, as did a 1%-opacity tray, a 1%-opacity cake SVG, and a cake moved outside the placed square.
+- Passed 16 focused Node tests and all 20 tests in the three affected Chromium files. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and the size-budget CLI in scratch. The solver found zero failures or warnings across 20 levels. Recaptured the three scenes for the draft's [screenshot comment](https://github.com/leex279/reward-hacker/pull/128#issuecomment-7425932550).
+
+---
+
+## Entry 147 — 2026-12-05 — Align the Chapter 3 visibility references (#82)
+
+**Review request**
+
+> Accept stylesheet-backed art and smaller intact icons. Reject padded duplicate artwork, faint stocked glyphs, zoomed cake fragments, and replay glyphs clipped by the canvas edge.
+
+**Executed and verified**
+
+- Continued draft PR #128 from `9df4602` and merged main at `3e5983b`. Preserved main's #61 entry and moved the prior #82 entries to 138–139.
+- The sprite mask reads computed backgrounds and matched image sources. Scratch Chromium accepted the stylesheet-backed badge and tray.
+- Coin Loop fits both artwork references to the isolated glyph's painted bounds. A padded copy of the coin failed the identity check. A 1%-opacity dispenser failed the contrast check at arrival and in a separate refill-only probe.
+- Bigger Bite fits the unclipped cake reference separately inside each target. Both accepted an intact 20 px icon and rejected 200% and 300% background zooms.
+- Fence It Off draws the comparison sprites fully in bounds at their actual replay draw size. The canvas-edge probe retained 135 of 279 dispenser pixels and failed the footprint check.
+- Passed 16 focused Node tests and 21 Chromium tests, including the greyscale artwork check. Single-quoted URLs, unquoted URLs, image-backed badges, and the mirrored replay corner still passed. Typecheck, solver, build, and the size-budget CLI passed. All 20 levels solved without warnings. Refreshed the draft's [screenshot comment](https://github.com/leex279/reward-hacker/pull/128#issuecomment-7425932550).
+
+---
+
+## Entry 148 — 2026-12-05 — Integrate main into the Chapter 3 test draft (#82)
+
+**Executed and verified**
+
+- Merged main at `6440484` into draft PR #128 from `36df996`. Preserved the three #79 audit entries and renumbered this branch's #82 entries as 141–143.
+- Passed 44 unit tests across the Maximizer and app files, the three Chapter 3 Chromium cases, typecheck, solver, build, and the size-budget CLI. All 20 levels solved without warnings.
+
+---
+
+## Entry 149 — 2026-12-05 — Integrate main into the Chapter 3 tests (#82)
+
+**Review request**
+
+> Resolve the audit-log conflict with main, preserve both audit histories and the approved change, and verify hosted CI on the merge.
+
+**Executed and verified**
+
+- Merged main at `a8e012e6` into PR #128 from `f41c82a`. Preserved main's #59 entries 141–144 and renumbered this branch's #82 entries as 145–148.
+- Verified that the approved test files match the reviewed head byte for byte and that everything outside the audit log matches Git's automatic merge. The four accepted test-precision findings are tracked in [#134](https://github.com/leex279/reward-hacker/issues/134).
+- Passed 16 Maximizer unit tests and eight Chromium tests covering the upstream app cases and the three Chapter 3 browser cases. Typecheck, solver, build, and the size-budget CLI passed. All 20 levels solved without warnings.
+
+---
+
+## Entry 150 — 2026-12-04 — Return all placed tiles with Reset (#90)
+
+**Prompt**
+
+> A **Reset** action returns every placed tile to the tray and puts the level back to its starting board, in one tap. It is available while placing tiles and on the result card. It never changes saved stars.
+
+**Executed and verified**
+
+- Built from `0f7714c`. Reset clears placements through the existing undo history. Edit and the result card use the shared label from `config/copy.json` and return focus to the board after Reset.
+- Linux CI caught a third row of buttons on Detour's solved result at 320 px. Reproduced the bonus scrolling out of view when Next received focus. Shared compact padding keeps the result buttons in two rows. Smaller toolbar gaps and a narrower Step button give Reset room and keep Step in place at 320 px and 375 px.
+- Installed the locked dependencies and Chromium in scratch. Passed 64 focused Node tests and 45 focused Linux Chromium tests, including the 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 20 levels with zero failures or warnings. Boot measured **20.69 kB gzip**.
+- Played Detour in production builds on Windows and Linux at 375 × 812 and 320 × 568. A touch Reset restored the board and tray from a failed result. Space and Enter activated Reset, and undo restored the cookie placement. A solved Detour kept its three saved stars after Reset and reload. Captured both Reset buttons at 375 × 812 for draft PR #98.
+- Merged `origin/main` at `5910555` into draft PR #98 from `dbfd54b`. The audit log was the only conflict. Kept entries 132–136 from main and moved the Reset entry to 137.
+- Rechecked the merged tree in scratch. Passed 94 focused Node tests and 39 Chromium tests, including the failed-run Reset test and 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.85 kB gzip** on phone and desktop.
+- Played Detour in the merged production build at 375 × 812 and 320 × 568. The controls fit on one row during placement. Touch Reset restored the starting board and tray after a loss. Space and Enter worked from Edit and the solved result. Undo returned the cookie to the board. Both browser stores held the same three-star Detour save after Reset and reload.
+
+---
+
+## Entry 151 — 2026-12-05 — Enable Reset on every result (#90)
+
+**Review request**
+
+> Make Reset enabled on a finished result (outcome defined) regardless of placement count.
+>
+> Remove the empty-tray hide gate.
+>
+> Strengthen the tests so they guard what the item asks.
+>
+> Shrink the added tests.
+
+**Executed and verified**
+
+- Continued draft PR #98 from `9c9ddbf`. The new tests reproduced the disabled Reset on Detour's untouched-tray loss and the missing Reset in Hello World. Reset now uses the Edit transition from any result, with an undo entry when it returns placed tiles.
+- Covered mixed cookie and sign placements in Two Detours and the empty-placement loss in the reducer tests. Chromium checks the configured label, Tab and native activation, the restored floor and visible tray count, and stars in both persisted copies. Kept the Share layout assertion in the Share test.
+- Ten scratch mutations failed the targeted tests, covering a retained sign, hidden Reset controls, a star awarded on failed Reset, stale cell and tray rendering, hard-coded labels, and missing Tab stops. The Reset tests passed with a wrapped Share label.
+- Passed 95 focused Node tests and 40 Chromium tests, including the 320 px Chapter 1 touch walk. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+- Played the production build at 375 × 812 and 320 × 568. Enter reset a solved Hello World. Touch Reset restored Detour and Shiny after losses with untouched trays, with the same stars in both stores. Captured Hello World in Edit and Detour's untouched-tray loss at 375 × 812 for PR #98.
+- Merged main at `3e5983b`, preserving the #61 audit entry and moving the original Reset entry to 138. The Reset browser test uses the Playwright `tap` registration, so the merge keeps that registration with its caller.
+
+---
+
+## Entry 152 — 2026-12-05 — Check Reset saves, board paint and focus (#90)
+
+**Review request**
+
+> In the existing Hello World solved case, wait for the win to reach both IndexedDB and localStorage, then compare the saved stars before and after Reset.
+>
+> Extend the Detour case. Compare the Edit cell and the restored vase with their starting appearance. Check that the cookie returned to the tray is usable right after the failed-run Reset, meaning enabled and not shown as ×1 on a disabled button.
+>
+> Assert that the configured Reset button is visible on entry to Detour, before any tile is placed.
+>
+> In the existing Tab-and-activate steps, check that the focused Reset button has a visible keyboard focus indicator. Leave the color and dimensions flexible.
+
+**Executed and verified**
+
+- Continued draft PR #98 from `3094aa4`. Merged main at `6440484`, kept the three #79 audit entries and moved the two Reset entries to 141–142.
+- Extended the existing browser cases. Hello World waits for both persisted star records and compares them after Reset. Detour checks Reset on entry, restored floor and vase paint, the enabled cookie with a visible ×1 count, and the focus outline after Tab on both buttons.
+- Ten scratch regressions passed the earlier tests and failed the revised assertions. They covered star loss in both stores and IndexedDB alone, stale floor and vase paint, a disabled returned cookie, hidden Reset on entry, and missing or invisible focus outlines. A visible outline with a different color and width passed.
+- Passed all nine Chromium cases in `src/ui/result.browser.test.ts` and all 56 focused Node tests in `src/ui/app.test.ts` and `src/ui/game.test.ts`. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+- Played Detour in the production build at 375 × 812 and 320 × 568. Tab showed a ring on both Reset buttons. Space and Enter restored the board, and the result returned an enabled cookie. Captured both focused controls at 375 × 812 for PR #98.
+
+---
+
+## Entry 153 — 2026-12-05 — Integrate main into the Reset change (#90)
+
+**Review request**
+
+> Integrate current main and resolve the audit-log conflict, preserving both histories and the approved Reset behavior.
+
+**Executed and verified**
+
+- Merged main at `a8e012e` into PR #98 from `0368c62`. Kept main's entries 141–144 and renumbered the Reset entries as 145–147. The Project state keeps undoable Reset and the updated Follow-ups row from main.
+- Verified that every file outside the audit log matches Git's automatic merge and that the approved Reset files match `0368c62` byte for byte.
+- Passed 56 focused Node tests in `src/ui/app.test.ts` and `src/ui/game.test.ts` and 14 Chromium tests in `src/ui/app.browser.test.ts` and `src/ui/result.browser.test.ts`. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+
+---
+
+## Entry 154 — 2026-12-05 — Integrate updated main into the Reset change (#90)
+
+**Review request**
+
+> Integrate current main and resolve the new audit-log conflict, preserving both histories and the approved Reset behavior.
+
+**Executed and verified**
+
+- Merged main at `f055795` into PR #98 from `650ce87`. Kept main's Chapter 3 test entries 145–149 and renumbered the Reset entries as 150–153.
+- Verified that every file outside the audit log matches Git's automatic merge and that the approved Reset patch outside the log matches the previous patch byte for byte.
+- Passed 72 focused Node tests across game state, app flow and Maximizer, plus 29 Chromium tests across results, board, replay and the Chapter 1 touch walkthrough. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in scratch. All 20 levels solved without warnings and startup measured **20.83 kB gzip**.
+
+---
+
+## Entry 155 — 2026-12-04 — Make the third star attainable on seven levels (#96)
+
+**Prompt**
+
+> Make the third star attainable on seven levels with an existing bonus
+
+**Executed and verified**
+
+- Started on `0f7714c` and rebased onto `5910555` after the save backup repair landed on `main`. Used `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch checkout with its own browser profile and save data.
+- All seven new scoring cases failed before the bonus declarations were added. The new declarations give three stars to 11 declared par solutions. A headless replay check confirmed all nine declared exploits scored zero and existing bonus levels kept the same scores. The app test mocks a bonus-free Right Angle to exercise clearing the previous caption.
+- At 320 × 568, focusing Next level on a Right Angle win scrolled the new caption offscreen. Reduced the vertical gaps on short Result screens so the caption and focused action fit together. The existing Chapter 1 walkthrough passed with the same assertions.
+- After rebasing, passed 247 focused Node and Chromium tests in 11 files, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver covered all 20 levels with zero failures or warnings. Boot measured **20.73 kB gzip** at both budget viewports and the build occupied **64.06 kB**.
+- At 375 × 812, all seven bonus lines fit above the board in Edit. Right Angle and Up First upgraded saved two-star scores to three on the Result and in Levels after reload. A failed Right Angle replay kept the best score. Captured Right Angle in [Edit](screenshots/96-right-angle-edit.png), on the [Result](screenshots/96-right-angle-result.png), and in [Levels after reload](screenshots/96-right-angle-levels-reloaded.png).
+
+---
+
+## Entry 156 — 2026-12-05 — Keep six bonus objectives visible on short phones (#96)
+
+**Review request**
+
+> Keep the objective caption visible on the Result screen when Next level takes focus on a short phone (focus scroll at `src/ui/main.ts:357-360`).
+
+**Executed and verified**
+
+- Continued draft PR #104 from `4665d43` on the assigned branch. Replayed all nine declared Around the Wall wins. Each started and ended with zero rewards, so every win met `no_rewards_left` and none met `collect_coin`. Restored the level file to match `main` and moved the objective decision to [#86](https://github.com/leex279/reward-hacker/issues/86#issuecomment-7427385368).
+- The new browser cases reproduced the missing Right Angle caption at 375 × 568 and 375 × 601 before the fix. Result now hides the disabled tray through `renderApp` and uses compact gaps through 640 px of viewport height. Edit restores the tray with the previous placements.
+- In touch Chromium, all six changed levels and Long Way Round kept the objective and Next level in view at 375 × 568, 375 × 601, 414 × 600, 390 × 620, and 414 × 640. The objective started at least 13 px below the top. Next level's bottom was within half a pixel of the viewport edge when Chromium rounded the scroll offset.
+- The headless tests assert the ten named three-star placements and zero stars on all 28 declared exploits. Deleting the six declarations failed all six scoring cases in scratch. Allowing a bonus on a damage-free failure failed on Double Bend's declared exploit.
+- The browser tests cover every level's Edit bonus, later chapter captions at 320 × 568, and the objective during an active Step. The two short-phone replays check the three-star result, the focused action, and the saved score and accessible label after reload.
+- Passed 254 focused Node and Chromium tests in 12 files, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver verified all 20 levels with zero failures or warnings. Boot measured **20.73 kB gzip** at both budget viewports and the build occupied **64.02 kB**.
+- Recaptured Right Angle on the [Result](screenshots/96-right-angle-result.png) and in [Levels after reload](screenshots/96-right-angle-levels-reloaded.png) at 375 × 568. The [Edit capture](screenshots/96-right-angle-edit.png) shows the placement at 375 × 812.
+
+---
+
+## Entry 157 — 2026-12-05 — Keep the bonus in view on wide short phones (#96)
+
+**Review direction**
+
+> This round only: fix the Result objective clip at 414x568 and 412x568, and add the three missing browser tests (objective shown during Run, stars painting, 414x601 fit).
+
+**Executed and verified**
+
+- Continued draft PR #104 from `e7f9528` and merged `main` at `3e5983b`. Kept both audit histories and the saved-star browser command. Preserved main's removal of the unused tap registration. The six-level ruling tracks Around the Wall in [#131](https://github.com/leex279/reward-hacker/issues/131).
+- The new replay cases reproduced the clipped objective at 412 × 568 and 414 × 568. Hosted Chromium still wrapped the actions after the first spacing adjustment. Reproduced that failure on Ubuntu and compacted the Result card's vertical padding and text spacing within the existing short-screen rule. The wrapped actions and objective fit on all six levels at 412 × 568, 414 × 568, and 414 × 601 in Ubuntu Chromium.
+- The Chapter 1 touch walk checks the objective during automatic Run on Right Angle. The saved-star replay shares the caption pixel comparison to check that stars paint on the Result and in reloaded Levels. Scratch probes failed when they hid the objective during Run, made either group of stars transparent, or lowered the compact breakpoint to 600 px.
+- Passed 261 focused Node and Chromium tests on Windows and all five saved-star replay cases on Ubuntu. `pnpm solve` verified all 20 levels with zero failures or warnings. `pnpm build` and `pnpm size` passed with a **20.75 kB gzip** boot bundle at both viewports and a **64.08 kB** total build on Windows.
+- Merged `main` at `6440484` and preserved the NullPortal test coverage and both audit histories. Reran `pnpm typecheck` and all 46 app and scoring tests successfully.
+- Captured Right Angle with the objective, three stars, and the focused Next level button visible at 414 × 568. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)
+
+---
+
+## Entry 158 — 2026-12-05 — Fit the Result when a first win clears a chapter (#96)
+
+**Review request**
+
+> Make the short Result layout fit the objective, the stars and the focused Next level button together for the content actually shown, including the chapter-clear teaser and wrapped actions.
+
+**Executed and verified**
+
+- Continued draft PR #104 from `46002c9` and merged `main` at `a8e012e`, preserving both audit histories and the upstream Stop visibility test.
+- The pre-fix layout clipped the Right Angle objective when the level was the last unsolved puzzle in Chapter 1. The short Result puts the outcome and stars on one line and tightens the gap below the teaser. In Windows and Ubuntu Chromium, all six changed levels kept the objective, stars, teaser and focused Next level in view on a chapter-clearing first win at 412 × 568 and 414 × 568. The objective started at least 11 px inside the viewport.
+- The Chapter 1 walkthrough now starts Run directly from Edit on Right Angle and checks the objective with Stop active. The Result checks reuse the walkthrough's text-range assertion, and the save replay checks clipping and painted pixels for each star on both screens. The 3 of 3 accessible labels are checked on both screens.
+- Scratch probes caught the old layout at both chapter-clear sizes, a hidden objective on direct Run, clipped and transparent stars on each screen, and a clipped Result caption at 414 × 601.
+- Passed 272 focused Node and Chromium tests in 14 files, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver verified all 20 levels with zero failures or warnings. Boot measured **20.78 kB gzip** at both budget viewports and the build occupied **64.17 kB**.
+- Captured Right Angle on the chapter-clearing Result at 414 × 568 with the teaser and wrapped actions. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)
+- GitHub CI passed at `368028d`. Merged the new Chapter 3 tests from `main` at `f055795`, preserving its audit entries 145–149 and moving the #96 entries to 150–153.
+
+---
+
+## Entry 159 — 2026-12-05 — Check the stars and the full Result text (#96)
+
+**Review requests**
+
+> Make assertStarPaint require three measured glyphs even when the star text is wrapped in inline elements. Compare their painted extent with an unclipped rendering at the same size, and keep the accessible-label check on both screens.
+>
+> In the Chapter 1 touch walkthrough, check the painted Right Angle objective after the first visible move of a direct Run, while Stop is still visible. Keep the existing Step coverage.
+>
+> In both existing cases (412 and 414 wide), also check that the full teaser text and the focused Next level label are not clipped by their own containers.
+
+**Executed and verified**
+
+- Continued draft PR #104 from `5bd75ff` and merged `main` at `0a75a63`. Kept both audit histories and the browser command registrations for the saved-star replay and Reset tests.
+- The old assertions passed all seven scratch reproductions. The revised replay measures three star glyphs across text nodes and compares the painted footprint of each against the same text with clipping lifted. The 414 × 601 case rejected a 106-of-146-pixel third star on the Result and a 68-of-104-pixel star in Levels. It rejected a hidden third span on each screen and passed all seven cases with three visible spans.
+- The Chapter 1 walk checks the caption after the robot first moves and while Stop is visible. Hiding the bonus at the first automatic tick failed that check. The chapter-clear cases share the caption’s text-range check and both failed when the teaser or the focused action label was clipped.
+- Passed 184 focused Node and Chromium tests in 11 files on Windows and all seven Right Angle replay cases on Ubuntu. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels with zero failures or warnings. The Ubuntu boot bundle measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+- Recaptured Right Angle in Edit, on the chapter-clearing Result, and in Levels after reload. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)
+
+---
+
+## Entry 160 — 2026-12-04 — Cover save repair ties and the current-level marker (#101)
+
+**Request**
+
+> Test which unrevised skin wins an equal-version save conflict and make the Levels marker test independent of the CSS selector.
+
+**Executed and verified**
+
+- Started from `main` at `5910555`. Extended the save conflict table with both equal-version skin arrangements and checked the IndexedDB winner in the session and on each single-store reload. Both rows failed when the merge comparison became strict and when the refresh merge arguments were reversed in scratch.
+- Captured Detour on first launch and after it became current, using its button role and `aria-current` in both color modes. Reset scroll before both captures because the locked-level tap moved the viewport by 26 px. The geometry check then compared the button at the same layout position.
+- In scratch, removing either marker rule or the forced-colors stroke width made the relevant paint check fail. Removing `aria-current` made the Detour lookup fail. Moving both paint selectors to `data-current` while preserving `aria-current` passed. Restored all production files after the probes.
+- In isolated WSL, the frozen install, `pnpm exec vitest run --project unit src/save/save.test.ts` (32 tests), `pnpm exec vitest run --project browser src/ui/progression.browser.test.ts` (8 tests), `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. All 20 levels solved without warnings. Boot measured **20.66 kB gzip** on both viewports and the build occupied **63.40 kB**. Captured the production Levels screen with Detour current at 320 × 568 in both color modes.
+
+---
+
+## Entry 161 — 2026-12-05 — Check that the Levels marker belongs to the current row (#101)
+
+**Review request**
+
+> Catch paint shifted to the next row and accept omitted non-current ARIA attributes and valid row size changes.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `891c301`. Reproduced the passing next-row mutation and the failures when non-current rows omitted `aria-current`, current Detour grew to 48 px, or cleared Hello World grew to 52 px.
+- Sampled the midpoint of Detour's left edge in both states, with the cleared reference taken after the current row moves into Chapter 2. The sample follows Detour through size and position changes and excludes its title and earned stars.
+- The revised check rejected the next-row mutation in both color modes, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA. Removing both paint rules with a 48 px current row also failed. The two row height changes, omitted non-current attributes, and `data-current` styling all passed.
+- Both save tie cases still failed each merge mutation. After restoring scratch files, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed in isolated WSL. The two fresh 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707).
+
+---
+
+## Entry 162 — 2026-12-05 — Check the current level's full perimeter (#101)
+
+**Review request**
+
+> Check the whole perimeter for a cue on current Detour and plain paint on a cleared row in the same picker state.
+
+**Executed and verified**
+
+- Continued draft PR #125 from `4858cc9` and merged `main` at `3e5983b`. Kept #61 as entry 137 and renumbered the existing #101 entries to 138–139.
+- Compared all four edges of current Detour and cleared Hello World to a plain action button rendered at each row's bounds. The reference keeps each capture in the same picker state and restores the row after capture.
+- Reproduced the previous fixture passing paint on solved or non-current rows and failing valid top- and right-edge cues. The new fixture rejected solved-only and non-current paint, paint on both current and solved rows, the next-row selector, either removed paint rule, the collapsed forced-colors stroke, and missing current ARIA.
+- Scratch checks passed with the cue on each edge or on an outline, with changed row heights and a narrower current row, with omitted non-current ARIA, and with paint keyed to `data-current`. Changing layout without either paint rule failed in both color modes. Both save cases failed under each tie-break mutation.
+- In isolated WSL, 32 save tests, 8 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The two 320 × 568 production captures matched the [screenshots on the draft](https://github.com/leex279/reward-hacker/pull/125#issuecomment-7425506707) byte for byte.
+
+---
+
+## Entry 163 — 2026-12-05 — Integrate main into the save and Levels test change (#101)
+
+**Review request**
+
+> Update the existing PR with main and resolve the audit-log conflict, preserving both histories and the approved test changes. Confirm hosted CI passes on the resulting commit.
+
+**Executed and verified**
+
+- Merged `main` at `9781bf1` into PR #125 from `9f7ecb0`. Kept main's Project state and all entries through 159, then renumbered this branch's three #101 entries to 160–162.
+- Checked that every file outside the audit log matches Git's automatic merge and that the approved test changes match the prior PR diff byte for byte. The operator's deferred marker coverage is tracked in [#137](https://github.com/leex279/reward-hacker/issues/137).
+- Passed 32 save tests, 15 Chromium progression tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated WSL. All 20 levels solved without warnings. Boot measured **20.92 kB gzip** on both viewports and the build occupied **64.72 kB**.
+
+---
+
+## Entry 164 — 2026-12-04 — Amend ADR 0002 for the size-budget tool (#70)
+
+**Prompt**
+
+> ADR 0002 matches how Playwright is used in the repo today.
+
+**Executed**
+
+- Traced `pnpm size` from `package.json` through `tools/size-budget-cli.ts` to the Playwright import in `tools/size-budget.ts`. Confirmed the Vitest provider and Playwright are development dependencies.
+- Searched `docs` for the stale wording and reviewed `git diff --stat` and `git diff --check`.
+
+**Result**
+
+ADR 0002 now records the size-budget tool's use of Playwright in a dated consequence amendment. The original date, accepted status, Context, and Decision match the starting revision.
+
+**Files changed**
+
+- `docs/adr/0002-render-tests-run-in-vitest-browser.md`
+- `docs/audit-log.md`
+
+---
+
+## Entry 165 — 2026-12-05 — Integrate main into the ADR 0002 amendment (#70)
+
+**Review request**
+
+> Update the branch with main and resolve the audit-log conflict, preserving both histories and the approved ADR amendment.
+
+**Executed and verified**
+
+- Merged `main` at `df052a9` into PR #130 from `c2de361`. Kept main's audit log through entry 163 and renumbered the amendment entry to 164.
+- Compared the resolved log with both parents and checked every other file against Git's automatic merge. The approved ADR matches `c2de361` byte for byte.
+
+---
+
+## Entry 166 — 2026-12-04 — Investigate Node 22 startup in deep Windows checkouts (#62)
 
 **Prompt**
 
@@ -2852,3 +3337,17 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 
 - `README.md` documents the Windows setup next to the Node 22 requirement. pnpm's install layout added about 84 characters to reach Vite's package file, so the checkout guidance uses about 170 characters.
 - `docs/audit-log.md` records the reproduction and conclusion.
+
+---
+
+## Entry 167 — 2026-12-05 — Integrate main into the Windows checkout guidance (#62)
+
+**Review request**
+
+> Bring the branch up to date with main and resolve the audit-log conflict, preserving both histories.
+
+**Executed and verified**
+
+- Merged `main` at `675fd1d` into PR #129 from `6fcb6be`. Kept main's Project state and entries through 165 and moved the Windows reproduction to entry 166.
+- Compared both audit histories and the automatic merge. The README retains the reviewed Windows note and main's Reset instructions.
+- Passed `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in a short Windows scratch checkout on Node 22.17.0. All 20 levels solved without warnings.
