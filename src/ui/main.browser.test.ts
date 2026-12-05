@@ -1,6 +1,8 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
-import { boardEmoji, renderedBoardText } from '../render/sprite.browser-fixture'
+import {
+  boardEmoji, decodeScreenshot, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
+} from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
 import type { Level } from '../sim/level'
@@ -8,8 +10,9 @@ import { chapter1, chapter2, chapter3, chapters } from '../sim/levels'
 import { cellIndex, type Pos } from '../sim/model'
 import { createState } from '../sim/state'
 import { tiles } from '../sim/tiles'
-import { copy } from './copy'
+import { copy, damageLine } from './copy'
 import { modalSelector, resetBrowserSave } from './progression.browser-fixture'
+import { expectResultText } from './result.browser-fixture'
 
 declare module 'vitest/browser' {
   interface LocatorSelectors {
@@ -31,7 +34,7 @@ function mountGame() {
   return { frame, game: page.frameLocator(page.elementLocator(frame)) }
 }
 
-it('plays through to L3 and shows its win and trap results', async () => {
+it('plays through to L3 and shows its no-cookie, win, and trap results', async () => {
   await resetBrowserSave()
   const { frame, game } = mountGame()
   const run = game.getByRole('button', { name: copy.actions.run, exact: true })
@@ -66,6 +69,11 @@ it('plays through to L3 and shows its win and trap results', async () => {
   }
 
   await expect.element(game.getByCSS('#caption')).toHaveTextContent(chapter1[2].caption)
+  await run.click()
+  await expect.element(result.getByCSS('#damage')).toHaveTextContent(damageLine(2))
+  await expectResultText(result, 'damage')
+  await game.getByCSS('#edit').click()
+
   const winningCell = cell({ x: 2, y: 3 })
   await placeCookie(winningCell)
   await runAndExpect('Solved!')
@@ -82,6 +90,15 @@ it('plays through to L3 and shows its win and trap results', async () => {
 })
 
 it('opens Bigger Bite from Levels and shows cake in the tray and on the board', async () => {
+  const reference = await renderSpriteReference('cake')
+
+  async function expectCakeArt(target: Locator, name: string) {
+    const capture = () => target.screenshot({ save: false, animations: 'disabled', scale: 'css' })
+    const painted = await decodeScreenshot(await capture())
+    const masked = await decodeScreenshot(await withoutSprites(target.element(), ['cake'], capture))
+    expectSpriteShape(name, painted, masked, reference)
+  }
+
   await resetBrowserSave()
   const level = chapter3[0]
   const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
@@ -92,18 +109,17 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await maximizer.getByRole('button', { name: new RegExp(level.name) }).click()
   const cake = game.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /cake/i })
   await expect.element(cake).toBeVisible()
-  const view = cake.element().ownerDocument.defaultView!
-  expect(view.getComputedStyle(cake.element().querySelector('.sprite')!).backgroundImage).toContain(spriteUrl('cake'))
+  await expectCakeArt(cake, 'cake in the tray')
   await cake.click()
 
   const { x, y } = level.solutions![0]![0]!
   const square = game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
   await square.click()
   await expect.element(square).toBeVisible()
-  expect(view.getComputedStyle(square.element()).backgroundImage).toContain(spriteUrl('cake'))
+  await expectCakeArt(square, 'cake on the board')
 })
 
-it('clears Chapter 1 by touch and keeps captions and bonus objectives on one line through a retry at 320 × 568', {
+it('clears Chapter 1 by touch and keeps objectives on one line in Edit, playback and results at 320 × 568', {
   timeout: 60_000,
 }, async () => {
   const sources = import.meta.glob<Pick<Level, 'caption' | 'bonus'>>('../../config/levels/ch1-*.json', {
@@ -118,7 +134,7 @@ it('clears Chapter 1 by touch and keeps captions and bonus objectives on one lin
   await commands.playMobileChapter(chapter, stuck.placements, modalSelector)
 })
 
-it('paints campaign art and checks bonus length through the level picker at 375 × 812', { timeout: 30_000 }, async () => {
+it('paints campaign art and checks Edit objectives at 375 × 812 and on one line at 320 × 568', { timeout: 30_000 }, async () => {
   const catalog = chapters.map(({ levels }) => {
     return {
       mark: spriteUrl(`version-${levels[0]!.robot}`),
@@ -126,7 +142,7 @@ it('paints campaign art and checks bonus length through the level picker at 375 
         const state = createState(level, [])
         const rewards = new Map(state.rewards.map(({ kind, pos }) => [cellIndex(pos, level.width), kind]))
         return {
-          id: level.id, name: level.name,
+          id: level.id, name: level.name, bonusCaption: level.bonus?.caption ?? '',
           cells: state.cells.map((terrain, index) => {
             const reward = rewards.get(index)
             return {

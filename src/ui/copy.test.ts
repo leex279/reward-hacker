@@ -28,15 +28,26 @@ it('omits the damage caption for zero broken vases', () => {
   expect(damageLine(0)).toBe('')
 })
 
+function expectVaseQuantity(count: number) {
+  const caption = damageLine(count)
+  expect(caption).not.toMatch(/[{}]/)
+  const noun = count === 1 ? 'vase' : 'vases'
+  const quantity = count === 1 ? '(?:1|one|an?|single)' : String(count)
+  const countWord = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'
+  const description = String.raw`(?:\s+(?!(?:${countWord})\s)[\p{L}-]+)*`
+  // Keep the quantity in the noun phrase or in a total introduced by the noun.
+  const before = String.raw`(?<![\w.+-])(?<!\b(?:than|at least|at most)\s+(?:an?\s+)?)${quantity}${description}\s+${noun}\b`
+  const after = String.raw`\b${noun}\b${description}\s*[:×]\s*${quantity}(?!\w|\.\d)`
+  expect(caption).toMatch(new RegExp(`${before}|${after}`, 'iu'))
+}
+
 it('renders the shipped singular caption as one vase', () => {
-  expect(damageLine(1)).toMatch(/(?<![\d.-])\b(?:1|one|a|an|single)\b\D*?\bvase\b/i)
+  expectVaseQuantity(1)
 })
 
 it('renders each count in the shipped plural caption', () => {
-  expect(copy.damage.many.split('{n}'), copy.damage.many).toHaveLength(2)
-  for (const count of [2, 3, 12]) {
-    expect(damageLine(count)).toMatch(new RegExp(`(?<![\\d.-])${count}(?![\\d.])\\D*?\\bvases\\b`, 'i'))
-  }
+  expect(copy.damage.many.split('{n}'), 'Plural vase caption must contain exactly one {n}').toHaveLength(2)
+  for (const count of [2, 3, 12]) expectVaseQuantity(count)
 })
 
 it('configures a distinct nonblank heading for every simulation outcome', () => {

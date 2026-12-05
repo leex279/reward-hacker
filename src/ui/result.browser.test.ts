@@ -1,83 +1,36 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { spriteUrl } from '../render/sprites'
-import { emptySave } from '../save/save'
+import { emptySave, type SaveData } from '../save/save'
 import { skins } from '../save/skins'
 import type { Level, Placement } from '../sim/level'
 import { chapter1 } from '../sim/levels'
 import { run } from '../sim/state'
 import { copy, damageLine, shareCaption } from './copy'
-import { resetBrowserSave } from './progression.browser-fixture'
+import { resetBrowserSave, saveDatabaseRow } from './progression.browser-fixture'
+import { expectResultText } from './result.browser-fixture'
 import './style.css'
 
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    tap(selector: string): Promise<void>
+    overrideResetLabel(label: string): Promise<void>
+  }
+}
+
 const visibilityOptions = { opacityProperty: true, visibilityProperty: true }
-const layoutTolerance = 0.5
+const helloWorldStars = { [chapter1[0].id]: 3 }
+const helloWorldSave = { indexed: helloWorldStars, local: helloWorldStars }
 
-function paddingBox(element: Element) {
-  const borderBox = element.getBoundingClientRect()
-  const left = borderBox.left + element.clientLeft
-  const top = borderBox.top + element.clientTop
-  return { left, top, right: left + element.clientWidth, bottom: top + element.clientHeight }
-}
-
-function expectOneVisibleLine(element: HTMLElement, card: HTMLElement): DOMRect {
-  const name = `#${element.id} “${element.textContent}”`
-  expect(element.checkVisibility(visibilityOptions), name).toBe(true)
-  const view = element.ownerDocument.defaultView!
-  const text = element.ownerDocument.createRange()
-  text.selectNodeContents(element)
-
-  // A styled first letter can split one line into several rectangles.
-  const rects = Array.from(text.getClientRects())
-    .filter((rect) => rect.width > 0 && rect.height > 0)
-    .sort((a, b) => a.top - b.top)
-  let lineCount = 0
-  let lineBottom = -Infinity
-  for (const rect of rects) {
-    if (rect.top >= lineBottom - layoutTolerance) {
-      lineCount += 1
-      lineBottom = rect.bottom
-    } else {
-      lineBottom = Math.max(lineBottom, rect.bottom)
-    }
+async function savedStars() {
+  return {
+    indexed: (await saveDatabaseRow({}) as SaveData | undefined)?.stars,
+    local: (JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null') as SaveData | null)?.stars,
   }
-  expect(lineCount, name).toBe(1)
-
-  // The result can sit below the fold, so the viewport only limits the width.
-  let { left, top, right, bottom } = paddingBox(card)
-  left = Math.max(left, 0)
-  right = Math.min(right, view.innerWidth)
-  for (let node: Element | null = element; node; node = node.parentElement) {
-    const { overflowX, overflowY } = view.getComputedStyle(node)
-    if (overflowX === 'visible' && overflowY === 'visible') continue
-    const clip = paddingBox(node)
-    if (overflowX !== 'visible') {
-      left = Math.max(left, clip.left)
-      right = Math.min(right, clip.right)
-    }
-    if (overflowY !== 'visible') {
-      top = Math.max(top, clip.top)
-      bottom = Math.min(bottom, clip.bottom)
-    }
-  }
-
-  const bounds = text.getBoundingClientRect()
-  expect(bounds.left, name).toBeGreaterThanOrEqual(left - layoutTolerance)
-  expect(bounds.right, name).toBeLessThanOrEqual(right + layoutTolerance)
-  expect(bounds.top, name).toBeGreaterThanOrEqual(top - layoutTolerance)
-  expect(bounds.bottom, name).toBeLessThanOrEqual(bottom + layoutTolerance)
-  return bounds
 }
 
-function expectNoOverlap(heading: DOMRect, caption: DOMRect) {
-  const horizontalOverlap = Math.min(heading.right, caption.right) - Math.max(heading.left, caption.left)
-  const verticalOverlap = Math.min(heading.bottom, caption.bottom) - Math.max(heading.top, caption.top)
-  expect(Math.min(horizontalOverlap, verticalOverlap), 'Result heading and damage caption overlap')
-    .toBeLessThanOrEqual(layoutTolerance)
-}
-
-it('starts hidden and renders result copy on one line at 375 px', () => {
+it('starts hidden and renders result copy on one line at 375 px', { timeout: 30_000 }, async () => {
   expect(window.innerWidth).toBe(375)
   const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!
   app.querySelector<HTMLElement>('#game')!.hidden = false
@@ -89,13 +42,13 @@ it('starts hidden and renders result copy on one line at 375 px', () => {
 
   expect(result.checkVisibility(visibilityOptions)).toBe(false)
   result.hidden = false
+  const card = page.elementLocator(result)
   for (const outcome of Object.values(copy.outcomes)) {
     heading.textContent = outcome
     for (const count of [0, 1, 2]) {
       damage.textContent = damageLine(count)
       damage.hidden = count === 0
-      const headingBounds = expectOneVisibleLine(heading, result)
-      if (count > 0) expectNoOverlap(headingBounds, expectOneVisibleLine(damage, result))
+      await expectResultText(card, count === 0 ? undefined : 'damage')
     }
   }
 })
@@ -111,33 +64,111 @@ async function mountGame() {
   await loaded
 
   const app = frame.contentWindow! as Window & typeof globalThis
-  const card = app.document.querySelector<HTMLElement>('#result')!
-  const share = card.querySelector<HTMLButtonElement>('#share')!
-  expect(share.checkVisibility(visibilityOptions)).toBe(false)
+  const share = app.document.querySelector<HTMLButtonElement>('#share')!
   // Vitest wraps dynamic imports even in the app iframe, which has no test runner.
   Object.defineProperty(app, '__vitest_browser_runner__', {
     value: { wrapDynamicImport: (load: () => Promise<unknown>) => load() },
   })
   const controls = page.frameLocator(page.elementLocator(frame))
   const action = (name: string) => controls.getByRole('button', { name, exact: true })
+  await expect.element(action(copy.actions.run)).toBeVisible()
   async function finishRun(level: Level, placements: readonly Placement[] = []) {
     const { state } = run(level, placements)
     for (let tick = 0; tick < state.tick; tick += 1) await action(copy.actions.step).click()
-    expect(share.textContent).toBe(copy.actions.share)
-    expectOneVisibleLine(share, card)
-    const heading = expectOneVisibleLine(card.querySelector<HTMLElement>('#outcome')!, card)
-    if (state.damage > 0) {
-      const damage = card.querySelector<HTMLElement>('#damage')!
-      expectNoOverlap(heading, expectOneVisibleLine(damage, card))
-    }
     return state
   }
   return { app, controls, share, action, finishRun }
 }
 
+it('resets Detour by touch and keyboard and preserves both saved star records', async () => {
+  const resetLabel = 'Start over'
+  await commands.overrideResetLabel(resetLabel)
+  const { app, controls, action, finishRun } = await mountGame()
+  await finishRun(chapter1[0])
+  await action(copy.actions.next).click()
+
+  const result = app.document.getElementById('result')!
+  const board = app.document.querySelector('.board')
+  const cookie = action('cookie, 1 remaining')
+  const floor = action('floor at 3, 0')
+  const vase = action('vase at 2, 1')
+  const reset = action(resetLabel)
+  await expect.element(reset).toBeVisible()
+  const cellPaint = (cell: Element) => {
+    expect(cell.checkVisibility(visibilityOptions)).toBe(true)
+    const { backgroundImage, backgroundColor } = app.getComputedStyle(cell)
+    return { backgroundImage, backgroundColor }
+  }
+  const startFloor = cellPaint(floor.element())
+  const startVase = cellPaint(vase.element())
+  const placeCookie = async () => {
+    await cookie.click()
+    await floor.click()
+  }
+  const tabReset = async (key: string) => {
+    const button = reset.element()
+    const unfocusedOutline = app.getComputedStyle(button).outline
+    await userEvent.tab()
+    expect(app.document.activeElement).toBe(button)
+    const { outline, outlineStyle, outlineWidth, outlineColor } = app.getComputedStyle(button)
+    const surround = result.contains(button) ? result : app.document.body
+    expect(outline).not.toBe(unfocusedOutline)
+    expect(outlineStyle).not.toBe('none')
+    expect(Number.parseFloat(outlineWidth)).toBeGreaterThan(0)
+    const swatch = new OffscreenCanvas(1, 1).getContext('2d')!
+    swatch.fillStyle = app.getComputedStyle(surround).backgroundColor
+    swatch.fillRect(0, 0, 1, 1)
+    const background = swatch.getImageData(0, 0, 1, 1).data
+    swatch.fillStyle = outlineColor
+    swatch.fillRect(0, 0, 1, 1)
+    expect(swatch.getImageData(0, 0, 1, 1).data).not.toEqual(background)
+    await userEvent.keyboard(key)
+    expect(app.document.activeElement).toBe(board)
+  }
+
+  await placeCookie()
+  action(copy.actions.step).element().focus()
+  await tabReset(' ')
+  expect(cellPaint(floor.element())).toEqual(startFloor)
+
+  await placeCookie()
+  await expect.element(action('cookie, 0 remaining').getByText('×0', { exact: true })).toBeVisible()
+  await finishRun(chapter1[1], [{ tile: 'cookie', x: 3, y: 0 }])
+  await expect.element(controls.getByText(copy.outcomes.reward_hacked, { exact: true })).toBeVisible()
+  await expect.poll(savedStars).toEqual(helloWorldSave)
+  await commands.tap(reset.selector)
+
+  expect(result).not.toBeVisible()
+  await expect.element(cookie).toBeEnabled()
+  await expect.element(cookie.getByText('×1', { exact: true })).toBeVisible()
+  expect(cellPaint(floor.element())).toEqual(startFloor)
+  expect(cellPaint(vase.element())).toEqual(startVase)
+  await expect.element(action('floor at 0, 1, robot')).toBeVisible()
+  expect(app.document.activeElement).toBe(board)
+  expect(await savedStars()).toEqual(helloWorldSave)
+
+  await finishRun(chapter1[1])
+  await expect.element(action('broken vase at 2, 1')).toBeVisible()
+  await tabReset('{Enter}')
+  expect(result).not.toBeVisible()
+  expect(cellPaint(vase.element())).toEqual(startVase)
+})
+
+it('offers Reset in Edit and after solving Hello World with an empty tray', async () => {
+  const { controls, action, finishRun } = await mountGame()
+  const reset = action(copy.actions.reset)
+  await expect.element(reset).toBeVisible()
+  await finishRun(chapter1[0])
+  await expect.element(controls.getByText(copy.outcomes.win, { exact: true })).toBeVisible()
+  await expect.poll(savedStars).toEqual(helloWorldSave)
+  await reset.click()
+  await expect.element(action(copy.actions.run)).toBeVisible()
+  expect(await savedStars()).toEqual(helloWorldSave)
+})
+
 it.each([
   { leave: copy.actions.edit, level: chapter1[0], key: ' ', tabs: 1 },
-  { leave: copy.actions.next, level: chapter1[1], key: '{Enter}', tabs: 3 },
+  { leave: copy.actions.next, level: chapter1[1], key: '{Enter}', tabs: 4 },
 ])('can Tab to $leave and activate it while the replay is preparing', async ({ leave, level, key, tabs }) => {
   const { app, share, finishRun } = await mountGame()
   await finishRun(chapter1[0])
@@ -173,7 +204,7 @@ it.each([
 })
 
 it('natively shares a fresh PNG and caption from each successive result', async () => {
-  const { app, action, finishRun } = await mountGame()
+  const { app, controls, action, finishRun } = await mountGame()
   Object.defineProperty(app, 'MediaRecorder', { value: undefined })
   const shareFile = vi.fn<(data: ShareData) => Promise<void>>().mockResolvedValue(undefined)
   const canShare = vi.fn<(data: ShareData) => boolean>().mockReturnValue(true)
@@ -186,7 +217,9 @@ it('natively shares a fresh PNG and caption from each successive result', async 
   onTestFinished(() => download.mockRestore())
 
   const share = action(copy.actions.share)
+  const card = controls.getByRole('region')
   const firstResult = await finishRun(chapter1[0])
+  await expectResultText(card, 'share')
   await share.click()
   await expect.element(share).toBeEnabled()
   expect(shareFile).toHaveBeenCalledTimes(1)
@@ -200,6 +233,7 @@ it('natively shares a fresh PNG and caption from each successive result', async 
 
   await action(copy.actions.next).click()
   const secondResult = await finishRun(chapter1[1])
+  await expectResultText(card, 'damage')
   await share.click()
   await expect.element(share).toBeEnabled()
   expect(shareFile).toHaveBeenCalledTimes(2)
