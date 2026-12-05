@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest'
-import { chapter1, chapter2 } from '../sim/levels'
+import { chapter1, chapter2, chapters, levels } from '../sim/levels'
 import { OUTCOMES } from '../sim/model'
 import { robots, type RobotId } from '../sim/robots'
 import { createState, run, type Outcome } from '../sim/state'
-import { copy, damageLine, lockLine, shareCaption, skinProgressLine, starTotalLabel, starTotalLine } from './copy'
+import { copy, damageLine, levelHeading, lockLine, shareCaption, skinProgressLine, starTotalLabel, starTotalLine } from './copy'
 
 vi.mock(import('../../config/copy.json'), async (importOriginal) => {
   const { default: original } = await importOriginal()
@@ -29,6 +29,19 @@ vi.mock(import('../../config/copy.json'), async (importOriginal) => {
         points: { one: 'single-point-{n}', many: 'multi-point-{n}' },
       },
     },
+  }
+})
+
+function wordCount(line: string): number {
+  return line.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length
+}
+
+it('keeps the level title and robot rule within eight words per line', () => {
+  for (const level of levels) {
+    const { title, rule, newRule } = levelHeading(chapters, level)
+    const ruleLine = newRule ? `${copy.newRule} ${rule}` : rule
+    expect(wordCount(title), `${level.id} title`).toBeLessThanOrEqual(8)
+    expect(wordCount(ruleLine), `${level.id} rule`).toBeLessThanOrEqual(8)
   }
 })
 

@@ -1,0 +1,6 @@
+# Archon Software Factory settings for reward-hacker (issue #146).
+# Runs read this file from their own checkout, so a change takes effect once it is on main.
+settings:
+  land_policy: .archon/factory/policy/land.md
+  # policy: a change the land policy allows merges with no ask. Set back to `shadow` to ask every time.
+  land_gate: policy
