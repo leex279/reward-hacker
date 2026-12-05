@@ -34,7 +34,6 @@ export default defineConfig({
               playInTwoTabs,
               recoverAfterWriteFailure,
               recoverLocalProgress,
-              tap: ({ iframe }, selector: string) => iframe.locator(selector).tap(),
             },
           },
         },
