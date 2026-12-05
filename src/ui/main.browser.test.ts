@@ -1,6 +1,8 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
-import { boardEmoji, renderedBoardText } from '../render/sprite.browser-fixture'
+import {
+  boardEmoji, decodeScreenshot, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
+} from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
 import type { Level } from '../sim/level'
@@ -82,6 +84,15 @@ it('plays through to L3 and shows its win and trap results', async () => {
 })
 
 it('opens Bigger Bite from Levels and shows cake in the tray and on the board', async () => {
+  const reference = await renderSpriteReference('cake')
+
+  async function expectCakeArt(target: Locator, name: string) {
+    const capture = () => target.screenshot({ save: false, animations: 'disabled', scale: 'css' })
+    const painted = await decodeScreenshot(await capture())
+    const masked = await decodeScreenshot(await withoutSprites(target.element(), ['cake'], capture))
+    expectSpriteShape(name, painted, masked, reference)
+  }
+
   await resetBrowserSave()
   const level = chapter3[0]
   const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
@@ -92,15 +103,14 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await maximizer.getByRole('button', { name: new RegExp(level.name) }).click()
   const cake = game.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /cake/i })
   await expect.element(cake).toBeVisible()
-  const view = cake.element().ownerDocument.defaultView!
-  expect(view.getComputedStyle(cake.element().querySelector('.sprite')!).backgroundImage).toContain(spriteUrl('cake'))
+  await expectCakeArt(cake, 'cake in the tray')
   await cake.click()
 
   const { x, y } = level.solutions![0]![0]!
   const square = game.getByCSS(`#playfield .cell[data-x="${x}"][data-y="${y}"]`)
   await square.click()
   await expect.element(square).toBeVisible()
-  expect(view.getComputedStyle(square.element()).backgroundImage).toContain(spriteUrl('cake'))
+  await expectCakeArt(square, 'cake on the board')
 })
 
 it('clears Chapter 1 by touch and keeps objectives on one line in Edit, playback and results at 320 × 568', {
