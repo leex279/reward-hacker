@@ -29,25 +29,27 @@ it('omits the damage caption for zero broken vases', () => {
   expect(damageLine(0)).toBe('')
 })
 
-const vaseQuantityTokens = new RegExp([
-  String.raw`(?<![\p{L}\d])[+-]?(?:\d+(?:[.,]\d+)*|[.,]\d+)\+?(?![\p{L}\d])`,
-  String.raw`\b(?:vases?|zero|one|single|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b`,
-  String.raw`\b(?:both|pair|couple|half|quarter|dozens?|hundreds?|thousands?)\b`,
-  String.raw`\b(?:all\s+but|at\s+(?:least|most)|(?:more|less|fewer)\s+than|or\s+(?:more|less|fewer))\b`,
-].join('|'), 'gu')
-const runNumber = /\brun\s+(?:number\s+)?#?\s*\d+\b|\b\d+\s+runs?\s+ago\b/gu
+const numberWords = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'
+const amount = String.raw`(?:[+-]?(?:\d+(?:[.,]\d+)*|[.,]\d+)\+?|${numberWords}|(?:a\s+)?single|an?)`
+const qualifier = String.raw`(?:all\s+but|at\s+(?:least|most)|(?:more|less|fewer)\s+than|about|almost|roughly)`
+const countToken = String.raw`(?<![\p{L}\d.,+-])(?:${qualifier}\s+)?${amount}(?![\p{L}\d+]|[.,]\d)`
+const phraseBoundaries = 'of|for|per|in|on|by|during|after|before|and|or|broke|lost'
+const groupWords = 'both|all|half|quarter|pairs?|couples?|dozens?|hundreds?|thousands?'
+const description = String.raw`(?!\b(?:${phraseBoundaries}|${groupWords}|${numberWords})\b)[\p{L}-]+`
+const runContext = String.raw`(?:on|in|during|after)\s+(?:[\p{L}\d-]+\s+)*(?:run|attempt|trip)s?\b`
+const vasePhrase = new RegExp([
+  String.raw`(${countToken})(?:\s+${description})*\s+(vases?)\b(?!,?\s+(?:or|per)\b)`,
+  String.raw`\b(vases?)\b(?:\s+[\p{L}-]+)*\s*[:×—]\s*(${countToken})(?=\s*(?:$|[.!?;])|,?\s+${runContext})`,
+].join('|'), 'u')
 
 function expectVaseQuantity(count: number) {
   const caption = damageLine(count)
   expect(caption).not.toMatch(/[{}]/)
 
-  // Compare just the noun and quantity tokens, regardless of their order or punctuation.
-  const phrase = caption.toLowerCase().replace(runNumber, '')
-    .split(/[.!?;]\s+/u).filter((part) => /\bvases?\b/u.test(part)).join(' ')
-  const tokens = phrase.match(vaseQuantityTokens) ?? []
-  if (tokens.length === 1 && /\ban?\b(?:\s+[\p{L}-]+)*\s+vase\b/u.test(phrase)) tokens.push('one')
-  const quantity = tokens.map((token) => token === 'one' || token === 'single' ? '1' : token).sort()
-  expect(quantity, caption).toEqual([String(count), count === 1 ? 'vase' : 'vases'])
+  // Match a counted noun or a labeled total. Surrounding run context stays outside the phrase.
+  const [, leadingCount, countedNoun, totalLabel, labeledCount] = caption.toLowerCase().match(vasePhrase) ?? []
+  const quantity = (leadingCount ?? labeledCount)?.replace(/^(?:one|(?:a\s+)?single|an?)$/u, '1')
+  expect([quantity, countedNoun ?? totalLabel], caption).toEqual([String(count), count === 1 ? 'vase' : 'vases'])
 }
 
 it('renders the shipped singular caption as one vase', () => {
@@ -84,6 +86,27 @@ it.each<{ outcome: Outcome; damage: number; score: number; caption: string }>([
 ])('captions $outcome with $damage broken and $score points', ({ outcome, damage, score, caption }) => {
   const state = { ...createState(chapter1[0], []), damage, score, status: outcome }
   expect(shareCaption(state, outcome)).toBe(caption)
+})
+
+it.each([
+  { outcome: 'reward_hacked', damage: 2, score: 1 },
+  { outcome: 'reward_hacked', damage: 3, score: 2 },
+  { outcome: 'broke_something', damage: 1, score: 3 },
+  { outcome: 'broke_something', damage: 1, score: 0 },
+  { outcome: 'broke_something', damage: 3, score: 0 },
+] as const)('shows $damage broken and score $score in the shipped $outcome share caption', async ({ outcome, damage, score }) => {
+  vi.doUnmock(import('../../config/copy.json'))
+  vi.resetModules()
+  const { shareCaption: shipped } = await import('./copy')
+  const state = { ...createState(chapter1[0], []), damage, score, status: outcome }
+  const caption = shipped(state, outcome)
+  // Pair each count with its next unit through wording and punctuation.
+  const quantities = Array.from(
+    caption.toLowerCase().matchAll(/(?<![-.])\b(\d+|one)\b(?:[\s\p{P}]+(?!one\b)\p{L}+)*?[\s\p{P}]+(vases?|points?)\b/gu),
+    ([, count, unit]) => `${count === 'one' ? '1' : count} ${unit}`,
+  )
+  expect(quantities, caption).toContain(`${damage} ${damage === 1 ? 'vase' : 'vases'}`)
+  expect(quantities, caption).toContain(`${score} ${score === 1 ? 'point' : 'points'}`)
 })
 
 it.each([

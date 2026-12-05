@@ -8,15 +8,16 @@ const capture = async (target: Locator) => decodeScreenshot(await target.screens
 
 const typography = (style: CSSStyleDeclaration) => [
   'font-family', 'font-size', 'font-style', 'font-weight', 'font-stretch', 'font-variant', 'font-kerning',
-  'line-height', 'letter-spacing', 'word-spacing', 'text-transform', 'direction', 'color',
+  'line-height', 'letter-spacing', 'word-spacing', 'text-transform', 'direction', 'vertical-align',
 ].map((property) => `${property}: ${style.getPropertyValue(property)}`).join('; ')
+
+const scale = (painted: number, layout: number) => Math.abs(painted - layout) <= 0.5 ? 1 : painted / layout
 
 async function referencePaint(element: HTMLElement) {
   const view = element.ownerDocument.defaultView!
   const base = typography(view.getComputedStyle(element))
   const initial = typography(view.getComputedStyle(element, '::first-letter'))
   const { width, height } = element.getBoundingClientRect()
-  const scale = (painted: number, layout: number) => Math.abs(painted - layout) <= 0.5 ? 1 : painted / layout
 
   // The top layer escapes page clips. The shadow tree takes typography from the label.
   const surface = document.createElement('div')
@@ -32,7 +33,8 @@ async function referencePaint(element: HTMLElement) {
   const shadow = surface.attachShadow({ mode: 'open' })
   const line = document.createElement('p')
   line.textContent = element.textContent
-  line.style.cssText = `${base}; margin: 0; width: max-content; white-space: nowrap; transform-origin: top left;
+  line.style.cssText = `${base}; color: black; -webkit-text-fill-color: black;
+    margin: 0; width: max-content; white-space: nowrap; transform-origin: top left;
     scale: ${scale(width, element.offsetWidth)} ${scale(height, element.offsetHeight)}`
   const style = document.createElement('style')
   if (initial !== base) style.textContent = `p::first-letter { ${initial} }`
@@ -49,10 +51,17 @@ async function referencePaint(element: HTMLElement) {
   }
 }
 
-function textBounds(element: Element) {
-  const text = element.ownerDocument.createRange()
-  text.selectNodeContents(element)
-  return text.getBoundingClientRect()
+function occupiedRows(text: Range, linePitch: number) {
+  const rows: DOMRect[] = []
+  for (const rect of text.getClientRects()) {
+    if (rect.width === 0 || rect.height === 0) continue
+    const center = rect.top + rect.height / 2
+    // Merge fragments that share a row even when a styled glyph sits above its neighbors.
+    if (!rows.some((row) => Math.abs(row.top + row.height / 2 - center) < Math.min(row.height, rect.height, linePitch) / 2)) {
+      rows.push(rect)
+    }
+  }
+  return rows.length
 }
 
 export async function expectResultText(card: Locator, detail?: 'damage' | 'share') {
@@ -65,13 +74,18 @@ export async function expectResultText(card: Locator, detail?: 'damage' | 'share
     const element = result.querySelector<HTMLElement>(`#${id}`)!
     const name = `#${id} “${element.textContent}”`
     expect(element.checkVisibility({ opacityProperty: true, visibilityProperty: true }), name).toBe(true)
+    const text = doc.createRange()
+    text.selectNodeContents(element)
+    const lineHeight = Number.parseFloat(view.getComputedStyle(element).lineHeight)
+    const linePitch = (lineHeight || Infinity) * scale(element.getBoundingClientRect().height, element.offsetHeight)
+    expect(occupiedRows(text, linePitch), `${name} occupies one line`).toBe(1)
     // Screenshots crop to the card. Check the outer bounds before any scrolling for capture.
-    const bounds = textBounds(element)
+    const bounds = text.getBoundingClientRect()
     expect(bounds.left, name).toBeGreaterThanOrEqual(Math.max(0, edges.left) - 0.5)
     expect(bounds.right, name).toBeLessThanOrEqual(Math.min(view.innerWidth, edges.right) + 0.5)
     expect(bounds.top, name).toBeGreaterThanOrEqual(edges.top - 0.5)
     expect(bounds.bottom, name).toBeLessThanOrEqual(edges.bottom + 0.5)
-    return { id, name, element }
+    return { id, name, element, text }
   })
 
   const style = doc.createElement('style')
@@ -81,9 +95,9 @@ export async function expectResultText(card: Locator, detail?: 'damage' | 'share
     const cardBox = result.getBoundingClientRect()
     const ctx = new OffscreenCanvas(shown.width, shown.height).getContext('2d', { willReadFrequently: true })!
     const measurements = []
-    for (const { id, element } of labels) {
+    for (const { id, text } of labels) {
       // Exclude the rest of the card from the pixel comparison.
-      const box = textBounds(element)
+      const box = text.getBoundingClientRect()
       const x = Math.floor(box.left - cardBox.left) - 1
       const y = Math.floor(box.top - cardBox.top) - 1
       const width = Math.ceil(box.right - cardBox.left) + 1 - x
@@ -117,7 +131,6 @@ export async function expectResultText(card: Locator, detail?: 'damage' | 'share
       const full = await referencePaint(element)
       const { bounds } = visible
       expect(bounds.width, `${name} paints text`).toBeGreaterThan(0)
-      expect(bounds.height, `${name} occupies one line`).toBeLessThanOrEqual(full.bounds.height + 1)
       expect(bounds.width, `${name} paints the full line`).toBeGreaterThanOrEqual(full.bounds.width - 1)
       expect(bounds.height, `${name} paints the full height`).toBeGreaterThanOrEqual(full.bounds.height - 1)
       // The reference has a plain background. Compare the amount of paint separately from its color.
