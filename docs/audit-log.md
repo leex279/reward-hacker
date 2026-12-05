@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #61 unused browser tap registration, #66 result-card test coverage, #86 third-star objectives for the remaining levels, and #116 stale declared hint solutions. |
+| **Follow-ups** | #58 robot intent test coverage, #59 slower Stop fades, #60 playback polling deadlines, #66 result-card test coverage, #86 third-star objectives for the remaining levels, and #116 stale declared hint solutions. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -2822,7 +2822,21 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 137 — 2026-12-04 — Add the hint ladder and solution reveal (#108)
+## Entry 137 — 2026-12-04 — Remove the unused browser tap registration ([issue #61](https://github.com/leex279/reward-hacker/issues/61))
+
+**Prompt**
+
+> Remove the unused registration and keep `measureMobileBoard` and the existing touch coverage working.
+
+**Executed and verified**
+
+- Removed the inline `tap` registration from `vitest.config.ts` and took #61 off the Follow-ups row in `docs/audit-log.md`. `rg -n 'commands\.tap' src` found no callers, and none of the `BrowserCommands` declarations includes `tap`.
+- Ran `pnpm install --frozen-lockfile` and `pnpm exec playwright install --only-shell chromium` in a scratch copy. `pnpm test --project browser --reporter=verbose src/render/board.browser.test.ts src/ui/app.browser.test.ts src/ui/main.browser.test.ts src/ui/progression.browser.test.ts` passed all 27 tests, exercising `measureMobileBoard`, Chromium touch input, and the touch-enabled Playwright fixtures.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **20.68 kB gzip** on phone and desktop and the build occupied **63.59 kB**.
+
+---
+
+## Entry 138 — 2026-12-04 — Add the hint ladder and solution reveal (#108)
 
 **Request**
 
@@ -2842,7 +2856,7 @@ Review also found that the stationary eat and bump cues blended into idle with f
 
 ---
 
-## Entry 138 — 2026-12-05 — Address the hint ladder review (#108)
+## Entry 139 — 2026-12-05 — Address the hint ladder review (#108)
 
 **Review direction**
 
@@ -2859,3 +2873,4 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - In scratch, passed 261 focused Node tests and 42 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **23.10 kB gzip** on phone and desktop and the build occupied **70.65 kB**.
 - In the production build, two tabs saved all three overlapping Flag First failures. After five failures and a reveal in one tab, the stale tab earned and displayed one star, cleared the ladder and reset the count to zero. At 375 × 812 and at 320 × 568 with forced colors and reduced motion, checked Two Detours replacement marks and solved Around the Wall by following the removal mark.
 - Captured [replacement ghosts](screenshots/108-two-detours-replacements.png), [removal-only reveal](screenshots/108-around-the-wall-remove.png), and the [one-star result](screenshots/108-flag-first-revealed-solve.png) for the draft.
+- Integrated main at `3e5983b` and preserved both audit histories. The same 261 Node and 42 Chromium tests and the build checks passed with main's test configuration. The production files matched the screenshot build byte for byte.
