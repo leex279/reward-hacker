@@ -4166,3 +4166,18 @@ The return also called for painted sprite positions, direct outline contrast and
 - Merged main at `6dd1414` into PR #97 from `9c8cc84`. Kept main's Project state and entries through 182 and renumbered this branch's entries as 183–186.
 - `git merge-tree` reproduced the audit-log conflict. Every other file matched Git's automatic merge, and the reviewed patch matched the prior PR diff.
 - The frozen install, `pnpm typecheck`, 70 focused app, game, and copy tests, `pnpm solve`, and `pnpm build` passed in Windows scratch. All 20 levels solved with zero warnings.
+
+---
+
+## Entry 216 — 2026-12-05 — Fit the Try again result actions (#89)
+
+**Operator decision**
+
+> allow-spacing-fix: adjust only the result-action spacing in src/ui/style.css so the five actions fit one row at the tested viewports with 'Try again'. Keep the label and the existing assertions; don't shrink touch targets below the spec's size. Then review and CI.
+
+**Executed and verified**
+
+- After integrating the outcome and star breakdown from main, the five actions needed 503 px in a 462 px row. Next level moved onto a second row and the Right Angle objective scrolled above the 1280 × 568 viewport. [Failing CI run](https://github.com/leex279/reward-hacker/actions/runs/47523356329)
+- Set result buttons to 3 px of inline padding and a 44 × 44 px minimum target. In Ubuntu Chromium the actions fit in 453 px and the Right Angle objective starts at y=30. All five buttons fit on one row at 1280 × 568 and 1280 × 650.
+- Played Shiny at 320 × 568 and 375 × 812. Every action label fit on one line. The Levels button opened the picker on a direct tap after the no-tile failure. Try again kept the placed cookie after a loss and a solve. [PR screenshots](https://github.com/leex279/reward-hacker/pull/97#issuecomment-7438681627)
+- Passed the frozen install, `pnpm typecheck`, 92 focused unit tests, `pnpm solve`, and `pnpm build` in isolated scratch. All 20 levels solved without warnings.
