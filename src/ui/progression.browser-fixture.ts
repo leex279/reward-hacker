@@ -487,6 +487,57 @@ export async function playChapterProgression(context: BrowserCommandContext) {
       await picker(game)
     }
 
+    const firstChapter = chapterGroup(game, 'ch1')
+    const detour = firstChapter.getByRole('button', { name: /^Detour/ })
+    async function hasMarkerPaint(entry: Locator) {
+      await entry.evaluate((button: HTMLElement) => button.blur())
+      await entry.scrollIntoViewIfNeeded()
+      const box = (await entry.boundingBox())!
+      const { x, y, width, height } = box
+      const margin = 4
+      const inset = 8
+      const band = margin + inset
+      // Include outlines and corners while leaving the title and stars outside the samples.
+      const edges = [
+        { x: x - margin, y: y - margin, width: width + margin * 2, height: band },
+        { x: x - margin, y: y + height - inset, width: width + margin * 2, height: band },
+        { x: x - margin, y, width: band, height },
+        { x: x + width - inset, y, width: band, height },
+      ]
+      const capture = async () => {
+        const samples = []
+        for (const clip of edges) samples.push(await game.screenshot({ clip, animations: 'disabled' }))
+        return samples
+      }
+      const painted = await capture()
+
+      // Paint a plain action at the same document position while the row holds its space.
+      const restore = await entry.evaluateHandle((button: HTMLElement, rect) => {
+        const reference = document.createElement('button')
+        reference.className = 'action'
+        Object.assign(reference.style, {
+          position: 'absolute',
+          left: `${rect.x + window.scrollX}px`, top: `${rect.y + window.scrollY}px`,
+          width: `${rect.width}px`, height: `${rect.height}px`, minHeight: '0',
+          borderRadius: getComputedStyle(button).borderRadius,
+        })
+        const visibility = button.style.visibility
+        button.style.visibility = 'hidden'
+        document.body.append(reference)
+        return () => {
+          reference.remove()
+          button.style.visibility = visibility
+        }
+      }, box)
+      try {
+        const neutral = await capture()
+        return painted.some((edge, index) => !edge.equals(neutral[index]!))
+      } finally {
+        await restore.evaluate((undo) => undo())
+        await restore.dispose()
+      }
+    }
+
     await game.goto(app.href)
     await run(game, 'win', { x: 1, y: 1 })
     await tapLevels(game, '#result-levels')
@@ -504,28 +555,17 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     const locked = await pickerStatus()
     const chapter3Reasons = await visibleReasons(chapterGroup(game, 'ch3'))
 
-    const detour = chapterGroup(game, 'ch1').getByRole('button', { name: /^Detour/ })
+    const currentDetour = detour.and(game.locator('[aria-current="true"]'))
+    const clearedHelloWorld = firstChapter.getByRole('button', { name: /^Hello World/ })
+      .and(game.locator(':not([aria-current="true"])'))
     async function paintsMarker(forcedColors: 'none' | 'active') {
       await game.emulateMedia({ forcedColors })
-      const marked = detour.and(game.locator('[aria-current="true"]'))
-      await marked.evaluate((entry: HTMLElement) => entry.blur())
-      await marked.scrollIntoViewIfNeeded()
-      const { x, y, width, height } = (await marked.boundingBox())!
-      const margin = 4
-      const clip = { x: x - margin, y: y - margin, width: width + margin * 2, height: height + margin * 2 }
-      const capture = () => game.screenshot({ clip, animations: 'disabled' })
-      const painted = await capture()
-      await marked.evaluate((entry) => entry.removeAttribute('aria-current'))
-      const unmarked = detour.and(game.locator(':not([aria-current="true"])'))
-      await unmarked.waitFor({ state: 'visible' })
-      const distinct = !painted.equals(await capture())
-      await unmarked.evaluate((entry) => entry.setAttribute('aria-current', 'true'))
-      return distinct
+      return (await hasMarkerPaint(currentDetour)) && !(await hasMarkerPaint(clearedHelloWorld))
     }
     const markers = { normal: await paintsMarker('none'), forced: await paintsMarker('active') }
     await game.emulateMedia({ forcedColors: 'none' })
 
-    await openLevel(game, /^Detour/)
+    await detour.tap()
     await run(game, 'win', { x: 1, y: 0 })
     const teaser = game.locator('#teaser')
     await teaser.waitFor({ state: 'visible' })

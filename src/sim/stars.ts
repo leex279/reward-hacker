@@ -3,6 +3,12 @@ import { run, type SimEvent, type SimState } from './state'
 
 export const MAX_STARS = 3
 export type StarResult = { solved: boolean; par: boolean; bonus: boolean; stars: 0 | 1 | 2 | 3 }
+export type EarnedStars = Exclude<StarResult['stars'], 0>
+
+/** A win after Show solution earns just the solve star (spec D17). */
+export function awardStars(stars: EarnedStars, revealed: boolean): EarnedStars {
+  return revealed ? 1 : stars
+}
 
 export function maxStars(level: Level): number {
   return level.bonus === undefined ? MAX_STARS - 1 : MAX_STARS

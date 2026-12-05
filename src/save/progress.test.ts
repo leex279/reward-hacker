@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { parseLevel } from '../sim/level'
 import type { Chapter } from '../sim/levels'
-import { isCleared, isUnlocked, lockingChapter } from './progress'
-import type { SaveData } from './save'
+import { failedRuns, isCleared, isUnlocked, lockingChapter } from './progress'
+import { emptySave, type SaveData } from './save'
 
 function level(id: string) {
   return parseLevel({ id, name: id, caption: 'Reach the flag.', rows: ['RF'], tray: {}, par: 0 })
@@ -14,6 +14,14 @@ const campaign = [
   { id: 'ch3', levels: [] },
 ] as const satisfies readonly Chapter[]
 const oneStarEach: SaveData['stars'] = { intro: 1, detour: 1, finish: 1 }
+
+it('counts failures since the last solve of the requested level', () => {
+  const fresh = emptySave('intro')
+  const save = { ...fresh, fails: { detour: { total: 7, atLastSolve: 4 } } }
+  expect(failedRuns(fresh, 'detour')).toBe(0)
+  expect(failedRuns(save, 'intro')).toBe(0)
+  expect(failedRuns(save, 'detour')).toBe(3)
+})
 
 it.each([
   ['a fresh save', {}],
