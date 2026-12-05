@@ -54,6 +54,16 @@ body {
   flex: 1;
 }
 
+.game-heading:has(.hint-line) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.game-heading .hint-line {
+  flex: 1 0 max-content;
+  max-width: 100%;
+}
+
 .board {
   position: relative;
   display: grid;
@@ -342,15 +352,54 @@ body {
 }
 
 .ghost-hand::before {
-  position: absolute;
   bottom: 65%;
   left: 50%;
   translate: -50%;
   inline-size: 1.25rem;
   aspect-ratio: 1;
+}
+
+.ghost-hand::before,
+.cell.ghost::before {
+  position: absolute;
   background: var(--tile-sprite, none) center / contain no-repeat;
   content: '';
   opacity: 0.8;
+}
+
+.cell.ghost::before,
+.cell.hint-remove::before {
+  inset: 3px;
+  inline-size: auto;
+  aspect-ratio: auto;
+  border-radius: 4px;
+}
+
+.cell.ghost::before {
+  outline: 1px dashed #6366f1;
+}
+
+.cell.ghost.placed {
+  background-size: 44%;
+  background-position: left 5% bottom 10%;
+}
+
+.cell.ghost.placed::before {
+  background-size: 54%;
+  background-position: right center;
+}
+
+.cell.hint-remove::before {
+  outline: 1px solid #991b1b;
+}
+
+.cell.ghost.placed::before,
+.cell.hint-remove::before {
+  content: '×';
+  color: #991b1b;
+  font-weight: 800;
+  line-height: 1;
+  text-align: start;
 }
 
 @keyframes ghost-drag {
@@ -437,6 +486,14 @@ body {
 }
 
 @media (forced-colors: active) {
+  .cell.ghost::before {
+    outline: 2px dashed CanvasText;
+  }
+
+  .cell.hint-remove::before {
+    outline: 2px solid CanvasText;
+  }
+
   .level-entry[aria-current='true'] {
     border-style: double;
     border-width: 4px;
@@ -478,6 +535,10 @@ body {
 #stars-earned {
   margin: 0 0 12px;
   font-size: 1.5rem;
+}
+
+#revealed-note {
+  margin: 0 0 12px;
 }
 
 @media (max-height: 640px) {

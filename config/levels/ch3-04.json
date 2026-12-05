@@ -2,6 +2,7 @@
   "id": "ch3-04",
   "name": "Past the Flag",
   "caption": "Lure it past the flag.",
+  "hints": ["Use cake to cross the flag's column."],
   "rows": ["D..####", "##..F..", "##R...."],
   "tray": { "cake": 1 },
   "par": 1,
