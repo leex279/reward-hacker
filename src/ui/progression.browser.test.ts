@@ -87,6 +87,7 @@ const rightAngleWin = {
   stars: '★★★',
   label: copy.stars.replace('{n}', '3'),
   bonus: expect.stringContaining(rightAngle.bonus!.caption),
+  nextLabel: copy.actions.next,
   focus: 'next',
   focusInView: true,
 }

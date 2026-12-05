@@ -3189,3 +3189,23 @@ Review also found that the stationary eat and bump cues blended into idle with f
 - Passed 272 focused Node and Chromium tests in 14 files, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver verified all 20 levels with zero failures or warnings. Boot measured **20.78 kB gzip** at both budget viewports and the build occupied **64.17 kB**.
 - Captured Right Angle on the chapter-clearing Result at 414 × 568 with the teaser and wrapped actions. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)
 - GitHub CI passed at `368028d`. Merged the new Chapter 3 tests from `main` at `f055795`, preserving its audit entries 145–149 and moving the #96 entries to 150–153.
+
+---
+
+## Entry 159 — 2026-12-05 — Check the stars and the full Result text (#96)
+
+**Review requests**
+
+> Make assertStarPaint require three measured glyphs even when the star text is wrapped in inline elements. Compare their painted extent with an unclipped rendering at the same size, and keep the accessible-label check on both screens.
+>
+> In the Chapter 1 touch walkthrough, check the painted Right Angle objective after the first visible move of a direct Run, while Stop is still visible. Keep the existing Step coverage.
+>
+> In both existing cases (412 and 414 wide), also check that the full teaser text and the focused Next level label are not clipped by their own containers.
+
+**Executed and verified**
+
+- Continued draft PR #104 from `5bd75ff` and merged `main` at `0a75a63`. Kept both audit histories and the browser command registrations for the saved-star replay and Reset tests.
+- The old assertions passed all seven scratch reproductions. The revised replay measures three star glyphs across text nodes and compares the painted footprint of each against the same text with clipping lifted. The 414 × 601 case rejected a 106-of-146-pixel third star on the Result and a 68-of-104-pixel star in Levels. It rejected a hidden third span on each screen and passed all seven cases with three visible spans.
+- The Chapter 1 walk checks the caption after the robot first moves and while Stop is visible. Hiding the bonus at the first automatic tick failed that check. The chapter-clear cases share the caption’s text-range check and both failed when the teaser or the focused action label was clipped.
+- Passed 184 focused Node and Chromium tests in 11 files on Windows and all seven Right Angle replay cases on Ubuntu. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels with zero failures or warnings. The Ubuntu boot bundle measured **20.93 kB gzip** on phone and desktop and the build occupied **64.91 kB**.
+- Recaptured Right Angle in Edit, on the chapter-clearing Result, and in Levels after reload. [PR screenshots](https://github.com/leex279/reward-hacker/pull/104#issuecomment-7422816389)

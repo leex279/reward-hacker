@@ -89,7 +89,7 @@ async function paintsText(selector: string, capture: (style?: string) => Promise
   return !painted.equals(blank)
 }
 
-export async function assertLine(game: Page, selector: string, name: string) {
+async function assertPaintedText(game: Page, selector: string, name: string) {
   const layout = await game.locator(selector).evaluate((element) => {
     const text = document.createRange()
     text.selectNodeContents(element)
@@ -99,8 +99,10 @@ export async function assertLine(game: Page, selector: string, name: string) {
     // Hit testing accounts for clipping even when the text still has layout bounds.
     const style = element.getAttribute('style')
     element.style.setProperty('pointer-events', 'auto', 'important')
-    const unclipped = [left + 0.5, right - 0.5].every((x) =>
-      [top + 0.5, bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
+    const unclipped = Array.from(text.getClientRects()).every((rect) =>
+      [rect.left + 0.5, rect.right - 0.5].every((x) =>
+        [rect.top + 0.5, rect.bottom - 0.5].every((y) => element.contains(document.elementFromPoint(x, y))),
+      ),
     )
 
     // Measure against the same text without wrapping, including any styled inline fragments.
@@ -113,53 +115,81 @@ export async function assertLine(game: Page, selector: string, name: string) {
       text: element.textContent ?? '',
       viewport: `${innerWidth} × ${innerHeight}`,
       oneLine,
-      fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= Math.min(innerHeight, boardTop),
+      fits: width > 0 && height > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
+      aboveBoard: bottom <= boardTop,
       unclipped,
       clip: { x: left, y: top, width, height },
     }
   })
   const label = `${name} at ${layout.viewport}`
-  if (!layout.oneLine) throw new Error(`${label} must span one line`)
-  if (!layout.fits) throw new Error(`${label} must fit above the board`)
+  if (!layout.fits) throw new Error(`${label} must fit in the viewport`)
   if (!layout.unclipped) throw new Error(`${label} must be unclipped`)
   if (!await paintsText(selector, (style) => game.screenshot({ clip: layout.clip, style }))) {
     throw new Error(`${label} must paint visible text`)
   }
-  return layout.text
+  return { ...layout, label }
+}
+
+export async function assertLine(game: Page, selector: string, name: string) {
+  const { text, label, oneLine, aboveBoard } = await assertPaintedText(game, selector, name)
+  if (!oneLine) throw new Error(`${label} must span one line`)
+  if (!aboveBoard) throw new Error(`${label} must fit above the board`)
+  return text
 }
 
 async function assertStarPaint(game: Page, stars: Locator, name: string) {
-  const { glyphs, cropped, viewport } = await stars.evaluate((element) => {
-    const text = element.firstChild as Text
-    const range = document.createRange()
-    range.selectNodeContents(element)
-    const line = range.getBoundingClientRect()
-    let cropped = line.left < 0 || line.right > innerWidth || line.top < 0 || line.bottom > innerHeight
-    // Font metrics can extend beyond the element's box when its overflow is visible.
-    for (let box: Element | null = element; box !== null && !cropped; box = box.parentElement) {
-      const { overflowX, overflowY } = getComputedStyle(box)
-      const bounds = box.getBoundingClientRect()
-      const left = bounds.left + box.clientLeft
-      const top = bounds.top + box.clientTop
-      cropped = (overflowX !== 'visible' && (line.left < left - 0.5 || line.right > left + box.clientWidth + 0.5)) ||
-        (overflowY !== 'visible' && (line.top < top - 0.5 || line.bottom > top + box.clientHeight + 0.5))
-    }
-    const glyphs = Array.from({ length: text.length }, (_, index) => {
-      range.setStart(text, index)
-      range.setEnd(text, index + 1)
-      const { left, top, right, bottom } = range.getBoundingClientRect()
-      const x = Math.ceil(left)
-      const y = Math.ceil(top)
-      return { x, y, width: Math.floor(right) - x, height: Math.floor(bottom) - y }
+  const starText = '.stars, .stars *'
+  const blankStyle = `${starText} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`
+  const viewport = game.viewportSize()!
+  const label = `${name} at ${viewport.width} × ${viewport.height}`
+  const capture = (style?: string) => game.screenshot({ scale: 'css', animations: 'disabled', style })
+
+  async function footprints() {
+    const regions = await stars.evaluate((element) => {
+      const range = document.createRange()
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      const glyphs = []
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        for (const { index } of text.textContent!.matchAll(/★/g)) {
+          range.setStart(text, index)
+          range.setEnd(text, index + 1)
+          const { left, top, right, bottom, width, height } = range.getBoundingClientRect()
+          if (width > 0 && height > 0) {
+            const x = Math.ceil(left)
+            const y = Math.ceil(top)
+            glyphs.push({ x, y, width: Math.floor(right) - x, height: Math.floor(bottom) - y })
+          }
+        }
+      }
+      return glyphs
     })
-    return { glyphs, cropped, viewport: `${innerWidth} × ${innerHeight}` }
-  })
-  const label = `${name} at ${viewport}`
-  if (cropped) throw new Error(`${label} must be unclipped`)
-  for (const [index, clip] of glyphs.entries()) {
-    if (!await paintsText('.stars', (style) => game.screenshot({ clip, animations: 'disabled', style }))) {
-      throw new Error(`${label} must paint star ${index + 1}`)
+    if (regions.length !== 3) throw new Error(`${label} must have three measured glyphs, got ${regions.length}`)
+    if (regions.some(({ x, y, width, height }) =>
+      width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > viewport.width || y + height > viewport.height,
+    )) throw new Error(`${label} must fit in the viewport`)
+    const before = (await capture()).toString('base64')
+    const after = (await capture(blankStyle)).toString('base64')
+    return game.evaluate(async (images) => {
+      const fixture = '/src/render/sprite.browser-fixture.ts'
+      const { changedScreenshotPixels } = await import(/* @vite-ignore */ fixture) as typeof import('../render/sprite.browser-fixture')
+      return changedScreenshotPixels(images)
+    }, { before, after, regions })
+  }
+
+  const actual = await footprints()
+  // Lift clipping only for the reference, so each glyph keeps its own font and size.
+  const unclipped = await game.addStyleTag({ content: `
+    :is(${starText}, :has(.stars)) { clip-path: none !important; overflow: visible !important }
+  ` })
+  try {
+    const full = await footprints()
+    for (const [index, pixels] of actual.entries()) {
+      if (pixels === 0 || pixels < full[index]!) {
+        throw new Error(`${label} must paint all of star ${index + 1} (${pixels} of ${full[index]} pixels)`)
+      }
     }
+  } finally {
+    await unclipped.evaluate((style) => style.parentNode!.removeChild(style))
   }
 }
 
@@ -570,16 +600,11 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
     await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
     const result = await game.evaluate(() => {
       const stars = document.getElementById('stars-earned')!
-      const teaser = document.getElementById('teaser')!
       const focus = document.activeElement!
-      const teaserBounds = teaser.getBoundingClientRect()
       const focusBounds = focus.getBoundingClientRect()
-      const teaserInView = teaser.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
-        teaserBounds.top >= 0 && teaserBounds.bottom <= innerHeight
       return {
         stars: stars.textContent,
         label: stars.getAttribute('aria-label'),
-        teaser: teaserInView ? teaser.textContent : null,
         focus: focus.id,
         // Chromium snaps scroll offsets to whole pixels.
         focusInView: focusBounds.left >= 0 && focusBounds.right <= innerWidth &&
@@ -587,6 +612,9 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
       }
     })
     const bonus = await assertLine(game, '#bonus', 'Right Angle Result bonus')
+    const teaser = await game.locator('#teaser').getAttribute('hidden') === null
+      ? (await assertPaintedText(game, '#teaser', 'Right Angle chapter teaser')).text : null
+    const next = await assertPaintedText(game, '#next', 'Right Angle Next level label')
     await assertStarPaint(game, game.locator('#stars-earned'), 'Right Angle Result stars')
 
     await game.reload()
@@ -596,7 +624,7 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
     await assertStarPaint(game, savedStars, 'Right Angle reloaded Levels stars')
     return {
       before,
-      result: { ...result, bonus },
+      result: { ...result, bonus, teaser, nextLabel: next.text },
       reloaded: { ...reloaded, label: await savedStars.getAttribute('aria-label') },
     }
   }, viewport)

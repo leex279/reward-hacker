@@ -65,7 +65,9 @@ export async function playMobileChapter(
     assert.deepEqual(await game.evaluate(() => [innerWidth, innerHeight]), [viewport.width, viewport.height])
 
     const run = game.getByRole('button', { name: copy.actions.run, exact: true })
+    const runStop = game.locator('#run').and(game.getByRole('button', { name: copy.actions.stop, exact: true }))
     const step = game.getByRole('button', { name: copy.actions.step, exact: true })
+    const robot = '#playfield .robot'
     const next = game.locator('#next')
     const result = game.locator('#result')
     const win = result.getByText(copy.outcomes.win, { exact: true })
@@ -81,11 +83,18 @@ export async function playMobileChapter(
         await game.locator('#stop').waitFor({ state: 'visible', timeout: 3000 })
         await assertBonus(game, level, 'Step')
       }
+      const start = checkRun ? await game.locator(robot).evaluate((element) => getComputedStyle(element).transform) : undefined
       await run.tap({ timeout: 3000 })
       if (checkRun) {
-        await game.getByRole('button', { name: copy.actions.stop, exact: true }).and(game.locator('#run'))
-          .waitFor({ state: 'visible', timeout: 3000 })
+        await runStop.waitFor({ state: 'visible', timeout: 3000 })
         await assertBonus(game, level, 'Run')
+        await game.waitForFunction(({ robot, start }) => {
+          const element = document.querySelector(robot)!
+          return element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+            getComputedStyle(element).transform !== start
+        }, { robot, start }, { timeout: 3000 })
+        await assertBonus(game, level, 'Run after first move')
+        assert.ok(await runStop.isVisible(), `${level.id} must still offer Stop after the first move`)
       }
       await win.waitFor({ timeout: 8000 })
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
