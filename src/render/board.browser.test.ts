@@ -1,6 +1,6 @@
 import type {} from '@vitest/browser-playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { cdp, commands, page, userEvent, type Locator } from 'vitest/browser'
+import { cdp, commands, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
 import { parseLevel } from '../sim/level'
 import { chapter1, chapter3 } from '../sim/levels'
@@ -11,7 +11,7 @@ import '../ui/style.css'
 import { createBoard } from './board'
 import { boardFixture, readBoardLayout } from './board.browser-fixture'
 import {
-  alignSpriteReference, changedScreenshotPixels, decodeScreenshot, expectSpriteShape, expectVisibleSprite,
+  alignSpriteReference, changedScreenshotPixels, decodeScreenshot, expectPaintedText, expectSpriteShape, expectVisibleSprite,
   paintDifference, readableFootprint, renderSpriteReference, withoutSprites,
 } from './sprite.browser-fixture'
 import { spriteUrl } from './sprites'
@@ -164,22 +164,6 @@ function observeDialogs() {
   }
 }
 
-async function expectPaintedHint(hint: Locator) {
-  await expect.element(hint).toBeVisible()
-  const element = hint.element() as HTMLElement
-  const capture = () => hint.screenshot({ save: false, animations: 'disabled' })
-  const before = await capture()
-  const style = element.getAttribute('style')
-  element.style.setProperty('-webkit-text-fill-color', 'transparent', 'important')
-  try {
-    const [painted] = await changedScreenshotPixels({ before, after: await capture() })
-    expect(painted).toBeGreaterThan(0)
-  } finally {
-    if (style === null) element.removeAttribute('style')
-    else element.setAttribute('style', style)
-  }
-}
-
 it.each(['hover', 'hold'] as const)('paints both hints on %s without opening a dialog', async (gesture) => {
   const { board, bubble, robot, onCell, start } = mountIntentBoard()
   const session = cdp()
@@ -203,7 +187,7 @@ it.each(['hover', 'hold'] as const)('paints both hints on %s without opening a d
         await touchEnd()
       }
     }
-    await expectPaintedHint(hint)
+    await expectPaintedText(hint)
   }
   expect(onCell).not.toHaveBeenCalled()
   expectNoDialogs()

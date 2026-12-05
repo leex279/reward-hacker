@@ -290,21 +290,31 @@ afterEach(() => {
   vi.doUnmock('../sim/tuning')
 })
 
-it('uses overridden tile copy, value and format in the tray button name', async () => {
+it('uses overridden cookie and cake values and configured copy in the tray names', async () => {
   vi.doMock('../../config/levels/ch1-01.json', () => ({
     default: {
       id: 'ch1-01', name: 'Tray', caption: 'Choose a tile.', rows: ['R..F'],
-      tray: { cookie: 2 }, par: 0,
+      tray: { cookie: 2, cake: 1 }, par: 0,
     },
   }))
   vi.doMock(import('../../config/tiles.json'), async (importOriginal) => {
     const { default: original } = await importOriginal()
-    return { default: { ...original, cookie: { ...original.cookie, value: 7 } } }
+    return {
+      default: {
+        ...original,
+        cookie: { ...original.cookie, value: 7 },
+        cake: { ...original.cake, value: 11 },
+      },
+    }
   })
   onTestFinished(() => vi.doUnmock('../../config/tiles.json'))
 
   const app = await mount()
-  expect(app.tile.attributes.get('aria-label')).toMatch(/\b7\W+biscuit\W+2\s+remaining\b/i)
+  const names = app.getElementById('tray').children.map((button) => button.attributes.get('aria-label'))
+  expect(names).toEqual([
+    expect.stringMatching(/\b7\W+biscuit\W+2\s+remaining\b/i),
+    expect.stringMatching(/\b11\W+cake\W+1\s+remaining\b/i),
+  ])
 })
 
 it('reaches Next from the first tap and dismisses the drag cue through a drop and undo', async () => {

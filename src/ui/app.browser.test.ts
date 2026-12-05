@@ -205,6 +205,48 @@ async function tapAt(point: Point): Promise<void> {
   await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
+it('refreshes the hint under a stationary mouse after placing a tile and settling a Step', async () => {
+  const { app, clock, controls } = await mountApp()
+  const session = cdp()
+  const open = async (name: string) => {
+    await controls.getByRole('button', { name: copy.actions.levels, exact: true }).click()
+    await controls.getByRole('button', { name: new RegExp(`^${name}\\b`) }).click()
+  }
+  const pointInPage = (element: Element) => {
+    const point = center(element)
+    for (const frame of [app.frameElement!, window.frameElement!]) {
+      const { left, top } = frame.getBoundingClientRect()
+      point.x += left + frame.clientLeft
+      point.y += top + frame.clientTop
+    }
+    return point
+  }
+
+  await open(chapter1[1].name)
+  await controls.getByRole('group', { name: 'Tile tray' }).getByRole('button', { name: /\bcookie\b/i }).click()
+  const square = app.document.querySelector('.cell[data-x="1"][data-y="1"]')!
+  const point = pointInPage(square)
+  const pathHint = controls.getByText(copy.hints.intent, { exact: true })
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+  await expect.element(pathHint).toBeVisible()
+  await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', buttons: 1, clickCount: 1, ...point })
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...point })
+  expect(square.getAttribute('aria-label')).toMatch(/^cookie\b.*\bnext step\b/i)
+  expect(pathHint.query()).toBeVisible()
+
+  await open(chapter1[3].name)
+  const bubble = controls.getByRole('img', { name: /\btarget\b.*\bgoal\b/i }).element()
+  const before = center(bubble)
+  const targetHint = controls.getByText(copy.hints.target, { exact: true })
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...pointInPage(bubble) })
+  await expect.element(targetHint).toBeVisible()
+  await userEvent.keyboard('s')
+  await bubble.parentElement!.getAnimations()[0]!.finished
+  expect(center(bubble).x).toBeGreaterThan(before.x + bubble.getBoundingClientRect().width)
+  clock.advance()
+  await expect.element(targetHint).not.toBeVisible()
+})
+
 it('boots the first level and plays it with keyboard and touch', async () => {
   await resetBrowserSave()
   const iframe = document.createElement('iframe')

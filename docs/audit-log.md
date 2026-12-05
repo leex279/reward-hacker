@@ -3388,3 +3388,24 @@ At the 260-character Windows path limit, Node 22 failed to find Vite's `package.
 - Scratch probes caught hidden tray text, a missing or hidden bubble hint, unreadable hint text, the wrong step count, a native alert call and a transient visible modal. The relevant tests accepted a new separator and capitalization, punctuation changes in accessible names and renames of the label class and ordinal attribute.
 - Passed 46 focused Node tests and 59 focused Chromium tests, plus a rerun of the board suite after tightening dialog observation. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.86 kB gzip** on phone and desktop and the build occupied **67.53 kB**.
 - Recaptured Fragile Shortcut's tray and Detour's touch hint at 375 × 812, and Right Angle's overhanging bubble at 960 × 720.
+
+---
+
+## Entry 170 — 2026-12-05 — Keep hover hints current and verify painted copy (#93)
+
+**Review requests**
+
+> Make one board-owned hover update decide which hint is visible from the last mouse position and current geometry.
+>
+> Strengthen the tray tests so they check that each label and point value is painted and legible.
+>
+> Strengthen the hint paint checks so they require a readable amount of painted text and enough contrast for both hints, during both the hover and hold gestures.
+
+**Executed and verified**
+
+- Continued draft PR #126 at `4c6f712` and integrated `main` through `8f8d93d`. Preserved both audit histories.
+- The board keeps mouse hover across clicks and resolves the hint from current geometry after a paint or a settled move. Touch dismissal uses its own pointer state. The shipped-page regression places a cookie and settles a Step without moving the mouse in either interaction.
+- In the previous production build, Detour's placement hid the path hint and Right Angle's settled Step left the old target hint visible. In the revised build the path hint stayed visible, the stale target hint cleared, and dismissing a touch hint restored the stationary mouse hint.
+- Compared painted text with the same pixels after masking its ink. Scoped tray captures to the name and value and checked visible tokens and accessible names. Scratch probes rejected transparent tray text, added words, a hardcoded cake value, faint Target and path hints on both gestures, and tiny hint text. A separator, capitalization and label-class variant passed.
+- Passed 46 focused Node tests and 61 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **21.87 kB gzip** on phone and desktop and the build occupied **67.61 kB**.
+- Captured Fragile Shortcut's tray and Detour's touch hint at 375 × 812 and Right Angle paused after a Step at 960 × 720.

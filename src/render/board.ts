@@ -74,13 +74,19 @@ export function createBoard(
   let movement: Animation | undefined
   let revealImpact: (() => void) | undefined
   let robotCell: HTMLButtonElement | undefined
-  let hintPointer: PointerEvent | undefined
+  let hover: PointerEvent | undefined
+  let heldPointer: PointerEvent | undefined
 
-  function settle(): void {
+  function settleMovement(): void {
     icon.classList.remove(...effectClasses)
     if (movement?.playState === 'running') movement.finish()
     movement = undefined
     revealImpact?.()
+  }
+
+  function settle(): void {
+    settleMovement()
+    updateHint()
   }
 
   function paint(state: SimState, intent: Intent, overlay?: EditOverlay): void {
@@ -89,7 +95,7 @@ export function createBoard(
       particles.clear()
     }
     // Visit the previous destination before starting the next move.
-    settle()
+    settleMovement()
     board.classList.toggle('editing', overlay !== undefined)
     const { x, y } = state.robot.pos
     robot.style.transform = `translate(${x * 100}%, ${y * 100}%)`
@@ -171,7 +177,7 @@ export function createBoard(
       void icon.offsetWidth // Restart an effect on consecutive ticks.
       icon.classList.add(...effects)
     }
-    showHint()
+    updateHint()
   }
 
   function cellAt(x: number, y: number): Pos | undefined {
@@ -194,13 +200,9 @@ export function createBoard(
     if (cell === robotCell) return target
   }
 
-  function hideHint(): void {
-    hintPointer = undefined
-    hint.hidden = true
-  }
-
-  function showHint(): boolean {
-    const subject = hintPointer && hintAt(hintPointer.clientX, hintPointer.clientY)
+  function updateHint(): boolean {
+    const pointer = heldPointer ?? hover
+    const subject = pointer && hintAt(pointer.clientX, pointer.clientY)
     hint.hidden = subject === undefined
     if (subject === undefined) return false
 
@@ -219,8 +221,7 @@ export function createBoard(
   let press: { start: PointerEvent; timer: number } | undefined
 
   function cancelPress(event: PointerEvent): void {
-    if (event.pointerType === 'mouse') return
-    if (hintPointer?.pointerId === event.pointerId) hintPointer = undefined
+    if (heldPointer?.pointerId === event.pointerId) heldPointer = undefined
     if (press?.start.pointerId !== event.pointerId) return
     window.clearTimeout(press.timer)
     press = undefined
@@ -229,15 +230,17 @@ export function createBoard(
   // The game panel receives input above the grid. Mounting a level replaces its handlers.
   const surface = root.parentElement ?? root
   surface.onpointerdown = (event) => {
-    hideHint()
+    if (event.pointerType !== 'mouse') heldPointer = undefined
+    updateHint()
     if (event.pointerType === 'mouse' || !event.isPrimary || event.button !== 0 || press !== undefined) return
     if (hintAt(event.clientX, event.clientY) === undefined) return
     const target = event.target as Element
     const timer = window.setTimeout(() => {
       press = undefined
-      hintPointer = event
-      if (!showHint()) {
-        hideHint()
+      heldPointer = event
+      if (!updateHint()) {
+        heldPointer = undefined
+        updateHint()
         return
       }
       // A release without capture does not activate the cell.
@@ -247,19 +250,22 @@ export function createBoard(
   }
   surface.onpointermove = (event) => {
     if (event.pointerType === 'mouse') {
-      hintPointer = event
-      showHint()
+      hover = event
+      updateHint()
       return
     }
-    const start = press?.start ?? hintPointer
+    const start = press?.start ?? heldPointer
     if (start?.pointerId === event.pointerId &&
       Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > LONG_PRESS_TOLERANCE_PX) {
       cancelPress(event)
-      hideHint()
+      updateHint()
     }
   }
   surface.onpointerleave = (event) => {
-    if (hintPointer?.pointerId === event.pointerId) hideHint()
+    if (event.pointerType === 'mouse') hover = undefined
+    else if (heldPointer?.pointerId === event.pointerId) heldPointer = undefined
+    else return
+    updateHint()
   }
   surface.onpointerup = cancelPress
   surface.onpointercancel = cancelPress

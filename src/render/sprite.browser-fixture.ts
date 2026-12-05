@@ -1,11 +1,12 @@
 import { expect } from 'vitest'
+import type { Locator } from 'vitest/browser'
 import { loadSpriteImages, spriteUrl } from './sprites'
 
 type Region = { x: number; y: number; width: number; height: number }
 
 export const boardEmoji = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u20e3\ufe0f]/u
 
-/** Smallest changed-pixel count we accept as a readable sprite footprint. */
+/** Smallest changed-pixel count we accept for readable game art or text. */
 export const readableFootprint = 64
 const minimumContrastPerPixel = 16
 
@@ -141,6 +142,45 @@ export async function decodeScreenshot(png: string): Promise<ImageData> {
   const ctx = new OffscreenCanvas(width, height).getContext('2d')!
   ctx.drawImage(image, 0, 0)
   return ctx.getImageData(0, 0, width, height)
+}
+
+function linearRgb(byte: number): number {
+  const channel = byte / 255
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+}
+
+function luminance(pixels: Uint8ClampedArray, offset: number): number {
+  return 0.2126 * linearRgb(pixels[offset]!)
+    + 0.7152 * linearRgb(pixels[offset + 1]!)
+    + 0.0722 * linearRgb(pixels[offset + 2]!)
+}
+
+export async function expectPaintedText(target: Locator): Promise<void> {
+  await expect.element(target).toBeVisible()
+  const element = target.element() as HTMLElement
+  const capture = async () => decodeScreenshot(await target.screenshot({ save: false, animations: 'disabled', scale: 'css' }))
+  const painted = await capture()
+  const style = element.getAttribute('style')
+  element.style.setProperty('-webkit-text-fill-color', 'transparent', 'important')
+  element.style.setProperty('text-shadow', 'none', 'important')
+  try {
+    const blank = await capture()
+    const label = element.textContent?.trim()
+    expect(paintDifference(painted, blank).pixels, `${label} painted footprint`).toBeGreaterThanOrEqual(readableFootprint)
+    let contrasting = 0
+    for (let offset = 0; offset < painted.data.length; offset += 4) {
+      const foreground = luminance(painted.data, offset)
+      const background = luminance(blank.data, offset)
+      const ratio = (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
+      contrasting += Number(ratio >= 4.5)
+    }
+    // Keep a core of contrasting pixels while allowing antialiased glyph edges.
+    // https://www.w3.org/TR/WCAG22/#contrast-minimum
+    expect(contrasting, `${label} pixels with 4.5:1 contrast`).toBeGreaterThanOrEqual(readableFootprint / 2)
+  } finally {
+    if (style === null) element.removeAttribute('style')
+    else element.setAttribute('style', style)
+  }
 }
 
 export async function changedScreenshotPixels({ before, after, regions }: {

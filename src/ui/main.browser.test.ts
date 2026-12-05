@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { commands, locators, page, userEvent, type Locator } from 'vitest/browser'
 import {
-  boardEmoji, decodeScreenshot, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
+  boardEmoji, decodeScreenshot, expectPaintedText, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
 } from '../render/sprite.browser-fixture'
 import { spriteUrl } from '../render/sprites'
 import { emptySave } from '../save/save'
@@ -114,11 +114,14 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await expectCakeArt(square, 'cake on the board')
 })
 
-it('shows and names all three tray tile types with their values and counts', async () => {
+it('paints and names all three tray tile types with their values and counts', async () => {
   await resetBrowserSave()
   const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
   localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(chapter1[1].id), stars }))
   const { game, tray } = mountGame()
+  const words = new Intl.Segmenter('en', { granularity: 'word' })
+  const tokens = (text: string) => Array.from(words.segment(text.toLowerCase()))
+    .filter(({ isWordLike }) => isWordLike).map(({ segment }) => segment)
   for (const [level, kinds] of [[chapter1[1], ['cookie']], [chapter3[4], ['sign', 'cake']]] as const) {
     await game.getByRole('button', { name: new RegExp(`^${level.name}\\b`, 'i') }).click()
     for (const kind of kinds) {
@@ -128,9 +131,13 @@ it('shows and names all three tray tile types with their values and counts', asy
       const button = tray.getByRole('button', { name, exact: false })
       await expect.element(button).toBeVisible()
       const element = button.element() as HTMLButtonElement
-      const text = element.innerText
-      expect(text.toLowerCase()).toContain(name.toLowerCase())
-      expect(text.match(/\d+/g)).toEqual(value === undefined ? [String(count)] : [String(value), String(count)])
+      const text = element.innerText.trim()
+      const remaining = `×${count}`
+      expect(text.endsWith(remaining)).toBe(true)
+      const label = text.slice(0, -remaining.length).trim()
+      expect(tokens(label).filter((token) => !/^\d+$/.test(token))).toEqual(tokens(name))
+      expect(label.match(/\d+/g) ?? []).toEqual(value === undefined ? [] : [String(value)])
+      await expectPaintedText(button.getByText(label, { exact: true }))
       const points = value === undefined ? '' : `\\b${value}\\b\\D+`
       const view = element.ownerDocument.defaultView! as Window & typeof globalThis
       expect(element).toHaveAccessibleName(new view.RegExp(`^\\D*${points}\\b${count}\\s+remaining\\b\\W*$`, 'i'))
