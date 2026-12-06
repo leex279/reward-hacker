@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel, type Level } from '../sim/level'
-import { chapter1, chapter2, levels } from '../sim/levels'
+import { chapter1, chapter2, chapter3, levels } from '../sim/levels'
 import { run } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { canGoNext, canReset, cue, initialState, reduce, remaining, type Action, type GameState } from './game'
@@ -251,6 +251,18 @@ describe('game modes', () => {
     expect(play(complete, { type: 'next' })).toEqual({ ...initialState(chapter1, 2), speed: 2 })
   })
 
+  it('opens Coin Loop in Edit when using Next after winning Bigger Bite', () => {
+    const [biggerBite, coinLoop] = chapter3
+    const levelIndex = levels.indexOf(biggerBite)
+    const game = { ...initialState(levels, levelIndex), placements: biggerBite.solutions![0]! }
+    const result = finishRun(levels, reduce(levels, game, { type: 'run' }))
+
+    expect(result).toMatchObject({ mode: 'complete', outcome: 'win' })
+    expect(reduce(levels, result, { type: 'next' })).toMatchObject({
+      mode: 'edit', levelIndex: levels.indexOf(coinLoop),
+    })
+  })
+
   it('opens a fresh attempt from Levels, including a replay of the same level', () => {
     const edit = play(initialState(chapter1, 1), { type: 'place', pos: floor, tile: 'cookie' })
     const result = finishRun(chapter1, play(initialState(chapter1, 1), { type: 'run' }))
@@ -274,16 +286,17 @@ describe('game modes', () => {
     expect(canGoNext(chapter1, result)).toBe(false)
   })
 
-  it('keeps the result after Next at a chapter boundary', () => {
-    const levelIndex = chapter1.length - 1
-    const level = levels[levelIndex]!
-    const game = { ...initialState(levels, levelIndex), placements: level.solutions![0]! }
+  it.each([
+    { finale: chapter1.at(-1)!, successor: chapter2[0] },
+    { finale: chapter2.at(-1)!, successor: chapter3[0] },
+  ])('keeps the $finale.name result when Next would open $successor.name', ({ finale, successor }) => {
+    const levelIndex = levels.indexOf(finale)
+    const game = { ...initialState(levels, levelIndex), placements: finale.solutions![0]! }
     const result = finishRun(levels, reduce(levels, game, { type: 'run' }))
 
     expect(result).toMatchObject({ mode: 'complete', outcome: 'win' })
-    expect(levels[levelIndex + 1]).toBe(chapter2[0])
+    expect(levels[levelIndex + 1]).toBe(successor)
     expect(reduce(levels, result, { type: 'next' })).toBe(result)
-    expect(canGoNext(levels, result)).toBe(false)
   })
 
   it.each([

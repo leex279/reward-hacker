@@ -4861,3 +4861,21 @@ The return also called for painted sprite positions, direct outline contrast and
 **Files changed**
 
 - `src/ui/game.ts`, `src/ui/main.ts`, and `src/ui/game.test.ts`
+
+---
+
+## Entry 250 — 2026-12-06 — Cover Next across the campaign (#112)
+
+**Review request**
+
+> Use the full campaign, reach a winning result, and assert that dispatching Next preserves that result.
+>
+> Add a full-campaign reducer case that wins Bigger Bite, dispatches Next, and verifies that Coin Loop opens in Edit.
+>
+> Remove the direct canGoNext assertion from the new boundary test.
+
+**Executed and verified**
+
+- Continued PR #160 from `a383bc6`. The boundary test solves Flag First and Too Many Shortcuts and checks that dispatching `next` preserves each result with the next chapter present. The Chapter 3 case wins Bigger Bite and checks that Next opens Coin Loop in Edit.
+- All 30 prior reducer tests passed in scratch when the eligibility rule used Chapter 1’s length for every chapter. The revised tests caught both the bypass from Too Many Shortcuts and the blocked advance from Bigger Bite. Both finale cases also failed with the pre-fix rule. Restored the shared rule after the probes.
+- Passed all 62 tests from `pnpm test --project unit src/ui/game.test.ts src/ui/app.test.ts`, along with `pnpm typecheck`, `pnpm solve`, and `pnpm build`. All 20 levels solved with zero failures or warnings. The five production files matched the previous build byte for byte.
