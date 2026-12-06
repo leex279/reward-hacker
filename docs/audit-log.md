@@ -4861,3 +4861,24 @@ The return also called for painted sprite positions, direct outline contrast and
 **Files changed**
 
 - `src/ui/progression.browser-fixture.ts` and `src/ui/progression.browser.test.ts`
+
+---
+
+## Entry 250 — 2026-12-06 — Verify focused Bonus text in PR #158 (#136)
+
+**Review request**
+
+> In upgradeSavedStars, wait for the board to receive focus, then use the existing assertLine helper on the Edit objective at 428 × 641.
+>
+> Remove the added paragraph-edge requirements in assertObjectiveInView. Check objective text visibility and retain the existing Result assertLine after Next level receives focus.
+
+**Executed and verified**
+
+- Continued PR #158 from `86e010f`. The saved-score fixture now waits for board focus in Edit and Next level focus on Result. Both stages use `assertLine` for the Bonus text.
+- Ran `pnpm test --project browser src/ui/progression.browser.test.ts` in Chromium. All 20 tests passed. At 428 × 641 the test failed when board focus was suppressed, when the Edit line was clipped to 12 px, and when focus scrolled the Result line above the viewport. It passed in both stages with empty padding extending 3 px beyond the viewport. The padding probes preserved the text bounds and pixels, and the 428 × 641 case passed again after restoration.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
+- Replayed Right Angle in the production build at 428 × 641. The Result capture matched the published screenshot byte for byte. [PR screenshot](https://github.com/leex279/reward-hacker/pull/158#issuecomment-7448177981)
+
+**File changed**
+
+- `src/ui/progression.browser-fixture.ts`
