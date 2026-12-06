@@ -40,7 +40,9 @@ function readLayout() {
 async function measurePhase(game: Page, phase: string) {
   const layout = await game.evaluate(readLayout)
   const { cellBounds } = await game.locator('#playfield .board').evaluate(readBoardLayout)
-  return { phase, layout, cellBounds }
+  const reveal = game.getByRole('button', { name: copy.actions.reveal, exact: true }).and(game.locator(':enabled'))
+  const revealAvailable = await reveal.count() > 0
+  return { phase, layout, cellBounds, revealAvailable }
 }
 
 async function waitForResult(game: Page, selectors: readonly string[]) {
@@ -61,6 +63,22 @@ async function exerciseTrayEdge(game: Page, { x, y }: Placement) {
   await cookie.dragTo(cell, { sourcePosition: edge, timeout: 3000 })
   await cell.and(game.locator('.placed')).waitFor({ timeout: 3000 })
   await game.locator('#reset').click({ timeout: 3000 })
+}
+
+async function checkResultTouchTargets(game: Page) {
+  const actions = await game.locator('.result-actions button:enabled').all()
+  const blocked: string[] = []
+  const ids: string[] = []
+  for (const action of actions) {
+    const id = (await action.getAttribute('id'))!
+    ids.push(id)
+    try {
+      await action.tap({ trial: true, timeout: 2000 })
+    } catch {
+      blocked.push(id)
+    }
+  }
+  return { ids, blocked }
 }
 
 export async function measureResultLayout({ page }: BrowserCommandContext, { touch = false, ...viewport }: Viewport, scenario: Scenario) {
@@ -94,7 +112,8 @@ export async function measureResultLayout({ page }: BrowserCommandContext, { tou
     for (let tick = 1; tick < ticks; tick += 1) {
       await advance()
     }
-    phases.push(await measurePhase(game, 'Paused playback'))
+    if (touch) await step.scrollIntoViewIfNeeded({ timeout: 3000 })
+    phases.push(await measurePhase(game, ticks === 1 ? 'Before one Step' : 'Paused playback'))
     await advance()
     await waitForResult(game, resultContent)
     phases.push(await measurePhase(game, 'Result'))
@@ -103,8 +122,9 @@ export async function measureResultLayout({ page }: BrowserCommandContext, { tou
       const { scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight } = card
       return { x, y, width, height, scrollLeft, scrollTop, overflowX: scrollWidth - clientWidth, overflowY: scrollHeight - clientHeight }
     })
-    const resultActions = await game.locator('.result-actions').boundingBox()
-    return { phases, result, resultActions }
+    const focused = await game.evaluate(() => document.activeElement?.id)
+    const touchTargets = touch ? await checkResultTouchTargets(game) : undefined
+    return { phases, result, focused, touchTargets }
   } finally {
     await browser.close()
   }

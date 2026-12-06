@@ -306,7 +306,6 @@ function renderApp(previous?: GameState): void {
   const guidance = unlocked ? hintView(view.level, hint, placements) : undefined
   const text = guidance?.line ?? view.level.caption
   if (caption.textContent !== text) caption.textContent = text
-  caption.classList.toggle('hint-line', guidance !== undefined)
 
   const speedLabel = copy.actions[`speed${speed}`]
   speedButton.textContent = speedLabel
@@ -393,9 +392,9 @@ function trackResult(write: Promise<void>): void {
 function focusResult(): void {
   if (document.activeElement === speedButton) return
   const primary = nextButton.hidden ? (game.mode === 'complete' ? resultLevelsButton : editButton) : nextButton
-  // Align the action to the bottom to leave room for the objective above it.
   primary.focus({ preventScroll: true })
-  primary.scrollIntoView({ block: 'end' })
+  // Portrait players keep their view of the board until they scroll.
+  if (window.matchMedia('(orientation: landscape)').matches) primary.scrollIntoView({ block: 'end' })
 }
 
 function dispatch(action: Action): void {

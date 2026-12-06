@@ -4861,3 +4861,30 @@ The return also called for painted sprite positions, direct outline contrast and
 
 - `src/ui/style.css`, the result browser test and its fixture, and the campaign browser fixture
 - `docs/spec.md` and the three screenshots linked above
+
+---
+
+## Entry 250 — 2026-12-06 — Keep failed results and portrait focus steady (#121)
+
+**Review requests**
+
+> Keep failed-result transitions steady, including a single Step directly from Edit with Show solution available. Add failed-run coverage to the portrait geometry tests.
+>
+> Prevent result focus from automatically moving the visible board and persistent controls on short portrait phones. Preserve result focus and the player's ability to scroll to and tap the actions.
+>
+> Remove the crowding introduced by the compact playback-above-board layout. Restore clearance between top-row target bubbles and playback controls, including when the bonus paragraph is hidden.
+
+**Executed and verified**
+
+- Continued draft PR #165 from `2e3a91b`. Before the fix the new cases caught the direct Flag First loss shrinking the playback row and a Right Angle win scrolling the 320 × 568 viewport by 63 px in Linux Chromium.
+- Returned compact playback to the row below the board and placed the changing tray and result after it. The caption and playback row have room for two lines, and clearance above the board belongs to the playfield. Portrait result focus now leaves page scrolling to the player.
+- Compared document bounds immediately before the final Step and on Result, then checked viewport scroll and focus independently. Every enabled action passes a touch actionability check after scrolling. The existing walkthroughs still exercise navigation, and the campaign samples two open gaps outside the controls.
+- Scratch probes rejected a 12 px shift on failed Result, restored focus-driven scrolling, and a clipped Share replay button. Edit-only spacing passed the paused-to-Result cases. Centering Levels passed the campaign surface check.
+- Passed 94 focused Chromium tests and 30 app unit tests. Reran the nine desktop layouts after restoring their heading and playback sizing. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **26.20 kB gzip** on phone and desktop and the build occupied **81.26 kB**.
+- In Windows touch Chromium, Hello World and the direct Flag First loss held their bounds and scroll position at both phone sizes. Right Angle and Long Way Round also kept the 320 × 568 viewport steady while Next level took focus. Long-pressing Around the Wall's target left playback paused at both sizes. Scrolled and tapped Next level on Hello World at 320 × 568. Captured the [375 × 812 solve](screenshots/121-hello-world-result.png), [320 × 568 actions after scrolling](screenshots/121-hello-world-result-320.png), and [Flag First's one-step loss](screenshots/121-flag-first-failed.png).
+
+**Files changed**
+
+- Compact layout and result focus in `src/ui/style.css` and `src/ui/main.ts`
+- App, campaign, progression, and result tests and fixtures under `src/ui/`
+- `docs/spec.md` and the three screenshots linked above

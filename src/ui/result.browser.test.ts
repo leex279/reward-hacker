@@ -41,6 +41,9 @@ const desktopViewports = [
 ]
 const shortDesktop = { width: 1366, height: 599 }
 const flagFirst = chapter1[7]
+const flagFirstHint = {
+  total: 5, atLastSolve: 0, hint: { nudges: flagFirst.hints!.length, tiles: flagFirst.solutions![0]!.slice(0, 2) },
+}
 const biggerBite = chapter3[0]
 const desktopGutterAllowance = 12
 const layoutTolerance = 0.1
@@ -70,9 +73,7 @@ it.each(desktopCases)('fits $level.name and keeps its controls steady on Result 
   const save = emptySave(level.id)
   save.stars = Object.fromEntries(levels.slice(0, levels.indexOf(level)).map(({ id }) => [id, 1]))
   const reveal = level === flagFirst
-  if (reveal) {
-    save.fails = { [level.id]: { total: 5, atLastSolve: 0, hint: { nudges: level.hints!.length, tiles: placements.slice(0, 2) } } }
-  }
+  if (reveal) save.fails = { [level.id]: flagFirstHint }
   const { state } = run(level, placements)
   const resultContent = reveal ? ['#stars-earned', '#revealed-note', '#teaser'] : [state.status === 'win' ? '#stars-earned' : '#outcome']
   const { phases, result } = await commands.measureResultLayout(viewport, {
@@ -101,33 +102,46 @@ it.each(desktopCases)('fits $level.name and keeps its controls steady on Result 
   }
 })
 
-it.each([
-  { level: chapter1[0], viewport: { width: 375, height: 812 } },
-  { level: chapter1[0], viewport: { width: 320, height: 568 } },
-  { level: chapter1[1], viewport: { width: 375, height: 812 } },
-])('keeps $level.name steady through Result at $viewport.width × $viewport.height in touch Chromium', async ({ level, viewport }) => {
-  const placements = level.solutions![0]!
+const phone = { width: 375, height: 812 }
+const minimumPhone = { width: 320, height: 568 }
+const portraitCases: { level: Level; viewport: typeof phone; placements?: readonly Placement[] }[] = [
+  { level: chapter1[0], viewport: phone },
+  { level: chapter1[0], viewport: minimumPhone },
+  { level: chapter1[3], viewport: minimumPhone },
+  { level: chapter1[1], viewport: phone, placements: [] },
+  ...[phone, minimumPhone].map((viewport) => ({ level: flagFirst, viewport, placements: [] })),
+]
+
+it.each(portraitCases)('keeps $level.name steady on the final Step at $viewport.width × $viewport.height in touch Chromium', async ({
+  level, viewport, placements = level.solutions![0]!,
+}) => {
   const save = emptySave(level.id)
   save.stars = { [chapter1[0].id]: 1 }
-  const { phases, resultActions } = await commands.measureResultLayout({ ...viewport, touch: true }, {
-    name: level.name, placements, ticks: run(level, placements).state.tick, save,
-    reveal: false, resultContent: ['#stars-earned'],
+  if (level === flagFirst) save.fails = { [level.id]: flagFirstHint }
+  const { state } = run(level, placements)
+  const won = state.status === 'win'
+  const { phases, focused, touchTargets } = await commands.measureResultLayout({ ...viewport, touch: true }, {
+    name: level.name, placements, ticks: state.tick, save,
+    reveal: false, resultContent: [won ? '#stars-earned' : '#outcome'],
   })
-  const edit = phases[0]!.layout
-  for (const { phase, layout } of phases) {
-    for (const part of ['board', 'actions', 'speed', 'mute'] as const) {
-      for (const edge of ['x', 'y', 'width', 'height'] as const) {
-        expect(Math.abs(layout[part][edge] - edit[part][edge]), `${phase} ${part} ${edge} shift`).toBeLessThanOrEqual(1)
-      }
-    }
-    expect(layout.pointerTargets, phase).toEqual(['speed', 'speed', 'mute', 'mute'])
-    expect(layout.page.scrollWidth, phase).toBe(layout.page.clientWidth)
+  const before = phases.at(-2)!
+  const result = phases.at(-1)!
+  if (level === flagFirst) expect(before.revealAvailable, 'Show solution before the single Step').toBe(true)
+  const pageBefore = before.layout.page
+  const pageAfter = result.layout.page
+  for (const part of ['board', 'actions', 'speed', 'mute'] as const) {
+    const from = before.layout[part]
+    const to = result.layout[part]
+    expect.soft(Math.abs(to.x + pageAfter.scrollX - from.x - pageBefore.scrollX), `${part} document x shift`).toBeLessThanOrEqual(1)
+    expect.soft(Math.abs(to.y + pageAfter.scrollY - from.y - pageBefore.scrollY), `${part} document y shift`).toBeLessThanOrEqual(1)
+    expect.soft(Math.abs(to.width - from.width), `${part} width change`).toBeLessThanOrEqual(1)
+    expect.soft(Math.abs(to.height - from.height), `${part} height change`).toBeLessThanOrEqual(1)
   }
-  const { page: resultPage } = phases.at(-1)!.layout
-  expect(resultActions).not.toBeNull()
-  const { y, height } = resultActions!
-  expect(height).toBeGreaterThan(0)
-  expect(y + height + resultPage.scrollY).toBeLessThanOrEqual(resultPage.scrollHeight)
+  expect.soft([pageAfter.scrollX, pageAfter.scrollY], 'viewport scroll on Result').toEqual([pageBefore.scrollX, pageBefore.scrollY])
+  expect([pageBefore.scrollWidth, pageAfter.scrollWidth], 'page width').toEqual([viewport.width, viewport.width])
+  expect(focused).toBe(won ? 'next' : 'edit')
+  expect(touchTargets!.ids).toEqual(['share', 'edit', 'result-reset', 'result-levels', ...(won ? ['next'] : [])])
+  expect(touchTargets!.blocked, 'result actions blocked after scrolling').toEqual([])
 })
 
 it('starts hidden and renders result copy on one line at 375 px', { timeout: 30_000 }, async () => {
@@ -161,7 +175,7 @@ it('shows and announces the missed par on a 320 × 568 phone', async () => {
   await commands.playAboveParResult()
 })
 
-it('keeps Long Way Round’s objective, star conditions and Next level in view at 360 × 640', async () => {
+it('shows Long Way Round’s objective and lets players scroll to the stars and Next level at 360 × 640', async () => {
   await commands.playLongWayRoundResult(Object.fromEntries(chapter1.map(({ id }) => [id, 1])))
 })
 

@@ -35,21 +35,22 @@ body {
   gap: var(--panel-gap);
 }
 
-/* Keep compact navigation and playback above the board in every phase. */
 .game {
   grid-template-columns: minmax(0, 1fr) auto;
-  row-gap: 0;
+  row-gap: 8px;
 
   > * { grid-column: 1 / -1; }
   > :where(.game-heading) { display: contents; }
   :where(#edit-levels) { grid-area: 2 / 1; justify-self: start; }
   > :where(#mute) { grid-area: 2 / 2; }
-  :where(.caption) { grid-area: 3 / 1 / 4 / -1; }
-  > :where(.play-actions) {
-    grid-row: 4;
-    /* Leave room for the pulsing Run outline. */
-    margin-block: 6px;
+  :where(.caption) {
+    grid-area: 3 / 1 / 4 / -1;
+    min-height: 2lh;
+    align-content: center;
   }
+
+  /* In compact flow, changing panels follow the persistent controls. */
+  > :where(.tray, .result) { order: 1; }
 }
 
 .level-header {
@@ -92,10 +93,14 @@ body {
 }
 
 .bonus {
-  /* The robot's thought bubble extends above the board. */
-  margin: 0 0 12px;
+  margin: 0;
   text-align: center;
   font-size: 0.875rem;
+}
+
+#playfield {
+  /* The thought bubble can extend past the board's top edge. */
+  margin-block-start: 4px;
 }
 
 .board {
@@ -300,17 +305,18 @@ body {
   justify-content: flex-end;
   gap: 6px;
   touch-action: manipulation;
+  /* Fit the two-line hint action without resizing the playback row. */
+  min-height: max(44px, calc(2lh + 2px));
 }
 
 .result-actions .action {
   min-width: 44px;
   padding-inline: 3px;
-  scroll-margin-block-end: 3px;
 }
 
 .play-actions .action {
   flex: 1;
-  padding-inline: 8px;
+  padding: 0 4px;
 }
 
 .play-actions #step {
@@ -689,6 +695,7 @@ body {
 
   #playfield {
     grid-area: board;
+    margin-block-start: 0;
     container-type: size;
     display: grid;
     place-items: start center;
@@ -709,9 +716,11 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
   .game-heading > * { grid-area: auto; justify-self: auto; }
-  .bonus { grid-area: bonus; margin: 0; }
+  .game-heading .caption { min-height: auto; }
+  .bonus { grid-area: bonus; }
   .tray { grid-area: tray; align-self: start; justify-content: flex-end; }
-  .play-actions { grid-area: actions; align-items: start; margin-block: 0; }
+  .play-actions { grid-area: actions; align-items: start; min-height: auto; }
+  .play-actions .action { padding: 8px; }
   .play-actions #hint {
     flex-basis: auto;
     overflow-wrap: anywhere;
