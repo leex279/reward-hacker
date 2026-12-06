@@ -1,3 +1,4 @@
+import copyConfig from '../../config/copy.json'
 import { LevelError, checkKeys, isInteger, isObject, readArray, readObject, readText } from './config'
 import { OUTCOMES, cellIndex, cellPosition, type FailureOutcome, type Grid, type Pos } from './model'
 import type { RobotId } from './robots'
@@ -11,6 +12,7 @@ const HINT_KINDS = ['run', 'drag'] as const
 const MAX_WIDTH = 9
 const MAX_HEIGHT = 7
 const MAX_CAPTION_WORDS = 8
+const BONUS_LABEL_WORDS = countWords(copyConfig.bonus.replace('{caption}', ''))
 
 export type LevelCell = (typeof LEGEND)[keyof typeof LEGEND]
 export type TileKind = (typeof TILE_KINDS)[number]
@@ -147,10 +149,15 @@ function parseTray(value: unknown, field: string): Tray {
   return tray
 }
 
-function readCaption(value: unknown, field: string): string {
+function countWords(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length
+}
+
+function readCaption(value: unknown, field: string, maxWords = MAX_CAPTION_WORDS): string {
   const caption = readText(value, field)
-  if (caption.trim().split(/\s+/).length > MAX_CAPTION_WORDS) {
-    throw new LevelError(`${field} must be at most ${MAX_CAPTION_WORDS} words`)
+  if (countWords(caption) > maxWords) {
+    const labelNote = maxWords < MAX_CAPTION_WORDS ? ` (${MAX_CAPTION_WORDS} with the bonus label)` : ''
+    throw new LevelError(`${field} must be at most ${maxWords} words${labelNote}`)
   }
   return caption
 }
@@ -166,7 +173,8 @@ function parseBonus(value: unknown, field: string): Bonus {
   if (kind === undefined) {
     throw new LevelError(`${field}.kind must be one of ${BONUS_KINDS.join(', ')}`)
   }
-  return { kind, caption: readCaption(bonus.caption, `${field}.caption`) }
+  const caption = readCaption(bonus.caption, `${field}.caption`, MAX_CAPTION_WORDS - BONUS_LABEL_WORDS)
+  return { kind, caption }
 }
 
 function parseSolutions(value: unknown, field: string): readonly (readonly Placement[])[] {

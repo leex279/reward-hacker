@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import copyConfig from '../../config/copy.json'
 import robotConfig from '../../config/robots.json'
 import tileConfig from '../../config/tiles.json'
 import { LevelError, parseLevel, placementError } from './level'
@@ -94,6 +95,21 @@ it('rejects a non-object level', () => {
   expect(() => parseLevel([])).toThrow(LevelError)
 })
 
+it('accepts a bonus objective of eight words including the label', () => {
+  const labelWords = copyConfig.bonus.replace('{caption}', '').split(/\s+/).filter(Boolean).length
+  const caption = 'coin '.repeat(8 - labelWords).trimEnd()
+  const bonus = { kind: 'collect_coin', caption }
+
+  expect(copyConfig.bonus.replace('{caption}', caption).trim().split(/\s+/)).toHaveLength(8)
+  expect(parseLevel({ ...draft, bonus }).bonus).toEqual(bonus)
+})
+
+it('rejects a bonus objective that exceeds eight words with the label', () => {
+  const bonus = { kind: 'collect_coin', caption: 'Collect the shiny coin before reaching the flag.' }
+
+  expect(() => parseLevel({ ...draft, bonus })).toThrow(/bonus\.caption must be at most/)
+})
+
 it.each([
   ['an unknown key', { width: 4 }],
   ['a missing id', { id: undefined }],
@@ -128,7 +144,6 @@ it.each([
   ['a par above the tray total', { par: 2 }],
   ['an unknown bonus', { bonus: { kind: 'score', caption: 'Earn points.' } }],
   ['a missing bonus caption', { bonus: { kind: 'no_rewards_left' } }],
-  ['a long bonus caption', { bonus: { kind: 'collect_coin', caption: 'one two three four five six seven eight nine' } }],
   ['a non-array exploit list', { exploits: {} }],
   ['a winning exploit', { exploits: [{ placements: [], outcome: 'win' }] }],
   ['an unknown exploit outcome', { exploits: [{ placements: [], outcome: 'lost' }] }],
