@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-05)
+## Project state (updated 2026-12-06)
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, #116 stale declared hint solutions, #121 result-card layout shift in phone portrait, and #149 desktop result layout at larger fonts and the remaining browser coverage. |
+| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, #116 stale declared hint solutions, and #121 result-card layout shift in phone portrait. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -4841,3 +4841,49 @@ The return also called for painted sprite positions, direct outline contrast and
 - Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
 - Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
 - Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)
+
+---
+
+## Entry 249 — 2026-12-06 — Keep the desktop Result score in view (#149)
+
+**Prompt**
+
+> The result card adds a page scrollbar, shrinks the board below 60% and clips the score.
+>
+> A check measured a 32 px shift of the Speed control on the first Result frame with normal motion.
+
+**Executed and verified**
+
+- Started from `main` at `576d455`. At 1366 × 768 with 150% fonts, the starting stylesheet let focus scroll the Flag First card down 23 px, clipping the score. The Windows Chromium page fit the viewport in that run. At 1920 × 1080 with normal motion, Speed and Mute held their positions from Edit through the first Result frame.
+- Let the desktop result row shrink within the height available after the board's 60dvh minimum. Capped the playback column at 440 px to give enlarged card text more width, contained the share status within the card, and removed the separate Hint sizing rule.
+- Added browser checks for the enlarged score, the first normal-motion Result frame, Hello World's desktop board height, and square cells on the 320 × 568 and 360 × 640 phone results. A scratch mutation that moved Speed 32 px for one frame failed at the first-frame assertion. Restored the fixture after the check.
+- Passed 81 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.15 kB**.
+- Played the production build and captured Flag First at 1366 × 768 with 150% fonts, Hello World at 1366 × 768, and Long Way Round at 360 × 640. Flag First's board measured 460.78 px and its score was fully visible with zero page or card scroll. Hello World's board measured 505.98 px.
+
+---
+
+## Entry 250 — 2026-12-06 — Keep the desktop score visible while the card scrolls (#149)
+
+**Review request**
+
+> Keep the outcome and earned stars visible when enlarged-font Result opens, including after saved-win focus moves to Levels, while keeping the result actions reachable.
+>
+> Capture control positions after layout on the first visible Result frame. Exercise timed Run and retain the Step transition check.
+
+**Executed and verified**
+
+- Continued draft PR #163 from `fd59320` on `main` at `576d455`. Reproduced focus clipping at both short Flag First viewports and on fresh Hello World wins at 1024 × 768 with 24 px fonts and 1366 × 768 with 32 px fonts. Also reproduced Speed and Mute overlap and Run intercepting the tray edge at 1920 × 1080 with 32 px fonts.
+- Grouped the outcome, stars, and points so saved-win focus scrolls only the desktop details and action area. Gave Mute its own grid cell, dropped the 440 px playback cap, and let the playback buttons wrap upward from Speed. Clicked the Speed edge at 900 × 641 and 1366 × 568, toggled Mute in both, and selected a cookie from its tray edge at 1920 × 1080.
+- Reused the text clipping check for each score label and the focused action. Measured Step and timed Run after layout on the first visible Result frame, and required a visible board with positive cell sizes on both phone results. Scratch probes rejected clipped stars, clipped points, a hidden phone board, and a 32 px shift introduced by a ResizeObserver in either playback path. A one-frame reveal delay with steady controls passed. Restored all probes.
+- Passed 86 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.23 kB gzip** on phone and desktop and the build occupied **81.66 kB**.
+- Captured Flag First at 1366 × 768 with 150% fonts, Hello World at 1366 × 768 with 200% fonts, and Long Way Round at 360 × 640. The phone capture matched the first round byte for byte. At 900 × 641 with 150% fonts, the Flag First board measured 384.58 px and the score was visible with Levels focused and zero page scroll.
+
+---
+
+## Entry 251 — 2026-12-06 — Fit the desktop breakpoint with CI font metrics (#149)
+
+**Executed and verified**
+
+- GitHub Actions on `624d700` found a 52 px card scroll at 900 × 641 with default fonts and a 6 px page overflow there at 150%. Reproduced both in scratch Chromium with DejaVu Sans.
+- Gave the playback track a viewport- and font-relative width so the default result has room to fit. Reduced playback button padding and the wrapped row gap so the enlarged controls fit in two rows. The playback buttons retain the 44 px minimum height.
+- Passed the four affected desktop cases with DejaVu Sans, then restored the shipped system font and passed all 86 focused Chromium tests. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. Boot measured **26.25 kB gzip** on phone and desktop and the build occupied **81.70 kB**. Repeated the Speed, Mute, and tray clicks and refreshed the production captures.
