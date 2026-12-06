@@ -4841,3 +4841,18 @@ The return also called for painted sprite positions, direct outline contrast and
 - Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
 - Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
 - Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)
+
+---
+
+## Entry 249 — 2026-12-06 — Stabilize Levels marker captures (#148)
+
+**Prompt**
+
+> Find what the `normal` lock check depends on in timing (probably an assertion before the lock state or the save has settled) and wait for that state instead. Tests only.
+
+**Executed and verified**
+
+- Built on `main` at `576d455`. The [reported CI run](https://github.com/leex279/reward-hacker/actions/runs/47518407825) failed the normal-color assertion and passed on a rerun of the same commit. The original trigger remains unconfirmed.
+- Updated `hasMarkerPaint` in `src/ui/progression.browser-fixture.ts` to compare the painted edges with the neutral reference only when both captures use the same row bounds. It allows five attempts before reporting that the entry kept moving.
+- A scratch-only 3 px row shift reproduced `normal: false` on the base commit. The updated fixture passed with a shift during either capture and reported continuous movement when the row moved on every attempt. Removing the normal-color border rule still failed the marker assertion.
+- Installed frozen dependencies and Chromium in scratch. `pnpm exec vitest run --project browser` passed the chapter-lock test 20 times and all 19 tests in `src/ui/progression.browser.test.ts` twice. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 20 levels with zero failures or warnings, and boot measured **26.13 kB gzip** on phone and desktop.
