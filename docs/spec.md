@@ -77,7 +77,7 @@
 - **Input:**
   - Pointer and touch: tap a tray tile, then tap a cell, or drag. Tap a placed tile to pick it back up.
   - Keyboard: arrows to move the cursor, Space to place or remove, R to run or resume, S to step, Esc to stop, Z to undo. Tab to the speed button and press Space to change playback speed.
-- **Orientation:** responsive, portrait-first. Boards are at most 9 × 7 cells, and cells stay at least 40 px on a 375 px wide phone. On wide landscape screens the board scales to fit the available width or height with square cells. A reserved row below the board holds the controls and result card.
+- **Orientation:** responsive, portrait-first. Boards are at most 9 × 7 cells, and cells stay at least 40 px on a 375 px wide phone. In portrait, the board and persistent controls keep their positions in the page when the result opens below the board. Result actions can be reached by scrolling on short phones. On wide landscape screens the board scales to fit the available width or height with square cells. A reserved row below the board holds the controls and result card.
 - **Sound and haptics:** Playback sounds are synthesized with Web Audio after a player gesture. Moving and eating each have a cue. The crash cue and supported vibration arrive as the broken vase appears. A win sounds with the result. Mute is remembered across visits, and vibration still works while muted.
 
 ## 8. Budgets

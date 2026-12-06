@@ -13,7 +13,8 @@ body {
   --page-gutter: 12px;
   min-height: 100dvh;
   display: grid;
-  place-items: center;
+  justify-items: center;
+  align-items: start;
   padding: var(--page-gutter) 3px;
   background: #f1f5f9;
   color: #172554;
@@ -34,14 +35,21 @@ body {
   gap: var(--panel-gap);
 }
 
-/* Leave result placement to the desktop grid when it applies. */
-.game:where(:has(> .result:not([hidden]))) {
+/* Keep compact navigation and playback above the board in every phase. */
+.game {
   grid-template-columns: minmax(0, 1fr) auto;
-  row-gap: 4px;
+  row-gap: 0;
 
   > * { grid-column: 1 / -1; }
-  > :where(.game-heading) { grid-area: 2 / 1; }
-  > :where(.play-actions) { grid-area: 2 / 2; }
+  > :where(.game-heading) { display: contents; }
+  :where(#edit-levels) { grid-area: 2 / 1; justify-self: start; }
+  > :where(#mute) { grid-area: 2 / 2; }
+  :where(.caption) { grid-area: 3 / 1 / 4 / -1; }
+  > :where(.play-actions) {
+    grid-row: 4;
+    /* Leave room for the pulsing Run outline. */
+    margin-block: 6px;
+  }
 }
 
 .level-header {
@@ -84,30 +92,10 @@ body {
 }
 
 .bonus {
-  margin: 0;
+  /* The robot's thought bubble extends above the board. */
+  margin: 0 0 12px;
   text-align: center;
   font-size: 0.875rem;
-}
-
-.game-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-}
-
-.game-heading .caption {
-  flex: 1;
-}
-
-.game-heading:has(.hint-line) {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.game-heading .hint-line {
-  flex: 1 0 max-content;
-  max-width: 100%;
 }
 
 .board {
@@ -317,6 +305,7 @@ body {
 .result-actions .action {
   min-width: 44px;
   padding-inline: 3px;
+  scroll-margin-block-end: 3px;
 }
 
 .play-actions .action {
@@ -713,12 +702,16 @@ body {
   .game-heading {
     grid-area: heading;
     display: grid;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
     grid-auto-flow: column;
     grid-template-columns: minmax(0, 1fr);
   }
-  .bonus { grid-area: bonus; }
+  .game-heading > * { grid-area: auto; justify-self: auto; }
+  .bonus { grid-area: bonus; margin: 0; }
   .tray { grid-area: tray; align-self: start; justify-content: flex-end; }
-  .play-actions { grid-area: actions; align-items: start; }
+  .play-actions { grid-area: actions; align-items: start; margin-block: 0; }
   .play-actions #hint {
     flex-basis: auto;
     overflow-wrap: anywhere;

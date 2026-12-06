@@ -101,6 +101,35 @@ it.each(desktopCases)('fits $level.name and keeps its controls steady on Result 
   }
 })
 
+it.each([
+  { level: chapter1[0], viewport: { width: 375, height: 812 } },
+  { level: chapter1[0], viewport: { width: 320, height: 568 } },
+  { level: chapter1[1], viewport: { width: 375, height: 812 } },
+])('keeps $level.name steady through Result at $viewport.width × $viewport.height in touch Chromium', async ({ level, viewport }) => {
+  const placements = level.solutions![0]!
+  const save = emptySave(level.id)
+  save.stars = { [chapter1[0].id]: 1 }
+  const { phases, resultActions } = await commands.measureResultLayout({ ...viewport, touch: true }, {
+    name: level.name, placements, ticks: run(level, placements).state.tick, save,
+    reveal: false, resultContent: ['#stars-earned'],
+  })
+  const edit = phases[0]!.layout
+  for (const { phase, layout } of phases) {
+    for (const part of ['board', 'actions', 'speed', 'mute'] as const) {
+      for (const edge of ['x', 'y', 'width', 'height'] as const) {
+        expect(Math.abs(layout[part][edge] - edit[part][edge]), `${phase} ${part} ${edge} shift`).toBeLessThanOrEqual(1)
+      }
+    }
+    expect(layout.pointerTargets, phase).toEqual(['speed', 'speed', 'mute', 'mute'])
+    expect(layout.page.scrollWidth, phase).toBe(layout.page.clientWidth)
+  }
+  const { page: resultPage } = phases.at(-1)!.layout
+  expect(resultActions).not.toBeNull()
+  const { y, height } = resultActions!
+  expect(height).toBeGreaterThan(0)
+  expect(y + height + resultPage.scrollY).toBeLessThanOrEqual(resultPage.scrollHeight)
+})
+
 it('starts hidden and renders result copy on one line at 375 px', { timeout: 30_000 }, async () => {
   expect(window.innerWidth).toBe(375)
   const app = new DOMParser().parseFromString(markup, 'text/html').getElementById('app')!

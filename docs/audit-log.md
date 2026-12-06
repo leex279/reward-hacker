@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-05)
+## Project state (updated 2026-12-06)
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, #116 stale declared hint solutions, #121 result-card layout shift in phone portrait, and #149 desktop result layout at larger fonts and the remaining browser coverage. |
+| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, #116 stale declared hint solutions, and #149 desktop result layout at larger fonts and the remaining browser coverage. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -4841,3 +4841,23 @@ The return also called for painted sprite positions, direct outline contrast and
 - Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
 - Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
 - Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)
+
+---
+
+## Entry 249 — 2026-12-06 — Keep the board steady when results appear in phone portrait (#121)
+
+**Prompt**
+
+> Keep the board and persistent controls in place when the result appears in portrait. Keep the result actions reachable on the minimum 320 × 568 viewport.
+
+**Executed and verified**
+
+- Started from `576d455`. The new touch test measured a 71.5 px board shift at 375 × 812 before the fix. Top-aligning the shell and reordering the result alone left a 24 px shift because the compact grid still changed rows on Result.
+- Top-aligned the shell and replaced the result-only placement with one compact grid. Levels and Mute share a row, and playback sits above the board so the tray can disappear without shifting either control. Kept room for the Run cue and intent bubble, and updated the campaign's light-surface samples for the new positions.
+- Installed frozen dependencies and the Chromium headless shell in isolated scratch. All 91 focused Chromium tests passed, including Hello World at both phone sizes, Detour with a disappearing tray, and the nine desktop layout cases. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 20 levels with zero failures or warnings. Boot measured **26.15 kB gzip** on phone and desktop and the build occupied **81.12 kB**.
+- Stepped through Hello World in the production build at both sizes. The board and persistent controls had identical bounds before and after the result. Scrolled the 320 × 568 page to the actions and tapped Next level to reach Detour. Captured the [375 × 812 result](screenshots/121-hello-world-result.png), [320 × 568 result actions](screenshots/121-hello-world-result-320.png), and [Levels after the solve](screenshots/121-levels.png).
+
+**Files changed**
+
+- `src/ui/style.css`, the result browser test and its fixture, and the campaign browser fixture
+- `docs/spec.md` and the three screenshots linked above

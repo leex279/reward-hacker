@@ -328,8 +328,8 @@ async function assertPageSurface(game: Page) {
     // Sample the body's padding and the exposed gaps near the instructions and controls.
     const samples = ([
       [2, 2], [width - 3, 2], [2, height - 3], [width - 3, height - 3],
-      [centre, Math.floor((bounds('.game-heading').bottom + bounds('#bonus').top) / 2)],
-      [centre, Math.floor((bounds('#playfield').bottom + bounds('#play-actions').top) / 2)],
+      [centre, Math.floor((bounds('#robot-rule').bottom + bounds('#caption').top) / 2)],
+      [centre, Math.floor((bounds('#bonus').bottom + bounds('#playfield').top) / 2)],
       [Math.floor(floor.x + floor.width / 2), Math.floor(floor.y + floor.height / 2)],
     ] as const).map(([x, y]) => ({ x, y, value: sample(x, y) }))
     return { samples, captionLightness }

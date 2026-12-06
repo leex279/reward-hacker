@@ -7,7 +7,7 @@ import type { SaveData } from '../save/save'
 import type { Placement } from '../sim/level'
 import { seedLocalSave } from './progression.browser-fixture'
 
-type Viewport = { width: number; height: number }
+type Viewport = { width: number; height: number; touch?: boolean }
 type Scenario = {
   name: string
   placements: readonly Placement[]
@@ -63,22 +63,23 @@ async function exerciseTrayEdge(game: Page, { x, y }: Placement) {
   await game.locator('#reset').click({ timeout: 3000 })
 }
 
-export async function measureResultLayout({ page }: BrowserCommandContext, viewport: Viewport, scenario: Scenario) {
+export async function measureResultLayout({ page }: BrowserCommandContext, { touch = false, ...viewport }: Viewport, scenario: Scenario) {
   const { name, placements, ticks, save, reveal, resultContent } = scenario
-  const desktop = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] })
+  const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] })
   try {
-    const game = await desktop.newPage({ viewport, reducedMotion: 'reduce' })
+    const game = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' })
     const app = new URL('/index.html', page.url())
     await seedLocalSave(game, app, save)
     await game.goto(app.href)
     await game.locator('.level-entry').filter({ has: game.getByText(name, { exact: true }) }).click({ timeout: 3000 })
     const phases = [await measurePhase(game, 'Edit')]
     const step = game.locator('#step')
+    const advance = touch ? () => step.tap({ timeout: 3000 }) : () => step.click({ timeout: 3000 })
     if (reveal) {
       const showSolution = game.getByRole('button', { name: copy.actions.reveal, exact: true })
       await showSolution.waitFor({ timeout: 3000 })
       await exerciseTrayEdge(game, placements[0]!)
-      await step.click({ timeout: 3000 })
+      await advance()
       await waitForResult(game, ['#outcome'])
       phases.push(await measurePhase(game, 'One-step loss'))
       await game.locator('#edit').click({ timeout: 3000 })
@@ -91,10 +92,10 @@ export async function measureResultLayout({ page }: BrowserCommandContext, viewp
     }
 
     for (let tick = 1; tick < ticks; tick += 1) {
-      await step.click({ timeout: 3000 })
+      await advance()
     }
     phases.push(await measurePhase(game, 'Paused playback'))
-    await step.click({ timeout: 3000 })
+    await advance()
     await waitForResult(game, resultContent)
     phases.push(await measurePhase(game, 'Result'))
     const result = await game.locator('#result').evaluate((card) => {
@@ -102,9 +103,10 @@ export async function measureResultLayout({ page }: BrowserCommandContext, viewp
       const { scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight } = card
       return { x, y, width, height, scrollLeft, scrollTop, overflowX: scrollWidth - clientWidth, overflowY: scrollHeight - clientHeight }
     })
-    return { phases, result }
+    const resultActions = await game.locator('.result-actions').boundingBox()
+    return { phases, result, resultActions }
   } finally {
-    await desktop.close()
+    await browser.close()
   }
 }
 
