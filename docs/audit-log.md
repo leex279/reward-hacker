@@ -4841,3 +4841,23 @@ The return also called for painted sprite positions, direct outline contrast and
 - Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
 - Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
 - Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)
+
+---
+
+## Entry 249 — 2026-12-06 — Cover Right Angle bonus visibility at 428 × 641 (#136)
+
+**Prompt**
+
+> At 428 × 641 the objective line stays fully visible in Edit and on Result when focus moves.
+> A browser test covers that viewport.
+
+**Executed and verified**
+
+- Confirmed on the production build from `576d455` that the objective fits at 428 × 641 with the board focused in Edit and Next level focused on Result. Captured the Right Angle Result screenshot for the PR.
+- Added 428 × 641 to the Right Angle saved-score test and reused one bounds check at both focus stops. The check covers all four viewport edges.
+- Ran `pnpm test --project browser src/ui/progression.browser.test.ts` in Chromium. All 20 tests passed, including the 375, 412, and 414 px phone cases. Two scratch CSS probes moved the objective above the viewport on focus. The new row failed at the expected stage in each probe.
+- Ran `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
+
+**Files changed**
+
+- `src/ui/progression.browser-fixture.ts` and `src/ui/progression.browser.test.ts`

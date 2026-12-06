@@ -883,6 +883,14 @@ export async function playLongWayRoundResult(context: BrowserCommandContext, sta
 export async function upgradeSavedStars(context: BrowserCommandContext, viewport: ViewportSize, stars: SaveData['stars']) {
   return inGame(context, async (phone, app) => {
     const game = await phone.newPage()
+    async function assertObjectiveInView(stage: 'Edit' | 'Result') {
+      const bounds = await game.locator('#bonus').boundingBox()
+      if (bounds === null || bounds.x < 0 || bounds.x + bounds.width > viewport.width ||
+        bounds.y < 0 || bounds.y + bounds.height > viewport.height) {
+        throw new Error(`Right Angle ${stage} objective at ${viewport.width} × ${viewport.height} is outside the viewport (${JSON.stringify(bounds)})`)
+      }
+    }
+
     await seedLocalSave(game, app, {
       version: 1, progress: { current: 'ch1-04' }, stars, settings: {},
     })
@@ -890,6 +898,7 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
     const before = await picker(game)
     const rightAngle = /^Right Angle\b/
     await openLevel(game, rightAngle)
+    await assertObjectiveInView('Edit')
     await run(game, 'win', { x: 1, y: 3 })
     await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
     const result = await game.evaluate(() => {
@@ -905,10 +914,7 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
           focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
       }
     })
-    const objective = await game.locator('#bonus').boundingBox()
-    if (objective === null || objective.y < 0 || objective.y + objective.height > viewport.height) {
-      throw new Error(`Right Angle objective at ${viewport.width} × ${viewport.height} is outside the viewport: ${JSON.stringify(objective)}`)
-    }
+    await assertObjectiveInView('Result')
     const bonus = await assertLine(game, '#bonus', 'Right Angle Result bonus')
     const teaser = await game.locator('#teaser').getAttribute('hidden') === null
       ? (await assertPaintedText(game, '#teaser', 'Right Angle chapter teaser')).text : null

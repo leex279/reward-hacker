@@ -117,6 +117,7 @@ it.each([
   { width: 412, height: 568 },
   { width: 414, height: 568 },
   { width: 414, height: 601 },
+  { width: 428, height: 641 },
 ])(
   'upgrades a saved Right Angle score with the bonus in view at $width × $height', async (viewport) => {
     const { before, result, reloaded } = await commands.upgradeSavedStars(viewport, {
