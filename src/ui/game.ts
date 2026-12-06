@@ -1,4 +1,5 @@
 import { placementError, type Level, type Placement, type TileKind } from '../sim/level'
+import { chapters, type Chapter } from '../sim/levels'
 import { scoreRun, type StarResult } from '../sim/stars'
 import { createState, step, type Outcome, type Pos, type SimState } from '../sim/state'
 
@@ -72,8 +73,13 @@ export function tileToPlace(level: Level, state: GameState): TileKind | undefine
     : trayKinds(level).find(available)
 }
 
+function chapterOf(level: Level): Chapter | undefined {
+  return chapters.find((chapter) => chapter.levels.includes(level))
+}
+
 export function canGoNext(levels: readonly Level[], state: GameState): boolean {
-  return state.mode === 'complete' && state.levelIndex + 1 < levels.length
+  const next = levels[state.levelIndex + 1]
+  return state.mode === 'complete' && next !== undefined && chapterOf(levels[state.levelIndex]!) === chapterOf(next)
 }
 
 export function canReset(state: GameState): boolean {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel, type Level } from '../sim/level'
-import { chapter1, chapter2 } from '../sim/levels'
+import { chapter1, chapter2, levels } from '../sim/levels'
 import { run } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import { canGoNext, canReset, cue, initialState, reduce, remaining, type Action, type GameState } from './game'
@@ -272,6 +272,18 @@ describe('game modes', () => {
 
     expect(result).toMatchObject({ mode: 'complete', outcome: 'win' })
     expect(canGoNext(chapter1, result)).toBe(false)
+  })
+
+  it('keeps the result after Next at a chapter boundary', () => {
+    const levelIndex = chapter1.length - 1
+    const level = levels[levelIndex]!
+    const game = { ...initialState(levels, levelIndex), placements: level.solutions![0]! }
+    const result = finishRun(levels, reduce(levels, game, { type: 'run' }))
+
+    expect(result).toMatchObject({ mode: 'complete', outcome: 'win' })
+    expect(levels[levelIndex + 1]).toBe(chapter2[0])
+    expect(reduce(levels, result, { type: 'next' })).toBe(result)
+    expect(canGoNext(levels, result)).toBe(false)
   })
 
   it.each([

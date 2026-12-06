@@ -4841,3 +4841,23 @@ The return also called for painted sprite positions, direct outline contrast and
 - Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
 - Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
 - Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)
+
+---
+
+## Entry 249 — 2026-12-06 — Guard the Next level action at chapter boundaries (#112)
+
+**Prompt**
+
+> Exercise the boundary in the reducer using a cleared chapter finale and a playable successor. Keep the existing Next level behavior within a chapter.
+
+**Executed and verified**
+
+- Added a reducer test that solves Flag First in the full campaign. Before the fix, the direct `next` action moved the game from the solved result to Around the Wall in Edit.
+- Moved the chapter check into `canGoNext` using the campaign catalog. The reducer and result button share that rule.
+- Ran `pnpm test --project unit src/ui/game.test.ts src/ui/app.test.ts` in scratch. All 60 tests passed, including the boundary regression and the existing within-chapter cases. `pnpm typecheck`, `pnpm solve`, and `pnpm build` passed. The solver checked all 20 levels with zero failures or warnings.
+- Played the production build in scratch Chromium at 375 × 812. Next advanced from Coin Chain to Flag First. Flag First’s won result hid Next, and the Levels picker opened the newly unlocked Around the Wall. The production assets requested at startup measured 26.13 kB gzip on phone and desktop.
+- Filed the direct `open` action’s chapter-lock gap as [#159](https://github.com/leex279/reward-hacker/issues/159).
+
+**Files changed**
+
+- `src/ui/game.ts`, `src/ui/main.ts`, and `src/ui/game.test.ts`
