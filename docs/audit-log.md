@@ -4856,3 +4856,18 @@ The return also called for painted sprite positions, direct outline contrast and
 - Updated `hasMarkerPaint` in `src/ui/progression.browser-fixture.ts` to compare the painted edges with the neutral reference only when both captures use the same row bounds. It allows five attempts before reporting that the entry kept moving.
 - A scratch-only 3 px row shift reproduced `normal: false` on the base commit. The updated fixture passed with a shift during either capture and reported continuous movement when the row moved on every attempt. Removing the normal-color border rule still failed the marker assertion.
 - Installed frozen dependencies and Chromium in scratch. `pnpm exec vitest run --project browser` passed the chapter-lock test 20 times and all 19 tests in `src/ui/progression.browser.test.ts` twice. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 20 levels with zero failures or warnings, and boot measured **26.13 kB gzip** on phone and desktop.
+
+---
+
+## Entry 250 — 2026-12-06 — Allow reference rounding in Levels marker captures (#148)
+
+**Return request**
+
+> Check row movement separately from comparison-button alignment, allowing subpixel rounding for the comparison button alone while preserving retries for actual row movement.
+
+**Executed and verified**
+
+- Continued draft PR #164 at `f595aa8`. Stationary `translate: 0 0.1px` and `scale: 1.01` failed on that commit. Both passed after allowing the temporary reference to differ by up to 1/64 CSS px per coordinate or dimension. The row still requires exact bounds.
+- Scratch probes recovered from a 3 px row shift during either capture. Repeated 0.005 px row movement and a persistent 3 px reference offset reached the retry limit. Removing the normal-color border rule still failed with `normal: false`.
+- Passed 20 runs of the chapter-lock test and two runs of all 19 progression browser tests, plus `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. The solver checked all 20 levels, and boot measured **26.13 kB gzip** on phone and desktop.
+- Re-captured Levels at 320 × 568 in normal and forced colors. Both PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/164#issuecomment-7448553753)

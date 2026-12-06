@@ -595,8 +595,9 @@ export async function playChapterProgression(context: BrowserCommandContext) {
         const box = await entry.boundingBox()
         if (!box) continue
         const { x, y, width, height } = box
-        const matchesBox = (other: typeof box | null) =>
-          other?.x === x && other.y === y && other.width === width && other.height === height
+        const matchesBox = (other: typeof box | null, tolerance = 0) =>
+          other !== null && Math.abs(other.x - x) <= tolerance && Math.abs(other.y - y) <= tolerance &&
+          Math.abs(other.width - width) <= tolerance && Math.abs(other.height - height) <= tolerance
         // Include outlines and corners while leaving the title and stars outside the samples.
         const edges = [
           { x: x - margin, y: y - margin, width: width + margin * 2, height: band },
@@ -636,13 +637,15 @@ export async function playChapterProgression(context: BrowserCommandContext) {
         try {
           const neutral = await capture()
           // A reflow can move the hidden row while the reference stays at its old position.
-          const boxes = await comparison.evaluate(({ button, reference }) =>
-            [button, reference].map((element) => {
+          const { rowBox, referenceBox } = await comparison.evaluate(({ button, reference }) => {
+            const readBox = (element: HTMLElement) => {
               const { x, y, width, height } = element.getBoundingClientRect()
               return { x, y, width, height }
-            }),
-          )
-          if (boxes.every(matchesBox)) {
+            }
+            return { rowBox: readBox(button), referenceBox: readBox(reference) }
+          })
+          // Chromium can round the reference's position and size to a 1/64 CSS px boundary.
+          if (matchesBox(rowBox) && matchesBox(referenceBox, 1 / 64)) {
             return painted.some((edge, index) => !edge.equals(neutral[index]!))
           }
         } finally {
