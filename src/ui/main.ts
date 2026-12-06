@@ -350,8 +350,7 @@ function renderApp(previous?: GameState): void {
   damage.hidden = lines.damage === ''
   renderResultScore()
   renderTeaser()
-  const inSameChapter = levelEntries[game.levelIndex + 1]?.chapterIndex === levelEntries[game.levelIndex]!.chapterIndex
-  nextButton.hidden = !canGoNext(levels, game) || !inSameChapter
+  nextButton.hidden = !canGoNext(levels, game)
   nextButton.disabled = nextButton.hidden
   renderCue()
 }
