@@ -1,6 +1,7 @@
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { commands, locators, page, userEvent } from 'vitest/browser'
 import markup from '../../index.html?raw'
+import type { readBoardLayout } from '../render/board.browser-fixture'
 import { spriteUrl } from '../render/sprites'
 import { emptySave, type SaveData } from '../save/save'
 import { skins } from '../save/skins'
@@ -13,12 +14,14 @@ import { resetBrowserSave, saveDatabaseRow } from './progression.browser-fixture
 import { expectResultText } from './result.browser-fixture'
 import './style.css'
 
+type CellBounds = ReturnType<typeof readBoardLayout>['cellBounds']
+
 declare module 'vitest/browser' {
   interface BrowserCommands {
     tap(selector: string): Promise<void>
     overrideResetLabel(label: string): Promise<void>
-    playAboveParResult(): Promise<void>
-    playLongWayRoundResult(stars: SaveData['stars']): Promise<void>
+    playAboveParResult(): Promise<CellBounds>
+    playLongWayRoundResult(stars: SaveData['stars']): Promise<CellBounds>
   }
 }
 
@@ -38,18 +41,27 @@ async function savedStars() {
 const desktopViewports = [
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
-]
+] as const
 const shortDesktop = { width: 1366, height: 599 }
 const flagFirst = chapter1[7]
 const biggerBite = chapter3[0]
 const desktopGutterAllowance = 12
 const layoutTolerance = 0.1
 
+function expectSquareCells(cellBounds: CellBounds, phase: string) {
+  expect(cellBounds.length, phase).toBeGreaterThan(0)
+  for (const { width, height } of cellBounds) {
+    expect(Math.abs(width - height), `${phase} cell width and height`).toBeLessThan(layoutTolerance)
+  }
+}
+
 const desktopCases: {
   level: Level
   viewport: typeof shortDesktop
   minimumHeight?: number
   placements?: readonly Placement[]
+  fontScale?: number
+  motion?: 'reduce' | 'no-preference'
 }[] = [
   ...desktopViewports.flatMap((viewport) => [
     { level: flagFirst, viewport },
@@ -62,13 +74,19 @@ const desktopCases: {
   { level: chapter1[3], viewport: shortDesktop, placements: [] },
   { level: flagFirst, viewport: shortDesktop },
   { level: flagFirst, viewport: { width: 900, height: 641 } },
+  { level: flagFirst, viewport: desktopViewports[0], fontScale: 1.5 },
+  { level: flagFirst, viewport: desktopViewports[1], motion: 'no-preference' },
+  { level: chapter1[0], viewport: desktopViewports[0] },
 ]
 
-it.each(desktopCases)('fits $level.name and keeps its controls steady on Result at $viewport.width × $viewport.height', async ({
-  level, viewport, minimumHeight = viewport.height * 0.6, placements = level.solutions![0]!,
+it.each(desktopCases.map(({ fontScale = 1, motion = 'reduce', ...scenario }) => ({
+  ...scenario, fontScale, motion,
+})))('fits $level.name and keeps Result steady at $viewport.width × $viewport.height ($fontScale× font, $motion)', async ({
+  level, viewport, minimumHeight = viewport.height * 0.6, placements = level.solutions![0]!, fontScale, motion,
 }) => {
   const save = emptySave(level.id)
-  save.stars = Object.fromEntries(levels.slice(0, levels.indexOf(level)).map(({ id }) => [id, 1]))
+  // Open Levels from a saved win even when replaying Hello World.
+  save.stars = Object.fromEntries(levels.slice(0, Math.max(1, levels.indexOf(level))).map(({ id }) => [id, 1]))
   const reveal = level === flagFirst
   if (reveal) {
     save.fails = { [level.id]: { total: 5, atLastSolve: 0, hint: { nudges: level.hints!.length, tiles: placements.slice(0, 2) } } }
@@ -76,14 +94,19 @@ it.each(desktopCases)('fits $level.name and keeps its controls steady on Result 
   const { state } = run(level, placements)
   const resultContent = reveal ? ['#stars-earned', '#revealed-note', '#teaser'] : [state.status === 'win' ? '#stars-earned' : '#outcome']
   const { phases, result } = await commands.measureResultLayout(viewport, {
-    name: level.name, placements, ticks: state.tick, save, reveal, resultContent,
+    name: level.name, placements, ticks: state.tick, save, reveal, resultContent, fontScale, motion,
   })
   const edit = phases[0]!.layout
   expect(edit.page).toEqual({
     clientWidth: viewport.width, clientHeight: viewport.height, scrollWidth: viewport.width, scrollHeight: viewport.height,
     scrollX: 0, scrollY: 0,
   })
-  expect([result.scrollLeft, result.scrollTop, result.overflowX, result.overflowY]).toEqual([0, 0, 0, 0])
+  expect([result.scrollLeft, result.overflowX]).toEqual([0, 0])
+  if (fontScale === 1) {
+    expect([result.scrollTop, result.overflowY]).toEqual([0, 0])
+  } else {
+    expect(result.scoreVisible, 'Result score fits inside the card').toBe(true)
+  }
   for (const { x, y, width, height } of [edit.board, edit.speed, edit.mute, result]) {
     expect(x).toBeGreaterThanOrEqual(0)
     expect(y).toBeGreaterThanOrEqual(0)
@@ -93,9 +116,7 @@ it.each(desktopCases)('fits $level.name and keeps its controls steady on Result 
   for (const { phase, layout, cellBounds } of phases) {
     expect(layout.board.height, phase).toBeGreaterThanOrEqual(minimumHeight - layoutTolerance)
     expect(cellBounds, phase).toHaveLength(level.width * level.height)
-    for (const { width, height } of cellBounds) {
-      expect(Math.abs(width - height), `${phase} cell width and height`).toBeLessThan(layoutTolerance)
-    }
+    expectSquareCells(cellBounds, phase)
     expect(layout.pointerTargets, phase).toEqual(['speed', 'speed', 'mute', 'mute'])
     expect(layout, phase).toEqual(edit)
   }
@@ -129,11 +150,12 @@ it('starts hidden and renders result copy on one line at 375 px', { timeout: 30_
 })
 
 it('shows and announces the missed par on a 320 × 568 phone', async () => {
-  await commands.playAboveParResult()
+  expectSquareCells(await commands.playAboveParResult(), 'Result')
 })
 
 it('keeps Long Way Round’s objective, star conditions and Next level in view at 360 × 640', async () => {
-  await commands.playLongWayRoundResult(Object.fromEntries(chapter1.map(({ id }) => [id, 1])))
+  const stars: SaveData['stars'] = Object.fromEntries(chapter1.map(({ id }) => [id, 1]))
+  expectSquareCells(await commands.playLongWayRoundResult(stars), 'Result')
 })
 
 async function mountGame() {

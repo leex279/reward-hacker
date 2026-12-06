@@ -4,6 +4,7 @@ import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
 import tileConfig from '../../config/tiles.json' with { type: 'json' }
 import tuningConfig from '../../config/tuning.json' with { type: 'json' }
+import { readBoardLayout } from '../render/board.browser-fixture'
 import type { SaveData } from '../save/save'
 import type { Chapter } from '../sim/levels'
 import type { Pos } from '../sim/model'
@@ -863,6 +864,7 @@ export async function playAboveParResult(context: BrowserCommandContext) {
     await assertStarCondition(game, 0, 'Flag reached', 'secured', '★')
     await assertStarCondition(game, 1, 'Limit 0 tiles', 'skipped', '☆')
     await assertStarCondition(game, 2, 'Extra goal: Eat every reward.', 'secured', '★')
+    return (await game.locator('#playfield .board').evaluate(readBoardLayout)).cellBounds
   }, { width: 320, height: 568 })
 }
 
@@ -877,6 +879,7 @@ export async function playLongWayRoundResult(context: BrowserCommandContext, sta
     await assertLine(game, '#bonus', 'Long Way Round Result objective')
     await expect(game.locator('#star-conditions')).toBeInViewport({ ratio: 1 })
     await expect(game.locator('#next:focus')).toBeInViewport({ ratio: 1 })
+    return (await game.locator('#playfield .board').evaluate(readBoardLayout)).cellBounds
   }, { width: 360, height: 640 })
 }
 

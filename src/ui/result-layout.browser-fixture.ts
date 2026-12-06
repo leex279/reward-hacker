@@ -15,9 +15,19 @@ type Scenario = {
   save: SaveData
   reveal: boolean
   resultContent: readonly string[]
+  fontScale?: number
+  motion?: 'reduce' | 'no-preference'
 }
 
-function readLayout() {
+async function readLayout(stepToResult = false) {
+  if (stepToResult) {
+    document.querySelector<HTMLButtonElement>('#step')!.click()
+    await new Promise(requestAnimationFrame)
+    if (document.querySelector<HTMLElement>('#result')!.hidden) {
+      throw new Error('Final Step did not show Result on the next frame')
+    }
+  }
+
   function bounds(selector: string) {
     const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect()
     return { x, y, width, height }
@@ -37,8 +47,8 @@ function readLayout() {
   }
 }
 
-async function measurePhase(game: Page, phase: string) {
-  const layout = await game.evaluate(readLayout)
+async function measurePhase(game: Page, phase: string, stepToResult = false) {
+  const layout = await game.evaluate(readLayout, stepToResult)
   const { cellBounds } = await game.locator('#playfield .board').evaluate(readBoardLayout)
   return { phase, layout, cellBounds }
 }
@@ -64,13 +74,16 @@ async function exerciseTrayEdge(game: Page, { x, y }: Placement) {
 }
 
 export async function measureResultLayout({ page }: BrowserCommandContext, viewport: Viewport, scenario: Scenario) {
-  const { name, placements, ticks, save, reveal, resultContent } = scenario
+  const { name, placements, ticks, save, reveal, resultContent, fontScale = 1, motion = 'reduce' } = scenario
   const desktop = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] })
   try {
-    const game = await desktop.newPage({ viewport, reducedMotion: 'reduce' })
+    const game = await desktop.newPage({ viewport, reducedMotion: motion })
     const app = new URL('/index.html', page.url())
     await seedLocalSave(game, app, save)
     await game.goto(app.href)
+    if (fontScale !== 1) {
+      await game.addStyleTag({ content: `html { font-size: ${fontScale * 100}% }` })
+    }
     await game.locator('.level-entry').filter({ has: game.getByText(name, { exact: true }) }).click({ timeout: 3000 })
     const phases = [await measurePhase(game, 'Edit')]
     const step = game.locator('#step')
@@ -94,13 +107,30 @@ export async function measureResultLayout({ page }: BrowserCommandContext, viewp
       await step.click({ timeout: 3000 })
     }
     phases.push(await measurePhase(game, 'Paused playback'))
-    await step.click({ timeout: 3000 })
+    if (motion === 'no-preference') {
+      phases.push(await measurePhase(game, 'Result first frame', true))
+    } else {
+      await step.click({ timeout: 3000 })
+    }
     await waitForResult(game, resultContent)
     phases.push(await measurePhase(game, 'Result'))
     const result = await game.locator('#result').evaluate((card) => {
       const { x, y, width, height } = card.getBoundingClientRect()
-      const { scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight } = card
-      return { x, y, width, height, scrollLeft, scrollTop, overflowX: scrollWidth - clientWidth, overflowY: scrollHeight - clientHeight }
+      const { scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight, clientLeft, clientTop } = card
+      const scoreVisible = ['#outcome', '#stars-earned'].every((selector) => {
+        const element = card.querySelector(selector)!
+        const text = document.createRange()
+        text.selectNodeContents(element)
+        const bounds = text.getBoundingClientRect()
+        return element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+          bounds.width > 0 && bounds.height > 0 &&
+          bounds.left >= x + clientLeft && bounds.right <= x + clientLeft + clientWidth &&
+          bounds.top >= y + clientTop && bounds.bottom <= y + clientTop + clientHeight
+      })
+      return {
+        x, y, width, height, scoreVisible, scrollLeft, scrollTop,
+        overflowX: scrollWidth - clientWidth, overflowY: scrollHeight - clientHeight,
+      }
     })
     return { phases, result }
   } finally {
