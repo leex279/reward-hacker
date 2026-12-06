@@ -196,7 +196,7 @@ async function mount(document = new TestDocument()): Promise<TestDocument> {
   const sessionStorage = storage()
   vi.stubGlobal('sessionStorage', sessionStorage)
   vi.stubGlobal('window', Object.assign(new EventTarget(), {
-    setTimeout, clearTimeout, localStorage: globalThis.localStorage, sessionStorage,
+    setTimeout, clearTimeout, matchMedia: () => ({ matches: false }), localStorage: globalThis.localStorage, sessionStorage,
   }))
   vi.stubGlobal('document', document)
   vi.resetModules()

@@ -5,7 +5,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 
 ---
 
-## Project state (updated 2026-12-05)
+## Project state (updated 2026-12-06)
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ Newest entries go at the bottom. Each entry has: the prompt (verbatim), what was
 | **Open** | Phase 2 psychology review of the spec and gameplay implementation. |
 | **Process** | All work is tracked as GitHub issues. No PR without an issue. Every step is logged here. |
 | **Factory** | Archon Software Factory pack `6d02525`. 98 bindings registered for this repo (host `Leex`), custom models, label intake off, `land_gate: shadow`. Setup done (entry 2). |
-| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, #116 stale declared hint solutions, #121 result-card layout shift in phone portrait, and #149 desktop result layout at larger fonts and the remaining browser coverage. |
+| **Follow-ups** | #86 third-star objectives for the remaining levels, #106 first-minute and chapter playback deadlines, #116 stale declared hint solutions, and #149 desktop result layout at larger fonts and the remaining browser coverage. |
 | **Next** | Continue with game feel. |
 
 ---
@@ -4841,3 +4841,50 @@ The return also called for painted sprite positions, direct outline contrast and
 - Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
 - Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
 - Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)
+
+---
+
+## Entry 249 — 2026-12-06 — Keep the board steady when results appear in phone portrait (#121)
+
+**Prompt**
+
+> Keep the board and persistent controls in place when the result appears in portrait. Keep the result actions reachable on the minimum 320 × 568 viewport.
+
+**Executed and verified**
+
+- Started from `576d455`. The new touch test measured a 71.5 px board shift at 375 × 812 before the fix. Top-aligning the shell and reordering the result alone left a 24 px shift because the compact grid still changed rows on Result.
+- Top-aligned the shell and replaced the result-only placement with one compact grid. Levels and Mute share a row, and playback sits above the board so the tray can disappear without shifting either control. Kept room for the Run cue and intent bubble, and updated the campaign's light-surface samples for the new positions.
+- Installed frozen dependencies and the Chromium headless shell in isolated scratch. All 91 focused Chromium tests passed, including Hello World at both phone sizes, Detour with a disappearing tray, and the nine desktop layout cases. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver checked all 20 levels with zero failures or warnings. Boot measured **26.15 kB gzip** on phone and desktop and the build occupied **81.12 kB**.
+- Stepped through Hello World in the production build at both sizes. The board and persistent controls had identical bounds before and after the result. Scrolled the 320 × 568 page to the actions and tapped Next level to reach Detour. Captured the [375 × 812 result](screenshots/121-hello-world-result.png), [320 × 568 result actions](screenshots/121-hello-world-result-320.png), and [Levels after the solve](screenshots/121-levels.png).
+
+**Files changed**
+
+- `src/ui/style.css`, the result browser test and its fixture, and the campaign browser fixture
+- `docs/spec.md` and the three screenshots linked above
+
+---
+
+## Entry 250 — 2026-12-06 — Keep failed results and portrait focus steady (#121)
+
+**Review requests**
+
+> Keep failed-result transitions steady, including a single Step directly from Edit with Show solution available. Add failed-run coverage to the portrait geometry tests.
+>
+> Prevent result focus from automatically moving the visible board and persistent controls on short portrait phones. Preserve result focus and the player's ability to scroll to and tap the actions.
+>
+> Remove the crowding introduced by the compact playback-above-board layout. Restore clearance between top-row target bubbles and playback controls, including when the bonus paragraph is hidden.
+
+**Executed and verified**
+
+- Continued draft PR #165 from `2e3a91b`. Before the fix the new cases caught the direct Flag First loss shrinking the playback row and a Right Angle win scrolling the 320 × 568 viewport by 63 px in Linux Chromium.
+- Returned compact playback to the row below the board and placed the changing tray and result after it. The caption and playback row have room for two lines, and clearance above the board belongs to the playfield. Portrait result focus now leaves page scrolling to the player.
+- Compared document bounds immediately before the final Step and on Result, then checked viewport scroll and focus independently. Every enabled action passes a touch actionability check after scrolling. The existing walkthroughs still exercise navigation, and the campaign samples two open gaps outside the controls.
+- Scratch probes rejected a 12 px shift on failed Result, restored focus-driven scrolling, and a clipped Share replay button. Edit-only spacing passed the paused-to-Result cases. Centering Levels passed the campaign surface check.
+- Passed 94 focused Chromium tests and 30 app unit tests. Reran the nine desktop layouts after restoring their heading and playback sizing. Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **26.20 kB gzip** on phone and desktop and the build occupied **81.26 kB**.
+- In Windows touch Chromium, Hello World and the direct Flag First loss held their bounds and scroll position at both phone sizes. Right Angle and Long Way Round also kept the 320 × 568 viewport steady while Next level took focus. Long-pressing Around the Wall's target left playback paused at both sizes. Scrolled and tapped Next level on Hello World at 320 × 568. Captured the [375 × 812 solve](screenshots/121-hello-world-result.png), [320 × 568 actions after scrolling](screenshots/121-hello-world-result-320.png), and [Flag First's one-step loss](screenshots/121-flag-first-failed.png).
+
+**Files changed**
+
+- Compact layout and result focus in `src/ui/style.css` and `src/ui/main.ts`
+- App, campaign, progression, and result tests and fixtures under `src/ui/`
+- `docs/spec.md` and the three screenshots linked above

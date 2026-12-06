@@ -120,6 +120,7 @@ export async function playMobileChapter(
       if (shiny) {
         await run.tap({ timeout: 3000 })
         await result.getByText(copy.outcomes.reward_hacked, { exact: true }).waitFor({ timeout: 8000 })
+        await result.scrollIntoViewIfNeeded()
         await assertLine(game, '#result-levels', 'Shiny Levels on the failed result', null)
         await assertLine(game, '#edit', 'Shiny retry on the failed result', null)
         const bounds = await result.locator('#result-levels').boundingBox()
@@ -153,9 +154,11 @@ export async function playMobileChapter(
       await stars.waitFor({ timeout: 3000 })
       if (level.bonusCaption !== '') await assertBonus(game, level, 'solved result')
       if (shiny) {
+        await expect(next).toBeFocused()
+        await result.scrollIntoViewIfNeeded()
         await assertLine(game, '#explanation', 'Shiny win explanation', null)
         await expect(result.locator('#star-conditions')).toBeInViewport({ ratio: 1 })
-        await expect(result.locator('#next:focus')).toBeInViewport({ ratio: 1 })
+        await expect(next).toBeInViewport({ ratio: 1 })
         await assertLine(game, '#edit', 'Shiny retry on the solved result', null)
         await retry.tap({ timeout: 3000 })
         await run.tap({ timeout: 3000 })
@@ -167,6 +170,7 @@ export async function playMobileChapter(
     assert.equal(await next.isVisible(), false, 'the finale ends the chapter')
     const finale = chapter.at(-1)!
     assert.equal(await stars.textContent(), '★★☆', `${finale.id} canonical result`)
+    await result.locator('#star-conditions').scrollIntoViewIfNeeded()
     await assertStarCondition(
       game, 2, copy.bonus.replace('{caption}', () => finale.bonusCaption), copy.starConditions.missed, '☆',
     )
@@ -186,8 +190,9 @@ export async function playMobileChapter(
     await placeTiles(game, finale.id, stuckPlacements)
     await run.tap({ timeout: 3000 })
     await result.getByText(copy.outcomes.stuck, { exact: true }).waitFor({ timeout: 8000 })
-    await assertLine(game, '#explanation', 'Flag First stuck explanation', null)
     await assertBonus(game, finale, 'stuck result')
+    await result.locator('#explanation').scrollIntoViewIfNeeded()
+    await assertLine(game, '#explanation', 'Flag First stuck explanation', null)
     await retry.tap({ timeout: 3000 })
     await assertBonus(game, finale, 'retry Edit')
     await assertNoDialogs('playing the chapter')
@@ -328,7 +333,7 @@ async function assertPageSurface(game: Page) {
     // Sample the body's padding and the exposed gaps near the instructions and controls.
     const samples = ([
       [2, 2], [width - 3, 2], [2, height - 3], [width - 3, height - 3],
-      [centre, Math.floor((bounds('.game-heading').bottom + bounds('#bonus').top) / 2)],
+      [centre, Math.floor((bounds('#bonus').bottom + bounds('#playfield').top) / 2)],
       [centre, Math.floor((bounds('#playfield').bottom + bounds('#play-actions').top) / 2)],
       [Math.floor(floor.x + floor.width / 2), Math.floor(floor.y + floor.height / 2)],
     ] as const).map(([x, y]) => ({ x, y, value: sample(x, y) }))
@@ -544,6 +549,14 @@ export async function playMobileRules(
     await openChapter(game, pathfinder)
     await step.tap()
     await assertLine(game, '#new-rule', `${pathfinder.id} tag after Step`)
+    const bubbleOverControl = await game.locator('.thought-bubble:visible').evaluate((bubble) => {
+      const { left, right, top, bottom } = bubble.getBoundingClientRect()
+      return [...document.querySelectorAll('#play-actions button:not([hidden])')].some((button) => {
+        const bounds = button.getBoundingClientRect()
+        return left < bounds.right && right > bounds.left && top < bounds.bottom && bottom > bounds.top
+      })
+    })
+    assert.equal(bubbleOverControl, false, 'the top-row target bubble leaves playback controls clear without a bonus')
     await game.locator('#stop').tap()
     await assertLine(game, '#new-rule', `${pathfinder.id} tag after Stop`)
     for (let tick = 0; tick < tuning.maxTicks && !(await result.isVisible()); tick += 1) await step.tap()

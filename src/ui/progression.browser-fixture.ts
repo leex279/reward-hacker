@@ -875,8 +875,11 @@ export async function playLongWayRoundResult(context: BrowserCommandContext, sta
     await openLevel(game, /^Long Way Round\b/)
     await run(game, 'win', { x: 1, y: 1 })
     await assertLine(game, '#bonus', 'Long Way Round Result objective')
+    const next = game.locator('#next')
+    await expect(next).toBeFocused()
+    await next.scrollIntoViewIfNeeded()
     await expect(game.locator('#star-conditions')).toBeInViewport({ ratio: 1 })
-    await expect(game.locator('#next:focus')).toBeInViewport({ ratio: 1 })
+    await expect(next).toBeInViewport({ ratio: 1 })
   }, { width: 360, height: 640 })
 }
 
@@ -892,6 +895,8 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
     await openLevel(game, rightAngle)
     await run(game, 'win', { x: 1, y: 3 })
     await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
+    const bonus = await assertLine(game, '#bonus', 'Right Angle Result bonus')
+    await game.locator('#next').scrollIntoViewIfNeeded()
     const result = await game.evaluate(() => {
       const stars = document.getElementById('stars-earned')!
       const focus = document.activeElement!
@@ -905,11 +910,6 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
           focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
       }
     })
-    const objective = await game.locator('#bonus').boundingBox()
-    if (objective === null || objective.y < 0 || objective.y + objective.height > viewport.height) {
-      throw new Error(`Right Angle objective at ${viewport.width} × ${viewport.height} is outside the viewport: ${JSON.stringify(objective)}`)
-    }
-    const bonus = await assertLine(game, '#bonus', 'Right Angle Result bonus')
     const teaser = await game.locator('#teaser').getAttribute('hidden') === null
       ? (await assertPaintedText(game, '#teaser', 'Right Angle chapter teaser')).text : null
     const next = await assertPaintedText(game, '#next', 'Right Angle Next level label')

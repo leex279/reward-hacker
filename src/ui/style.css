@@ -13,7 +13,8 @@ body {
   --page-gutter: 12px;
   min-height: 100dvh;
   display: grid;
-  place-items: center;
+  justify-items: center;
+  align-items: start;
   padding: var(--page-gutter) 3px;
   background: #f1f5f9;
   color: #172554;
@@ -34,14 +35,22 @@ body {
   gap: var(--panel-gap);
 }
 
-/* Leave result placement to the desktop grid when it applies. */
-.game:where(:has(> .result:not([hidden]))) {
+.game {
   grid-template-columns: minmax(0, 1fr) auto;
-  row-gap: 4px;
+  row-gap: 8px;
 
   > * { grid-column: 1 / -1; }
-  > :where(.game-heading) { grid-area: 2 / 1; }
-  > :where(.play-actions) { grid-area: 2 / 2; }
+  > :where(.game-heading) { display: contents; }
+  :where(#edit-levels) { grid-area: 2 / 1; justify-self: start; }
+  > :where(#mute) { grid-area: 2 / 2; }
+  :where(.caption) {
+    grid-area: 3 / 1 / 4 / -1;
+    min-height: 2lh;
+    align-content: center;
+  }
+
+  /* In compact flow, changing panels follow the persistent controls. */
+  > :where(.tray, .result) { order: 1; }
 }
 
 .level-header {
@@ -89,25 +98,9 @@ body {
   font-size: 0.875rem;
 }
 
-.game-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-}
-
-.game-heading .caption {
-  flex: 1;
-}
-
-.game-heading:has(.hint-line) {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.game-heading .hint-line {
-  flex: 1 0 max-content;
-  max-width: 100%;
+#playfield {
+  /* The thought bubble can extend past the board's top edge. */
+  margin-block-start: 4px;
 }
 
 .board {
@@ -312,6 +305,8 @@ body {
   justify-content: flex-end;
   gap: 6px;
   touch-action: manipulation;
+  /* Fit the two-line hint action without resizing the playback row. */
+  min-height: max(44px, calc(2lh + 2px));
 }
 
 .result-actions .action {
@@ -321,7 +316,7 @@ body {
 
 .play-actions .action {
   flex: 1;
-  padding-inline: 8px;
+  padding: 0 4px;
 }
 
 .play-actions #step {
@@ -700,6 +695,7 @@ body {
 
   #playfield {
     grid-area: board;
+    margin-block-start: 0;
     container-type: size;
     display: grid;
     place-items: start center;
@@ -713,12 +709,18 @@ body {
   .game-heading {
     grid-area: heading;
     display: grid;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
     grid-auto-flow: column;
     grid-template-columns: minmax(0, 1fr);
   }
+  .game-heading > * { grid-area: auto; justify-self: auto; }
+  .game-heading .caption { min-height: auto; }
   .bonus { grid-area: bonus; }
   .tray { grid-area: tray; align-self: start; justify-content: flex-end; }
-  .play-actions { grid-area: actions; align-items: start; }
+  .play-actions { grid-area: actions; align-items: start; min-height: auto; }
+  .play-actions .action { padding: 8px; }
   .play-actions #hint {
     flex-basis: auto;
     overflow-wrap: anywhere;
