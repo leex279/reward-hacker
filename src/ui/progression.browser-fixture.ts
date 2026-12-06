@@ -587,51 +587,73 @@ export async function playChapterProgression(context: BrowserCommandContext) {
     const detour = firstChapter.getByRole('button', { name: /^Detour/ })
     async function hasMarkerPaint(entry: Locator) {
       await entry.evaluate((button: HTMLElement) => button.blur())
-      await entry.scrollIntoViewIfNeeded()
-      const box = (await entry.boundingBox())!
-      const { x, y, width, height } = box
       const margin = 4
       const inset = 8
       const band = margin + inset
-      // Include outlines and corners while leaving the title and stars outside the samples.
-      const edges = [
-        { x: x - margin, y: y - margin, width: width + margin * 2, height: band },
-        { x: x - margin, y: y + height - inset, width: width + margin * 2, height: band },
-        { x: x - margin, y, width: band, height },
-        { x: x + width - inset, y, width: band, height },
-      ]
-      const capture = async () => {
-        const samples = []
-        for (const clip of edges) samples.push(await game.screenshot({ clip, animations: 'disabled' }))
-        return samples
-      }
-      const painted = await capture()
-
-      // Paint a plain action at the same document position while the row holds its space.
-      const restore = await entry.evaluateHandle((button: HTMLElement, rect) => {
-        const reference = document.createElement('button')
-        reference.className = 'action'
-        Object.assign(reference.style, {
-          position: 'absolute',
-          left: `${rect.x + window.scrollX}px`, top: `${rect.y + window.scrollY}px`,
-          width: `${rect.width}px`, height: `${rect.height}px`, minHeight: '0',
-          borderRadius: getComputedStyle(button).borderRadius,
-        })
-        const visibility = button.style.visibility
-        button.style.visibility = 'hidden'
-        document.body.append(reference)
-        return () => {
-          reference.remove()
-          button.style.visibility = visibility
+      for (let attempt = 0; attempt < 5; attempt++) {
+        await entry.scrollIntoViewIfNeeded()
+        const box = await entry.boundingBox()
+        if (!box) continue
+        const { x, y, width, height } = box
+        const matchesBox = (other: typeof box | null, tolerance = 0) =>
+          other !== null && Math.abs(other.x - x) <= tolerance && Math.abs(other.y - y) <= tolerance &&
+          Math.abs(other.width - width) <= tolerance && Math.abs(other.height - height) <= tolerance
+        // Include outlines and corners while leaving the title and stars outside the samples.
+        const edges = [
+          { x: x - margin, y: y - margin, width: width + margin * 2, height: band },
+          { x: x - margin, y: y + height - inset, width: width + margin * 2, height: band },
+          { x: x - margin, y, width: band, height },
+          { x: x + width - inset, y, width: band, height },
+        ]
+        const capture = async () => {
+          const samples = []
+          for (const clip of edges) samples.push(await game.screenshot({ clip, animations: 'disabled' }))
+          return samples
         }
-      }, box)
-      try {
-        const neutral = await capture()
-        return painted.some((edge, index) => !edge.equals(neutral[index]!))
-      } finally {
-        await restore.evaluate((undo) => undo())
-        await restore.dispose()
+        const painted = await capture()
+        if (!matchesBox(await entry.boundingBox())) continue
+
+        // Paint a plain action at the same document position while the row holds its space.
+        const comparison = await entry.evaluateHandle((button: HTMLElement, rect) => {
+          const reference = document.createElement('button')
+          reference.className = 'action'
+          Object.assign(reference.style, {
+            position: 'absolute',
+            left: `${rect.x + window.scrollX}px`, top: `${rect.y + window.scrollY}px`,
+            width: `${rect.width}px`, height: `${rect.height}px`, minHeight: '0',
+            borderRadius: getComputedStyle(button).borderRadius,
+          })
+          const visibility = button.style.visibility
+          button.style.visibility = 'hidden'
+          document.body.append(reference)
+          return {
+            button, reference,
+            restore() {
+              reference.remove()
+              button.style.visibility = visibility
+            },
+          }
+        }, box)
+        try {
+          const neutral = await capture()
+          // A reflow can move the hidden row while the reference stays at its old position.
+          const { rowBox, referenceBox } = await comparison.evaluate(({ button, reference }) => {
+            const readBox = (element: HTMLElement) => {
+              const { x, y, width, height } = element.getBoundingClientRect()
+              return { x, y, width, height }
+            }
+            return { rowBox: readBox(button), referenceBox: readBox(reference) }
+          })
+          // Chromium can round the reference's position and size to a 1/64 CSS px boundary.
+          if (matchesBox(rowBox) && matchesBox(referenceBox, 1 / 64)) {
+            return painted.some((edge, index) => !edge.equals(neutral[index]!))
+          }
+        } finally {
+          await comparison.evaluate(({ restore }) => restore())
+          await comparison.dispose()
+        }
       }
+      throw new Error('Level entry kept moving during marker capture')
     }
 
     await game.goto(app.href)
