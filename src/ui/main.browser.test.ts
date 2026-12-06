@@ -146,6 +146,8 @@ it('refreshes the path hint under a stationary mouse when Try again is pressed w
   }))
   const { frame, game } = mountGame()
   await game.getByRole('button', { name: new RegExp('^' + detour.name + '\\b') }).click()
+  // Use larger text so the layout shift is measurable across system fonts.
+  frame.contentDocument!.documentElement.style.fontSize = '20px'
   await game.getByCSS('#speed').click()
 
   const run = game.getByRole('button', { name: copy.actions.run, exact: true })

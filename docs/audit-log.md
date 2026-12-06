@@ -4860,6 +4860,7 @@ The return also called for painted sprite positions, direct outline contrast and
 - Checked the visible tray labels with overridden values of 7 and 11. At 320 × 568 the browser checks each label for overflow and checks the value digits against the label, button, tray and viewport. Both board hints are checked before and after a repaint while the touch is held. Scratch mutations for hardcoded values, label and button clipping, and dropping the held pointer on repaint each failed the relevant assertion.
 - Passed 90 focused Vitest tests across the app, board, result and first-minute flows, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver checked all 20 levels with zero failures or warnings. Boot measured **26.15 kB gzip** on phone and desktop and the build occupied **81.24 kB**.
 - Captured Detour in Edit after pressing Enter on Try again at 375 × 812 in the production build.
+- The first GitHub Actions run showed the parked point still hit the row below the forecast after Edit reopened on Linux. Set the test page's text size to 20 px so the layout shift spans enough pixels on both platforms. In isolated Ubuntu Chromium, the revised case failed on `576d455` because the hint stayed hidden and passed with the fix. Chromium on Windows passed the revised case and the narrow tray check. [First CI run](https://github.com/leex279/reward-hacker/actions/runs/47588040931)
 
 **Files changed**
 
