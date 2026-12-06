@@ -4841,3 +4841,59 @@ The return also called for painted sprite positions, direct outline contrast and
 - Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
 - Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
 - Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)
+
+---
+
+## Entry 249 — 2026-12-06 — Cover Right Angle bonus visibility at 428 × 641 (#136)
+
+**Prompt**
+
+> At 428 × 641 the objective line stays fully visible in Edit and on Result when focus moves.
+> A browser test covers that viewport.
+
+**Executed and verified**
+
+- Confirmed on the production build from `576d455` that the objective fits at 428 × 641 with the board focused in Edit and Next level focused on Result. Captured the Right Angle Result screenshot for the PR.
+- Added 428 × 641 to the Right Angle saved-score test and reused one bounds check at both focus stops. The check covers all four viewport edges.
+- Ran `pnpm test --project browser src/ui/progression.browser.test.ts` in Chromium. All 20 tests passed, including the 375, 412, and 414 px phone cases. Two scratch CSS probes moved the objective above the viewport on focus. The new row failed at the expected stage in each probe.
+- Ran `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
+
+**Files changed**
+
+- `src/ui/progression.browser-fixture.ts` and `src/ui/progression.browser.test.ts`
+
+---
+
+## Entry 250 — 2026-12-06 — Verify focused Bonus text in PR #158 (#136)
+
+**Review request**
+
+> In upgradeSavedStars, wait for the board to receive focus, then use the existing assertLine helper on the Edit objective at 428 × 641.
+>
+> Remove the added paragraph-edge requirements in assertObjectiveInView. Check objective text visibility and retain the existing Result assertLine after Next level receives focus.
+
+**Executed and verified**
+
+- Continued PR #158 from `86e010f`. The saved-score fixture now waits for board focus in Edit and Next level focus on Result. Both stages use `assertLine` for the Bonus text.
+- Ran `pnpm test --project browser src/ui/progression.browser.test.ts` in Chromium. All 20 tests passed. At 428 × 641 the test failed when board focus was suppressed, when the Edit line was clipped to 12 px, and when focus scrolled the Result line above the viewport. It passed in both stages with empty padding extending 3 px beyond the viewport. The padding probes preserved the text bounds and pixels, and the 428 × 641 case passed again after restoration.
+- Passed `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size`. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
+- Replayed Right Angle in the production build at 428 × 641. The Result capture matched the published screenshot byte for byte. [PR screenshot](https://github.com/leex279/reward-hacker/pull/158#issuecomment-7448177981)
+
+**File changed**
+
+- `src/ui/progression.browser-fixture.ts`
+
+---
+
+## Entry 251 — 2026-12-06 — Check the full Bonus paint in PR #158 (#136)
+
+**Review request**
+
+> In upgradeSavedStars, compare the painted Bonus text with an unobscured reference after board focus in Edit and Next level focus on Result.
+
+**Executed and verified**
+
+- Continued PR #158 from `d0aa9f7`. Moved the existing Result copy reference and comparison into the shared screenshot fixture. Right Angle uses the same reference after each focus move.
+- At 428 × 641 the previous test passed with the sticky heading. The revised test rejected the 7 of 10 visible text rows in Edit and the 6 of 10 on Result. The same scroll margins with a normal-flow heading passed, as did offscreen empty padding. The missing-focus and Edit clipping probes still failed as expected.
+- Ran all 20 progression browser tests and four focused Main and Result browser tests. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels without warnings, and the boot payload measured **26.13 kB gzip** on phone and desktop.
+- Replayed Right Angle in the production build at 428 × 641 and verified the Bonus and focus state shown in the [Result screenshot](https://github.com/leex279/reward-hacker/pull/158#issuecomment-7448177981).

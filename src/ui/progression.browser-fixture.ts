@@ -880,6 +880,37 @@ export async function playLongWayRoundResult(context: BrowserCommandContext, sta
   }, { width: 360, height: 640 })
 }
 
+async function assertBonusLine(game: Page, name: string) {
+  const selector = '#bonus'
+  const bonus = game.locator(selector)
+  const layout = await assertTextLayout(bonus, name, '#playfield')
+  assertOneLine(layout, '#playfield')
+
+  const capture = async (style?: string) => (await game.screenshot({ clip: layout.clip, scale: 'css', style })).toString('base64')
+  const painted = await capture()
+  const blank = await capture(hideTextPaint(selector))
+  const fixture = '/src/render/sprite.browser-fixture.ts'
+  const reference = await bonus.evaluateHandle(async (element, fixture) => {
+    const { mountTextReference } = await import(/* @vite-ignore */ fixture) as typeof import('../render/sprite.browser-fixture')
+    return mountTextReference(element as HTMLElement)
+  }, fixture)
+  try {
+    await reference.evaluate((surface) => surface.showPopover())
+    const full = (await reference.screenshot({ scale: 'css' })).toString('base64')
+    await game.evaluate(async ({ fixture, painted, blank, full, label }) => {
+      const { decodeScreenshot, expectFullTextPaint, paintDifference } =
+        await import(/* @vite-ignore */ fixture) as typeof import('../render/sprite.browser-fixture')
+      const [visible, hidden, reference] = await Promise.all([
+        decodeScreenshot(painted), decodeScreenshot(blank), decodeScreenshot(full),
+      ])
+      expectFullTextPaint(paintDifference(visible, hidden), reference, label)
+    }, { fixture, painted, blank, full, label: layout.label })
+  } finally {
+    await reference.evaluate((surface) => surface.remove())
+  }
+  return layout.text
+}
+
 export async function upgradeSavedStars(context: BrowserCommandContext, viewport: ViewportSize, stars: SaveData['stars']) {
   return inGame(context, async (phone, app) => {
     const game = await phone.newPage()
@@ -890,8 +921,11 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
     const before = await picker(game)
     const rightAngle = /^Right Angle\b/
     await openLevel(game, rightAngle)
+    await game.locator('#playfield .board:focus').waitFor()
+    await assertBonusLine(game, 'Right Angle Edit bonus')
     await run(game, 'win', { x: 1, y: 3 })
     await game.waitForFunction(() => JSON.parse(localStorage.getItem('reward-hacker:save') ?? 'null')?.stars['ch1-04'] === 3)
+    await game.locator('#next:focus').waitFor()
     const result = await game.evaluate(() => {
       const stars = document.getElementById('stars-earned')!
       const focus = document.activeElement!
@@ -905,11 +939,7 @@ export async function upgradeSavedStars(context: BrowserCommandContext, viewport
           focusBounds.top >= 0 && Math.round(focusBounds.bottom) <= innerHeight,
       }
     })
-    const objective = await game.locator('#bonus').boundingBox()
-    if (objective === null || objective.y < 0 || objective.y + objective.height > viewport.height) {
-      throw new Error(`Right Angle objective at ${viewport.width} × ${viewport.height} is outside the viewport: ${JSON.stringify(objective)}`)
-    }
-    const bonus = await assertLine(game, '#bonus', 'Right Angle Result bonus')
+    const bonus = await assertBonusLine(game, 'Right Angle Result bonus')
     const teaser = await game.locator('#teaser').getAttribute('hidden') === null
       ? (await assertPaintedText(game, '#teaser', 'Right Angle chapter teaser')).text : null
     const next = await assertPaintedText(game, '#next', 'Right Angle Next level label')

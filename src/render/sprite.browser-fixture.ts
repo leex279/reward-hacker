@@ -173,6 +173,55 @@ export async function decodeScreenshot(png: string): Promise<ImageData> {
   return ctx.getImageData(0, 0, width, height)
 }
 
+const typography = (style: CSSStyleDeclaration) => [
+  'font-family', 'font-size', 'font-style', 'font-weight', 'font-stretch', 'font-variant', 'font-kerning',
+  'line-height', 'letter-spacing', 'word-spacing', 'text-transform', 'direction', 'vertical-align',
+].map((property) => `${property}: ${style.getPropertyValue(property)}`).join('; ')
+
+export const textScale = (painted: number, layout: number) => Math.abs(painted - layout) <= 0.5 ? 1 : painted / layout
+
+export function mountTextReference(element: HTMLElement) {
+  const view = element.ownerDocument.defaultView!
+  const base = typography(view.getComputedStyle(element))
+  const initial = typography(view.getComputedStyle(element, '::first-letter'))
+  const { width, height } = element.getBoundingClientRect()
+
+  // Use the capture document's top layer, even for a label inside an iframe.
+  const surface = document.createElement('div')
+  surface.popover = 'manual'
+  surface.style.cssText = `
+    all: initial !important;
+    display: block !important;
+    position: fixed !important;
+    inset: 0 !important;
+    padding: 4px !important;
+    background: white !important;
+  `
+  const shadow = surface.attachShadow({ mode: 'open' })
+  const line = document.createElement('p')
+  line.textContent = element.textContent
+  line.style.cssText = `${base}; color: black; -webkit-text-fill-color: black;
+    margin: 0; width: max-content; white-space: nowrap; transform-origin: top left;
+    scale: ${textScale(width, element.offsetWidth)} ${textScale(height, element.offsetHeight)}`
+  const style = document.createElement('style')
+  if (initial !== base) style.textContent = `p::first-letter { ${initial} }`
+  shadow.append(style, line)
+  document.body.append(surface)
+  return surface
+}
+
+export function expectFullTextPaint(visible: PaintDifference, reference: ImageData, name: string) {
+  const white = new ImageData(reference.width, reference.height)
+  white.data.fill(255)
+  const full = paintDifference(reference, white)
+  const { bounds } = visible
+  expect(bounds.width, `${name} paints text`).toBeGreaterThan(0)
+  expect(bounds.width, `${name} paints the full line`).toBeGreaterThanOrEqual(full.bounds.width - 1)
+  expect(bounds.height, `${name} paints the full height`).toBeGreaterThanOrEqual(full.bounds.height - 1)
+  // The reference has a plain background. Compare the amount of paint separately from its color.
+  expect(visible.pixels, `${name} is unclipped`).toBeGreaterThanOrEqual(full.pixels * 0.95)
+}
+
 function linearRgb(byte: number): number {
   const channel = byte / 255
   return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
