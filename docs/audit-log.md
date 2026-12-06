@@ -4884,3 +4884,23 @@ The return also called for painted sprite positions, direct outline contrast and
 
 - `src/bonus-copy.ts`, `src/sim/level.ts`, `src/ui/copy.ts`, and `src/ui/main.ts`
 - `src/sim/level.test.ts` and `tools/solve-cli.test.ts`
+
+---
+
+## Entry 251 — 2026-12-06 — Count words around standalone punctuation (#102)
+
+**Review request**
+
+> Restore acceptance of `Bonus: Leave no rewards — then reach the flag.`
+>
+> Change the existing two-word template fixture to `Bonus: ({caption}) (optional) `, including one trailing space.
+
+**Executed and verified**
+
+- Continued draft PR #161 at `6fc938b`. Bonus validation skips standalone punctuation when checking the formatted objective. The eight-word acceptance case now includes the reported dash, and the two-word template places its second word after the caption.
+- Reproduced the exact eight-word objective's rejection on `6fc938b` with `pnpm solve ch1-01`. The fix accepted it and rejected the same objective with one more word. Scratch mutations also confirmed coverage for a skipped suffix, missing trim, a hard-coded one-word label, and literal-space splitting. A diagnostic-only rewording passed all four cases.
+- Passed 325 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in scratch. The solver checked all 20 shipped levels with zero failures or warnings. Scratch Chromium showed the complete dashed objective in Edit and on the three-star Result at 375 × 812.
+
+**Files changed**
+
+- `src/sim/level.ts` and `src/sim/level.test.ts`

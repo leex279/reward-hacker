@@ -97,11 +97,11 @@ it('rejects a non-object level', () => {
 describe.each([
   {
     template: 'Bonus: "{caption}"',
-    accepted: 'Leave no rewards before reaching the flag.',
+    accepted: 'Leave no rewards — then reach the flag.',
     rejected: 'Collect the shiny coin before reaching the flag.',
   },
   {
-    template: 'Extra goal: ({caption})',
+    template: 'Bonus: ({caption}) (optional) ',
     accepted: 'Collect  the coin before the flag.',
     rejected: 'Collect the shiny\tcoin before the flag.',
   },

@@ -172,7 +172,9 @@ function parseBonus(value: unknown, field: string): Bonus {
     throw new LevelError(`${field}.kind must be one of ${BONUS_KINDS.join(', ')}`)
   }
   const caption = readText(bonus.caption, `${field}.caption`)
-  checkCaption(bonusLine(caption), `${field}.caption including the bonus label`)
+  // Ignore standalone punctuation such as a spaced dash when counting words.
+  const objective = bonusLine(caption).replace(/(^|\s)\p{P}+(?=\s|$)/gu, '$1')
+  checkCaption(objective, `${field}.caption including the bonus label`)
   return { kind, caption }
 }
 
