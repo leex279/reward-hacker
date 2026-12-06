@@ -51,6 +51,7 @@ const layoutTolerance = 0.1
 function expectSquareCells(cellBounds: CellBounds, phase: string) {
   expect(cellBounds.length, phase).toBeGreaterThan(0)
   for (const { width, height } of cellBounds) {
+    expect(Math.min(width, height), `${phase} cell size`).toBeGreaterThan(0)
     expect(Math.abs(width - height), `${phase} cell width and height`).toBeLessThan(layoutTolerance)
   }
 }
@@ -75,18 +76,22 @@ const desktopCases: {
   { level: flagFirst, viewport: shortDesktop },
   { level: flagFirst, viewport: { width: 900, height: 641 } },
   { level: flagFirst, viewport: desktopViewports[0], fontScale: 1.5 },
+  { level: flagFirst, viewport: { width: 1366, height: 568 }, fontScale: 1.5 },
+  { level: flagFirst, viewport: { width: 900, height: 641 }, fontScale: 1.5 },
+  { level: flagFirst, viewport: desktopViewports[1], fontScale: 2 },
   { level: flagFirst, viewport: desktopViewports[1], motion: 'no-preference' },
   { level: chapter1[0], viewport: desktopViewports[0] },
+  { level: chapter1[0], viewport: { width: 1024, height: 768 }, fontScale: 1.5 },
+  { level: chapter1[0], viewport: desktopViewports[0], fontScale: 2 },
 ]
 
 it.each(desktopCases.map(({ fontScale = 1, motion = 'reduce', ...scenario }) => ({
   ...scenario, fontScale, motion,
-})))('fits $level.name and keeps Result steady at $viewport.width × $viewport.height ($fontScale× font, $motion)', async ({
+})))('fits $level.name and keeps Result steady at $viewport.width × $viewport.height ($fontScale× font, $motion)', { timeout: 20_000 }, async ({
   level, viewport, minimumHeight = viewport.height * 0.6, placements = level.solutions![0]!, fontScale, motion,
 }) => {
   const save = emptySave(level.id)
-  // Open Levels from a saved win even when replaying Hello World.
-  save.stars = Object.fromEntries(levels.slice(0, Math.max(1, levels.indexOf(level))).map(({ id }) => [id, 1]))
+  save.stars = Object.fromEntries(levels.slice(0, levels.indexOf(level)).map(({ id }) => [id, 1]))
   const reveal = level === flagFirst
   if (reveal) {
     save.fails = { [level.id]: { total: 5, atLastSolve: 0, hint: { nudges: level.hints!.length, tiles: placements.slice(0, 2) } } }
@@ -94,7 +99,8 @@ it.each(desktopCases.map(({ fontScale = 1, motion = 'reduce', ...scenario }) => 
   const { state } = run(level, placements)
   const resultContent = reveal ? ['#stars-earned', '#revealed-note', '#teaser'] : [state.status === 'win' ? '#stars-earned' : '#outcome']
   const { phases, result } = await commands.measureResultLayout(viewport, {
-    name: level.name, placements, ticks: state.tick, save, reveal, resultContent, fontScale, motion,
+    name: level.name, placements, ticks: state.tick, save: level === chapter1[0] ? undefined : save,
+    reveal, resultContent, fontScale, motion,
   })
   const edit = phases[0]!.layout
   expect(edit.page).toEqual({
@@ -104,8 +110,6 @@ it.each(desktopCases.map(({ fontScale = 1, motion = 'reduce', ...scenario }) => 
   expect([result.scrollLeft, result.overflowX]).toEqual([0, 0])
   if (fontScale === 1) {
     expect([result.scrollTop, result.overflowY]).toEqual([0, 0])
-  } else {
-    expect(result.scoreVisible, 'Result score fits inside the card').toBe(true)
   }
   for (const { x, y, width, height } of [edit.board, edit.speed, edit.mute, result]) {
     expect(x).toBeGreaterThanOrEqual(0)
@@ -117,6 +121,10 @@ it.each(desktopCases.map(({ fontScale = 1, motion = 'reduce', ...scenario }) => 
     expect(layout.board.height, phase).toBeGreaterThanOrEqual(minimumHeight - layoutTolerance)
     expect(cellBounds, phase).toHaveLength(level.width * level.height)
     expectSquareCells(cellBounds, phase)
+    const { speed, mute } = layout
+    const overlapX = Math.min(speed.x + speed.width, mute.x + mute.width) - Math.max(speed.x, mute.x)
+    const overlapY = Math.min(speed.y + speed.height, mute.y + mute.height) - Math.max(speed.y, mute.y)
+    expect(Math.min(overlapX, overlapY), `${phase} Speed and Mute overlap`).toBeLessThanOrEqual(0)
     expect(layout.pointerTargets, phase).toEqual(['speed', 'speed', 'mute', 'mute'])
     expect(layout, phase).toEqual(edit)
   }

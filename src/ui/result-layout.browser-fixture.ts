@@ -2,55 +2,76 @@ import type {} from '@vitest/browser-playwright'
 import { chromium, type Page } from 'playwright'
 import type { BrowserCommandContext } from 'vitest/node'
 import copy from '../../config/copy.json' with { type: 'json' }
+import tuning from '../../config/tuning.json' with { type: 'json' }
 import { readBoardLayout } from '../render/board.browser-fixture'
 import type { SaveData } from '../save/save'
 import type { Placement } from '../sim/level'
-import { seedLocalSave } from './progression.browser-fixture'
+import { assertTextLayout, seedLocalSave } from './progression.browser-fixture'
 
 type Viewport = { width: number; height: number }
 type Scenario = {
   name: string
   placements: readonly Placement[]
   ticks: number
-  save: SaveData
+  save?: SaveData
   reveal: boolean
   resultContent: readonly string[]
   fontScale?: number
   motion?: 'reduce' | 'no-preference'
 }
 
-async function readLayout(stepToResult = false) {
-  if (stepToResult) {
-    document.querySelector<HTMLButtonElement>('#step')!.click()
-    await new Promise(requestAnimationFrame)
-    if (document.querySelector<HTMLElement>('#result')!.hidden) {
-      throw new Error('Final Step did not show Result on the next frame')
-    }
-  }
-
+function watchLayout(resultWithinMs?: number) {
   function bounds(selector: string) {
     const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect()
     return { x, y, width, height }
   }
 
-  const speed = bounds('#speed')
-  const mute = bounds('#mute')
-  const { clientWidth, clientHeight, scrollWidth, scrollHeight } = document.documentElement
-  const pointerTargets = [speed, mute].flatMap(({ x, y, width, height }) => [y + height / 2, y + height - 2].map((clientY) =>
-    document.elementFromPoint(x + width / 2, clientY)?.closest('button')?.id,
-  ))
-  return {
-    board: bounds('#playfield .board'),
-    actions: bounds('#play-actions'),
-    speed, mute, pointerTargets,
-    page: { clientWidth, clientHeight, scrollWidth, scrollHeight, scrollX, scrollY },
+  function read() {
+    const speed = bounds('#speed')
+    const mute = bounds('#mute')
+    const { clientWidth, clientHeight, scrollWidth, scrollHeight } = document.documentElement
+    const pointerTargets = [speed, mute].flatMap(({ x, y, width, height }) => [
+      document.elementFromPoint(x + width / 2, y + height / 2)?.closest('button')?.id,
+      document.elementFromPoint(x + width / 4, y + height - 2)?.closest('button')?.id,
+    ])
+    return {
+      board: bounds('#playfield .board'),
+      actions: bounds('#play-actions'),
+      speed, mute, pointerTargets,
+      page: { clientWidth, clientHeight, scrollWidth, scrollHeight, scrollX, scrollY },
+    }
   }
+
+  if (resultWithinMs === undefined) return { snapshot: read() }
+
+  const snapshot = new Promise<ReturnType<typeof read> | undefined>((resolve) => {
+    // Intersection delivery follows layout and ResizeObserver callbacks for the visible frame.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.intersectionRect.height || !entry.intersectionRect.width) return
+      window.clearTimeout(timeout)
+      observer.disconnect()
+      resolve(read())
+    })
+    const timeout = window.setTimeout(() => {
+      observer.disconnect()
+      resolve(undefined)
+    }, resultWithinMs)
+    observer.observe(document.querySelector('#result')!)
+  })
+  return { snapshot }
 }
 
-async function measurePhase(game: Page, phase: string, stepToResult = false) {
-  const layout = await game.evaluate(readLayout, stepToResult)
-  const { cellBounds } = await game.locator('#playfield .board').evaluate(readBoardLayout)
-  return { phase, layout, cellBounds }
+async function measurePhase(game: Page, phase: string, firstFrame?: { withinMs: number; play: () => Promise<void> }) {
+  const probe = await game.evaluateHandle(watchLayout, firstFrame?.withinMs)
+  try {
+    await firstFrame?.play()
+    const layout = await probe.evaluate(({ snapshot }) => snapshot)
+    if (layout === undefined) throw new Error(`${phase} did not enter the viewport`)
+    const { cellBounds } = await game.locator('#playfield .board').evaluate(readBoardLayout)
+    return { phase, layout, cellBounds }
+  } finally {
+    await probe.dispose()
+  }
 }
 
 async function waitForResult(game: Page, selectors: readonly string[]) {
@@ -79,12 +100,16 @@ export async function measureResultLayout({ page }: BrowserCommandContext, viewp
   try {
     const game = await desktop.newPage({ viewport, reducedMotion: motion })
     const app = new URL('/index.html', page.url())
-    await seedLocalSave(game, app, save)
+    if (save) await seedLocalSave(game, app, save)
     await game.goto(app.href)
     if (fontScale !== 1) {
       await game.addStyleTag({ content: `html { font-size: ${fontScale * 100}% }` })
     }
-    await game.locator('.level-entry').filter({ has: game.getByText(name, { exact: true }) }).click({ timeout: 3000 })
+    if (save) {
+      await game.locator('.level-entry').filter({ has: game.getByText(name, { exact: true }) }).click({ timeout: 3000 })
+    }
+    const run = game.locator('#run')
+    await run.waitFor({ timeout: 3000 })
     const phases = [await measurePhase(game, 'Edit')]
     const step = game.locator('#step')
     if (reveal) {
@@ -108,7 +133,10 @@ export async function measureResultLayout({ page }: BrowserCommandContext, viewp
     }
     phases.push(await measurePhase(game, 'Paused playback'))
     if (motion === 'no-preference') {
-      phases.push(await measurePhase(game, 'Result first frame', true))
+      phases.push(await measurePhase(game, 'Step Result first frame', {
+        withinMs: 5000,
+        play: () => step.click({ timeout: 3000 }),
+      }))
     } else {
       await step.click({ timeout: 3000 })
     }
@@ -116,22 +144,33 @@ export async function measureResultLayout({ page }: BrowserCommandContext, viewp
     phases.push(await measurePhase(game, 'Result'))
     const result = await game.locator('#result').evaluate((card) => {
       const { x, y, width, height } = card.getBoundingClientRect()
-      const { scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight, clientLeft, clientTop } = card
-      const scoreVisible = ['#outcome', '#stars-earned'].every((selector) => {
-        const element = card.querySelector(selector)!
-        const text = document.createRange()
-        text.selectNodeContents(element)
-        const bounds = text.getBoundingClientRect()
-        return element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
-          bounds.width > 0 && bounds.height > 0 &&
-          bounds.left >= x + clientLeft && bounds.right <= x + clientLeft + clientWidth &&
-          bounds.top >= y + clientTop && bounds.bottom <= y + clientTop + clientHeight
-      })
+      const { scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight } = card.querySelector('.result-details')!
       return {
-        x, y, width, height, scoreVisible, scrollLeft, scrollTop,
+        x, y, width, height, scrollLeft, scrollTop,
         overflowX: scrollWidth - clientWidth, overflowY: scrollHeight - clientHeight,
       }
     })
+    if (fontScale !== 1) {
+      const focused = game.locator('#next:focus, #result-levels:focus')
+      await focused.waitFor({ timeout: 3000 })
+      await assertTextLayout(focused, 'Focused result action')
+      for (const selector of ['#outcome', '#stars-earned', '#explanation']) {
+        await assertTextLayout(game.locator(selector), `Result ${selector}`)
+      }
+      for (const action of await game.locator('.result-actions button:visible:enabled').all()) {
+        await action.click({ trial: true, timeout: 3000 })
+      }
+    }
+    if (motion === 'no-preference') {
+      await game.locator('#edit').click({ timeout: 3000 })
+      phases.push(await measurePhase(game, 'Run Result first frame', {
+        withinMs: ticks * tuning.tickMs + 5000,
+        play: async () => {
+          await run.click({ timeout: 3000 })
+          phases.push(await measurePhase(game, 'Timed playback'))
+        },
+      }))
+    }
     return { phases, result }
   } finally {
     await desktop.close()

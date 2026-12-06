@@ -4859,3 +4859,21 @@ The return also called for painted sprite positions, direct outline contrast and
 - Added browser checks for the enlarged score, the first normal-motion Result frame, Hello World's desktop board height, and square cells on the 320 × 568 and 360 × 640 phone results. A scratch mutation that moved Speed 32 px for one frame failed at the first-frame assertion. Restored the fixture after the check.
 - Passed 81 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.15 kB**.
 - Played the production build and captured Flag First at 1366 × 768 with 150% fonts, Hello World at 1366 × 768, and Long Way Round at 360 × 640. Flag First's board measured 460.78 px and its score was fully visible with zero page or card scroll. Hello World's board measured 505.98 px.
+
+---
+
+## Entry 250 — 2026-12-06 — Keep the desktop score visible while the card scrolls (#149)
+
+**Review request**
+
+> Keep the outcome and earned stars visible when enlarged-font Result opens, including after saved-win focus moves to Levels, while keeping the result actions reachable.
+>
+> Capture control positions after layout on the first visible Result frame. Exercise timed Run and retain the Step transition check.
+
+**Executed and verified**
+
+- Continued draft PR #163 from `fd59320` on `main` at `576d455`. Reproduced focus clipping at both short Flag First viewports and on fresh Hello World wins at 1024 × 768 with 24 px fonts and 1366 × 768 with 32 px fonts. Also reproduced Speed and Mute overlap and Run intercepting the tray edge at 1920 × 1080 with 32 px fonts.
+- Grouped the outcome, stars, and points so saved-win focus scrolls only the desktop details and action area. Gave Mute its own grid cell, dropped the 440 px playback cap, and let the playback buttons wrap upward from Speed. Clicked the Speed edge at 900 × 641 and 1366 × 568, toggled Mute in both, and selected a cookie from its tray edge at 1920 × 1080.
+- Reused the text clipping check for each score label and the focused action. Measured Step and timed Run after layout on the first visible Result frame, and required a visible board with positive cell sizes on both phone results. Scratch probes rejected clipped stars, clipped points, a hidden phone board, and a 32 px shift introduced by a ResizeObserver in either playback path. A one-frame reveal delay with steady controls passed. Restored all probes.
+- Passed 86 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.23 kB gzip** on phone and desktop and the build occupied **81.66 kB**.
+- Captured Flag First at 1366 × 768 with 150% fonts, Hello World at 1366 × 768 with 200% fonts, and Long Way Round at 360 × 640. The phone capture matched the first round byte for byte. At 900 × 641 with 150% fonts, the Flag First board measured 384.58 px and the score was visible with Levels focused and zero page scroll.

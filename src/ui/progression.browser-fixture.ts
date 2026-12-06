@@ -95,7 +95,7 @@ async function paintsText(selector: string, capture: (style?: string) => Promise
   return !painted.equals(blank)
 }
 
-async function assertTextLayout(locator: Locator, name: string, above: string | null) {
+export async function assertTextLayout(locator: Locator, name: string, above: string | null = null) {
   const layout = await locator.evaluate((element, above) => {
     const text = document.createRange()
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
@@ -111,6 +111,7 @@ async function assertTextLayout(locator: Locator, name: string, above: string | 
 
     text.selectNodeContents(element)
     const { left, top, right, bottom, width, height } = text.getBoundingClientRect()
+    const visible = element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
 
     // Text ranges still include text outside the padding box of a clipping ancestor.
     let unclipped = true
@@ -132,7 +133,7 @@ async function assertTextLayout(locator: Locator, name: string, above: string | 
       viewport: `${innerWidth} × ${innerHeight}`,
       oneLine,
       spans: fragments.map(({ left, right }) => ({ left, right })),
-      fits: width > 0 && height > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
+      fits: visible && width > 0 && height > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
       aboveBoundary: above === null || bottom <= document.querySelector(above)!.getBoundingClientRect().top,
       unclipped,
       clip: { x: left, y: top, width, height },
@@ -832,6 +833,12 @@ export async function seedLocalSave(page: Page, app: URL, save: SaveData) {
   await page.evaluate((data) => localStorage.setItem('reward-hacker:save', JSON.stringify(data)), save)
 }
 
+async function resultCellBounds(game: Page) {
+  const board = game.locator('#playfield .board')
+  if (!await isRendered(board)) throw new Error('Result board must be visible')
+  return (await board.evaluate(readBoardLayout)).cellBounds
+}
+
 export async function playAboveParResult(context: BrowserCommandContext) {
   const expect = (await import('playwright/test')).expect.configure({ timeout: 2_000 })
   return inGame(context, async (phone, app) => {
@@ -864,7 +871,7 @@ export async function playAboveParResult(context: BrowserCommandContext) {
     await assertStarCondition(game, 0, 'Flag reached', 'secured', '★')
     await assertStarCondition(game, 1, 'Limit 0 tiles', 'skipped', '☆')
     await assertStarCondition(game, 2, 'Extra goal: Eat every reward.', 'secured', '★')
-    return (await game.locator('#playfield .board').evaluate(readBoardLayout)).cellBounds
+    return resultCellBounds(game)
   }, { width: 320, height: 568 })
 }
 
@@ -879,7 +886,7 @@ export async function playLongWayRoundResult(context: BrowserCommandContext, sta
     await assertLine(game, '#bonus', 'Long Way Round Result objective')
     await expect(game.locator('#star-conditions')).toBeInViewport({ ratio: 1 })
     await expect(game.locator('#next:focus')).toBeInViewport({ ratio: 1 })
-    return (await game.locator('#playfield .board').evaluate(readBoardLayout)).cellBounds
+    return resultCellBounds(game)
   }, { width: 360, height: 640 })
 }
 
