@@ -4877,3 +4877,13 @@ The return also called for painted sprite positions, direct outline contrast and
 - Reused the text clipping check for each score label and the focused action. Measured Step and timed Run after layout on the first visible Result frame, and required a visible board with positive cell sizes on both phone results. Scratch probes rejected clipped stars, clipped points, a hidden phone board, and a 32 px shift introduced by a ResizeObserver in either playback path. A one-frame reveal delay with steady controls passed. Restored all probes.
 - Passed 86 focused Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.23 kB gzip** on phone and desktop and the build occupied **81.66 kB**.
 - Captured Flag First at 1366 × 768 with 150% fonts, Hello World at 1366 × 768 with 200% fonts, and Long Way Round at 360 × 640. The phone capture matched the first round byte for byte. At 900 × 641 with 150% fonts, the Flag First board measured 384.58 px and the score was visible with Levels focused and zero page scroll.
+
+---
+
+## Entry 251 — 2026-12-06 — Fit the desktop breakpoint with CI font metrics (#149)
+
+**Executed and verified**
+
+- GitHub Actions on `624d700` found a 52 px card scroll at 900 × 641 with default fonts and a 6 px page overflow there at 150%. Reproduced both in scratch Chromium with DejaVu Sans.
+- Gave the playback track a viewport- and font-relative width so the default result has room to fit. Reduced playback button padding and the wrapped row gap so the enlarged controls fit in two rows. The playback buttons retain the 44 px minimum height.
+- Passed the four affected desktop cases with DejaVu Sans, then restored the shipped system font and passed all 86 focused Chromium tests. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. Boot measured **26.25 kB gzip** on phone and desktop and the build occupied **81.70 kB**. Repeated the Speed, Mute, and tray clicks and refreshed the production captures.

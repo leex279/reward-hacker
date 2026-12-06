@@ -689,7 +689,7 @@ body {
   .game {
     block-size: calc(100dvh - 2 * var(--page-gutter));
     row-gap: 4px;
-    grid-template-columns: minmax(5rem, 1fr) minmax(0, 22rem) 5.5rem minmax(1rem, 34rem);
+    grid-template-columns: minmax(5rem, 1fr) min(22rem, 25% + 2.75rem) 5.5rem minmax(0, 34rem);
     grid-template-rows: auto auto minmax(60dvh, 1fr) minmax(0, 10rem);
     grid-template-areas:
       'level-header level-header heading heading'
@@ -722,10 +722,11 @@ body {
     grid-area: actions;
     /* Keep Speed at the top right of the wrapped controls. */
     flex-wrap: wrap-reverse;
+    row-gap: 4px;
     align-content: start;
     align-items: start;
   }
-  .play-actions .action { flex-basis: auto; }
+  .play-actions .action { flex-basis: auto; padding: 4px 6px; }
   #mute { grid-area: mute; align-self: start; padding-inline: 8px; }
 
   .result:not([hidden]) {
