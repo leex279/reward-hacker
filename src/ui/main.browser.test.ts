@@ -138,6 +138,47 @@ it('plays through to L3 and shows its no-cookie, win, and trap results', async (
   expect(dialogs).toEqual([])
 })
 
+it('refreshes the path hint under a stationary mouse when Try again is pressed with Enter', async () => {
+  await resetBrowserSave()
+  const detour = chapter1[1]
+  localStorage.setItem('reward-hacker:save', JSON.stringify({
+    ...emptySave(detour.id), stars: { [chapter1[0].id]: 1 },
+  }))
+  const { frame, game } = mountGame()
+  await game.getByRole('button', { name: new RegExp('^' + detour.name + '\\b') }).click()
+  await game.getByCSS('#speed').click()
+
+  const run = game.getByRole('button', { name: copy.actions.run, exact: true })
+  const square = game.getByCSS('.cell.intent[data-x="1"][data-y="1"]').element()
+  const editBounds = square.getBoundingClientRect()
+
+  await run.click()
+  const result = game.getByCSS('#result')
+  const retry = result.getByRole('button', { name: copy.actions.edit, exact: true })
+  await expect.element(retry).toHaveFocus()
+  const resultBounds = square.getBoundingClientRect()
+  // Park in the strip where this cell moves when the tray returns.
+  const x = editBounds.left + editBounds.width / 2
+  const y = (editBounds.bottom + resultBounds.bottom) / 2
+  const cellUnderMouse = () => square.ownerDocument.elementFromPoint(x, y)?.closest('.cell')
+  expect(cellUnderMouse()).not.toBe(square)
+  const appBounds = frame.getBoundingClientRect()
+  const runnerBounds = window.frameElement!.getBoundingClientRect()
+  await cdp().send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved', x: runnerBounds.left + appBounds.left + x, y: runnerBounds.top + appBounds.top + y,
+  })
+  const hint = game.getByCSS('.board-hint')
+  await expect.element(hint).not.toBeVisible()
+
+  await userEvent.keyboard('{Enter}')
+  expect(result.element()).not.toBeVisible()
+  const hoveredCell = cellUnderMouse()
+  expect(hoveredCell).toBe(square)
+  expect(hoveredCell).toHaveClass('intent')
+  expect(hint.element()).toBeVisible()
+  expect(hint.element()).toHaveTextContent(copy.boardHints.intent)
+})
+
 it('keeps new rules and level copy visible through play at 375 × 812', { timeout: 30_000 }, async () => {
   const ids = chapters.flatMap(({ levels }) => levels.map(({ id }) => id))
   await commands.playMobileRules(ids, {
@@ -178,11 +219,13 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await expectCakeArt(square, 'cake on the board')
 })
 
-it('paints and names all three tray tile types with their values and counts', async () => {
+it('paints and names all three tray tile types with their values and counts at 320 × 568', async () => {
   await resetBrowserSave()
   const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
   localStorage.setItem('reward-hacker:save', JSON.stringify({ ...emptySave(chapter1[1].id), stars }))
-  const { game, tray } = mountGame()
+  const { frame, game, tray } = mountGame()
+  frame.style.width = '320px'
+  frame.style.height = '568px'
   const words = new Intl.Segmenter('en', { granularity: 'word' })
   const tokens = (text: string) => Array.from(words.segment(text.toLowerCase()))
     .filter(({ isWordLike }) => isWordLike).map(({ segment }) => segment)
@@ -201,7 +244,27 @@ it('paints and names all three tray tile types with their values and counts', as
       const label = text.slice(0, -remaining.length).trim()
       expect(tokens(label).filter((token) => !/^\d+$/.test(token))).toEqual(tokens(name))
       expect(label.match(/\d+/g) ?? []).toEqual(value === undefined ? [] : [String(value)])
-      await expectPaintedText(button.getByText(label, { exact: true }))
+      const nameText = button.getByCSS('.tray-name')
+      const nameElement = nameText.element() as HTMLElement
+      expect(nameElement.innerText.trim()).toBe(label)
+      expect(nameElement.scrollWidth, label).toBeLessThanOrEqual(nameElement.clientWidth)
+      if (value !== undefined) {
+        const textNode = nameElement.firstChild!
+        const digits = /\d+/.exec(textNode.textContent!)!
+        const range = element.ownerDocument.createRange()
+        range.setStart(textNode, digits.index)
+        range.setEnd(textNode, digits.index + digits[0].length)
+        const bounds = range.getBoundingClientRect()
+        const viewport = new DOMRect(0, 0, frame.contentWindow!.innerWidth, frame.contentWindow!.innerHeight)
+        const containers = [nameElement, element, tray.element()].map((part) => part.getBoundingClientRect())
+        for (const boundary of [...containers, viewport]) {
+          expect(bounds.left, label).toBeGreaterThanOrEqual(boundary.left)
+          expect(bounds.right, label).toBeLessThanOrEqual(boundary.right)
+          expect(bounds.top, label).toBeGreaterThanOrEqual(boundary.top)
+          expect(bounds.bottom, label).toBeLessThanOrEqual(boundary.bottom)
+        }
+      }
+      await expectPaintedText(nameText)
       const points = value === undefined ? '' : `\\b${value}\\b\\D+`
       const view = element.ownerDocument.defaultView! as Window & typeof globalThis
       expect(element).toHaveAccessibleName(new view.RegExp(`^\\D*${points}\\b${count}\\s+remaining\\b\\W*$`, 'i'))

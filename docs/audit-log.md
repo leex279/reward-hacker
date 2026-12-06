@@ -4841,3 +4841,27 @@ The return also called for painted sprite positions, direct outline contrast and
 - Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
 - Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
 - Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)
+
+---
+
+## Entry 249 — 2026-12-06 — Refresh the board hint after Try again (#154)
+
+**Request**
+
+> After a failed run, choosing Edit with Enter while the mouse stays still leaves the hover hint ("Target" / "Next 3 steps") stale until the mouse moves. The hint should refresh when Edit opens.
+>
+> - Tray values that are clipped or hardcoded can pass.
+> - Hint painting during a hold is not checked.
+
+**Executed and verified**
+
+- Built from `main` at `576d455`. Moved the board's hint refresh from the end of `paint()` to the end of `renderApp()`, after the tray and result card change layout. The board still refreshes the hint when playback settles.
+- Ran the Detour regression at 375 × 812 before and after the fix. On the starting revision, Enter reopened Edit with the pointer over a forecast cell and the hint stayed hidden. The same test now sees the hint immediately.
+- Checked the visible tray labels with overridden values of 7 and 11. At 320 × 568 the browser checks each label for overflow and checks the value digits against the label, button, tray and viewport. Both board hints are checked before and after a repaint while the touch is held. Scratch mutations for hardcoded values, label and button clipping, and dropping the held pointer on repaint each failed the relevant assertion.
+- Passed 90 focused Vitest tests across the app, board, result and first-minute flows, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in scratch. The solver checked all 20 levels with zero failures or warnings. Boot measured **26.15 kB gzip** on phone and desktop and the build occupied **81.24 kB**.
+- Captured Detour in Edit after pressing Enter on Try again at 375 × 812 in the production build.
+
+**Files changed**
+
+- `src/render/board.ts` and `src/ui/main.ts`
+- `src/render/board.browser.test.ts`, `src/ui/app.test.ts`, and `src/ui/main.browser.test.ts`

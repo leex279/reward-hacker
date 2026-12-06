@@ -354,6 +354,8 @@ function renderApp(previous?: GameState): void {
   nextButton.hidden = !canGoNext(levels, game) || !inSameChapter
   nextButton.disabled = nextButton.hidden
   renderCue()
+  // Measure after the controls around the board have changed layout.
+  if (mode !== 'select') view.board.refreshHint()
 }
 
 function renderCue(): void {

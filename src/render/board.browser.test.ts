@@ -108,8 +108,11 @@ function mountIntentBoard() {
   const view = createBoard(playfield, level, onCell)
   const start = state.robot.pos
   const edge = { x: level.width - 1, y: 0 }
-  const paint = (path: readonly Pos[]) => view.paint(state, { target: level.goal, path })
-  paint([edge, start, edge])
+  const paint = (path: readonly Pos[] = [edge, start, edge]) => {
+    view.paint(state, { target: level.goal, path })
+    view.refreshHint()
+  }
+  paint()
   return {
     board: playfield.querySelector('.board')!,
     bubble: page.getByRole('img', { name: /\btarget\b.*\bgoal\b/i }),
@@ -166,7 +169,7 @@ function observeDialogs() {
 }
 
 it.each(['hover', 'hold'] as const)('paints both hints on %s without opening a dialog', async (gesture) => {
-  const { board, bubble, robot, onCell, start } = mountIntentBoard()
+  const { board, bubble, robot, onCell, paint, start } = mountIntentBoard()
   const session = cdp()
   const expectNoDialogs = observeDialogs()
   const touchStart = (element: Element) =>
@@ -179,16 +182,19 @@ it.each(['hover', 'hold'] as const)('paints both hints on %s without opening a d
   for (const [element, hint] of [[bubbleElement, targetHint()], [robot, pathHint()]] as const) {
     if (gesture === 'hover') {
       await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...centerInPage(element) })
+      await expectPaintedText(hint)
     } else {
       await touchStart(element)
       try {
         expect(hint.query()?.checkVisibility() ?? false).toBe(false)
-        await expect.element(hint).toBeVisible()
+        await expectPaintedText(hint)
+        paint()
+        expect(hint.element()).toBeVisible()
+        await expectPaintedText(hint)
       } finally {
         await touchEnd()
       }
     }
-    await expectPaintedText(hint)
   }
   expect(onCell).not.toHaveBeenCalled()
   expectNoDialogs()

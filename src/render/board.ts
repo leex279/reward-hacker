@@ -185,7 +185,6 @@ export function createBoard(
       void icon.offsetWidth // Restart an effect on consecutive ticks.
       icon.classList.add(...effects)
     }
-    updateHint()
   }
 
   function cellAt(x: number, y: number): Pos | undefined {
@@ -281,5 +280,5 @@ export function createBoard(
     if (event.pointerType === 'touch' && hintAt(event.clientX, event.clientY)) event.preventDefault()
   }
 
-  return { paint, settle, cellAt, cellElement, focus: () => board.focus() }
+  return { paint, settle, cellAt, cellElement, focus: () => board.focus(), refreshHint: () => { updateHint() } }
 }
