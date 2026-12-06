@@ -4882,3 +4882,18 @@ The return also called for painted sprite positions, direct outline contrast and
 **File changed**
 
 - `src/ui/progression.browser-fixture.ts`
+
+---
+
+## Entry 251 — 2026-12-06 — Check the full Bonus paint in PR #158 (#136)
+
+**Review request**
+
+> In upgradeSavedStars, compare the painted Bonus text with an unobscured reference after board focus in Edit and Next level focus on Result.
+
+**Executed and verified**
+
+- Continued PR #158 from `d0aa9f7`. Moved the existing Result copy reference and comparison into the shared screenshot fixture. Right Angle uses the same reference after each focus move.
+- At 428 × 641 the previous test passed with the sticky heading. The revised test rejected the 7 of 10 visible text rows in Edit and the 6 of 10 on Result. The same scroll margins with a normal-flow heading passed, as did offscreen empty padding. The missing-focus and Edit clipping probes still failed as expected.
+- Ran all 20 progression browser tests and four focused Main and Result browser tests. `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` passed. The solver verified all 20 levels without warnings, and the boot payload measured **26.13 kB gzip** on phone and desktop.
+- Replayed Right Angle in the production build at 428 × 641 and verified the Bonus and focus state shown in the [Result screenshot](https://github.com/leex279/reward-hacker/pull/158#issuecomment-7448177981).
