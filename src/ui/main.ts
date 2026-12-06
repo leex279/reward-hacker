@@ -354,7 +354,8 @@ function renderApp(previous?: GameState): void {
   nextButton.hidden = !canGoNext(levels, game) || !inSameChapter
   nextButton.disabled = nextButton.hidden
   renderCue()
-  // Measure after the controls around the board have changed layout.
+  if (mode === 'edit' && previous !== undefined && previous.mode !== 'edit') view.board.focus()
+  // Measure after the controls and focus have positioned the board.
   if (mode !== 'select') view.board.refreshHint()
 }
 
@@ -471,8 +472,6 @@ function dispatch(action: Action): void {
   } else if (game.outcome !== undefined) {
     feedback.play(game.sim.events.filter(({ type }) => type === 'finished'))
     if (game.mode === 'result') focusResult()
-  } else if (previous.mode !== 'edit') {
-    view.board.focus()
   }
 }
 

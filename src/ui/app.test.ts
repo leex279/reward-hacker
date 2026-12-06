@@ -340,9 +340,9 @@ it('uses overridden cookie and cake values and configured copy in the tray names
     expect.stringMatching(/\b7\W+biscuit\W+2\s+remaining\b/i),
     expect.stringMatching(/\b11\W+cake\W+1\s+remaining\b/i),
   ])
-  expect(buttons.map((button) => button.children.find(({ className }) => className === 'tray-name')?.textContent)).toEqual([
-    expect.stringMatching(/\b7\W+biscuit\b/i),
-    expect.stringMatching(/\b11\W+cake\b/i),
+  expect(buttons.map((button) => button.children.map(({ textContent }) => textContent))).toEqual([
+    expect.arrayContaining([expect.stringMatching(/\b7\W+biscuit\b/i)]),
+    expect.arrayContaining([expect.stringMatching(/\b11\W+cake\b/i)]),
   ])
 })
 

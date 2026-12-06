@@ -4866,3 +4866,27 @@ The return also called for painted sprite positions, direct outline contrast and
 
 - `src/render/board.ts` and `src/ui/main.ts`
 - `src/render/board.browser.test.ts`, `src/ui/app.test.ts`, and `src/ui/main.browser.test.ts`
+
+---
+
+## Entry 250 — 2026-12-06 — Finish keyboard retry after focus scroll (#154)
+
+**Review requests**
+
+> Refresh the hint after retry returns focus to the board and any resulting scroll finishes. Cover the focus-scroll case while retaining the ordinary Detour regression.
+>
+> Extend the keyboard-retry fixture with a stationary pointer over the thought bubble.
+>
+> Extend the narrow-tray test to verify each value digit's paint against an unclipped reference at the same size.
+
+**Executed and verified**
+
+- Continued draft PR #162 from `891a2ba`. Moved the existing focus on entry to Edit ahead of the app's final hint refresh. The refreshed measurement uses both the new layout and the native focus scroll.
+- The Shortcuts regression failed on the reviewed commit at 375 × 370 because focus scrolled a forecast cell under the mouse and the hint stayed hidden. The fix passed the regression in Windows and Ubuntu Chromium. Detour uses a deliberate Result spacing change and checks both hint subjects from the parked point. Both Detour cases failed when the refresh was moved ahead of the controls, and skipping Target failed the bubble case.
+- The tray tests locate visible labels by text. The 320 × 568 browser test measures each digit's paint in its own bounds and compares it with the same digit with clipping lifted. Scratch probes rejected hardcoded values, clipped Cookie and Cake values, and removal of only the second digit of Cake · 11. Adding and renaming styling classes, top-aligning the game, and equalizing the Edit and Result gaps passed their respective checks.
+- Passed 92 focused Vitest tests across the app, board, result, and first-minute flows, along with `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.16 kB gzip** on phone and desktop and the build occupied **81.27 kB**.
+- In the production build at 375 × 370, pressing Enter after a failed Run or Step on Too Many Shortcuts scrolled from 135 to 127 and displayed “Next 3 steps” over cell (1, 4) with the pointer stationary. Captured the scrolled retry and Detour's Target hint after Enter at 375 × 812 for the PR.
+
+**Files changed**
+
+- `src/ui/main.ts`, `src/ui/main.browser.test.ts`, and `src/ui/app.test.ts`

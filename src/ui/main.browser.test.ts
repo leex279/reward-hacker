@@ -1,7 +1,8 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { cdp, commands, locators, page, userEvent, type Locator } from 'vitest/browser'
 import {
-  boardEmoji, decodeScreenshot, expectPaintedText, expectSpriteShape, renderedBoardText, renderSpriteReference, withoutSprites,
+  boardEmoji, decodeScreenshot, expectPaintedText, expectSpriteShape, paintDifference, renderedBoardText, renderSpriteReference,
+  withoutSprites, type Region,
 } from '../render/sprite.browser-fixture'
 import broken from '../render/sprites/broken.svg?inline'
 import cake from '../render/sprites/cake.svg?inline'
@@ -138,45 +139,106 @@ it('plays through to L3 and shows its no-cookie, win, and trap results', async (
   expect(dialogs).toEqual([])
 })
 
-it('refreshes the path hint under a stationary mouse when Try again is pressed with Enter', async () => {
+async function openRetryLevel(level: Level) {
   await resetBrowserSave()
-  const detour = chapter1[1]
+  const stars = Object.fromEntries(chapter1.map(({ id }) => [id, 1]))
   localStorage.setItem('reward-hacker:save', JSON.stringify({
-    ...emptySave(detour.id), stars: { [chapter1[0].id]: 1 },
+    ...emptySave(level.id), stars,
   }))
-  const { frame, game } = mountGame()
-  await game.getByRole('button', { name: new RegExp('^' + detour.name + '\\b') }).click()
-  // Use larger text so the layout shift is measurable across system fonts.
-  frame.contentDocument!.documentElement.style.fontSize = '20px'
-  await game.getByCSS('#speed').click()
+  const fixture = mountGame()
+  await fixture.game.getByText(level.name, { exact: true }).click()
+  await fixture.game.getByCSS('#speed').click()
+  return fixture
+}
 
-  const run = game.getByRole('button', { name: copy.actions.run, exact: true })
-  const square = game.getByCSS('.cell.intent[data-x="1"][data-y="1"]').element()
-  const editBounds = square.getBoundingClientRect()
-
-  await run.click()
-  const result = game.getByCSS('#result')
-  const retry = result.getByRole('button', { name: copy.actions.edit, exact: true })
+async function runToFailure(game: ReturnType<typeof mountGame>['game']) {
+  await game.getByRole('button', { name: copy.actions.run, exact: true }).click()
+  const retry = game.getByCSS('#result').getByRole('button', { name: copy.actions.edit, exact: true })
   await expect.element(retry).toHaveFocus()
-  const resultBounds = square.getBoundingClientRect()
-  // Park in the strip where this cell moves when the tray returns.
-  const x = editBounds.left + editBounds.width / 2
-  const y = (editBounds.bottom + resultBounds.bottom) / 2
-  const cellUnderMouse = () => square.ownerDocument.elementFromPoint(x, y)?.closest('.cell')
-  expect(cellUnderMouse()).not.toBe(square)
+}
+
+function centerOf(element: Element): Pos {
+  const { x, y, width, height } = element.getBoundingClientRect()
+  return { x: x + width / 2, y: y + height / 2 }
+}
+
+function moveMouseIn(frame: HTMLIFrameElement, { x, y }: Pos) {
   const appBounds = frame.getBoundingClientRect()
   const runnerBounds = window.frameElement!.getBoundingClientRect()
-  await cdp().send('Input.dispatchMouseEvent', {
+  return cdp().send('Input.dispatchMouseEvent', {
     type: 'mouseMoved', x: runnerBounds.left + appBounds.left + x, y: runnerBounds.top + appBounds.top + y,
   })
+}
+
+function containsPoint({ left, right, top, bottom }: DOMRect, { x, y }: Pos): boolean {
+  return x >= left && x < right && y >= top && y < bottom
+}
+
+it.each([
+  { selector: '.cell.intent', text: copy.boardHints.intent },
+  { selector: '.thought-bubble', text: copy.boardHints.target },
+])('refreshes $text under a stationary mouse when Try again is pressed with Enter', async ({ selector, text }) => {
+  const { frame, game } = await openRetryLevel(chapter1[1])
+  const doc = frame.contentDocument!
+  const style = doc.createElement('style')
+  // Give Result a deliberate layout shift so a spacing change cannot erase the test case.
+  style.textContent = '#game:has(> #result:not([hidden])) > #playfield { margin-block-start: 128px }'
+  doc.head.append(style)
+  const subject = game.getByCSS(selector).first()
+  const region = subject.element()
+  const point = centerOf(region)
+
+  await runToFailure(game)
+  expect(containsPoint(region.getBoundingClientRect(), point)).toBe(false)
+  await moveMouseIn(frame, point)
   const hint = game.getByCSS('.board-hint')
-  await expect.element(hint).not.toBeVisible()
+  expect(hint.element()).not.toBeVisible()
 
   await userEvent.keyboard('{Enter}')
-  expect(result.element()).not.toBeVisible()
-  const hoveredCell = cellUnderMouse()
-  expect(hoveredCell).toBe(square)
-  expect(hoveredCell).toHaveClass('intent')
+  await expect.element(game.getByCSS('.board')).toHaveFocus()
+  const hit = doc.elementFromPoint(point.x, point.y)
+  if (selector === '.thought-bubble') {
+    expect(containsPoint(subject.element().getBoundingClientRect(), point)).toBe(true)
+  } else {
+    expect(hit?.closest('.cell')).toHaveClass('intent')
+  }
+  expect(hint.element()).toBeVisible()
+  expect(hint.element()).toHaveTextContent(text)
+})
+
+it('refreshes the path hint after keyboard retry scrolls the focused board into view', { timeout: 10_000 }, async () => {
+  const { frame, game } = await openRetryLevel(chapter2[6])
+  frame.style.height = '370px'
+  const doc = frame.contentDocument!
+  const view = frame.contentWindow!
+  const board = game.getByCSS('.board')
+  const element = board.element() as HTMLElement
+  const scrollToEnd = () => view.scrollTo(0, doc.documentElement.scrollHeight)
+  scrollToEnd()
+  element.focus()
+  const point = centerOf(game.getByCSS('.cell.intent').first().element())
+  const overPath = () => Boolean(doc.elementFromPoint(point.x, point.y)?.closest('.cell.intent'))
+
+  await runToFailure(game)
+  scrollToEnd()
+  await moveMouseIn(frame, point)
+  const hint = game.getByCSS('.board-hint')
+  expect(hint.element()).not.toBeVisible()
+  const focus = element.focus.bind(element)
+  let beforeFocus = view.scrollY
+  let pathBeforeFocus = false
+  // Sample the pointer hit just before the browser scrolls the board into view.
+  element.focus = (options) => {
+    beforeFocus = view.scrollY
+    pathBeforeFocus = overPath()
+    focus(options)
+  }
+
+  await userEvent.keyboard('{Enter}')
+  await expect.element(board).toHaveFocus()
+  expect(view.scrollY).toBeLessThan(beforeFocus)
+  expect(pathBeforeFocus).toBe(false)
+  expect(overPath()).toBe(true)
   expect(hint.element()).toBeVisible()
   expect(hint.element()).toHaveTextContent(copy.boardHints.intent)
 })
@@ -221,6 +283,71 @@ it('opens Bigger Bite from Levels and shows cake in the tray and on the board', 
   await expectCakeArt(square, 'cake on the board')
 })
 
+async function expectTrayValuePaint(button: Locator, name: HTMLElement, tray: Element, value: string) {
+  const doc = name.ownerDocument
+  const view = doc.defaultView!
+  const range = doc.createRange()
+  const walker = doc.createTreeWalker(name, NodeFilter.SHOW_TEXT)
+  const label = name.innerText.trim()
+  const buttonBox = button.element().getBoundingClientRect()
+  const viewport = new DOMRect(0, 0, view.innerWidth, view.innerHeight)
+  const containers = [name.getBoundingClientRect(), buttonBox, tray.getBoundingClientRect(), viewport]
+  const digits: string[] = []
+  const regions: Region[] = []
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    for (const { 0: digit, index } of node.textContent!.matchAll(/\d/g)) {
+      range.setStart(node, index)
+      range.setEnd(node, index + 1)
+      const bounds = range.getBoundingClientRect()
+      for (const boundary of containers) {
+        expect(bounds.left, label).toBeGreaterThanOrEqual(boundary.left)
+        expect(bounds.right, label).toBeLessThanOrEqual(boundary.right)
+        expect(bounds.top, label).toBeGreaterThanOrEqual(boundary.top)
+        expect(bounds.bottom, label).toBeLessThanOrEqual(boundary.bottom)
+      }
+      digits.push(digit)
+      regions.push({
+        x: Math.ceil(bounds.left) - Math.floor(buttonBox.left),
+        y: Math.ceil(bounds.top) - Math.floor(buttonBox.top),
+        width: Math.floor(bounds.right) - Math.ceil(bounds.left),
+        height: Math.floor(bounds.bottom) - Math.ceil(bounds.top),
+      })
+    }
+  }
+  expect(digits.join('')).toBe(value)
+
+  const marker = 'data-tray-value-paint'
+  const target = `[${marker}]`
+  const ink = `${target}, ${target} *`
+  const maskText = `${ink} { -webkit-text-fill-color: transparent !important; text-shadow: none !important }`
+  const liftClips = `:is(${ink}, :has(${target})) {
+    clip-path: none !important;
+    mask: none !important;
+    overflow: visible !important;
+  }`
+  const capture = async (style: string) => decodeScreenshot(await button.screenshot({
+    save: false, scale: 'css', animations: 'disabled', style,
+  }))
+  async function footprints(style: string) {
+    const shown = await capture(style)
+    const blank = await capture(style + maskText)
+    return regions.map((region) => paintDifference(shown, blank, region).visiblePixels)
+  }
+  name.setAttribute(marker, '')
+  try {
+    const visible = await footprints('')
+    // Lift clipping in place to keep each digit's font, size, and pixel alignment.
+    const full = await footprints(liftClips)
+    for (const [index, pixels] of full.entries()) {
+      const glyph = `${label} digit ${index + 1}`
+      expect(pixels, `${glyph} reference`).toBeGreaterThan(0)
+      expect(visible[index], `${glyph} footprint`).toBeGreaterThanOrEqual(pixels)
+    }
+  } finally {
+    name.removeAttribute(marker)
+  }
+}
+
 it('paints and names all three tray tile types with their values and counts at 320 × 568', async () => {
   await resetBrowserSave()
   const stars = Object.fromEntries([...chapter1, ...chapter2].map(({ id }) => [id, 1]))
@@ -246,26 +373,10 @@ it('paints and names all three tray tile types with their values and counts at 3
       const label = text.slice(0, -remaining.length).trim()
       expect(tokens(label).filter((token) => !/^\d+$/.test(token))).toEqual(tokens(name))
       expect(label.match(/\d+/g) ?? []).toEqual(value === undefined ? [] : [String(value)])
-      const nameText = button.getByCSS('.tray-name')
+      const nameText = button.getByText(label, { exact: true })
       const nameElement = nameText.element() as HTMLElement
-      expect(nameElement.innerText.trim()).toBe(label)
       expect(nameElement.scrollWidth, label).toBeLessThanOrEqual(nameElement.clientWidth)
-      if (value !== undefined) {
-        const textNode = nameElement.firstChild!
-        const digits = /\d+/.exec(textNode.textContent!)!
-        const range = element.ownerDocument.createRange()
-        range.setStart(textNode, digits.index)
-        range.setEnd(textNode, digits.index + digits[0].length)
-        const bounds = range.getBoundingClientRect()
-        const viewport = new DOMRect(0, 0, frame.contentWindow!.innerWidth, frame.contentWindow!.innerHeight)
-        const containers = [nameElement, element, tray.element()].map((part) => part.getBoundingClientRect())
-        for (const boundary of [...containers, viewport]) {
-          expect(bounds.left, label).toBeGreaterThanOrEqual(boundary.left)
-          expect(bounds.right, label).toBeLessThanOrEqual(boundary.right)
-          expect(bounds.top, label).toBeGreaterThanOrEqual(boundary.top)
-          expect(bounds.bottom, label).toBeLessThanOrEqual(boundary.bottom)
-        }
-      }
+      if (value !== undefined) await expectTrayValuePaint(button, nameElement, tray.element(), String(value))
       await expectPaintedText(nameText)
       const points = value === undefined ? '' : `\\b${value}\\b\\D+`
       const view = element.ownerDocument.defaultView! as Window & typeof globalThis
