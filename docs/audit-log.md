@@ -4860,3 +4860,27 @@ The return also called for painted sprite positions, direct outline contrast and
 **Files changed**
 
 - `src/sim/level.ts` and `src/sim/level.test.ts`
+
+---
+
+## Entry 250 — 2026-12-06 — Validate the formatted bonus objective (#102)
+
+**Review request**
+
+> Validate the complete formatted bonus objective using formatting shared with the board and Result.
+>
+> Use fixed eight- and nine-word displayed objectives under test-owned one- and two-word labels instead of deriving the acceptance fixture from the parser's budget calculation.
+>
+> Shrink the rejection test's diagnostic-message matcher to `toThrow(LevelError)`, retaining the otherwise valid level fixture.
+
+**Executed and verified**
+
+- Continued draft PR #161 at `44bd7c8`. The existing caption limit checks the complete bonus line produced by the formatter shared with the board and Result. Quotes and parentheses attached to the caption stay part of the words they touch.
+- The new acceptance cases failed on `44bd7c8` and passed with the fix. In scratch, the two-word label caught a hard-coded one-word allowance. The double-space and tab cases both caught a literal-space split. Rewording the validation error passed all four cases.
+- Passed 325 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in isolated scratch. All 20 levels solved without warnings under the shipped template and both review templates.
+- Played the two production variants in scratch Chromium at 375 × 812. Flag First with parentheses and Hello World with quotation marks showed the eight-word objective in Edit and the earned bonus row on the three-star Result.
+
+**Files changed**
+
+- `src/bonus-copy.ts`, `src/sim/level.ts`, `src/ui/copy.ts`, and `src/ui/main.ts`
+- `src/sim/level.test.ts` and `tools/solve-cli.test.ts`

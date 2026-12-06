@@ -42,7 +42,7 @@ function runSolve(args: string[], catalog?: readonly unknown[]) {
 
   const project = mkdtempSync(join(tmpdir(), 'rh-solve-'))
   try {
-    for (const entry of ['package.json', 'tsconfig.json', 'src/sim', 'config', 'tools']) {
+    for (const entry of ['package.json', 'tsconfig.json', 'src/sim', 'src/bonus-copy.ts', 'config', 'tools']) {
       cpSync(join(root, entry), join(project, entry), { recursive: true })
     }
     if (catalog !== undefined) {

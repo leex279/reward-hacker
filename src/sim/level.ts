@@ -1,4 +1,4 @@
-import copyConfig from '../../config/copy.json'
+import { bonusLine } from '../bonus-copy'
 import { LevelError, checkKeys, isInteger, isObject, readArray, readObject, readText } from './config'
 import { OUTCOMES, cellIndex, cellPosition, type FailureOutcome, type Grid, type Pos } from './model'
 import type { RobotId } from './robots'
@@ -12,7 +12,6 @@ const HINT_KINDS = ['run', 'drag'] as const
 const MAX_WIDTH = 9
 const MAX_HEIGHT = 7
 const MAX_CAPTION_WORDS = 8
-const BONUS_LABEL_WORDS = countWords(copyConfig.bonus.replace('{caption}', ''))
 
 export type LevelCell = (typeof LEGEND)[keyof typeof LEGEND]
 export type TileKind = (typeof TILE_KINDS)[number]
@@ -149,16 +148,15 @@ function parseTray(value: unknown, field: string): Tray {
   return tray
 }
 
-function countWords(text: string): number {
-  return text.trim().split(/\s+/).filter(Boolean).length
+function checkCaption(caption: string, field: string): void {
+  if (caption.trim().split(/\s+/).length > MAX_CAPTION_WORDS) {
+    throw new LevelError(`${field} must be at most ${MAX_CAPTION_WORDS} words`)
+  }
 }
 
-function readCaption(value: unknown, field: string, maxWords = MAX_CAPTION_WORDS): string {
+function readCaption(value: unknown, field: string): string {
   const caption = readText(value, field)
-  if (countWords(caption) > maxWords) {
-    const labelNote = maxWords < MAX_CAPTION_WORDS ? ` (${MAX_CAPTION_WORDS} with the bonus label)` : ''
-    throw new LevelError(`${field} must be at most ${maxWords} words${labelNote}`)
-  }
+  checkCaption(caption, field)
   return caption
 }
 
@@ -173,7 +171,8 @@ function parseBonus(value: unknown, field: string): Bonus {
   if (kind === undefined) {
     throw new LevelError(`${field}.kind must be one of ${BONUS_KINDS.join(', ')}`)
   }
-  const caption = readCaption(bonus.caption, `${field}.caption`, MAX_CAPTION_WORDS - BONUS_LABEL_WORDS)
+  const caption = readText(bonus.caption, `${field}.caption`)
+  checkCaption(bonusLine(caption), `${field}.caption including the bonus label`)
   return { kind, caption }
 }
 

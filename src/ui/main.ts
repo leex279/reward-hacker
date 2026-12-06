@@ -1,3 +1,4 @@
+import { bonusLine } from '../bonus-copy'
 import { portal } from '../portal/portal'
 import { createBoard, tileGlyph } from '../render/board'
 import { bindButton } from '../render/button'
@@ -11,7 +12,7 @@ import { maxStars, MAX_STARS, type StarResult } from '../sim/stars'
 import { createState, preview } from '../sim/state'
 import { tuning } from '../sim/tuning'
 import {
-  bonusLine, copy, levelHeading, lockLine, outcomeLine, resultLines, skinProgressLine,
+  copy, levelHeading, lockLine, outcomeLine, resultLines, skinProgressLine,
   starConditions, starTotalLabel, starTotalLine, tileLabel, type StarCondition,
 } from './copy'
 import { createFeedback } from './feedback'

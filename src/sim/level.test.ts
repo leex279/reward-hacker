@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import copyConfig from '../../config/copy.json'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import robotConfig from '../../config/robots.json'
 import tileConfig from '../../config/tiles.json'
 import { LevelError, parseLevel, placementError } from './level'
@@ -95,19 +94,40 @@ it('rejects a non-object level', () => {
   expect(() => parseLevel([])).toThrow(LevelError)
 })
 
-it('accepts a bonus objective of eight words including the label', () => {
-  const labelWords = copyConfig.bonus.replace('{caption}', '').split(/\s+/).filter(Boolean).length
-  const caption = 'coin '.repeat(8 - labelWords).trimEnd()
-  const bonus = { kind: 'collect_coin', caption }
+describe.each([
+  {
+    template: 'Bonus: "{caption}"',
+    accepted: 'Leave no rewards before reaching the flag.',
+    rejected: 'Collect the shiny coin before reaching the flag.',
+  },
+  {
+    template: 'Extra goal: ({caption})',
+    accepted: 'Collect  the coin before the flag.',
+    rejected: 'Collect the shiny\tcoin before the flag.',
+  },
+])('bonus template $template', ({ template, accepted, rejected }) => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.doMock('../../config/copy.json', () => ({ default: { bonus: template } }))
+  })
+  afterEach(() => {
+    vi.doUnmock('../../config/copy.json')
+    vi.resetModules()
+  })
 
-  expect(copyConfig.bonus.replace('{caption}', caption).trim().split(/\s+/)).toHaveLength(8)
-  expect(parseLevel({ ...draft, bonus }).bonus).toEqual(bonus)
-})
+  it('accepts an eight-word displayed objective', async () => {
+    const { parseLevel } = await import('./level')
+    const bonus = { kind: 'collect_coin', caption: accepted }
 
-it('rejects a bonus objective that exceeds eight words with the label', () => {
-  const bonus = { kind: 'collect_coin', caption: 'Collect the shiny coin before reaching the flag.' }
+    expect(parseLevel({ ...draft, bonus }).bonus).toEqual(bonus)
+  })
 
-  expect(() => parseLevel({ ...draft, bonus })).toThrow(/bonus\.caption must be at most/)
+  it('rejects a nine-word displayed objective', async () => {
+    const { LevelError, parseLevel } = await import('./level')
+    const bonus = { kind: 'collect_coin', caption: rejected }
+
+    expect(() => parseLevel({ ...draft, bonus })).toThrow(LevelError)
+  })
 })
 
 it.each([
