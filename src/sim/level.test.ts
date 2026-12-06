@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import robotConfig from '../../config/robots.json'
 import tileConfig from '../../config/tiles.json'
 import { LevelError, parseLevel, placementError } from './level'
@@ -94,6 +94,42 @@ it('rejects a non-object level', () => {
   expect(() => parseLevel([])).toThrow(LevelError)
 })
 
+describe.each([
+  {
+    template: 'Bonus: "{caption}"',
+    accepted: 'Leave no rewards — then reach the flag.',
+    rejected: 'Collect the shiny coin before reaching the flag.',
+  },
+  {
+    template: 'Bonus: ({caption}) (optional) ',
+    accepted: 'Collect  the coin before the flag.',
+    rejected: 'Collect the shiny\tcoin before the flag.',
+  },
+])('bonus template $template', ({ template, accepted, rejected }) => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.doMock('../../config/copy.json', () => ({ default: { bonus: template } }))
+  })
+  afterEach(() => {
+    vi.doUnmock('../../config/copy.json')
+    vi.resetModules()
+  })
+
+  it('accepts an eight-word displayed objective', async () => {
+    const { parseLevel } = await import('./level')
+    const bonus = { kind: 'collect_coin', caption: accepted }
+
+    expect(parseLevel({ ...draft, bonus }).bonus).toEqual(bonus)
+  })
+
+  it('rejects a nine-word displayed objective', async () => {
+    const { LevelError, parseLevel } = await import('./level')
+    const bonus = { kind: 'collect_coin', caption: rejected }
+
+    expect(() => parseLevel({ ...draft, bonus })).toThrow(LevelError)
+  })
+})
+
 it.each([
   ['an unknown key', { width: 4 }],
   ['a missing id', { id: undefined }],
@@ -128,7 +164,6 @@ it.each([
   ['a par above the tray total', { par: 2 }],
   ['an unknown bonus', { bonus: { kind: 'score', caption: 'Earn points.' } }],
   ['a missing bonus caption', { bonus: { kind: 'no_rewards_left' } }],
-  ['a long bonus caption', { bonus: { kind: 'collect_coin', caption: 'one two three four five six seven eight nine' } }],
   ['a non-array exploit list', { exploits: {} }],
   ['a winning exploit', { exploits: [{ placements: [], outcome: 'win' }] }],
   ['an unknown exploit outcome', { exploits: [{ placements: [], outcome: 'lost' }] }],

@@ -1,3 +1,4 @@
+import { bonusLine } from '../bonus-copy'
 import { LevelError, checkKeys, isInteger, isObject, readArray, readObject, readText } from './config'
 import { OUTCOMES, cellIndex, cellPosition, type FailureOutcome, type Grid, type Pos } from './model'
 import type { RobotId } from './robots'
@@ -147,11 +148,15 @@ function parseTray(value: unknown, field: string): Tray {
   return tray
 }
 
-function readCaption(value: unknown, field: string): string {
-  const caption = readText(value, field)
+function checkCaption(caption: string, field: string): void {
   if (caption.trim().split(/\s+/).length > MAX_CAPTION_WORDS) {
     throw new LevelError(`${field} must be at most ${MAX_CAPTION_WORDS} words`)
   }
+}
+
+function readCaption(value: unknown, field: string): string {
+  const caption = readText(value, field)
+  checkCaption(caption, field)
   return caption
 }
 
@@ -166,7 +171,11 @@ function parseBonus(value: unknown, field: string): Bonus {
   if (kind === undefined) {
     throw new LevelError(`${field}.kind must be one of ${BONUS_KINDS.join(', ')}`)
   }
-  return { kind, caption: readCaption(bonus.caption, `${field}.caption`) }
+  const caption = readText(bonus.caption, `${field}.caption`)
+  // Ignore standalone punctuation such as a spaced dash when counting words.
+  const objective = bonusLine(caption).replace(/(^|\s)\p{P}+(?=\s|$)/gu, '$1')
+  checkCaption(objective, `${field}.caption including the bonus label`)
+  return { kind, caption }
 }
 
 function parseSolutions(value: unknown, field: string): readonly (readonly Placement[])[] {

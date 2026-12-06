@@ -1,4 +1,5 @@
 import data from '../../config/copy.json'
+import { bonusLine } from '../bonus-copy'
 import type { SkinId } from '../save/skins'
 import type { Level, TileKind } from '../sim/level'
 import type { Chapter } from '../sim/levels'
@@ -40,7 +41,6 @@ type Copy = {
   stars: string
   starTotal: Record<'text' | 'label', string>
   starConditions: { solved: string; par: CountCopy; earned: string; missed: string }
-  bonus: string
   tiles: Record<TileKind, string>
   tileValue: string
   boardHints: Record<'target' | 'intent' | 'step', string>
@@ -55,10 +55,6 @@ function countText(templates: CountCopy, count: number): string {
 
 export function damageLine(damage: number): string {
   return damage === 0 ? '' : countText(copy.damage, damage)
-}
-
-export function bonusLine(caption: string): string {
-  return copy.bonus.replace('{caption}', () => caption)
 }
 
 export function tileLabel(tile: TileKind): string {

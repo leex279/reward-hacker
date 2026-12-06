@@ -4841,3 +4841,66 @@ The return also called for painted sprite positions, direct outline contrast and
 - Kept the landed Levels lock check in the two-tab fixture and seeded the other tab's wins before the loss so the in-game refresh remains covered. The two approved layout calls still check Step and active Run. Files outside the three conflicts match Git's automatic merge and produce the same patch against the updated base.
 - Passed 209 focused Node tests, 89 Chromium tests, `pnpm typecheck`, `pnpm solve`, `pnpm build`, and `pnpm size` in isolated scratch. All 20 levels solved without warnings. Boot measured **26.13 kB gzip** on phone and desktop and the build occupied **81.19 kB**.
 - Reproduced the Long Way Round Step, Run, and Result screenshots at 375 × 812. All three PNGs matched the published images byte for byte. [PR screenshots](https://github.com/leex279/reward-hacker/pull/150#issuecomment-7439545341)
+
+---
+
+## Entry 249 — 2026-12-06 — Count the Bonus label toward the eight-word caption limit (#102)
+
+**Prompt**
+
+> Cover the boundary using the displayed objective, including its label.
+
+**Executed and verified**
+
+- Built from `576d455`. The level parser reserves words for the configured bonus label and reports the available caption length in its validation error.
+- The new rejection test failed on the original parser. With the fix, the tests accept exactly eight displayed words and reject the nine-word objective from the issue.
+- A scratch template with a two-word label accepted six bonus words and rejected seven. Plain captions and hints still accepted eight words.
+- Installed frozen pnpm dependencies in scratch. Passed 323 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build`. The solver checked all 20 shipped levels with zero failures or warnings.
+
+**Files changed**
+
+- `src/sim/level.ts` and `src/sim/level.test.ts`
+
+---
+
+## Entry 250 — 2026-12-06 — Validate the formatted bonus objective (#102)
+
+**Review request**
+
+> Validate the complete formatted bonus objective using formatting shared with the board and Result.
+>
+> Use fixed eight- and nine-word displayed objectives under test-owned one- and two-word labels instead of deriving the acceptance fixture from the parser's budget calculation.
+>
+> Shrink the rejection test's diagnostic-message matcher to `toThrow(LevelError)`, retaining the otherwise valid level fixture.
+
+**Executed and verified**
+
+- Continued draft PR #161 at `44bd7c8`. The existing caption limit checks the complete bonus line produced by the formatter shared with the board and Result. Quotes and parentheses attached to the caption stay part of the words they touch.
+- The new acceptance cases failed on `44bd7c8` and passed with the fix. In scratch, the two-word label caught a hard-coded one-word allowance. The double-space and tab cases both caught a literal-space split. Rewording the validation error passed all four cases.
+- Passed 325 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in isolated scratch. All 20 levels solved without warnings under the shipped template and both review templates.
+- Played the two production variants in scratch Chromium at 375 × 812. Flag First with parentheses and Hello World with quotation marks showed the eight-word objective in Edit and the earned bonus row on the three-star Result.
+
+**Files changed**
+
+- `src/bonus-copy.ts`, `src/sim/level.ts`, `src/ui/copy.ts`, and `src/ui/main.ts`
+- `src/sim/level.test.ts` and `tools/solve-cli.test.ts`
+
+---
+
+## Entry 251 — 2026-12-06 — Count words around standalone punctuation (#102)
+
+**Review request**
+
+> Restore acceptance of `Bonus: Leave no rewards — then reach the flag.`
+>
+> Change the existing two-word template fixture to `Bonus: ({caption}) (optional) `, including one trailing space.
+
+**Executed and verified**
+
+- Continued draft PR #161 at `6fc938b`. Bonus validation skips standalone punctuation when checking the formatted objective. The eight-word acceptance case now includes the reported dash, and the two-word template places its second word after the caption.
+- Reproduced the exact eight-word objective's rejection on `6fc938b` with `pnpm solve ch1-01`. The fix accepted it and rejected the same objective with one more word. Scratch mutations also confirmed coverage for a skipped suffix, missing trim, a hard-coded one-word label, and literal-space splitting. A diagnostic-only rewording passed all four cases.
+- Passed 325 focused unit tests, `pnpm typecheck`, `pnpm solve`, and `pnpm build` in scratch. The solver checked all 20 shipped levels with zero failures or warnings. Scratch Chromium showed the complete dashed objective in Edit and on the three-star Result at 375 × 812.
+
+**Files changed**
+
+- `src/sim/level.ts` and `src/sim/level.test.ts`
